@@ -349,10 +349,15 @@ func (s *Service) EmbeddingStats(ctx context.Context, inventoryID string) (map[s
 			withImage++
 		}
 	}
+	models, err := s.repo.CountProductEmbeddingsByModel(ctx, inventoryID)
+	if err != nil {
+		models = map[string]int{}
+	}
 	return map[string]any{
 		"products":            len(products),
 		"products_with_image": withImage,
 		"embeddings":          total,
+		"models":              models,
 	}, nil
 }
 

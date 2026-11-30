@@ -180,6 +180,28 @@ func (r *Repository) CountProductEmbeddings(ctx context.Context, inventoryID str
 	return n, err
 }
 
+// CountProductEmbeddingsByModel 按向量模型统计，用于发现旧模型残留。
+func (r *Repository) CountProductEmbeddingsByModel(ctx context.Context, inventoryID string) (map[string]int, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT COALESCE(NULLIF(model, ''), 'unknown'), COUNT(*) FROM `+tableProductEmbeddings+`
+		 WHERE inventory_id = ? AND source_type = ? GROUP BY 1`,
+		inventoryID, EmbeddingSourceProduct)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make(map[string]int)
+	for rows.Next() {
+		var model string
+		var count int
+		if err := rows.Scan(&model, &count); err != nil {
+			return nil, err
+		}
+		result[model] = count
+	}
+	return result, rows.Err()
+}
+
 // --- scan helpers ---
 
 type recognitionRowScanner interface {
