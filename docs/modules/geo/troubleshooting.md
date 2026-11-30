@@ -70,6 +70,15 @@ docker logs --tail 300 tile-server
 - `region.osm.pbf: No such file`
 - `osm2pgsql` / `renderd` / `mapnik` 错误
 
+> 导入期间执行 `docker compose stop tile-server` 后，容器 DNS 名称 `tile-server` 会暂时消失；`/api/v1/geo/tile-status` 报 `no such host` 属正常，导入完成并 `up -d` 后恢复。
+
+导入完成后可通过后端确认：
+
+```bash
+GET /api/v1/geo/tile-status
+# {"ready":true,"status_code":200,...}
+```
+
 如果数据库处于半初始化状态，且确认可以重建：
 
 ```bash

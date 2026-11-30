@@ -68,6 +68,7 @@ APP_GEO_OSM_TIMEOUT_SECONDS=15
 |---|---|---|
 | GET | `/api/v1/geo/provider` | 当前 provider、缓存/降级配置、瓦片代理地址 |
 | GET | `/api/v1/geo/tiles/:z/:x/:y.png` | 瓦片代理（免鉴权，浏览器直接加载） |
+| GET | `/api/v1/geo/tile-status` | 探测瓦片上游是否就绪（z0/x0/y0） |
 | GET | `/api/v1/geo/metrics` | 调用次数、缓存命中、降级、provider 错误等运行指标 |
 | GET | `/api/v1/geo/audit?limit=` | 最近调用审计（provider/操作/状态/耗时/错误） |
 | GET | `/api/v1/geo/regions?parent=` | 行政区划级联；空=省级；`86` 为根 |

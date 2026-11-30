@@ -153,6 +153,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/provider", m.h.Provider)
 	r.GET("/metrics", m.h.Metrics)
 	r.GET("/audit", m.h.Audit)
+	r.GET("/tile-status", m.h.TileStatus)
 }
 
 var _ interface {

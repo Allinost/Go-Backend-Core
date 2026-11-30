@@ -1,6 +1,7 @@
 package geo
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -50,6 +51,40 @@ func (h *Handler) Provider(c *gin.Context) {
 }
 
 var tileHTTPClient = &http.Client{Timeout: 12 * time.Second}
+
+// TileStatus 探测瓦片上游是否已就绪（z0/x0/y0）。
+// @Summary      瓦片状态
+// @Tags         geo
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /geo/tile-status [get]
+func (h *Handler) TileStatus(c *gin.Context) {
+	template := strings.TrimSpace(h.svc.Config().TileURL)
+	if template == "" {
+		response.Success(c, gin.H{"ready": false, "error": "未配置 OSM_TILE_URL"})
+		return
+	}
+	target := strings.NewReplacer("{z}", "0", "{x}", "0", "{y}", "0").Replace(template)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		response.Success(c, gin.H{"ready": false, "error": err.Error()})
+		return
+	}
+	req.Header.Set("User-Agent", "go-backend-core-geo/1.0")
+	resp, err := tileHTTPClient.Do(req)
+	if err != nil {
+		response.Success(c, gin.H{"ready": false, "error": err.Error()})
+		return
+	}
+	defer resp.Body.Close()
+	response.Success(c, gin.H{
+		"ready":       resp.StatusCode == http.StatusOK,
+		"status_code": resp.StatusCode,
+		"url":         target,
+	})
+}
 
 // Tile 代理自部署瓦片；路径不鉴权，方便前端 <img>/地图组件直接加载。
 func (h *Handler) Tile(c *gin.Context) {
