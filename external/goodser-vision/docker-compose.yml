@@ -25,8 +25,8 @@ services:
       GOODSER_VISION_GPU_HEADROOM_MB: "${GOODSER_VISION_GPU_HEADROOM_MB:-1024}"
       # 依赖目录（宿主机 ./deps）
       GOODSER_VISION_DEPS_DIR: "/app/deps"
-      # GPU 用 requirements-real-gpu.txt；没 GPU 改成 requirements-real-cpu.txt
-      PADDLE_REQUIREMENTS: "${PADDLE_REQUIREMENTS:-requirements-real-gpu.txt}"
+      # GPU 用 requirements-real-gpu.txt；默认先用 CPU 版 Paddle（Blackwell 暂无匹配轮子）
+      PADDLE_REQUIREMENTS: "${PADDLE_REQUIREMENTS:-requirements-real-cpu.txt}"
       # VLM 全局：默认关闭
       GOODSER_VISION_VLM_ENABLED: "${GOODSER_VISION_VLM_ENABLED:-0}"
       GOODSER_VISION_VLM_MODE: "${GOODSER_VISION_VLM_MODE:-auto}"
@@ -47,9 +47,10 @@ services:
       GOODSER_VISION_VLM_BACKUP_API_KEY: "${GOODSER_VISION_VLM_BACKUP_API_KEY:-}"
       GOODSER_VISION_VLM_BACKUP_MODEL: "${GOODSER_VISION_VLM_BACKUP_MODEL:-}"
       GOODSER_VISION_VLM_CONFIG_FILE: "${GOODSER_VISION_VLM_CONFIG_FILE:-data/vlm.json}"
-      # OCR：默认 GPU，初始化失败自动回退 CPU
+      # OCR：默认 CPU（Paddle cu126 轮子在 Blackwell 上无 sm_120 内核）；
+      # 换成 GPU 版依赖并确认轮子支持当前显卡后，可改成 gpu
       GOODSER_VISION_OCR_ENABLED: "${GOODSER_VISION_OCR_ENABLED:-1}"
-      GOODSER_VISION_OCR_DEVICE: "${GOODSER_VISION_OCR_DEVICE:-gpu}"
+      GOODSER_VISION_OCR_DEVICE: "${GOODSER_VISION_OCR_DEVICE:-cpu}"
       GOODSER_VISION_OCR_LANG: "${GOODSER_VISION_OCR_LANG:-ch}"
       # HuggingFace 国内镜像（避免直连 huggingface.co 超时）
       HF_ENDPOINT: "${HF_ENDPOINT:-https://hf-mirror.com}"

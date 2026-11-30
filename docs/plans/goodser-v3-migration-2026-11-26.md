@@ -593,6 +593,17 @@ external/goodser-vision/
 - 连续压测 30 分钟显存不增长、不 OOM；与 embedding/TTS 共存时视觉服务占用 ≤ 8GB。
 - 图片不出内网（默认本地部署）。
 
+### 5.9 待办：YOLO 检测权重
+
+`models/yolo11s-goods.pt` 尚未提供。训练步骤见
+[`external/goodser-vision/YOLO_TRAINING.md`](../../external/goodser-vision/YOLO_TRAINING.md)：
+
+- 单类 `goods`，真实拍摄 100 张 / 300+ 框起步，正式 300–500 张；
+- 用官方镜像 + `./deps/venv` 训练，`best.pt` 复制为 `models/yolo11s-goods.pt`；
+- 重启容器后 `/v1/models` 的 detector 变为 `loaded`；
+- 在此之前 `/v1/segment` 固定整图单框，识别与图鉴仍可用。
+
+
 ---
 
 ## 6. 新功能二：平铺图拼接导出

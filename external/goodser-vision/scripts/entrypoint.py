@@ -1,8 +1,10 @@
 """容器入口：直接用官方 pytorch 镜像运行，不派生镜像。
 
-依赖安装到挂载目录 <项目>/deps/site-packages，通过 PYTHONPATH 生效；
-torch 直接用镜像自带的，不重复下载。模型和缓存也都落在挂载目录里，
-所以容器重建后无需重新安装，也不需要 docker build。
+依赖安装到挂载目录 <项目>/deps/venv（venv 继承镜像内的 torch），
+模型和缓存也都在挂载目录里，所以容器重建后无需重新安装，也不需要 docker build。
+
+注意：不要用 pip --target。--target 会忽略镜像里已安装的 torch，
+把另一份 torch 装进来，导致 "torch can only be initialized once per process"。
 """
 
 from __future__ import annotations
@@ -10,13 +12,15 @@ from __future__ import annotations
 import hashlib
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 
 APP = pathlib.Path(__file__).resolve().parent.parent
 DEPS = pathlib.Path(os.environ.get("GOODSER_VISION_DEPS_DIR", str(APP / "deps")))
-TARGET = DEPS / "site-packages"
+VENV = DEPS / "venv"
 MARKER = DEPS / ".installed.sha256"
+MODE = "venv-v2"
 
 
 def resolve_requirements(value: str) -> pathlib.Path:
@@ -24,7 +28,26 @@ def resolve_requirements(value: str) -> pathlib.Path:
     return path if path.is_absolute() else APP / path
 
 
-def pip_install(requirements: pathlib.Path) -> None:
+def venv_python() -> pathlib.Path:
+    if os.name == "nt":
+        return VENV / "Scripts" / "python.exe"
+    return VENV / "bin" / "python"
+
+
+def ensure_venv() -> pathlib.Path:
+    python = venv_python()
+    if python.is_file():
+        return python
+    print(f"[entrypoint] 创建 venv: {VENV}（继承镜像内的 torch）", flush=True)
+    try:
+        subprocess.check_call(
+            [sys.executable, "-m", "venv", "--system-site-packages", str(VENV)]
+        )
+        return venv_python()
+    except subprocess.CalledProcessError:
+        print("[entrypoint] python -m venv 不可用，改用 virtualenv 引导", flush=True)
+
+    bootstrap = DEPS / ".bootstrap"
     subprocess.check_call(
         [
             sys.executable,
@@ -32,10 +55,31 @@ def pip_install(requirements: pathlib.Path) -> None:
             "pip",
             "install",
             "--no-cache-dir",
+            "--break-system-packages",
+            "--target",
+            str(bootstrap),
+            "virtualenv",
+        ]
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(bootstrap)
+    subprocess.check_call(
+        [sys.executable, "-m", "virtualenv", "--system-site-packages", str(VENV)],
+        env=env,
+    )
+    return venv_python()
+
+
+def pip_install(python: pathlib.Path, requirements: pathlib.Path) -> None:
+    subprocess.check_call(
+        [
+            str(python),
+            "-m",
+            "pip",
+            "install",
+            "--no-cache-dir",
             "--root-user-action=ignore",
             "--upgrade",
-            "--target",
-            str(TARGET),
             "-r",
             str(requirements),
         ]
@@ -45,7 +89,6 @@ def pip_install(requirements: pathlib.Path) -> None:
 def ensure_system_libs() -> None:
     """官方镜像可能缺 libGL/libglib，运行时补装（不写镜像层，容器重建后重装一次）。"""
     import ctypes.util
-    import shutil
 
     if ctypes.util.find_library("GL") and ctypes.util.find_library("glib-2.0"):
         return
@@ -71,16 +114,24 @@ def main() -> None:
         )
     main_req = resolve_requirements("requirements-real.txt")
     paddle_req = resolve_requirements(
-        os.environ.get("PADDLE_REQUIREMENTS", "requirements-real-gpu.txt")
+        os.environ.get("PADDLE_REQUIREMENTS", "requirements-real-cpu.txt")
     )
     for path in (main_req, paddle_req):
         if not path.is_file():
             raise SystemExit(f"[entrypoint] 缺少依赖清单: {path}")
 
-    TARGET.mkdir(parents=True, exist_ok=True)
+    DEPS.mkdir(parents=True, exist_ok=True)
+    # 旧版 --target 目录里可能有一份会冲突的 torch，直接清掉回收空间
+    legacy = DEPS / "site-packages"
+    if legacy.is_dir():
+        print(f"[entrypoint] 清理旧的 --target 依赖目录: {legacy}", flush=True)
+        shutil.rmtree(legacy, ignore_errors=True)
+
     ensure_system_libs()
+    python = ensure_venv()
 
     digest = hashlib.sha256()
+    digest.update(MODE.encode("ascii"))
     for path in (main_req, paddle_req):
         digest.update(path.read_bytes())
     wanted = digest.hexdigest()
@@ -88,9 +139,9 @@ def main() -> None:
 
     if installed != wanted:
         print("[entrypoint] 首次启动或依赖清单变更，开始安装依赖（只需一次）", flush=True)
-        pip_install(main_req)
+        pip_install(python, main_req)
         try:
-            pip_install(paddle_req)
+            pip_install(python, paddle_req)
         except subprocess.CalledProcessError as exc:
             # OCR 是可选能力：Paddle 装不上时仍启动服务，CLIP/检测不受影响。
             print(f"[entrypoint] PaddleOCR 依赖安装失败，OCR 暂不可用: {exc}", flush=True)
@@ -99,15 +150,10 @@ def main() -> None:
     else:
         print("[entrypoint] 依赖已是最新，跳过安装", flush=True)
 
-    env = dict(os.environ)
-    existing = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = str(TARGET) + (os.pathsep + existing if existing else "")
-
     os.chdir(APP)
-    os.execve(
-        sys.executable,
-        [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"],
-        env,
+    os.execv(
+        str(python),
+        [str(python), "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"],
     )
 
 

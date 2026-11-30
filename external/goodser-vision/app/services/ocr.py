@@ -61,6 +61,17 @@ class OCR:
             if self._engine is not None:
                 return
             use_gpu = self.device == "gpu" or (self.device == "auto" and settings.device == "cuda")
+            if use_gpu:
+                # CPU 版 paddle 不支持 GPU；先探测，避免 GPU 失败后再初始化 CPU
+                # 触发 PaddleX 的 "PDX has already been initialized" 错误。
+                try:
+                    import paddle
+
+                    if not paddle.is_compiled_with_cuda():
+                        logger.info("paddle 是 CPU 版，OCR 使用 CPU")
+                        use_gpu = False
+                except Exception:
+                    use_gpu = False
             try:
                 self._engine = self._create_engine(use_gpu)
                 self._device = "gpu" if use_gpu else "cpu"

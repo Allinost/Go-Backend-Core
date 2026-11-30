@@ -1,0 +1,7 @@
+# YOLO11 谷子检测数据集（单类）
+# 用法见 ../../YOLO_TRAINING.md
+path: /app/training/yolo
+train: images/train
+val: images/val
+names:
+  0: goods

@@ -234,3 +234,14 @@ curl -s http://127.0.0.1:58000/v1/models
 - 不使用 CUDA 12.1 / PyTorch 2.4 镜像
 - 不把 fallback 16×16 网格向量当生产识别模型
 - 不与 TTS/embedding 抢显存：VLM 用 New API 外部调用
+
+---
+
+## 8. 检测权重（待办）
+
+`models/yolo11s-goods.pt` 需要自己训练，步骤见 [`YOLO_TRAINING.md`](YOLO_TRAINING.md)：
+
+- 单类 `goods` 检测，数据用真实拍摄（非白底主图）；
+- 起步 100 张 / 300+ 框，正式 300–500 张；
+- 训练用同一套官方镜像 + `./deps/venv`，产物复制为 `models/yolo11s-goods.pt` 后重启容器；
+- 权重就位前 `/v1/segment` 一直是整图单框，识别/图鉴仍可用。

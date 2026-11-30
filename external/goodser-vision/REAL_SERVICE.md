@@ -98,8 +98,10 @@ cd external/goodser-vision
 docker compose up -d
 ```
 
-> 首次启动会拉取官方镜像并在 `./deps/site-packages` 安装业务依赖（transformers、
-> ultralytics、paddleocr、paddlepaddle-gpu），可能需要几分钟；之后重启/重建容器都会复用 `./deps`。
+> 首次启动会拉取官方镜像并在 `./deps/venv` 创建继承系统 torch 的 venv 安装业务依赖（transformers、
+> ultralytics、paddleocr），可能需要几分钟；之后重启/重建容器都会复用 `./deps`。
+> 不要用 `pip --target`：它会忽略镜像自带的 torch，再装一份，导致
+> `torch can only be initialized once per process`，CLIP/OCR 都加载失败。
 > 代码目录以只读方式挂到 `/app`，所以**改代码后只需
 > `docker compose restart goodser-vision`，不需要重建镜像、也不需要 docker cp**。
 >
@@ -116,7 +118,7 @@ docker compose up -d
 > 要改 VLM Key、OCR、显存等，直接改 compose 的 `environment`。
 > 不需要 `.env` / `env_file`，仓库里也不提供 env 文件。
 >
-> 没有 GPU 或想用 CPU 版 Paddle：直接改 compose 这一行：
+> 没有 GPU 或想用 CPU 版 Paddle：默认就是 CPU 版。想试 GPU OCR 时改：
 >
 > ```yaml
 >       PADDLE_REQUIREMENTS: "requirements-real-cpu.txt"
@@ -156,10 +158,9 @@ curl -s http://127.0.0.1:58000/v1/models
 cd external/goodser-vision
 mkdir -p models
 
-docker exec -e PYTHONPATH=/app/deps/site-packages \
-  -e HF_HUB_OFFLINE=0 -e TRANSFORMERS_OFFLINE=0 \
+docker exec -e HF_HUB_OFFLINE=0 -e TRANSFORMERS_OFFLINE=0 \
   -e HF_ENDPOINT=https://hf-mirror.com \
-  goodser-vision python -c \
+  goodser-vision /app/deps/venv/bin/python -c \
   "from huggingface_hub import snapshot_download; snapshot_download('OFA-Sys/chinese-clip-vit-base-patch16', cache_dir='/app/models')"
 ```
 
@@ -173,7 +174,7 @@ compose 默认 `HF_HUB_OFFLINE=1`、`TRANSFORMERS_OFFLINE=1`，启动只读本�
 如果模型没缓存，会快速回退 fallback，端口仍然可用。
 
 > 必须使用 `--cache-dir` 的 HF 缓存布局，不要用 `--local-dir`。
-> 容器里跑需要带 `PYTHONPATH=/app/deps/site-packages`（上面命令已带）；
+> 容器里跑需要带 `/app/deps/venv/bin/python`（上面命令已用）；
 > 如果默认网络也不通，用 `-e HTTPS_PROXY=...` 或配置宿主机代理。
 
 ---
@@ -190,7 +191,7 @@ compose 默认 `HF_HUB_OFFLINE=1`、`TRANSFORMERS_OFFLINE=1`，启动只读本�
 | `GOODSER_VISION_MAX_IMAGE_SIDE` | `1920` | 检测输入最长边 |
 | `GOODSER_VISION_MODEL_DIR` | `/app/models` | YOLO 权重目录 |
 | `GOODSER_VISION_DEPS_DIR` | `/app/deps` | 依赖安装目录（对应宿主机 `./deps`） |
-| `PADDLE_REQUIREMENTS` | `requirements-real-gpu.txt` | 无 GPU 时改 `requirements-real-cpu.txt` |
+| `PADDLE_REQUIREMENTS` | `requirements-real-cpu.txt` | 默认 CPU 版 Paddle；GPU 版见下文 |
 | `HF_ENDPOINT` | `https://hf-mirror.com` | HuggingFace 国内镜像 |
 | `HF_HUB_OFFLINE` / `TRANSFORMERS_OFFLINE` | `1` | 只读本地模型缓存 |
 | `HF_HOME` | `/app/hf-cache` | Chinese-CLIP 缓存 |
@@ -219,7 +220,7 @@ compose 默认 `HF_HUB_OFFLINE=1`、`TRANSFORMERS_OFFLINE=1`，启动只读本�
 | `GOODSER_VISION_VLM_BACKUP_API_KEY` | — | 备槽位 Key |
 | `GOODSER_VISION_VLM_BACKUP_MODEL` | — | 备槽位模型名 |
 | `GOODSER_VISION_OCR_ENABLED` | `1` | 是否启用 OCR |
-| `GOODSER_VISION_OCR_DEVICE` | `gpu` | `gpu` / `cpu` / `auto`；GPU 初始化失败自动回退 CPU |
+| `GOODSER_VISION_OCR_DEVICE` | `cpu` | `cpu` / `gpu` / `auto`；GPU 版 Paddle 可用时可切 `gpu` |
 | `GOODSER_VISION_OCR_LANG` | `ch` | PaddleOCR 语言 |
 
 > 显存比例通过 `torch.cuda.set_per_process_memory_fraction` 限制；实际占用仍需压测。
@@ -334,29 +335,29 @@ curl -X POST http://127.0.0.1:58000/v1/system/vlm/switch \
 - `backup`：强制备
 - 主备都失败 → `/v1/verify` 返回 503
 
-### 4.2.1 OCR 为什么默认 GPU / 什么时候回 CPU
+### 4.2.1 OCR 为什么默认 CPU
 
 默认：
 
 ```env
-GOODSER_VISION_OCR_DEVICE=gpu
+GOODSER_VISION_OCR_DEVICE=cpu
+PADDLE_REQUIREMENTS=requirements-real-cpu.txt
 ```
 
-- OCR 和 CLIP/YOLO 一样常驻，不重复加载。
-- GPU OCR 更快，适合一次识别多个柄图/商品。
-- 代码在 GPU 初始化失败时**自动回退 CPU**，不会导致服务启动失败。
+- Paddle 官方 cu126 轮子是在 CUDA 12.6 下编译的，**没有 Blackwell（sm_120）内核**；
+  在 50 系显卡上初始化会失败。
+- PaddleX 3.x 在一个进程内只能初始化一次，GPU 失败后再切 CPU 会报
+  `PDX has already been initialized`，所以默认直接用 CPU 更稳。
+- CPU 版 OCR 对单张/少量图片足够（PP-OCRv5 mobile 约 1–2s），且省下 ~3GB CUDA 依赖。
 
-回 CPU 的场景：
-
-- `paddlepaddle-gpu` wheel 与 CUDA 12.8 / Blackwell（sm_120）不匹配；
-- 显存非常紧张，需要把 0.8–1.3GB 让给 TTS/embedding；
-- 只做低频/少量 OCR，CPU 延迟可接受。
-
-切换：
+想试 GPU OCR（需要轮子支持当前显卡）：
 
 ```env
-GOODSER_VISION_OCR_DEVICE=cpu
+GOODSER_VISION_OCR_DEVICE=gpu
+PADDLE_REQUIREMENTS=requirements-real-gpu.txt
 ```
+
+先确认 Paddle 轮子的 CUDA 版本与显卡架构匹配，再重启容器。
 
 OCR 语言：
 
@@ -380,8 +381,7 @@ GOODSER_VISION_OCR_LANG=ch
 - 若中英文都需要最高准确率，可后续加载 `ch` + `en` 双模型合并；当前单 `ch` 模型对首期足够，且更省显存。
 - 代码同时兼容 PaddleOCR 2.x（`use_gpu`/`show_log` + `[[box,(text,score)]]`）与 3.x（`device` + `rec_texts`/`rec_polys`），安装哪个版本都能跑。
 
-> PaddlePaddle 的 GPU 支持与 PyTorch 的 CUDA 支持是两套体系；PyTorch 2.7.1+cu128 可用不代表 Paddle GPU 可用。
-> 因此默认 GPU，但保留自动回退和手动开关。
+> PaddlePaddle 的 GPU 支持与 PyTorch 的 CUDA 支持是两套体系；PyTorch 2.10+cu128 可用不代表 Paddle GPU 可用。
 
 - 配置持久化到 `data/vlm.json`（权限尽量 0600），密钥不会通过 API 回显。
 - VLM 关闭/未配置/主备均不可用时，`/v1/verify` 返回 `503`，不会加载本地模型。

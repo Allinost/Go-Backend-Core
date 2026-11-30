@@ -1,3 +1,3 @@
 -r requirements-real.txt
 # CPU 版；与 paddleocr 3.x 匹配，不能用 2.6.x（缺 set_optimization_level）
-paddlepaddle==3.2.0
+paddlepaddle==3.2.2
