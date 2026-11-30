@@ -84,6 +84,39 @@ docker compose up -d tile-server
 
 > 如果只是 `createuser` 报错但 `planet-import-complete` 已经存在，说明导入可能已完成，可以先验证瓦片；否则按上面重置。
 
+如果删除卷后仍然报 `role "renderer" already exists`，说明角色在另一个数据目录里。可以直接在 tile 数据库内重置：
+
+```bash
+# 确认 tile-server 容器已停止
+docker compose stop tile-server
+docker compose rm -f tile-server
+docker ps -a | grep tile-server
+
+# 进入导入用的 PostgreSQL，删除旧库和角色
+docker compose run --rm tile-server sh -c '
+set -e
+service postgresql start
+su postgres -c "psql -v ON_ERROR_STOP=1 -c \"DROP DATABASE IF EXISTS gis;\""
+su postgres -c "psql -v ON_ERROR_STOP=1 -c \"DROP ROLE IF EXISTS renderer;\""
+'
+
+# 再重新导入
+docker compose run --rm tile-server import
+```
+
+先确认数据库名：
+
+```bash
+docker compose run --rm tile-server sh -c '
+service postgresql start
+su postgres -c "psql -l"
+'
+```
+
+常见库名是 `gis`；如果实际不是，把上面的 `gis` 替换成实际库名。
+
+> 不要在 `tile-server` run 容器还在运行时，同时用另一个临时容器执行 import；两个 PostgreSQL 会争用同一个数据目录。先 `stop` 再 `run --rm import`。
+
 ### 如果导入仍然失败
 
 查看完整日志：
