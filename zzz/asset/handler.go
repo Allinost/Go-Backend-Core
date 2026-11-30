@@ -1,6 +1,7 @@
 package asset
 
 import (
+	"encoding/csv"
 	"errors"
 	"strconv"
 
@@ -281,6 +282,46 @@ func (h *Handler) ListLedger(c *gin.Context) {
 		return
 	}
 	response.Success(c, PaginatedResp[Ledger]{Items: items, HasMore: hasMore, Total: total})
+}
+
+func (h *Handler) ExportLedger(c *gin.Context) {
+	var req ListLedgerReq
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ParamErr(c, err.Error())
+		return
+	}
+	items, err := h.svc.ExportLedger(c.Request.Context(), &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.Header("Content-Type", "text/csv; charset=utf-8")
+	c.Header("Content-Disposition", `attachment; filename="asset-ledger.csv"`)
+	w := csv.NewWriter(c.Writer)
+	w.Write([]string{"id", "occurred_at", "entry_type", "amount", "currency", "account_id", "item_id", "category_id", "source", "external_id", "note"})
+	for _, l := range items {
+		w.Write([]string{
+			strconv.FormatInt(l.ID, 10),
+			l.OccurredAt.Format("2006-01-02 15:04:05"),
+			l.EntryType,
+			strconv.FormatFloat(l.Amount, 'f', 2, 64),
+			l.Currency,
+			optInt64(l.AccountID),
+			optInt64(l.ItemID),
+			optInt64(l.CategoryID),
+			l.Source,
+			l.ExternalID,
+			l.Note,
+		})
+	}
+	w.Flush()
+}
+
+func optInt64(v *int64) string {
+	if v == nil {
+		return ""
+	}
+	return strconv.FormatInt(*v, 10)
 }
 
 func (h *Handler) CreateLedger(c *gin.Context) {

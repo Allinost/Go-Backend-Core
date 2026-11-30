@@ -480,6 +480,25 @@ func (r *Repository) ListLedger(ctx context.Context, req *ListLedgerReq) ([]Ledg
 	return items, hasMore, total, rows.Err()
 }
 
+func (r *Repository) ExportLedger(ctx context.Context, req *ListLedgerReq) ([]Ledger, error) {
+	where, args := ledgerWhere(req)
+	rows, err := r.query(ctx, "SELECT "+ledgerColumns+" FROM "+tableLedger+" WHERE "+where+
+		" ORDER BY occurred_at DESC, id DESC", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Ledger
+	for rows.Next() {
+		l, err := scanLedger(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, *l)
+	}
+	return items, rows.Err()
+}
+
 func ledgerWhere(req *ListLedgerReq) (string, []any) {
 	conditions := []string{"1=1"}
 	args := []any{}

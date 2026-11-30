@@ -733,9 +733,9 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 			} else {
 				avg := safeDiv(costAmount, shares)
 				costRemoved = avg * qty
-				shares -= qty
-				costAmount -= costRemoved
 			}
+			shares -= qty
+			costAmount -= costRemoved
 			net := round4(gross - costRemoved - t.Fee - t.Tax)
 			lotRef := any(int64(0))
 			if len(lotIDs) > 0 {
@@ -748,9 +748,6 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 				GrossPnL: round4(gross - costRemoved), Fee: t.Fee, Tax: t.Tax, NetPnL: net, RealizedAt: realizedAt,
 			})
 			sellResults[t.ID] = [2]any{string(method), net}
-			if method == CostMethodFIFO {
-				shares -= qty
-			}
 
 		case TradeDividendReinv:
 			shares += t.Shares

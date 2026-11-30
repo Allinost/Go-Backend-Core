@@ -99,6 +99,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 
 	// 流水
 	r.GET("/ledger", need("asset.ledger", "read"), m.h.ListLedger)
+	r.GET("/ledger/export", need("asset.ledger", "read"), m.h.ExportLedger)
 	r.POST("/ledger", need("asset.ledger", "create"), m.h.CreateLedger)
 	r.GET("/ledger/:id", need("asset.ledger", "read"), m.h.GetLedger)
 	r.PUT("/ledger/:id", need("asset.ledger", "update"), m.h.UpdateLedger)

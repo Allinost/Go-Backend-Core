@@ -468,6 +468,10 @@ func (s *Service) ListLedger(ctx context.Context, req *ListLedgerReq) ([]Ledger,
 	return s.repo.ListLedger(ctx, req)
 }
 
+func (s *Service) ExportLedger(ctx context.Context, req *ListLedgerReq) ([]Ledger, error) {
+	return s.repo.ExportLedger(ctx, req)
+}
+
 func (s *Service) GetLedger(ctx context.Context, id int64) (*Ledger, error) {
 	l, err := s.repo.GetLedger(ctx, id)
 	if isNotFound(err) {

@@ -25,7 +25,7 @@ if [[ -n "${TEST_DATABASE_URL:-}" ]]; then
   go test -count=1 -v -run 'TestApplyMigrations|TestPostgres|TestRepository|TestPMRepository' \
     ./internal/testutil ./internal/services/audit ./internal/services/feature \
     ./internal/services/auth ./internal/services/outbox ./internal/modules/webhook \
-    ./internal/modules/servicenav ./zzz/developmentManager ./zzz/ia ./zzz/goodser ./zzz/asset
+    ./internal/modules/servicenav ./zzz/developmentManager ./zzz/ia ./zzz/goodser ./zzz/asset ./zzz/food
 fi
 
 echo "==> verify ok"

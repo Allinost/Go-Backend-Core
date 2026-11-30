@@ -147,8 +147,11 @@ func recipeWhere(req *ListRecipesReq) (string, []any) {
 	}
 	if kw := strings.TrimSpace(req.Keyword); kw != "" {
 		like := "%" + kw + "%"
-		conditions = append(conditions, "(name ILIKE ? OR description ILIKE ?)")
-		args = append(args, like, like)
+		conditions = append(conditions, `(name ILIKE ? OR description ILIKE ?
+			OR EXISTS (SELECT 1 FROM zzz_food_recipe_node n WHERE n.recipe_id = zzz_food_recipe.id AND n.name ILIKE ?)
+			OR EXISTS (SELECT 1 FROM zzz_food_recipe_item ri JOIN zzz_food_item fi ON fi.id = ri.item_id
+				WHERE ri.recipe_id = zzz_food_recipe.id AND fi.name ILIKE ?))`)
+		args = append(args, like, like, like, like)
 	}
 	if req.CategoryID > 0 {
 		conditions = append(conditions, "category_id = ?")

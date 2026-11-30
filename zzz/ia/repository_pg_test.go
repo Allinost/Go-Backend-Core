@@ -189,6 +189,69 @@ func TestRepositoryIAMutationsPostgres(t *testing.T) {
 }
 
 // 账户/标的/资金流水/交易/持仓/总览/汇率/净值/快照/定投/配比/告警/到期。
+// TestIAReplayWAFIFOPostgres 验证 WA/FIFO 重放后的已实现收益与剩余持仓成本。
+func TestIAReplayWAFIFOPostgres(t *testing.T) {
+	ctx := context.Background()
+	svc, repo := newPGService(t)
+
+	asset, err := svc.CreateAsset(ctx, &CreateAssetReq{
+		Code: "FIFO-001", Name: "成本测试标的", AssetType: "stock", Market: "CN-SH", Currency: "CNY",
+	})
+	require.NoError(t, err)
+
+	newAccount := func(name, method string) *Account {
+		acct, err := svc.CreateAccount(ctx, &CreateAccountReq{Name: name, Type: "broker", Currency: "CNY", CostMethod: method})
+		require.NoError(t, err)
+		return acct
+	}
+
+	run := func(acct *Account) *Transaction {
+		_, err := svc.CreateTransaction(ctx, &CreateTransactionReq{
+			AccountID: acct.ID, AssetID: asset.ID, TradeType: "buy", Shares: 100, Price: 10,
+		})
+		require.NoError(t, err)
+		_, err = svc.CreateTransaction(ctx, &CreateTransactionReq{
+			AccountID: acct.ID, AssetID: asset.ID, TradeType: "buy", Shares: 100, Price: 20,
+		})
+		require.NoError(t, err)
+		sell, err := svc.CreateTransaction(ctx, &CreateTransactionReq{
+			AccountID: acct.ID, AssetID: asset.ID, TradeType: "sell", Shares: 150, Price: 30,
+		})
+		require.NoError(t, err)
+		return sell
+	}
+
+	waAcct := newAccount("WA 账户", "wa")
+	waSell := run(waAcct)
+	waSell, err = repo.GetTransaction(ctx, waSell.ID)
+	require.NoError(t, err)
+	require.InDelta(t, 2250, waSell.RealizedPnL, 1e-6) // 4500 - 150×15
+
+	waPos, err := svc.ListPositions(ctx, &ListPositionsReq{AccountID: waAcct.ID})
+	require.NoError(t, err)
+	require.Len(t, waPos, 1)
+	require.InDelta(t, 50, waPos[0].Shares, 1e-6)
+	require.InDelta(t, 15, waPos[0].AvgCost, 1e-6)
+
+	fifoAcct := newAccount("FIFO 账户", "fifo")
+	fifoSell := run(fifoAcct)
+	fifoSell, err = repo.GetTransaction(ctx, fifoSell.ID)
+	require.NoError(t, err)
+	require.InDelta(t, 2500, fifoSell.RealizedPnL, 1e-6) // 4500 - (100×10 + 50×20)
+
+	fifoPos, err := svc.ListPositions(ctx, &ListPositionsReq{AccountID: fifoAcct.ID})
+	require.NoError(t, err)
+	require.Len(t, fifoPos, 1)
+	require.InDelta(t, 50, fifoPos[0].Shares, 1e-6)
+	require.InDelta(t, 20, fifoPos[0].AvgCost, 1e-6)
+
+	lots, err := repo.RealizedLotsByAsset(ctx, fifoAcct.ID, asset.ID)
+	require.NoError(t, err)
+	require.Len(t, lots, 1)
+	require.InDelta(t, 150, lots[0].Shares, 1e-6)
+	require.NotZero(t, lots[0].LotTransactionID, "FIFO 应记录命中的首个买入批次")
+}
+
 func TestRepositoryIAPostgres(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newPGService(t)

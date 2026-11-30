@@ -158,6 +158,7 @@ Go-Frontend-Core 已接入：
 - 页面：`src/views/modules/zzz/food/index.vue`
 - Tab：今日推荐 / 低价日历 / 店铺 / 优惠 / 储值 / 菜谱
 - 支持：今日推荐、未来 30 天低价日历、店铺/分店、优惠规则、储值卡与流水抽屉、菜谱列表
+- 菜谱列表：关键词搜索（菜名/食材/厨具）、分类筛选、模板筛选、复制、存为模板、从模板创建
 - 菜谱构建器：`/modules/zzz/food/recipes/:id/builder`
   - AntV X6 画布
   - 添加厨具步骤/食材调料/子菜谱
@@ -187,9 +188,8 @@ Go-Frontend-Core 已接入：
 
 ## 5. 待办
 
-- 菜谱版本快照落库（`zzz_food_recipe_version` 已建表）。
-- 菜谱构建器前端（AntV X6）。
-- 美食前端工作台。
+- 菜谱构建器撤销/重做、自动布局。
 - 与 geo 的区域筛选/导航按钮联动。
 - 节日日历（`holiday` 规则）。
 - 食材价格接 Shopchecker V3（字段/表已预留）。
+- 浏览器端到端冒烟与性能基线。

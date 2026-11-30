@@ -67,6 +67,7 @@ GET/PUT/DELETE /api/v1/zzz-asset/ledger/:id
 - 类型：income / expense / transfer / revalue / fee / interest
 - 分类、账户/条目、币种、时间、来源、外部 ID
 - 分页 + 时间/分类/账户/来源筛选
+- 导出：`GET /api/v1/zzz-asset/ledger/export` 返回 CSV（同筛选条件，前端「导出 CSV」按钮）
 
 ### 1.6 报表
 
