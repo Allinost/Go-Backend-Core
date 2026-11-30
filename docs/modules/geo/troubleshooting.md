@@ -204,6 +204,51 @@ docker compose run --rm \
 
 离线环境可预下载 5 个文件，用本地 HTTP 服务提供，并替换 `external-data.yml` 中的 URL；参考 Overv 项目 issue #378。
 
+### 能不能直接把 zip 放进目录，跳过下载？
+
+**不能。**
+
+`get-external-data.py` 的循环逻辑是：
+
+```python
+workingdir = os.path.join(data_dir, name)
+shutil.rmtree(workingdir, ignore_errors=True)
+os.makedirs(workingdir, exist_ok=True)
+...
+download = s.get(source["url"], headers=headers)
+download.raise_for_status()
+...
+zipfile.ZipFile(io.BytesIO(download.content))
+```
+
+它每次都会：
+
+1. 删除并重建 `/data/style/data/<表名>` 工作目录；
+2. 按 `external-data.yml` 里的 `url` 重新请求；
+3. 用响应内容解压。
+
+所以把 zip 预先放到 `/data/style/data` **不会生效**。必须让 `url` 指向本地 HTTP，或者改脚本读本地文件。
+
+最省事的做法：
+
+```bash
+# 宿主机提供文件
+cd /opt/osm-external
+python3 -m http.server 8000
+```
+
+然后把 `external-data.yml` 的 URL 改成：
+
+```yaml
+url: http://127.0.0.1:8000/xxx.zip
+```
+
+再用自定义镜像或挂载方式替换容器里的 `external-data.yml`，最后：
+
+```bash
+docker compose run --rm --network host tile-server import
+```
+
 ### BadZipFile / File is not a zip file
 
 日志里出现：
