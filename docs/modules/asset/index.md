@@ -3,6 +3,7 @@
 > 代码：`zzz/asset`
 > 路由：`/api/v1/zzz-asset`
 > 规划：[zzz-food-asset-v3-plan-2026-11-29.md](../../plans/zzz-food-asset-v3-plan-2026-11-29.md)
+> 数据字典：[data-dictionary.md](data-dictionary.md)
 > 定位：资产总账 + 储值/续费 + 收支账单 + 资产统计；投资交易/持仓真值仍在 `zzz/ia`。
 
 ---

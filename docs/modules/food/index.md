@@ -3,6 +3,7 @@
 > 代码：`zzz/food`
 > 路由：`/api/v1/zzz-food`
 > 规划：[zzz-food-asset-v3-plan-2026-11-29.md](../../plans/zzz-food-asset-v3-plan-2026-11-29.md)
+> 数据字典：[data-dictionary.md](data-dictionary.md)
 > 当前范围：团购外卖 + 储值 API + 私人厨房/菜谱构建器后端（主数据、图保存、DAG/关键路径）。
 
 ---

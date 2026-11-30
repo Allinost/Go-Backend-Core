@@ -1,0 +1,149 @@
+# 资产管理数据字典
+
+> 迁移：`migrations/postgres/012_asset.sql`、`013_asset_snapshot.sql`、`015_asset_ia_ref.sql`
+> 金额统一 `numeric(20,4)`，汇率 `numeric(20,8)`，JSON 统计字段为 `jsonb`。
+
+## 1. 分类
+
+### zzz_asset_category 多级分类
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | bigint | 主键 |
+| parent_id | bigint | 父分类，空=一级 |
+| kind | varchar | stored_value/renewal/income/expense |
+| name | varchar | 分类名 |
+| sort_order | int | 排序 |
+| color | varchar | 展示颜色 |
+| include_in_stats | boolean | 是否计入统计 |
+| deleted / deleted_at | boolean/timestamptz | 软删除 |
+
+默认最多 3 级（业务层校验）。
+
+## 2. 账户
+
+### zzz_asset_account
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | bigint | 主键 |
+| name | varchar | 账户名 |
+| account_type | varchar | bank_card/credit_card/cash/investment/stored_value/other |
+| institution | varchar | 机构 |
+| currency | varchar | CNY/USD |
+| last4 | varchar | 卡号后四位 |
+| balance | numeric | 余额 |
+| available_balance | numeric | 可用余额 |
+| credit_limit | numeric | 信用额度 |
+| bill_day / repay_day | int | 账单日/还款日 |
+| include_in_assets | boolean | 是否计入总资产/净资产 |
+| liquidity_class | varchar | liquid/short_term/long_term/fixed/liability |
+| ia_account_id | varchar(36) | 关联 `zzz_ia_accounts.id`（UUID） |
+| status | varchar | active/inactive |
+| note | text | 备注 |
+| created_by / updated_by | varchar | 操作人 |
+
+信用卡按 `liability` 处理，不计入资产合计，但计入负债/净资产。
+
+## 3. 条目
+
+### zzz_asset_item
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | bigint | 主键 |
+| category_id | bigint | 多级分类 |
+| name | varchar | 条目名 |
+| item_type | varchar | stored_value/renewal/fixed |
+| account_id | bigint | 关联账户 |
+| vendor | varchar | 商户/供应商 |
+| amount | numeric | 金额 |
+| balance | numeric | 当前余额 |
+| cycle | varchar | daily/weekly/monthly/yearly 等 |
+| next_renew_at / expire_at | date | 下次续费/到期 |
+| auto_renew | boolean | 自动续费 |
+| include_in_assets | boolean | 是否计入资产 |
+| liquidity_class | varchar | 流动性分类 |
+| source_type / source_ref | varchar | 来源（manual/food/ia/openclaw/import） |
+| note | text | 备注 |
+
+## 4. 估值
+
+### zzz_asset_valuation
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| account_id / item_id | bigint | 账户或条目 |
+| value | numeric | 估值 |
+| currency | varchar | 币种 |
+| valuation_date | date | 估值日期 |
+| source | varchar | manual/ia/accrual 等 |
+| note | text | 备注 |
+
+关联 ia 账户时可通过 `GET /zzz-asset/accounts/:id/ia-valuation` 读取 ia 市值。
+
+## 5. 流水
+
+### zzz_asset_ledger
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | bigint | 主键 |
+| account_id / item_id | bigint | 关联账户/条目 |
+| entry_type | varchar | income/expense/transfer/revalue/fee/interest |
+| category_id | bigint | 收支分类 |
+| amount | numeric | 金额 |
+| currency | varchar | 币种 |
+| occurred_at | timestamptz | 发生时间 |
+| source | varchar | manual/food/ia/openclaw/import |
+| external_id | varchar | 外部幂等 ID |
+| note | text | 备注 |
+
+## 6. 汇率与图表
+
+### zzz_asset_fx_rate
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| currency | varchar | 原币种 |
+| rate_to_cny | numeric(20,8) | 1 单位币种 = N CNY |
+| rate_date | date | 汇率日期 |
+| note | text | 备注 |
+
+### zzz_asset_chart_pref
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| user_id | bigint | 用户 |
+| chart_key | varchar | 图表标识 |
+| config | jsonb | 图表类型/维度/指标/排序等 |
+| updated_at | timestamptz | 更新时间 |
+
+## 7. 退休方案
+
+### zzz_asset_retirement_plan
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| name | varchar | 方案名 |
+| current_age / retire_age | int | 当前/目标退休年龄 |
+| net_worth | numeric | 当前净资产 |
+| monthly_expense / monthly_saving | numeric | 月支出/月储蓄 |
+| expected_return / inflation | numeric(8,4) | 预期收益率/通胀率 |
+| pension | numeric | 养老金 |
+| scenario | varchar | conservative/base/optimistic |
+| note | text | 备注 |
+
+## 8. 快照
+
+### zzz_asset_snapshot
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| snap_date | date | 快照日期，唯一 |
+| total_assets / total_liabilities / net_worth | numeric | 汇总 |
+| by_liquidity | jsonb | 流动性分类汇总 |
+| by_account_type | jsonb | 账户类型汇总 |
+| by_currency | jsonb | 币种汇总 |
+
+每日 00:05 由调度任务 `asset_daily_snapshot` 生成，也可手动 `POST /zzz-asset/snapshots`。
