@@ -20,6 +20,98 @@ func newPGAssetService(t *testing.T) (*Service, *Repository) {
 	return NewService(repo), repo
 }
 
+// TestRepositoryAssetMutationsPostgres 覆盖分类/条目/估值/图表偏好/汇率/退休方案的写路径。
+func TestRepositoryAssetMutationsPostgres(t *testing.T) {
+	ctx := context.Background()
+	svc, _ := newPGAssetService(t)
+	today := time.Now().Format("2006-01-02")
+
+	// 分类更新 / 子分类 / 删除
+	parent, err := svc.CreateCategory(ctx, &CreateCategoryReq{Kind: CategoryStoredValue, Name: "一级分类"})
+	require.NoError(t, err)
+	child, err := svc.CreateCategory(ctx, &CreateCategoryReq{ParentID: &parent.ID, Kind: CategoryStoredValue, Name: "二级分类"})
+	require.NoError(t, err)
+	newName := "改名分类"
+	updatedCategory, err := svc.UpdateCategory(ctx, child.ID, &UpdateCategoryReq{Name: &newName})
+	require.NoError(t, err)
+	require.Equal(t, newName, updatedCategory.Name)
+	require.NoError(t, svc.DeleteCategory(ctx, child.ID))
+	require.NoError(t, svc.DeleteCategory(ctx, parent.ID))
+
+	// 条目更新 / 删除
+	category, err := svc.CreateCategory(ctx, &CreateCategoryReq{Kind: CategoryStoredValue, Name: "条目分类"})
+	require.NoError(t, err)
+	amount := 100.0
+	balance := 100.0
+	item, err := svc.CreateItem(ctx, &CreateItemReq{
+		CategoryID: &category.ID, Name: "测试储值", ItemType: ItemStoredValue,
+		Amount: &amount, Balance: &balance,
+	}, "tester")
+	require.NoError(t, err)
+	newItemName := "改名储值"
+	updatedItem, err := svc.UpdateItem(ctx, item.ID, &UpdateItemReq{Name: &newItemName}, "tester")
+	require.NoError(t, err)
+	require.Equal(t, newItemName, updatedItem.Name)
+	require.NoError(t, svc.DeleteItem(ctx, item.ID))
+	require.NoError(t, svc.DeleteCategory(ctx, category.ID))
+
+	// 账户 + 估值
+	accountBalance := 1000.0
+	account, err := svc.CreateAccount(ctx, &CreateAccountReq{
+		Name: "估值账户", AccountType: AccountBankCard, Balance: &accountBalance,
+	}, "tester")
+	require.NoError(t, err)
+	valuation, err := svc.CreateValuation(ctx, &CreateValuationReq{
+		AccountID: &account.ID, Value: 1200, Currency: "CNY", ValuationDate: today, Source: "manual", Note: "测试估值",
+	})
+	require.NoError(t, err)
+	require.NotZero(t, valuation.ID)
+	valuations, err := svc.ListValuations(ctx, &ListValuationsReq{AccountID: account.ID})
+	require.NoError(t, err)
+	require.Len(t, valuations, 1)
+	require.InDelta(t, 1200, valuations[0].Value, 1e-6)
+
+	// 图表偏好
+	require.NoError(t, svc.UpsertChartPreference(ctx, 1, &UpsertChartPrefReq{ChartKey: "overview", Config: map[string]any{"type": "donut"}}))
+	require.NoError(t, svc.UpsertChartPreference(ctx, 1, &UpsertChartPrefReq{ChartKey: "trend", Config: map[string]any{"type": "bar"}}))
+	prefs, err := svc.ListChartPreferences(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, prefs, 2)
+	require.NoError(t, svc.DeleteChartPreference(ctx, 1, "overview"))
+	prefs, err = svc.ListChartPreferences(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, prefs, 1)
+
+	// 汇率
+	require.NoError(t, svc.UpsertFxRate(ctx, &UpsertFxRateReq{Currency: "USD", RateToCNY: 7.2, RateDate: today}))
+	require.NoError(t, svc.UpsertFxRate(ctx, &UpsertFxRateReq{Currency: "USD", RateToCNY: 7.25, RateDate: today}))
+	rates, err := svc.ListFxRates(ctx)
+	require.NoError(t, err)
+	require.InDelta(t, 7.25, rates["USD"], 1e-6)
+
+	// 退休方案
+	plan, err := svc.CreateRetirementPlan(ctx, &CreateRetirementPlanReq{
+		Name: "测试方案", CurrentAge: 30, RetireAge: 60, NetWorth: 1000000,
+		MonthlyExpense: 8000, MonthlySaving: 10000, ExpectedReturn: 0.05,
+		Inflation: 0.03, Pension: 3000, Scenario: "base",
+	})
+	require.NoError(t, err)
+	planName := "更新方案"
+	updatedPlan, err := svc.UpdateRetirementPlan(ctx, plan.ID, &UpdateRetirementPlanReq{Name: &planName})
+	require.NoError(t, err)
+	require.Equal(t, planName, updatedPlan.Name)
+	sim, err := svc.SimulateRetirementPlan(ctx, plan.ID, &SimulateRetirementReq{})
+	require.NoError(t, err)
+	require.NotNil(t, sim)
+	plans, err := svc.ListRetirementPlans(ctx)
+	require.NoError(t, err)
+	require.Len(t, plans, 1)
+	require.NoError(t, svc.DeleteRetirementPlan(ctx, plan.ID))
+	plans, err = svc.ListRetirementPlans(ctx)
+	require.NoError(t, err)
+	require.Empty(t, plans)
+}
+
 // TestRepositoryAssetPostgres 覆盖资产账户/条目/流水/总览/账单/快照，
 // 并验证与投资分析账户的 UUID 关联（ia_account_id 为字符串）。
 func TestRepositoryAssetPostgres(t *testing.T) {

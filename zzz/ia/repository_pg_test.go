@@ -252,6 +252,63 @@ func TestIAReplayWAFIFOPostgres(t *testing.T) {
 	require.NotZero(t, lots[0].LotTransactionID, "FIFO 应记录命中的首个买入批次")
 }
 
+// TestIAAnalyticsPostgres 覆盖 PostgreSQL 下的收益/费用/分红/风险报表。
+func TestIAAnalyticsPostgres(t *testing.T) {
+	ctx := context.Background()
+	svc, repo := newPGService(t)
+	today := time.Now().Format("2006-01-02")
+
+	acct, err := svc.CreateAccount(ctx, &CreateAccountReq{Name: "分析账户", Type: "broker", Currency: "CNY"})
+	require.NoError(t, err)
+	asset, err := svc.CreateAsset(ctx, &CreateAssetReq{
+		Code: "600000", Name: "浦发银行", AssetType: "stock", Market: "CN-SH", Currency: "CNY",
+	})
+	require.NoError(t, err)
+
+	_, err = svc.CreateTransaction(ctx, &CreateTransactionReq{
+		AccountID: acct.ID, AssetID: asset.ID, TradeType: "buy", Shares: 100, Price: 10, Fee: 5,
+	})
+	require.NoError(t, err)
+	_, err = svc.CreateTransaction(ctx, &CreateTransactionReq{
+		AccountID: acct.ID, AssetID: asset.ID, TradeType: "sell", Shares: 50, Price: 12, Fee: 3,
+	})
+	require.NoError(t, err)
+	_, err = svc.CreateTransaction(ctx, &CreateTransactionReq{
+		AccountID: acct.ID, AssetID: asset.ID, TradeType: "dividend_cash", Amount: 50, Tax: 5,
+	})
+	require.NoError(t, err)
+	_, err = repo.CreateFee(ctx, &FeeRecord{
+		AccountID: acct.ID, FeeType: "management", Amount: 7, Currency: "CNY", ChargeDate: today,
+	})
+	require.NoError(t, err)
+
+	div, err := svc.DividendReport(ctx, &AnalyticsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.InDelta(t, 50, div.TotalGross, 1e-6)
+	require.InDelta(t, 5, div.TotalTax, 1e-6)
+	require.InDelta(t, 45, div.TotalNet, 1e-6)
+
+	fees, err := svc.FeesReport(ctx, &AnalyticsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.InDelta(t, 8, fees.TotalTradeFees, 1e-6)
+	require.InDelta(t, 5, fees.TotalTradeTax, 1e-6)
+	require.InDelta(t, 7, fees.TotalStandalone, 1e-6)
+	require.InDelta(t, 20, fees.Grand, 1e-6)
+
+	risk, err := svc.RiskMetrics(ctx, &AnalyticsReq{AccountID: acct.ID}, 10)
+	require.NoError(t, err)
+	require.NotNil(t, risk)
+	returns, err := svc.ReturnsAnalytics(ctx, &AnalyticsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.NotNil(t, returns)
+	review, err := svc.TradesReview(ctx, &AnalyticsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.NotNil(t, review)
+	curve, err := svc.EquityCurve(ctx, &AnalyticsReq{AccountID: acct.ID}, "")
+	require.NoError(t, err)
+	require.NotNil(t, curve)
+}
+
 func TestRepositoryIAPostgres(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newPGService(t)

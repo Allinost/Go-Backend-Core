@@ -138,6 +138,44 @@ func TestRepositoryFoodPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, recipe.ID, copied.ID)
 	require.Contains(t, copied.Name, "副本")
+
+	// 厨具分类 / 厨具 / 功能
+	utensilCategory, err := svc.CreateUtensilCategory(ctx, &CategoryReq{Name: "锅具"})
+	require.NoError(t, err)
+	utensil, err := svc.CreateUtensil(ctx, &CreateUtensilReq{CategoryID: &utensilCategory.ID, Name: "炒锅", Unit: "个"})
+	require.NoError(t, err)
+	fn, err := svc.CreateUtensilFunction(ctx, utensil.ID, &CreateUtensilFunctionReq{
+		Name: "炒", DurationMode: "range", DurationMinSeconds: 300, DurationMaxSeconds: 600,
+	})
+	require.NoError(t, err)
+	require.NotZero(t, fn.ID)
+	utensilFunctions, err := svc.ListUtensilFunctions(ctx, utensil.ID)
+	require.NoError(t, err)
+	require.Len(t, utensilFunctions, 1)
+
+	// 食材分类 / 价格快照
+	itemCategory, err := svc.CreateItemCategory(ctx, &CategoryReq{Name: "蔬菜"}, "ingredient")
+	require.NoError(t, err)
+	item2, err := svc.CreateItem(ctx, &CreateItemReq{
+		CategoryID: &itemCategory.ID, Kind: "ingredient", Name: "番茄", Unit: "个", DefaultPrice: 2,
+	})
+	require.NoError(t, err)
+	price, err := svc.CreateItemPrice(ctx, item2.ID, &CreateItemPriceReq{Price: 2.5, Source: "manual"})
+	require.NoError(t, err)
+	require.NotZero(t, price.ID)
+	prices, err := svc.ListItemPrices(ctx, item2.ID, 10)
+	require.NoError(t, err)
+	require.Len(t, prices, 1)
+
+	// 菜谱更新 / 版本恢复
+	newRecipeName := "番茄炒蛋（改）"
+	updatedRecipe, err := svc.UpdateRecipe(ctx, recipe.ID, &UpdateRecipeReq{Name: &newRecipeName}, "tester")
+	require.NoError(t, err)
+	require.Equal(t, newRecipeName, updatedRecipe.Name)
+	restored, err := svc.RestoreRecipeVersion(ctx, recipe.ID, version.VersionNo, "tester")
+	require.NoError(t, err)
+	require.Equal(t, "番茄炒蛋", restored.Recipe.Name)
+	require.Equal(t, 600, restored.TotalDurationSecs)
 }
 
 func floatPtr(v float64) *float64 { return &v }
