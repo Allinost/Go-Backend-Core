@@ -2,7 +2,11 @@ package geo
 
 import (
 	"errors"
+	"io"
+	"net/http"
 	"strconv"
+	"strings"
+	"time"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
@@ -31,13 +35,68 @@ func (h *Handler) SetAudit(audit *auditStore) { h.audit = audit }
 // @Success      200  {object}  response.Response
 // @Router       /geo/provider [get]
 func (h *Handler) Provider(c *gin.Context) {
+	tileURL := h.svc.Config().TileURL
+	if strings.TrimSpace(tileURL) != "" {
+		// 浏览器无法直接访问 Docker 内网 tile-server，统一走后端代理。
+		tileURL = "/api/v1/geo/tiles/{z}/{x}/{y}"
+	}
 	response.Success(c, gin.H{
 		"provider":           h.svc.ProviderName(),
 		"disable_fallback":   h.svc.Config().DisableFallback,
 		"cache_ttl":          h.svc.Config().CacheTTL.String(),
 		"default_coordinate": h.svc.Config().DefaultCoordinate,
-		"tile_url":           h.svc.Config().TileURL,
+		"tile_url":           tileURL,
 	})
+}
+
+var tileHTTPClient = &http.Client{Timeout: 12 * time.Second}
+
+// Tile 代理自部署瓦片；路径不鉴权，方便前端 <img>/地图组件直接加载。
+func (h *Handler) Tile(c *gin.Context) {
+	template := strings.TrimSpace(h.svc.Config().TileURL)
+	if template == "" {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	z, errZ := strconv.Atoi(c.Param("z"))
+	x, errX := strconv.Atoi(c.Param("x"))
+	yStr := strings.TrimSuffix(c.Param("y"), ".png")
+	y, errY := strconv.Atoi(yStr)
+	if errZ != nil || errX != nil || errY != nil || z < 0 || z > 19 || x < 0 || y < 0 {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	if z < 31 {
+		max := 1 << uint(z)
+		if x >= max || y >= max {
+			c.Status(http.StatusNotFound)
+			return
+		}
+	}
+	target := strings.NewReplacer("{z}", strconv.Itoa(z), "{x}", strconv.Itoa(x), "{y}", strconv.Itoa(y)).Replace(template)
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, target, nil)
+	if err != nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	req.Header.Set("User-Agent", "go-backend-core-geo/1.0")
+	resp, err := tileHTTPClient.Do(req)
+	if err != nil {
+		c.Status(http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	contentType := resp.Header.Get("Content-Type")
+	if contentType == "" {
+		contentType = "image/png"
+	}
+	c.Header("Content-Type", contentType)
+	c.Header("Cache-Control", "public, max-age=86400")
+	_, _ = io.Copy(c.Writer, resp.Body)
 }
 
 // Metrics 地图服务运行指标。

@@ -138,6 +138,8 @@ func (m *Module) Close() error { return nil }
 
 // RegisterRoutes 注册地图/导航 API。
 func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
+	// 瓦片由浏览器 <img>/地图组件直接加载，无法携带 JWT，放在鉴权中间件之前。
+	r.GET("/tiles/:z/:x/:y", m.h.Tile)
 	if m.authMW != nil {
 		r.Use(m.authMW)
 	}

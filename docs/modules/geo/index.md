@@ -66,7 +66,8 @@ APP_GEO_OSM_TIMEOUT_SECONDS=15
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/v1/geo/provider` | 当前 provider、缓存/降级配置、瓦片地址 |
+| GET | `/api/v1/geo/provider` | 当前 provider、缓存/降级配置、瓦片代理地址 |
+| GET | `/api/v1/geo/tiles/:z/:x/:y.png` | 瓦片代理（免鉴权，浏览器直接加载） |
 | GET | `/api/v1/geo/metrics` | 调用次数、缓存命中、降级、provider 错误等运行指标 |
 | GET | `/api/v1/geo/audit?limit=` | 最近调用审计（provider/操作/状态/耗时/错误） |
 | GET | `/api/v1/geo/regions?parent=` | 行政区划级联；空=省级；`86` 为根 |
@@ -175,15 +176,25 @@ POST /api/v1/geo/distance
 - 审计字段：provider、operation（geocode/reverse/poi/distance/route）、status（success/cache/fallback/error）、latency_ms、error、created_at。
 - 数据保留策略由运维按需清理；后续可加定时清理任务。
 
-### 7.2 前端
+### 7.2 瓦片代理
 
+浏览器无法直接访问 Docker 内网 `tile-server`，因此：
+
+- `/geo/provider` 返回代理地址 `/api/v1/geo/tiles/{z}/{x}/{y}`
+- `GET /api/v1/geo/tiles/:z/:x/:y.png` 由后端转发到 `OSM_TILE_URL`
+- 该路由免 JWT（`<img>` 无法带请求头），仅允许数字 `z/x/y`，并校验瓦片范围
+- 响应带 `Cache-Control: public, max-age=86400`
+- Tile Server 未启动/未渲染时返回 404，前端显示「瓦片暂不可用」
+
+### 7.3 前端
 美食管理新增「地图」页（`src/views/modules/zzz/food/GeoView.vue`）：
 
 - 省/市/区三级联动（离线行政区划）
 - POI 搜索（Overpass 优先，Nominatim 兜底）
 - 逆地理编码
 - 高德/百度/Apple/Google 导航跳转
-- 显示当前 provider、瓦片地址与调用/缓存/降级指标
+- 显示当前 provider、瓦片代理地址与调用/缓存/降级指标
+- 选中 POI 后显示该位置 z13 瓦片预览
 - 优惠列表支持「定位并排序」：浏览器定位 → OSRM 距离 → 按距离排序并显示距离
 
 API 层：`src/api/geo.ts`，类型：`src/types/geo.ts`。
