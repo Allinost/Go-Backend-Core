@@ -204,6 +204,64 @@ docker compose run --rm \
 
 离线环境可预下载 5 个文件，用本地 HTTP 服务提供，并替换 `external-data.yml` 中的 URL；参考 Overv 项目 issue #378。
 
+### 文件下载到哪里
+
+`get-external-data.py` 的调用是：
+
+```bash
+python3 /data/style/scripts/get-external-data.py \
+  -c /data/style/external-data.yml \
+  -D /data/style/data
+```
+
+所以 zip 默认下载/解压到 **容器内**：
+
+```text
+/data/style/data/
+```
+
+不是 `/data/database`，也不是宿主机的 `./data`。
+
+只在宿主机下载**不会自动生效**；必须让容器访问到这些文件：
+
+1. 让容器走代理直接下载（最简单）；
+2. 或宿主机起本地 HTTP 服务，把 `external-data.yml` 的 URL 改成 `http://<宿主机IP>:8000/xxx.zip`；
+3. 或构建自定义镜像，把改好的 `external-data.yml` 放进镜像。
+
+本地镜像方式：
+
+```dockerfile
+FROM overv/openstreetmap-tile-server:2.3.0
+COPY external-data.local.yml /home/renderer/src/openstreetmap-carto-backup/external-data.yml
+```
+
+```bash
+docker build -t osm-tile-local:2.3.0 .
+```
+
+把 compose 里 tile-server 的 `image` 临时改成 `osm-tile-local:2.3.0`，再：
+
+```bash
+docker compose run --rm --network host tile-server import
+```
+
+宿主机本地 HTTP 服务：
+
+```bash
+cd /path/to/downloaded-zips
+python3 -m http.server 8000
+```
+
+`external-data.local.yml` 里的 URL 改成：
+
+```yaml
+url: http://127.0.0.1:8000/simplified-water-polygons-split-3857.zip
+```
+
+配合 `--network host` 使用。
+
+## 2. 验证瓦片
+
 在容器网络内：
 
 ```bash
