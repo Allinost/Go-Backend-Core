@@ -152,16 +152,40 @@ func (s *Service) ListRecognitionJobs(ctx context.Context, inventoryID string, l
 
 // ConfirmRecognitionItem 人工确认/修改单个识别项。
 func (s *Service) ConfirmRecognitionItem(ctx context.Context, jobID string, itemID int64, productID *string, quantity *int, confirmed *bool) (*RecognitionJob, error) {
-	if _, err := s.GetRecognition(ctx, jobID); err != nil {
+	job, err := s.GetRecognition(ctx, jobID)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.repo.UpdateRecognitionItem(ctx, jobID, itemID, productID, quantity, confirmed); err != nil {
+	resolvedProductID, err := s.resolveRecognitionProduct(ctx, job.InventoryID, productID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.UpdateRecognitionItem(ctx, jobID, itemID, resolvedProductID, quantity, confirmed); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, NewGoodserError(ErrRecognitionItemNotFound)
 		}
 		return nil, err
 	}
 	return s.GetRecognition(ctx, jobID)
+}
+
+// resolveRecognitionProduct 校验确认的商品存在且属于当前库存；nil/空串表示未匹配。
+func (s *Service) resolveRecognitionProduct(ctx context.Context, inventoryID string, productID *string) (*string, error) {
+	if productID == nil {
+		return nil, nil
+	}
+	trimmed := strings.TrimSpace(*productID)
+	if trimmed == "" {
+		return nil, nil
+	}
+	product, err := s.GetProduct(ctx, trimmed)
+	if err != nil {
+		return nil, err
+	}
+	if product.InventoryID != inventoryID {
+		return nil, NewGoodserError(ErrProductInventory)
+	}
+	return &product.ID, nil
 }
 
 // ApplyRecognition 提交复核结果并标记任务为 applied。
@@ -173,7 +197,11 @@ func (s *Service) ApplyRecognition(ctx context.Context, jobID string, req *Recog
 	}
 	if req != nil {
 		for _, item := range req.Items {
-			if err := s.repo.UpdateRecognitionItem(ctx, jobID, item.ItemID, item.ProductID, item.Quantity, item.Confirmed); err != nil {
+			resolvedProductID, err := s.resolveRecognitionProduct(ctx, job.InventoryID, item.ProductID)
+			if err != nil {
+				return nil, err
+			}
+			if err := s.repo.UpdateRecognitionItem(ctx, jobID, item.ItemID, resolvedProductID, item.Quantity, item.Confirmed); err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
 					return nil, NewGoodserError(ErrRecognitionItemNotFound)
 				}

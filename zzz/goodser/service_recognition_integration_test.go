@@ -87,8 +87,26 @@ func TestRecognitionCreateAndApply(t *testing.T) {
 	require.Equal(t, 1, job.Groups[0].Quantity)
 	require.Equal(t, "识别商品一", job.Groups[0].Name)
 
-	// 确认识别项后 apply
+	// 不存在的商品 / 其他库存的商品都不允许确认
 	confirmed := true
+	missing := "no-such-product"
+	_, err = svc.ConfirmRecognitionItem(ctx, job.ID, job.Items[0].ID, &missing, nil, &confirmed)
+	require.Error(t, err)
+
+	otherInv, err := repo.CreateInventory(ctx, &CreateInventoryReq{Name: "另一个识别目录"})
+	require.NoError(t, err)
+	otherTx, err := repo.BeginTx(ctx)
+	require.NoError(t, err)
+	otherProduct, err := repo.CreateProductTx(ctx, otherTx, &CreateProductReq{
+		InventoryID: otherInv.ID, Code: "R-02-0001-0000-A", MainZone: "R", SubZone: "02",
+		SeqNumber: 1, Quantity: &qty, StatusCode: "A", Name: "其他目录商品",
+	})
+	require.NoError(t, err)
+	require.NoError(t, otherTx.Commit())
+	_, err = svc.ConfirmRecognitionItem(ctx, job.ID, job.Items[0].ID, &otherProduct.ID, nil, &confirmed)
+	require.Error(t, err)
+
+	// 确认识别项后 apply
 	updated, err := svc.ConfirmRecognitionItem(ctx, job.ID, job.Items[0].ID, nil, nil, &confirmed)
 	require.NoError(t, err)
 	require.True(t, updated.Items[0].Confirmed)

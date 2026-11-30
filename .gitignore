@@ -33,7 +33,8 @@ go.work.sum
 # Build artifacts
 server.exe
 tmp/
-data/
+# 只忽略仓库根目录的运行时数据，避免误伤 internal/**/data 下的静态资源
+/data/
 logs/
 
 # Local secrets and scratch files
