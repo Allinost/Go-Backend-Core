@@ -89,7 +89,20 @@ GET /api/v1/zzz-asset/bills/yearly?year=
 
 - 月度/年度收入、支出、结余
 - 按分类、来源统计
-- 递归子分类暂由分类 ID 汇总，后续可加递归汇总
+- 递归子分类汇总；账单分类可点击钻取到对应流水
+
+### 1.6.1 ia 估值与对账
+
+```text
+GET /api/v1/zzz-asset/accounts/:id/ia-valuation
+GET /api/v1/zzz-asset/reconciliation
+```
+
+- 资产账户 `ia_account_id` 关联 `zzz_ia_accounts.id`
+- 估值接口读取 ia 账户总成本/市值/盈亏/现金/持仓数
+- 对账接口对比资产账户余额与 ia 市值，返回 `ok` / `diff` / `missing`
+- 前端账户弹窗可读取 ia 估值并一键填入余额（保存后生效）
+- 总览页展示 ia 对账卡片
 
 ### 1.7 汇率
 
@@ -221,8 +234,7 @@ MCP 端点：`POST /api/v1/integration/mcp`，API Key 需要 `owner:read` / `own
 
 ## 4. 待办
 
-- 图表前端（后端偏好/组合/趋势 API 已完成）
-- 退休曲线前端
-- 与 ia 账户/标的关联与估值同步
-- OpenClaw 连接器/通知（MCP 工具已可用）
-- 资产前端工作台
+- 图表图片导出（PNG/SVG）
+- 分类钻取图表联动（流水钻取已完成）
+- 浏览器端到端冒烟与性能基线
+- 资产数据字典补充

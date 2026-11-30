@@ -83,6 +83,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/accounts", need("asset.account", "read"), m.h.ListAccounts)
 	r.POST("/accounts", need("asset.account", "create"), m.h.CreateAccount)
 	r.GET("/accounts/:id", need("asset.account", "read"), m.h.GetAccount)
+	r.GET("/accounts/:id/ia-valuation", need("asset.account", "read"), m.h.GetIAAccountValuation)
 	r.PUT("/accounts/:id", need("asset.account", "update"), m.h.UpdateAccount)
 	r.DELETE("/accounts/:id", need("asset.account", "delete"), m.h.DeleteAccount)
 
@@ -107,6 +108,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 
 	// 报表 / 汇率
 	r.GET("/overview", need("asset.report", "read"), m.h.Overview)
+	r.GET("/reconciliation", need("asset.report", "read"), m.h.Reconciliation)
 	r.GET("/bills/monthly", need("asset.report", "read"), m.h.MonthlyBill)
 	r.GET("/bills/yearly", need("asset.report", "read"), m.h.YearlyBill)
 	r.GET("/charts/composition", need("asset.report", "read"), m.h.ChartComposition)
