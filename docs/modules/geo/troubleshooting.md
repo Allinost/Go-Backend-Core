@@ -1,0 +1,124 @@
+# 自部署 OSM 故障排查
+
+## 1. Tile Server 日志出现
+
+```text
+Received request for map layer default which failed to load
+```
+
+含义：Apache/mod_tile 已经在运行，但 renderd 没有成功加载 `default` 图层的 style / 导入数据。
+
+### 常见原因
+
+1. **导入没有完成**
+   - `/data/database` 里只有 `postgres/`，没有 `planet-import-complete` 标记。
+2. **PBF 没有挂载或路径不对**
+   - 容器内看不到 `/data/region.osm.pbf`。
+3. **导入中途退出**
+   - 内存不足、磁盘不足、权限问题。
+4. **run 模式启动过早**
+   - import 还没结束就切到 run，renderd 找不到 style。
+
+### 检查命令
+
+```bash
+docker exec tile-server ls -lh /data/region.osm.pbf
+docker exec tile-server ls -lh /data/database
+docker exec tile-server ls -lh /data/database/planet-import-complete
+```
+
+正常导入完成后，`/data/database` 应包含：
+
+```text
+planet-import-complete
+postgres/
+```
+
+### 重新导入
+
+```bash
+docker compose stop tile-server
+docker compose run --rm tile-server import
+```
+
+导入时间取决于 PBF 大小，期间不要切到 run。导入完成后：
+
+```bash
+docker exec tile-server ls -lh /data/database/planet-import-complete
+docker compose up -d tile-server
+```
+
+`command` 保持：
+
+```yaml
+command: run
+```
+
+### 如果导入仍然失败
+
+查看完整日志：
+
+```bash
+docker logs --tail 300 tile-server
+```
+
+重点看：
+
+- `No space left on device`
+- `Killed` / OOM
+- `permission denied`
+- `region.osm.pbf: No such file`
+- `osm2pgsql` / `renderd` / `mapnik` 错误
+
+如果数据库处于半初始化状态，且确认可以重建：
+
+```bash
+docker compose stop tile-server
+docker volume rm <project>_tile-db
+docker compose run --rm tile-server import
+docker compose up -d tile-server
+```
+
+> 注意：`tile-db` 是本项目的瓦片数据库卷；不要误删 `nominatim-db`。
+
+## 2. 验证瓦片
+
+在容器网络内：
+
+```bash
+docker exec tile-server wget -qO- http://127.0.0.1/tile/0/0/0.png | head -c 8 | od -An -tx1
+```
+
+或从 Go-Backend-Core 容器：
+
+```bash
+wget -qO /tmp/tile.png http://tile-server/tile/0/0/0.png
+```
+
+正常应返回 PNG（文件头 `89 50 4e 47`）。
+
+## 3. 通过后端代理验证
+
+浏览器不能直接访问 `tile-server`，走：
+
+```text
+GET /api/v1/geo/tiles/0/0/0.png
+GET /api/v1/geo/tiles/13/{x}/{y}.png
+```
+
+返回 404 表示上游 Tile 还没有准备好；返回 `image/png` 表示代理正常。
+
+## 4. OSRM / Nominatim / Overpass
+
+```bash
+# OSRM
+wget -qO- 'http://osrm-backend:5000/nearest/v1/driving/116.397,39.909?number=1'
+
+# Nominatim
+wget -qO- --header='User-Agent: go-backend-core-geo/1.0' \
+  'http://nominatim:8080/search?q=北京&format=jsonv2&limit=1'
+
+# Overpass
+wget -qO- --post-data='[out:json];node(39.90,116.39,39.91,116.40);out 1;' \
+  'http://overpass-api/api/interpreter'
+```

@@ -852,3 +852,4 @@ ia:       IA-00-01 → 00-02 → 01-01 → 01-02 → 02-04 → 03-02（可立即
 | 2026-11-30 | v1.32：GEO-04 增加 `zzz_geo_audit` 异步审计与 `/geo/audit`；GEO-04 完成 | AI |
 | 2026-11-30 | v1.33：新增瓦片代理 `/geo/tiles/:z/:x/:y.png`，浏览器无需访问内网 tile-server；地图页增加瓦片预览 | AI |
 | 2026-11-30 | v1.34：新增只读端到端冒烟脚本 `scripts/e2e-smoke.sh`，覆盖 geo/food/asset/ia/developmentManager | AI |
+| 2026-11-30 | v1.35：补充 OSM/Tile 故障排查文档（renderd layer default 加载失败） | AI |

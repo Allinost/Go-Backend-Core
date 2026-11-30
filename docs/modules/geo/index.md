@@ -4,7 +4,7 @@
 > 路由：`/api/v1/geo/*`
 > 规划：[zzz-food-asset-v3-plan-2026-11-29.md](../../plans/zzz-food-asset-v3-plan-2026-11-29.md) §2.5
 > 定位：自用、非商用；默认零地图 API 调用；行政区划筛选 + 外部导航跳转；高德可选。
-
+> 故障排查：[troubleshooting.md](troubleshooting.md)
 ---
 
 ## 1. 设计原则
