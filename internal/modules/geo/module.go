@@ -63,9 +63,38 @@ func (m *Module) Init(cfg *config.Config) error {
 	case "none":
 		provider = nil
 	case "osm":
-		// 自部署 OSM 栈尚未接入；先降级，部署完成后替换为 OSMProvider。
-		logger.Warn().Msg("geo: provider=osm 尚未接入，暂时降级为行政区划/直线距离")
-		provider = nil
+		osmCfg := geosvc.OSMConfig{
+			NominatimURL: cfg.Geo.OSMNominatimURL,
+			OSRMURL:      cfg.Geo.OSMOSRMURL,
+			OverpassURL:  cfg.Geo.OSMOverpassURL,
+			TileURL:      cfg.Geo.OSMTileURL,
+			UserAgent:    cfg.Geo.OSMUserAgent,
+		}
+		if strings.TrimSpace(osmCfg.NominatimURL) == "" && strings.TrimSpace(osmCfg.OSRMURL) == "" && strings.TrimSpace(osmCfg.OverpassURL) == "" {
+			logger.Warn().Msg("geo: provider=osm 但未配置 OSM 服务地址，降级为行政区划/直线距离")
+			provider = nil
+			break
+		}
+		osmTimeout := time.Duration(cfg.Geo.OSMTimeoutSeconds) * time.Second
+		if osmTimeout <= 0 {
+			osmTimeout = timeout
+		}
+		ua := strings.TrimSpace(osmCfg.UserAgent)
+		if ua == "" {
+			ua = "go-backend-core-geo/1.0"
+		}
+		osmClient := pkgnet.NewHTTPClient(pkgnet.HTTPConfig{
+			Timeout:         osmTimeout,
+			RetryMax:        cfg.Net.HTTP.MaxRetries,
+			RetryWaitMin:    cfg.Net.HTTP.RetryWaitMin,
+			RetryWaitMax:    cfg.Net.HTTP.RetryWaitMax,
+			MaxIdleConns:    cfg.Net.HTTP.MaxIdleConns,
+			IdleConnTimeout: cfg.Net.HTTP.IdleConnTimeout,
+			Breaker:         pkgnet.NewCircuitBreaker(pkgnet.DefaultCircuitBreakerConfig()),
+			DefaultHeaders:  map[string]string{"User-Agent": ua},
+		})
+		provider = geosvc.NewOSMProvider(osmClient, osmCfg)
+		logger.Info().Str("nominatim", osmCfg.NominatimURL).Str("osrm", osmCfg.OSRMURL).Str("overpass", osmCfg.OverpassURL).Msg("geo: OSM provider 已启用")
 	default:
 		return fmt.Errorf("geo: 不支持的地图 provider: %s", cfg.Geo.Provider)
 	}
@@ -77,6 +106,7 @@ func (m *Module) Init(cfg *config.Config) error {
 		CacheTTL:          cacheTTL,
 		DisableFallback:   cfg.Geo.DisableFallback,
 		DefaultCoordinate: cfg.Geo.DefaultCoordinate,
+		TileURL:           strings.TrimSpace(cfg.Geo.OSMTileURL),
 	})
 	m.h = NewHandler(m.svc)
 

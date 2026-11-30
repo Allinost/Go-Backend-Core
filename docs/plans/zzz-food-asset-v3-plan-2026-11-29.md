@@ -327,7 +327,7 @@ PUT    /api/v1/zzz-food/recipes/:id/items
 | GEO-04 | 缓存/配额/熔断/降级/审计 | 结果缓存、QPS/日配额、限流/重试/熔断、降级计数、失败率与审计 |
 | GEO-05 | 前端行政区划/导航/距离排序 | NKUI 级联选择、地址输入、可选地图选点、导航按钮、距离筛选/排序 |
 | GEO-06 | 行政区划字典与区域筛选 | 内置省/市/区离线字典；`/geo/regions` 级联；业务表也可 DISTINCT 生成选项 |
-| GEO-07 | 自部署 OSM 预留 | 后续接自部署 Nominatim（地理编码）、OSRM（路线/距离）、Overpass（POI）、Tile（底图）；先保留 provider/config 与任务，部署完成后再实现 |
+| GEO-07 | 自部署 OSM provider | 已接 Nominatim（地理编码）、OSRM（路线/距离）、Overpass（POI，失败回退 Nominatim）、Tile（`tile_url`）；容器需完成数据导入 |
 
 API 草案：
 
@@ -370,7 +370,7 @@ GET  /api/v1/geo/provider                        # 当前 provider / 降级状�
 - `provider=osm` 时，地理编码/POI/路线优先走自部署；不可用再降级到 `none` 行为。
 - 配置项先落在 `GeoConfig` 与 `config.yaml`，占位不调用；接好后再补 `OSMProvider`。
 
-任务：`GEO-07`（blocked，等待自部署完成）。
+任务：`GEO-07`（已接入；Overpass/Tile 数据导入完成前自动降级）。
 
 ---
 
@@ -556,7 +556,7 @@ zzz_asset_ledger.source=ia      ─────▶ 读取 ia 交易/分红/费�
 | GEO-04 | 缓存、配额、限流、熔断、降级与审计 | feature | P1 | 2 | GEO-02, GEO-03 | todo |
 | GEO-05 | 前端行政区划级联/地址/导航按钮/距离排序 | feature | P1 | 3 | GEO-03, GEO-06 | todo |
 | GEO-06 | 行政区划字典与区域筛选（离线/可配置） | feature | P1 | 2 | GEO-01 | todo |
-| GEO-07 | 自部署 OSM provider（Nominatim/OSRM/Overpass/Tiles） | feature | P2 | 4 | GEO-01 | blocked |
+| GEO-07 | 自部署 OSM provider（Nominatim/OSRM/Overpass/Tiles） | feature | P2 | 4 | GEO-01 | done |
 
 > 美食任务 FOOD-01-01、FOOD-01-04、FOOD-01-07 依赖 GEO 能力；跨项目依赖在 PM 中用项目关联/描述表达，不建跨项目 task_dependency。
 
@@ -759,12 +759,13 @@ ia:       IA-00-01 → 00-02 → 01-01 → 01-02 → 02-04 → 03-02（可立即
 
 | 任务 | 状态 | 说明 |
 |---|---|---|
-| GEO-01 Provider 抽象与配置 | ✅ 后端 | `internal/services/geo`；目标 `osm`，当前 `none` 降级；`amap` 仅兼容 |
-| GEO-02 地理编码/逆地理/POI | ✅ 后端（可选） | 高德适配保留；OSM Nominatim/Overpass 待自部署后接 |
-| GEO-03 距离/路线/导航链接 | ✅ 后端 | haversine 降级；高德/百度/Apple/Google 外链 |
+| GEO-01 Provider 抽象与配置 | ✅ 后端 | `internal/services/geo`；`osm`/`none`/`amap`；OSM provider 已接入 |
+| GEO-02 地理编码/逆地理/POI | ✅ 后端 | Nominatim `/search`、`/reverse`；Overpass POI + Nominatim 兜底 |
+| GEO-03 距离/路线/导航链接 | ✅ 后端 | OSRM `/table`、`/route`；haversine 降级；多平台外链 |
 | GEO-04 缓存/配额/熔断/审计 | 🟡 部分 | 进程内 TTL 缓存、HTTP 重试/熔断已接；配额告警/审计待补 |
 | GEO-05 前端行政区划/导航组件 | ⬜ 待开发 | NKUI 级联、导航按钮、距离排序 |
 | GEO-06 行政区划字典 | ✅ 后端 | 内置 `china-area-data`（MIT），`/api/v1/geo/regions` |
+| GEO-07 自部署 OSM | ✅ 后端 | Nominatim/OSRM 已实测；Overpass/Tile 导入完成后自动可用 |
 | FOOD-00-01 领域建模 | ✅ 后端 | `zzz/food` 模型：店铺/分店/优惠/规则/储值/标签 |
 | FOOD-00-02 迁移与模型 | ✅ 后端 | `010_food.sql` + `011_food_recipe.sql` 已在 PG 实际执行 |
 | FOOD-00-03 模块骨架 | ✅ 后端 | `/api/v1/zzz-food`、RBAC/审计；前端待开发 |
@@ -844,3 +845,4 @@ ia:       IA-00-01 → 00-02 → 01-01 → 01-02 → 02-04 → 03-02（可立即
 | 2026-11-30 | v1.24：资产账户 `ia_account_id` 改为 UUID 字符串并新增 015 迁移；资产前端支持关联 ia 账户；新增资产 PG 集成测试 | AI |
 | 2026-11-30 | v1.25：菜谱搜索覆盖节点/食材/厨具；菜谱复制/存为模板/从模板创建/分类筛选；资产流水 CSV 导出；新增 food PG 集成测试；修复 FIFO 剩余持仓成本；更新开发任务状态与剩余任务清单 | AI |
 | 2026-11-30 | v1.26：菜谱构建器撤销/重做/自动布局；资产账户读取 ia 估值与 ia 对账接口/页面；账单分类点击钻取流水；任务状态更新 | AI |
+| 2026-11-30 | v1.27：接入自部署 OSM（Nominatim/OSRM/Overpass，Tile 地址暴露）；本地 `provider=osm` 实测地理编码/逆地理/路线/距离/POI；新增 OSM provider 单测 | AI |

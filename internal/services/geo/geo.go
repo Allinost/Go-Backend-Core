@@ -119,6 +119,7 @@ type Config struct {
 	CacheTTL          time.Duration // 内存缓存 TTL，<=0 关闭
 	DisableFallback   bool          // 关闭无 provider/失败降级
 	DefaultCoordinate string        // gcj02/wgs84，仅展示与透传
+	TileURL           string        // 自部署瓦片地址，前端底图可选
 }
 
 // Service 地图服务。

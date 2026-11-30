@@ -123,19 +123,19 @@ var seedBusinessIterations = []seedBusinessIteration{
 
 var seedBusinessTasks = []seedBusinessTask{
 	// ---------- 地图/导航基础服务（go-backend-core） ----------
-	{Key: "go-backend-core", Code: "GEO-01", Title: "地图 Provider 抽象与配置（目标 osm，降级 none）", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusTodo, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-01", DueDate: "2026-12-02", Requirement: "地图与导航基础服务",
+	{Key: "go-backend-core", Code: "GEO-01", Title: "地图 Provider 抽象与配置（目标 osm，降级 none）", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-01", DueDate: "2026-12-02", Requirement: "地图与导航基础服务",
 		Description: "internal/services/geo：Geocoder/POI/Distance/Route/Navigation 接口；provider 注册与配置；目标 osm（自部署 Nominatim/OSRM/Overpass/Tiles）代替高德；未部署/失败降级 none；amap 仅兼容。"},
-	{Key: "go-backend-core", Code: "GEO-02", Title: "地理编码/逆地理编码/POI 搜索（可选 provider）", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusTodo, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-03", DueDate: "2026-12-04", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
+	{Key: "go-backend-core", Code: "GEO-02", Title: "地理编码/逆地理编码/POI 搜索（可选 provider）", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-03", DueDate: "2026-12-04", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
 		Description: "地址→经纬度、经纬度→地址、POI 搜索；仅 provider=amap 且有 Key 时调用；统一响应与错误码；失败时提示改用行政区划+地址。"},
-	{Key: "go-backend-core", Code: "GEO-03", Title: "距离矩阵、路线与多平台导航链接", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusTodo, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-05", DueDate: "2026-12-06", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
+	{Key: "go-backend-core", Code: "GEO-03", Title: "距离矩阵、路线与多平台导航链接", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-05", DueDate: "2026-12-06", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
 		Description: "两点/多点距离矩阵；步行/驾车/骑行路线；生成高德/百度/Apple/Google 导航链接；无 Key 时距离用 haversine，导航用地址/坐标外链，不内嵌 SDK。"},
-	{Key: "go-backend-core", Code: "GEO-04", Title: "缓存、配额、限流、熔断、降级与审计", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusTodo, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-07", DueDate: "2026-12-08", DependsOn: []string{"GEO-02", "GEO-03"}, Requirement: "地图与导航基础服务",
+	{Key: "go-backend-core", Code: "GEO-04", Title: "缓存、配额、限流、熔断、降级与审计", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDoing, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-07", DueDate: "2026-12-08", DependsOn: []string{"GEO-02", "GEO-03"}, Requirement: "地图与导航基础服务",
 		Description: "地理编码/距离结果缓存；provider QPS/日配额；限流/熔断/超时；降级次数/失败率/配额告警与审计；默认 none 时不产生外部调用。"},
 	{Key: "go-backend-core", Code: "GEO-05", Title: "前端行政区划级联/地址/导航按钮/距离排序", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusTodo, EstimateDays: 3, Owner: "AI", StartDate: "2026-12-09", DueDate: "2026-12-11", DependsOn: []string{"GEO-03", "GEO-06"}, Requirement: "地图与导航基础服务",
 		Description: "NKUI 封装：省市区级联、地址输入、可选地图选点、距离筛选/排序、导航按钮（高德/百度/Apple/Google）；无地图 Key 时回退文本地址+区域筛选。"},
-	{Key: "go-backend-core", Code: "GEO-06", Title: "行政区划字典与区域筛选（离线/可配置）", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusTodo, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-08", DueDate: "2026-12-09", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
+	{Key: "go-backend-core", Code: "GEO-06", Title: "行政区划字典与区域筛选（离线/可配置）", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-08", DueDate: "2026-12-09", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
 		Description: "省/市/区/街道行政区划字典（离线 JSON 或配置）；区域级联与筛选 API；也支持从业务表 DISTINCT 生成选项；不依赖地图 API。"},
-	{Key: "go-backend-core", Code: "GEO-07", Title: "自部署 OSM provider（Nominatim/OSRM/Overpass/Tiles）", Type: TaskTypeFeature, Priority: PriorityP2, Status: TaskStatusBlocked, EstimateDays: 4, Owner: "AI", StartDate: "2027-01-04", DueDate: "2027-01-07", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
+	{Key: "go-backend-core", Code: "GEO-07", Title: "自部署 OSM provider（Nominatim/OSRM/Overpass/Tiles）", Type: TaskTypeFeature, Priority: PriorityP2, Status: TaskStatusDone, EstimateDays: 4, Owner: "AI", StartDate: "2027-01-04", DueDate: "2027-01-07", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
 		Description: "自部署 OSM 栈代替高德：Nominatim 地理编码/逆地理、OSRM 路线/距离、Overpass POI、Tile 底图；仅内网访问；User-Agent/缓存/限流；失败降级 none。等待用户部署完成。"},
 
 	// ---------- 美食管理：基础 ----------

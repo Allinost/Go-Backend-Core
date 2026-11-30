@@ -28,9 +28,11 @@ func NewHandler(svc *geosvc.Service) *Handler {
 // @Router       /geo/provider [get]
 func (h *Handler) Provider(c *gin.Context) {
 	response.Success(c, gin.H{
-		"provider":         h.svc.ProviderName(),
-		"disable_fallback": h.svc.Config().DisableFallback,
-		"cache_ttl":        h.svc.Config().CacheTTL.String(),
+		"provider":           h.svc.ProviderName(),
+		"disable_fallback":   h.svc.Config().DisableFallback,
+		"cache_ttl":          h.svc.Config().CacheTTL.String(),
+		"default_coordinate": h.svc.Config().DefaultCoordinate,
+		"tile_url":           h.svc.Config().TileURL,
 	})
 }
 

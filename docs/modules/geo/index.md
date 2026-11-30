@@ -9,13 +9,14 @@
 
 ## 1. 设计原则
 
-1. **默认 `provider=none`**：不请求高德/百度等外部服务，不产生费用。
-2. **行政区划离线字典**：内置中国省/市/区数据，支持级联筛选，不依赖网络。
-3. **导航跳转不依赖 Key**：同时返回高德/百度/Apple/Google 链接，前端按平台选择。
-4. **可选高德**：配置 `provider=amap` + `amap_key` 后启用地理编码/POI/距离矩阵/路线；无 Key、配额不足、失败、熔断时自动降级。
-5. **降级语义**：
-   - 距离/路线：有坐标用 haversine 直线估算；
-   - 地理编码/POI：返回明确错误，前端引导用户使用行政区划 + 地址；
+1. **默认 `provider=none`**：不请求外部地图服务，不产生费用。
+2. **自部署 OSM 优先**：配置 `provider=osm` 后使用内网 Nominatim/OSRM/Overpass/Tiles，不依赖高德。
+3. **行政区划离线字典**：内置中国省/市/区数据，支持级联筛选，不依赖网络。
+4. **导航跳转不依赖 Key**：同时返回高德/百度/Apple/Google 链接，前端按平台选择。
+5. **可选高德**：配置 `provider=amap` + `amap_key` 后启用；仅保留兼容。
+6. **降级语义**：
+   - OSRM/Nominatim 不可用：距离/路线回退 haversine；地理编码/POI 返回明确错误；
+   - Overpass 不可用：POI 自动回退 Nominatim 文本搜索；
    - 导航：始终可用（地址或坐标外链）。
 
 ---
@@ -26,30 +27,38 @@
 
 ```yaml
 geo:
-  provider: none          # none / amap
-  amap_key: ""            # 可选；高德 Web 服务 Key
-  amap_base_url: "https://restapi.amap.com"
+  provider: osm           # none / osm / amap（amap 仅兼容）
   default_city: ""
   timeout_seconds: 10
   cache_ttl_seconds: 300
   disable_fallback: false # 不推荐开启；true 时失败直接报错
-  default_coordinate: "gcj02"
+  default_coordinate: "wgs84"
+  osm_nominatim_url: "http://nominatim:8080"
+  osm_osrm_url: "http://osrm-backend:5000"
+  osm_overpass_url: "http://overpass-api/api/interpreter"
+  osm_tile_url: "http://tile-server/{z}/{x}/{y}.png"
+  osm_user_agent: "go-backend-core-geo/1.0"
+  osm_timeout_seconds: 15
 ```
 
 环境变量：
 
 ```text
-APP_GEO_PROVIDER=none
-APP_GEO_AMAP_KEY=
-APP_GEO_AMAP_BASE_URL=https://restapi.amap.com
+APP_GEO_PROVIDER=osm
 APP_GEO_DEFAULT_CITY=
 APP_GEO_TIMEOUT_SECONDS=10
 APP_GEO_CACHE_TTL_SECONDS=300
 APP_GEO_DISABLE_FALLBACK=false
-APP_GEO_DEFAULT_COORDINATE=gcj02
+APP_GEO_DEFAULT_COORDINATE=wgs84
+APP_GEO_OSM_NOMINATIM_URL=http://nominatim:8080
+APP_GEO_OSM_OSRM_URL=http://osrm-backend:5000
+APP_GEO_OSM_OVERPASS_URL=http://overpass-api/api/interpreter
+APP_GEO_OSM_TILE_URL=http://tile-server/{z}/{x}/{y}.png
+APP_GEO_OSM_USER_AGENT=go-backend-core-geo/1.0
+APP_GEO_OSM_TIMEOUT_SECONDS=15
 ```
 
-> 高德个人开发者有免费额度，但配额和条款以高德控制台/合同为准；商用需授权。因此默认不启用，只有显式配置 Key 才调用。
+> 自部署 OSM 仅内网访问；Nominatim/Overpass 必须带可识别 User-Agent。OSRM 数据集只覆盖导入的 extract 区域，区域外坐标会吸附到最近道路。
 
 ---
 
@@ -59,9 +68,9 @@ APP_GEO_DEFAULT_COORDINATE=gcj02
 |---|---|---|
 | GET | `/api/v1/geo/provider` | 当前 provider、缓存/降级配置 |
 | GET | `/api/v1/geo/regions?parent=` | 行政区划级联；空=省级；`86` 为根 |
-| GET | `/api/v1/geo/geocode?address=&city=` | 地理编码（需 amap provider） |
-| GET | `/api/v1/geo/reverse?lat=&lng=` | 逆地理编码（需 amap provider） |
-| GET | `/api/v1/geo/poi/search?keyword=&city=&limit=` | POI 搜索（需 amap provider） |
+| GET | `/api/v1/geo/geocode?address=&city=` | 地理编码（需 osm/amap provider） |
+| GET | `/api/v1/geo/reverse?lat=&lng=` | 逆地理编码（需 osm/amap provider） |
+| GET | `/api/v1/geo/poi/search?keyword=&city=&limit=` | POI 搜索（需 osm/amap provider） |
 | POST | `/api/v1/geo/distance` | 距离；无 provider 时直线估算 |
 | POST | `/api/v1/geo/route` | 路线；无 provider 时直线估算 |
 | GET | `/api/v1/geo/navigation-url` | 导航链接；支持坐标或地址 |
@@ -139,7 +148,27 @@ POST /api/v1/geo/distance
 
 ---
 
-## 6. 测试
+## 7. 自部署 OSM 状态与运维
+
+已接入：
+
+- **OSRM**：`/nearest`、`/route`、`/table`，距离/路线可用。
+- **Nominatim**：`/search`、`/reverse`，地理编码/逆地理编码可用。
+- **Overpass**：POI 附近搜索；不可用时自动回退 Nominatim 文本搜索。
+- **Tile**：`/geo/provider` 返回 `tile_url`，前端可选底图。
+
+检查项：
+
+1. `provider=osm` 且至少配置 Nominatim/OSRM 地址，否则降级。
+2. OSRM 数据集只覆盖导入的 extract 区域；区域外坐标会吸附到最近道路。
+3. Overpass/Tile 首次导入可能耗时较长；导入完成前端口不监听，POI 会走 Nominatim 兜底。
+4. `overv/openstreetmap-tile-server` 的 `command: import` 是一次性导入命令；导入完成后应移除该 command 再启动服务，否则容器会反复导入/退出，80 端口不监听。
+5. OSRM 当前数据集只准备了一个 profile（通常为 car）；`walking`/`cycling` 仍可能返回驾车距离/时间，需要真实步行/骑行请单独准备数据集。
+6. 仅内网访问，不发布公网端口；由 Go-Backend-Core 统一代理/鉴权。
+
+---
+
+## 8. 测试
 
 ```bash
 go test -short ./internal/services/geo/ ./internal/modules/geo/
