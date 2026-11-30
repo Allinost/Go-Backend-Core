@@ -234,7 +234,6 @@ MCP 端点：`POST /api/v1/integration/mcp`，API Key 需要 `owner:read` / `own
 
 ## 4. 待办
 
-- 图表图片导出（PNG/SVG）
 - 分类钻取图表联动（流水钻取已完成）
 - 浏览器端到端冒烟与性能基线
 - 资产数据字典补充

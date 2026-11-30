@@ -601,7 +601,7 @@ zzz_asset_ledger.source=ia      ─────▶ 读取 ia 交易/分红/费�
 | ASSET-01-06 | 资产管理前端工作台 | feature | P1 | 4 | ASSET-01-05 | todo |
 | ASSET-02-01 | 收支多级分类与账单流水模型 | feature | P1 | 3 | ASSET-00-03 | todo |
 | ASSET-02-02 | 年度/月度账单与分类统计（递归子分类） | feature | P1 | 4 | ASSET-02-01 | todo |
-| ASSET-02-03 | 图表、钻取、导出 | feature | P2 | 3 | ASSET-02-02 | todo |
+| ASSET-02-03 | 图表、钻取、导出 | feature | P2 | 3 | ASSET-02-02 | done |
 | ASSET-02-04 | OpenClaw MCP Server + REST API 接入 | feature | P1 | 4 | ASSET-02-02 | todo |
 | ASSET-03-01 | 提前退休曲线 | feature | P3 | 5 | ASSET-02-02, ASSET-02-04 | todo |
 | ASSET-03-02 | 与 ia 的账户/持仓对账 | feature | P1 | 3 | ASSET-01-02 | todo |
@@ -802,7 +802,6 @@ ia:       IA-00-01 → 00-02 → 01-01 → 01-02 → 02-04 → 03-02（可立即
 
 | 编号 | 剩余内容 | 优先级 | 说明 |
 |---|---|---|---|
-| ASSET-02-03 | 图表图片导出 | P2 | 流水 CSV 导出、分类钻取已完成；图表 PNG/SVG 导出待做 |
 | ASSET-04-01 | 端到端验收/性能/文档 | P1 | PG 集成测试已补；剩余验收清单与性能基线 |
 
 #### 投资分析（ia）
@@ -848,3 +847,4 @@ ia:       IA-00-01 → 00-02 → 01-01 → 01-02 → 02-04 → 03-02（可立即
 | 2026-11-30 | v1.27：接入自部署 OSM（Nominatim/OSRM/Overpass，Tile 地址暴露）；本地 `provider=osm` 实测地理编码/逆地理/路线/距离/POI；新增 OSM provider 单测 | AI |
 | 2026-11-30 | v1.28：美食前端新增「地图」页（省市区级联、POI 搜索、逆地理、导航跳转）；GEO-05 完成 | AI |
 | 2026-11-30 | v1.29：GEO-04 增加运行指标 `/geo/metrics`；优惠列表支持定位 + OSRM 距离排序；地图页显示指标 | AI |
+| 2026-11-30 | v1.30：资产退休曲线/12 月趋势支持导出 SVG；ASSET-02-03 完成 | AI |

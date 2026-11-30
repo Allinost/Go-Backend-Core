@@ -209,7 +209,7 @@ var seedBusinessTasks = []seedBusinessTask{
 		Description: "收入/支出多级分类（默认最多 3 级）、排序、颜色；ledger 流水；来源 manual/food/ia/openclaw/import。"},
 	{Key: "asset", Code: "ASSET-02-02", Title: "年度/月度账单与分类统计（递归子分类）", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 4, Owner: "AI", StartDate: "2027-02-05", DueDate: "2027-02-10", DependsOn: []string{"ASSET-02-01"}, Requirement: "资产管理（账户/储值续费/统计/账单）",
 		Description: "月度收入/支出/结余/分类占比/环比；年度汇总/趋势/排行/储蓄率；子分类递归汇总；钻取到流水。"},
-	{Key: "asset", Code: "ASSET-02-03", Title: "图表、钻取、导出", Type: TaskTypeFeature, Priority: PriorityP2, Status: TaskStatusDoing, EstimateDays: 3, Owner: "AI", StartDate: "2027-02-11", DueDate: "2027-02-14", DependsOn: []string{"ASSET-02-02"}, Requirement: "资产管理（账户/储值续费/统计/账单）",
+	{Key: "asset", Code: "ASSET-02-03", Title: "图表、钻取、导出", Type: TaskTypeFeature, Priority: PriorityP2, Status: TaskStatusDone, EstimateDays: 3, Owner: "AI", StartDate: "2027-02-11", DueDate: "2027-02-14", DependsOn: []string{"ASSET-02-02"}, Requirement: "资产管理（账户/储值续费/统计/账单）",
 		Description: "分类/趋势/来源图表、分类钻取、CSV/Excel 导出；图表用 G2/ECharts。"},
 	{Key: "asset", Code: "ASSET-02-04", Title: "OpenClaw MCP Server + REST API 接入", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 4, Owner: "AI", StartDate: "2027-02-15", DueDate: "2027-02-19", DependsOn: []string{"ASSET-02-02"}, Requirement: "OpenClaw MCP/API 接入",
 		Description: "Go-Backend-Core 作为 MCP Server 暴露资产/账单工具与资源，同时提供 REST API；OAuth/API Key + scopes + 审计 + 幂等；OpenClaw 可查询资产/账单、写入分类账单、触发统计；默认只读，写操作白名单。"},
