@@ -153,7 +153,56 @@ docker compose up -d tile-server
 
 > 注意：`tile-db` 是本项目的瓦片数据库卷；不要误删 `nominatim-db`。
 
-## 2. 验证瓦片
+## 1.1 外部数据下载慢 / 失败（water polygons 等）
+
+`overv/openstreetmap-tile-server` 在 osm2pgsql 之后会调用 `get-external-data.py` 下载：
+
+```text
+simplified-water-polygons-split-3857.zip
+water-polygons-split-3857.zip
+antarctica-icesheet-polygons-3857.zip
+antarctica-icesheet-outlines-3857.zip
+ne_110m_admin_0_boundary_lines_land.zip
+```
+
+前四个来自：
+
+```text
+https://osmdata.openstreetmap.de/download/
+```
+
+第五个来自 Natural Earth（S3）。
+
+国内直连可能很慢或超时。先在宿主机测试：
+
+```bash
+curl -I --max-time 20 \
+  https://osmdata.openstreetmap.de/download/simplified-water-polygons-split-3857.zip
+```
+
+如果慢/失败，给 import 容器加代理：
+
+```bash
+# 代理在宿主机 7890 端口，使用 host 网络让容器访问 127.0.0.1
+docker compose run --rm --network host \
+  -e HTTP_PROXY=http://127.0.0.1:7890 \
+  -e HTTPS_PROXY=http://127.0.0.1:7890 \
+  -e NO_PROXY=localhost,127.0.0.1 \
+  tile-server import
+```
+
+如果代理在另一台机器：
+
+```bash
+docker compose run --rm \
+  -e HTTP_PROXY=http://<proxy-host>:7890 \
+  -e HTTPS_PROXY=http://<proxy-host>:7890 \
+  tile-server import
+```
+
+> 外部数据下载发生在 osm2pgsql 之后。不要等它超时才处理；否则前面的 OSM 导入可能白跑。
+
+离线环境可预下载 5 个文件，用本地 HTTP 服务提供，并替换 `external-data.yml` 中的 URL；参考 Overv 项目 issue #378。
 
 在容器网络内：
 
