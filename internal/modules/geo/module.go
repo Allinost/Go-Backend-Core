@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Allinost/go-backend-core/internal/config"
+	"github.com/Allinost/go-backend-core/internal/database"
 	"github.com/Allinost/go-backend-core/internal/modules"
 	coreAuth "github.com/Allinost/go-backend-core/internal/modules/auth"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
@@ -21,6 +22,7 @@ type Module struct {
 	svc    *geosvc.Service
 	h      *Handler
 	authMW gin.HandlerFunc
+	audit  *auditStore
 }
 
 // NewModule 创建地图/导航模块。
@@ -100,15 +102,23 @@ func (m *Module) Init(cfg *config.Config) error {
 	}
 
 	cacheTTL := time.Duration(cfg.Geo.CacheTTLSeconds) * time.Second
-	m.svc = geosvc.NewService(provider, geosvc.Config{
+	if pg := database.DB.Postgres["main"]; pg != nil && pg.SQLDB != nil {
+		m.audit = newAuditStore(pg.SQLDB)
+	}
+	svcCfg := geosvc.Config{
 		Provider:          providerName,
 		DefaultCity:       cfg.Geo.DefaultCity,
 		CacheTTL:          cacheTTL,
 		DisableFallback:   cfg.Geo.DisableFallback,
 		DefaultCoordinate: cfg.Geo.DefaultCoordinate,
 		TileURL:           strings.TrimSpace(cfg.Geo.OSMTileURL),
-	})
+	}
+	if m.audit != nil {
+		svcCfg.Audit = m.audit.Record
+	}
+	m.svc = geosvc.NewService(provider, svcCfg)
 	m.h = NewHandler(m.svc)
+	m.h.SetAudit(m.audit)
 
 	// 认证模块先于 geo 注册；有 auth 时强制登录，地图接口不裸奔。
 	if authMod := modules.Get("auth"); authMod != nil {
@@ -140,6 +150,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/navigation-url", m.h.NavigationURL)
 	r.GET("/provider", m.h.Provider)
 	r.GET("/metrics", m.h.Metrics)
+	r.GET("/audit", m.h.Audit)
 }
 
 var _ interface {

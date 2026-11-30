@@ -553,7 +553,7 @@ zzz_asset_ledger.source=ia      ─────▶ 读取 ia 交易/分红/费�
 | GEO-01 | 地图 Provider 抽象与配置（目标 osm，降级 none） | feature | P1 | 2 | — | todo |
 | GEO-02 | 地理编码/逆地理编码/POI 搜索（可选 provider） | feature | P1 | 2 | GEO-01 | todo |
 | GEO-03 | 距离矩阵、路线与多平台导航链接 | feature | P1 | 2 | GEO-01 | todo |
-| GEO-04 | 缓存、配额、限流、熔断、降级与审计 | feature | P1 | 2 | GEO-02, GEO-03 | todo |
+| GEO-04 | 缓存、配额、限流、熔断、降级与审计 | feature | P1 | 2 | GEO-02, GEO-03 | done |
 | GEO-05 | 前端行政区划级联/地址/导航按钮/距离排序 | feature | P1 | 3 | GEO-03, GEO-06 | done |
 | GEO-06 | 行政区划字典与区域筛选（离线/可配置） | feature | P1 | 2 | GEO-01 | todo |
 | GEO-07 | 自部署 OSM provider（Nominatim/OSRM/Overpass/Tiles） | feature | P2 | 4 | GEO-01 | done |
@@ -762,7 +762,7 @@ ia:       IA-00-01 → 00-02 → 01-01 → 01-02 → 02-04 → 03-02（可立即
 | GEO-01 Provider 抽象与配置 | ✅ 后端 | `internal/services/geo`；`osm`/`none`/`amap`；OSM provider 已接入 |
 | GEO-02 地理编码/逆地理/POI | ✅ 后端 | Nominatim `/search`、`/reverse`；Overpass POI + Nominatim 兜底 |
 | GEO-03 距离/路线/导航链接 | ✅ 后端 | OSRM `/table`、`/route`；haversine 降级；多平台外链 |
-| GEO-04 缓存/配额/熔断/审计 | 🟡 基础完成 | TTL 缓存、重试/熔断、调用/缓存/降级/错误指标 `/geo/metrics`；持久化审计待补 |
+| GEO-04 缓存/配额/熔断/审计 | ✅ 后端 | TTL 缓存、重试/熔断、`/geo/metrics`、`zzz_geo_audit` 异步审计；配额告警为可选运维增强 |
 | GEO-05 前端行政区划/导航组件 | ✅ 后端+前端 | 美食「地图」页：省市区级联、POI 搜索、逆地理、导航跳转 |
 | GEO-06 行政区划字典 | ✅ 后端 | 内置 `china-area-data`（MIT），`/api/v1/geo/regions` |
 | GEO-07 自部署 OSM | ✅ 后端 | Nominatim/OSRM 已实测；Overpass/Tile 导入完成后自动可用 |
@@ -849,3 +849,4 @@ ia:       IA-00-01 → 00-02 → 01-01 → 01-02 → 02-04 → 03-02（可立即
 | 2026-11-30 | v1.29：GEO-04 增加运行指标 `/geo/metrics`；优惠列表支持定位 + OSRM 距离排序；地图页显示指标 | AI |
 | 2026-11-30 | v1.30：资产退休曲线/12 月趋势支持导出 SVG；ASSET-02-03 完成 | AI |
 | 2026-11-30 | v1.31：补充美食/资产数据字典；文档链接与表结构核对 | AI |
+| 2026-11-30 | v1.32：GEO-04 增加 `zzz_geo_audit` 异步审计与 `/geo/audit`；GEO-04 完成 | AI |

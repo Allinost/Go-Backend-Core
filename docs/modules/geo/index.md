@@ -68,6 +68,7 @@ APP_GEO_OSM_TIMEOUT_SECONDS=15
 |---|---|---|
 | GET | `/api/v1/geo/provider` | 当前 provider、缓存/降级配置、瓦片地址 |
 | GET | `/api/v1/geo/metrics` | 调用次数、缓存命中、降级、provider 错误等运行指标 |
+| GET | `/api/v1/geo/audit?limit=` | 最近调用审计（provider/操作/状态/耗时/错误） |
 | GET | `/api/v1/geo/regions?parent=` | 行政区划级联；空=省级；`86` 为根 |
 | GET | `/api/v1/geo/geocode?address=&city=` | 地理编码（需 osm/amap provider） |
 | GET | `/api/v1/geo/reverse?lat=&lng=` | 逆地理编码（需 osm/amap provider） |
@@ -167,7 +168,14 @@ POST /api/v1/geo/distance
 5. OSRM 当前数据集只准备了一个 profile（通常为 car）；`walking`/`cycling` 仍可能返回驾车距离/时间，需要真实步行/骑行请单独准备数据集。
 6. 仅内网访问，不发布公网端口；由 Go-Backend-Core 统一代理/鉴权。
 
-### 7.1 前端
+### 7.1 审计与指标
+
+- `GET /geo/metrics`：进程内计数（调用/缓存/降级/错误）。
+- `GET /geo/audit`：`zzz_geo_audit` 最近记录，异步写入，不阻塞地图请求。
+- 审计字段：provider、operation（geocode/reverse/poi/distance/route）、status（success/cache/fallback/error）、latency_ms、error、created_at。
+- 数据保留策略由运维按需清理；后续可加定时清理任务。
+
+### 7.2 前端
 
 美食管理新增「地图」页（`src/views/modules/zzz/food/GeoView.vue`）：
 

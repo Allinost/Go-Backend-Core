@@ -129,7 +129,7 @@ var seedBusinessTasks = []seedBusinessTask{
 		Description: "地址→经纬度、经纬度→地址、POI 搜索；仅 provider=amap 且有 Key 时调用；统一响应与错误码；失败时提示改用行政区划+地址。"},
 	{Key: "go-backend-core", Code: "GEO-03", Title: "距离矩阵、路线与多平台导航链接", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-05", DueDate: "2026-12-06", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
 		Description: "两点/多点距离矩阵；步行/驾车/骑行路线；生成高德/百度/Apple/Google 导航链接；无 Key 时距离用 haversine，导航用地址/坐标外链，不内嵌 SDK。"},
-	{Key: "go-backend-core", Code: "GEO-04", Title: "缓存、配额、限流、熔断、降级与审计", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDoing, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-07", DueDate: "2026-12-08", DependsOn: []string{"GEO-02", "GEO-03"}, Requirement: "地图与导航基础服务",
+	{Key: "go-backend-core", Code: "GEO-04", Title: "缓存、配额、限流、熔断、降级与审计", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-07", DueDate: "2026-12-08", DependsOn: []string{"GEO-02", "GEO-03"}, Requirement: "地图与导航基础服务",
 		Description: "地理编码/距离结果缓存；provider QPS/日配额；限流/熔断/超时；降级次数/失败率/配额告警与审计；默认 none 时不产生外部调用。"},
 	{Key: "go-backend-core", Code: "GEO-05", Title: "前端行政区划级联/地址/导航按钮/距离排序", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 3, Owner: "AI", StartDate: "2026-12-09", DueDate: "2026-12-11", DependsOn: []string{"GEO-03", "GEO-06"}, Requirement: "地图与导航基础服务",
 		Description: "NKUI 封装：省市区级联、地址输入、可选地图选点、距离筛选/排序、导航按钮（高德/百度/Apple/Google）；无地图 Key 时回退文本地址+区域筛选。"},

@@ -12,13 +12,17 @@ import (
 
 // Handler 地图/导航 HTTP 处理器。
 type Handler struct {
-	svc *geosvc.Service
+	svc   *geosvc.Service
+	audit *auditStore
 }
 
 // NewHandler 创建 Handler。
 func NewHandler(svc *geosvc.Service) *Handler {
 	return &Handler{svc: svc}
 }
+
+// SetAudit 注入审计存储。
+func (h *Handler) SetAudit(audit *auditStore) { h.audit = audit }
 
 // Provider 返回当前地图 provider 与降级状态。
 // @Summary      地图 provider 状态
@@ -44,6 +48,23 @@ func (h *Handler) Provider(c *gin.Context) {
 // @Router       /geo/metrics [get]
 func (h *Handler) Metrics(c *gin.Context) {
 	response.Success(c, h.svc.Metrics())
+}
+
+// Audit 最近的调用审计。
+// @Summary      地图调用审计
+// @Tags         geo
+// @Produce      json
+// @Param        limit  query  int  false  "条数，默认 50"
+// @Success      200  {object}  response.Response{data=[]geo.AuditRow}
+// @Router       /geo/audit [get]
+func (h *Handler) Audit(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
+	items, err := h.audit.List(c.Request.Context(), limit)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, items)
 }
 
 // Regions 行政区划级联数据（离线，不调用地图 API）。

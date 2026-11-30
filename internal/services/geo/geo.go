@@ -121,6 +121,17 @@ type Config struct {
 	DisableFallback   bool          // 关闭无 provider/失败降级
 	DefaultCoordinate string        // gcj02/wgs84，仅展示与透传
 	TileURL           string        // 自部署瓦片地址，前端底图可选
+	Audit             func(AuditEvent)
+}
+
+// AuditEvent 一次地图操作的审计事件。
+type AuditEvent struct {
+	Provider  string    `json:"provider"`
+	Operation string    `json:"operation"`
+	Status    string    `json:"status"` // success/cache/fallback/error
+	LatencyMS int       `json:"latency_ms"`
+	Error     string    `json:"error,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // MetricsSnapshot 地图服务运行指标。
@@ -169,6 +180,7 @@ type Service struct {
 	cache    *ttlCache
 	regions  *RegionStore
 	metrics  *geoMetrics
+	audit    func(AuditEvent)
 }
 
 // NewService 创建地图服务；provider 可为 nil（仅直线距离/导航链接可用）。
@@ -184,7 +196,25 @@ func NewService(provider Provider, cfg Config) *Service {
 		cache:    newTTLCache(cacheTTL),
 		regions:  regions,
 		metrics:  &geoMetrics{started: time.Now()},
+		audit:    cfg.Audit,
 	}
+}
+
+func (s *Service) emitAudit(operation, status string, start time.Time, err error) {
+	if s.audit == nil {
+		return
+	}
+	ev := AuditEvent{
+		Provider:  s.ProviderName(),
+		Operation: operation,
+		Status:    status,
+		LatencyMS: int(time.Since(start).Milliseconds()),
+		CreatedAt: time.Now(),
+	}
+	if err != nil {
+		ev.Error = err.Error()
+	}
+	s.audit(ev)
 }
 
 // Metrics 返回运行指标快照。
@@ -243,6 +273,7 @@ func (s *Service) Config() Config { return s.cfg }
 
 // Geocode 地址转坐标。
 func (s *Service) Geocode(ctx context.Context, address, city string) ([]GeocodeResult, error) {
+	start := time.Now()
 	address = strings.TrimSpace(address)
 	if address == "" {
 		return nil, errors.New("geo: 地址不能为空")
@@ -254,23 +285,28 @@ func (s *Service) Geocode(ctx context.Context, address, city string) ([]GeocodeR
 	key := cacheKey("geocode", address, city)
 	if v, ok := s.cache.get(key); ok {
 		s.metrics.geocodeCacheHits.Add(1)
+		s.emitAudit("geocode", "cache", start, nil)
 		return v.([]GeocodeResult), nil
 	}
 	if s.provider == nil {
+		s.emitAudit("geocode", "error", start, ErrProviderUnavailable)
 		return nil, ErrProviderUnavailable
 	}
 	s.metrics.providerCalls.Add(1)
 	items, err := s.provider.Geocode(ctx, address, city)
 	if err != nil {
 		s.metrics.providerErrors.Add(1)
+		s.emitAudit("geocode", "error", start, err)
 		return nil, err
 	}
 	s.cache.set(key, items)
+	s.emitAudit("geocode", "success", start, nil)
 	return items, nil
 }
 
 // ReverseGeocode 坐标转地址。
 func (s *Service) ReverseGeocode(ctx context.Context, point Point) (*GeocodeResult, error) {
+	start := time.Now()
 	if !point.Valid() {
 		return nil, errors.New("geo: 坐标不合法")
 	}
@@ -278,23 +314,28 @@ func (s *Service) ReverseGeocode(ctx context.Context, point Point) (*GeocodeResu
 	key := cacheKey("reverse", formatPoint(point))
 	if v, ok := s.cache.get(key); ok {
 		s.metrics.reverseCacheHits.Add(1)
+		s.emitAudit("reverse", "cache", start, nil)
 		return v.(*GeocodeResult), nil
 	}
 	if s.provider == nil {
+		s.emitAudit("reverse", "error", start, ErrProviderUnavailable)
 		return nil, ErrProviderUnavailable
 	}
 	s.metrics.providerCalls.Add(1)
 	item, err := s.provider.ReverseGeocode(ctx, point)
 	if err != nil {
 		s.metrics.providerErrors.Add(1)
+		s.emitAudit("reverse", "error", start, err)
 		return nil, err
 	}
 	s.cache.set(key, item)
+	s.emitAudit("reverse", "success", start, nil)
 	return item, nil
 }
 
 // SearchPOI 搜索地点。
 func (s *Service) SearchPOI(ctx context.Context, keyword, city string, limit int) ([]Place, error) {
+	start := time.Now()
 	keyword = strings.TrimSpace(keyword)
 	if keyword == "" {
 		return nil, errors.New("geo: 搜索关键词不能为空")
@@ -309,23 +350,28 @@ func (s *Service) SearchPOI(ctx context.Context, keyword, city string, limit int
 	key := cacheKey("poi", keyword, city, strconv.Itoa(limit))
 	if v, ok := s.cache.get(key); ok {
 		s.metrics.poiCacheHits.Add(1)
+		s.emitAudit("poi", "cache", start, nil)
 		return v.([]Place), nil
 	}
 	if s.provider == nil {
+		s.emitAudit("poi", "error", start, ErrProviderUnavailable)
 		return nil, ErrProviderUnavailable
 	}
 	s.metrics.providerCalls.Add(1)
 	items, err := s.provider.SearchPOI(ctx, keyword, city, limit)
 	if err != nil {
 		s.metrics.providerErrors.Add(1)
+		s.emitAudit("poi", "error", start, err)
 		return nil, err
 	}
 	s.cache.set(key, items)
+	s.emitAudit("poi", "success", start, nil)
 	return items, nil
 }
 
 // Distance 计算多个起点到一个终点的距离；provider 失败且允许降级时使用 haversine。
 func (s *Service) Distance(ctx context.Context, origins []Point, destination Point, mode string) ([]Distance, error) {
+	start := time.Now()
 	if len(origins) == 0 {
 		return nil, errors.New("geo: 起点不能为空")
 	}
@@ -342,6 +388,7 @@ func (s *Service) Distance(ctx context.Context, origins []Point, destination Poi
 	key := cacheKey("distance", formatPoints(origins), formatPoint(destination), mode)
 	if v, ok := s.cache.get(key); ok {
 		s.metrics.distanceCacheHits.Add(1)
+		s.emitAudit("distance", "cache", start, nil)
 		return v.([]Distance), nil
 	}
 	if s.provider != nil {
@@ -349,6 +396,7 @@ func (s *Service) Distance(ctx context.Context, origins []Point, destination Poi
 		items, err := s.provider.Distance(ctx, origins, destination, mode)
 		if err == nil && len(items) > 0 {
 			s.cache.set(key, items)
+			s.emitAudit("distance", "success", start, nil)
 			return items, nil
 		}
 		if err != nil {
@@ -356,15 +404,20 @@ func (s *Service) Distance(ctx context.Context, origins []Point, destination Poi
 		}
 		if s.cfg.DisableFallback {
 			if err != nil {
+				s.emitAudit("distance", "error", start, err)
 				return nil, err
 			}
-			return nil, errors.New("geo: 距离服务返回空结果")
+			err = errors.New("geo: 距离服务返回空结果")
+			s.emitAudit("distance", "error", start, err)
+			return nil, err
 		}
 	}
 	if s.cfg.DisableFallback {
+		s.emitAudit("distance", "error", start, ErrProviderUnavailable)
 		return nil, ErrProviderUnavailable
 	}
 	s.metrics.distanceFallback.Add(1)
+	s.emitAudit("distance", "fallback", start, nil)
 	items := make([]Distance, 0, len(origins))
 	for i, origin := range origins {
 		meters := int(math.Round(HaversineMeters(origin, destination)))
@@ -382,6 +435,7 @@ func (s *Service) Distance(ctx context.Context, origins []Point, destination Poi
 
 // Route 路线规划；provider 失败且允许降级时返回直线估算。
 func (s *Service) Route(ctx context.Context, origin, destination Point, mode string) (*Route, error) {
+	start := time.Now()
 	if !origin.Valid() || !destination.Valid() {
 		return nil, errors.New("geo: 坐标不合法")
 	}
@@ -390,6 +444,7 @@ func (s *Service) Route(ctx context.Context, origin, destination Point, mode str
 	key := cacheKey("route", formatPoint(origin), formatPoint(destination), mode)
 	if v, ok := s.cache.get(key); ok {
 		s.metrics.routeCacheHits.Add(1)
+		s.emitAudit("route", "cache", start, nil)
 		return v.(*Route), nil
 	}
 	if s.provider != nil {
@@ -397,6 +452,7 @@ func (s *Service) Route(ctx context.Context, origin, destination Point, mode str
 		item, err := s.provider.Route(ctx, origin, destination, mode)
 		if err == nil && item != nil {
 			s.cache.set(key, item)
+			s.emitAudit("route", "success", start, nil)
 			return item, nil
 		}
 		if err != nil {
@@ -404,15 +460,20 @@ func (s *Service) Route(ctx context.Context, origin, destination Point, mode str
 		}
 		if s.cfg.DisableFallback {
 			if err != nil {
+				s.emitAudit("route", "error", start, err)
 				return nil, err
 			}
-			return nil, errors.New("geo: 路线服务返回空结果")
+			err = errors.New("geo: 路线服务返回空结果")
+			s.emitAudit("route", "error", start, err)
+			return nil, err
 		}
 	}
 	if s.cfg.DisableFallback {
+		s.emitAudit("route", "error", start, ErrProviderUnavailable)
 		return nil, ErrProviderUnavailable
 	}
 	s.metrics.routeFallback.Add(1)
+	s.emitAudit("route", "fallback", start, nil)
 	meters := int(math.Round(HaversineMeters(origin, destination)))
 	item := &Route{
 		DistanceMeters:  meters,
