@@ -1,5 +1,14 @@
 # 部署方案
 
+## 无镜像部署（1Panel / 服务器推荐）
+
+不构建业务镜像：用 `golang:1.26-alpine` / `node:22-alpine` 一次性容器编译，产物（`bin/server`、`Go-Frontend-Core/dist`）通过卷挂载给 `golang` / `nginx` 运行容器。升级只需重新编译并重启容器。
+
+完整步骤、Compose、首次迁移/管理员初始化、1Panel 反代配置见：
+
+- [`deploy/runtime/README.md`](../deploy/runtime/README.md)
+- [`deploy/runtime/docker-compose.yml`](../deploy/runtime/docker-compose.yml)
+
 ## Docker Compose 架构（本地开发）
 
 ```yaml

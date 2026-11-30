@@ -114,6 +114,8 @@ docker compose up -d                        # 应用编排（app + chrome）
 docker compose -f docker-compose.monitoring.yml up -d   # 监控编排（Prometheus + Grafana）
 ```
 
+无镜像部署（1Panel，`golang` / `node` 容器编译 + 卷挂载产物）见 [`deploy/runtime/README.md`](deploy/runtime/README.md)。
+
 详见 [`docs/deployment.md`](docs/deployment.md) 与 [`deploy/`](deploy/)。
 
 ## 文档
