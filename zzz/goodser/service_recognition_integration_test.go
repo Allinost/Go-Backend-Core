@@ -67,6 +67,20 @@ func TestRecognitionCreateAndApply(t *testing.T) {
 		ImageURL: "https://example.com/p2.jpg", Model: "fake", Dim: 3, Vector: []float64{0, 1, 0},
 	}))
 
+	// 旧模型向量：与查询向量完全一致，但模型名不同，必须被跳过。
+	tx2, err := repo.BeginTx(ctx)
+	require.NoError(t, err)
+	p3, err := repo.CreateProductTx(ctx, tx2, &CreateProductReq{
+		InventoryID: inv.ID, Code: "R-01-0003-0000-A", MainZone: "R", SubZone: "01",
+		SeqNumber: 3, Quantity: &qty, StatusCode: "A", Name: "旧模型商品",
+	})
+	require.NoError(t, err)
+	require.NoError(t, tx2.Commit())
+	require.NoError(t, repo.UpsertProductEmbedding(ctx, &ProductEmbedding{
+		InventoryID: inv.ID, SourceType: EmbeddingSourceProduct, SourceID: p3.ID,
+		ImageURL: "https://example.com/p3.jpg", Model: "legacy", Dim: 3, Vector: []float64{0.9, 0.1, 0},
+	}))
+
 	svc.SetVisionClient(&fakeVision{analyze: &VisionAnalyzeResponse{
 		Model:     map[string]any{"embedder": "fake", "dim": 3},
 		ElapsedMS: 12,

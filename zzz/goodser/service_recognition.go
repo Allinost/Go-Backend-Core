@@ -98,7 +98,7 @@ func (s *Service) CreateRecognition(ctx context.Context, inventoryID string, ima
 			CreatedAt: time.Now().UTC(),
 		}
 		if len(detected.Vector) > 0 {
-			candidates, err := s.searchSimilarProducts(ctx, inventoryID, detected.Vector, recognitionTopK)
+			candidates, err := s.searchSimilarProducts(ctx, inventoryID, detected.Vector, recognitionTopK, embedderModelName(analysis.Model))
 			if err == nil && len(candidates) > 0 {
 				productID := candidates[0].ProductID
 				item.ProductID = &productID
@@ -358,7 +358,8 @@ func (s *Service) EmbeddingStats(ctx context.Context, inventoryID string) (map[s
 
 // searchSimilarProducts 用 Go 侧余弦相似度做 Top-K。
 // 当前向量存 jsonb（pgvector 未启用）；数据量增大后应切换到 pgvector HNSW。
-func (s *Service) searchSimilarProducts(ctx context.Context, inventoryID string, vector []float64, topK int) ([]RecognitionCandidate, error) {
+// model 非空时只比较同模型向量，避免视觉服务换模型后旧索引产生错误匹配。
+func (s *Service) searchSimilarProducts(ctx context.Context, inventoryID string, vector []float64, topK int, model string) ([]RecognitionCandidate, error) {
 	rows, err := s.loadEmbeddings(ctx, inventoryID, false)
 	if err != nil {
 		return nil, err
@@ -373,6 +374,9 @@ func (s *Service) searchSimilarProducts(ctx context.Context, inventoryID string,
 	scores := make([]scored, 0, len(rows))
 	for _, row := range rows {
 		if len(row.Vector) != len(vector) {
+			continue
+		}
+		if model != "" && !strings.EqualFold(strings.TrimSpace(row.Model), model) {
 			continue
 		}
 		scores = append(scores, scored{row: row, score: cosineSimilarity(vector, row.Vector)})
@@ -500,8 +504,18 @@ func candidateInfo(raw json.RawMessage, productID string) (string, string, strin
 	return "", "", ""
 }
 
-func normalizeRecognitionMode(mode string) string {
-	switch strings.ToLower(strings.TrimSpace(mode)) {
+// embedderModelName 从 /v1/analyze 返回的 model 字段取出向量模型名。
+func embedderModelName(model map[string]any) string {
+	if len(model) == 0 {
+		return ""
+	}
+	if value, ok := model["embedder"].(string); ok {
+		return strings.ToLower(strings.TrimSpace(value))
+	}
+	return ""
+}
+
+func normalizeRecognitionMode(mode string) string {	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case RecognitionModeSimilarity:
 		return RecognitionModeSimilarity
 	default:
