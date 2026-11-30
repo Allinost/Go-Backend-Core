@@ -46,14 +46,23 @@ func (m *Module) registerSchedulerTask() {
 	if err == nil {
 		for _, t := range tasks {
 			if t.Name == assetSnapshotTaskName {
+				// 旧版本使用 24h interval；升级为每天 00:05。
+				if t.Type != centralscheduler.TaskTypeCron || t.Expression != "0 5 0 * * *" {
+					t.Type = centralscheduler.TaskTypeCron
+					t.Expression = "0 5 0 * * *"
+					t.Status = centralscheduler.TaskStatusActive
+					if err := s.UpdateTask(&t); err != nil {
+						logger.Warn().Err(err).Msg("asset: 更新每日快照任务失败")
+					}
+				}
 				return
 			}
 		}
 	}
 	if err := s.AddTask(&centralscheduler.Task{
 		Name:       assetSnapshotTaskName,
-		Type:       centralscheduler.TaskTypeInterval,
-		Expression: "24h",
+		Type:       centralscheduler.TaskTypeCron,
+		Expression: "0 5 0 * * *",
 		Handler:    assetSnapshotTaskName,
 		Status:     centralscheduler.TaskStatusActive,
 		Timeout:    60,
