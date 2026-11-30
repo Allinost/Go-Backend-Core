@@ -557,6 +557,7 @@ external/goodser-vision/
 > - Goodser 新增「拍照识别」Tab：上传/拍摄 → 识别 → Top-K 改选 → 数量/确认 → 生成入库草稿。
 > - 页面同时提供向量索引统计、一键重建、最近识别历史回看。
 > - Web 与 Android 共用同一套识别接口，字段已按真实响应校准。
+> - 视觉服务更换模型/重装后必须重建索引；后端只比较与当前 embedder 同名的向量，避免旧索引产生错误匹配。
 
 1. 依赖：
    - CameraX（`camera-core/camera-camera2/camera-lifecycle/camera-view`）
