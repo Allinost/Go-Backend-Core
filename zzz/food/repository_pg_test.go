@@ -63,6 +63,8 @@ func TestRepositoryFoodPostgres(t *testing.T) {
 	require.Equal(t, 1, totalOffers)
 	require.Len(t, offers, 1)
 	require.InDelta(t, 39.9, offers[0].Price, 1e-6)
+	require.NotNil(t, offers[0].Lat)
+	require.NotNil(t, offers[0].Lng)
 
 	recs, err := svc.TodayRecommendations(ctx, &RecommendationReq{Date: today, Limit: 10})
 	require.NoError(t, err)

@@ -30,7 +30,7 @@ const (
 		o.price, o.original_price, COALESCE(o.purchase_url, ''), o.valid_from, o.valid_to, o.stock,
 		o.status, COALESCE(o.note, ''), o.deleted, o.deleted_at, COALESCE(o.created_by, ''), COALESCE(o.updated_by, ''),
 		o.created_at, o.updated_at, m.name, COALESCE(m.rating, 0), COALESCE(b.name, ''),
-		COALESCE(b.province, ''), COALESCE(b.city, ''), COALESCE(b.district, ''),
+		COALESCE(b.province, ''), COALESCE(b.city, ''), COALESCE(b.district, ''), b.lat, b.lng,
 		COALESCE(jsonb_agg(jsonb_build_object(
 			'id', r.id, 'weekday', r.weekday, 'day_part', r.day_part, 'day_scope', r.day_scope,
 			'start_time', r.start_time, 'end_time', r.end_time, 'valid_from', r.valid_from,
@@ -40,7 +40,7 @@ const (
 		JOIN ` + tableMerchant + ` m ON m.id = o.merchant_id
 		LEFT JOIN ` + tableBranch + ` b ON b.id = o.branch_id
 		LEFT JOIN ` + tableOfferRule + ` r ON r.offer_id = o.id AND r.deleted = false`
-	offerGroupBy = ` GROUP BY o.id, m.name, m.rating, b.name, b.province, b.city, b.district`
+	offerGroupBy = ` GROUP BY o.id, m.name, m.rating, b.name, b.province, b.city, b.district, b.lat, b.lng`
 )
 
 type rowScanner interface {
@@ -468,13 +468,20 @@ func scanOffer(row rowScanner) (*Offer, error) {
 	var o Offer
 	var branchID, stock sql.NullInt64
 	var validFrom, validTo, deletedAt sql.NullTime
+	var lat, lng sql.NullFloat64
 	var rules []byte
 	if err := row.Scan(&o.ID, &o.MerchantID, &branchID, &o.Title, &o.Channel, &o.Platform,
 		&o.Price, &o.OriginalPrice, &o.PurchaseURL, &validFrom, &validTo, &stock,
 		&o.Status, &o.Note, &o.Deleted, &deletedAt, &o.CreatedBy, &o.UpdatedBy,
 		&o.CreatedAt, &o.UpdatedAt, &o.MerchantName, &o.Rating, &o.BranchName,
-		&o.Province, &o.City, &o.District, &rules); err != nil {
+		&o.Province, &o.City, &o.District, &lat, &lng, &rules); err != nil {
 		return nil, err
+	}
+	if lat.Valid {
+		o.Lat = &lat.Float64
+	}
+	if lng.Valid {
+		o.Lng = &lng.Float64
 	}
 	if branchID.Valid {
 		o.BranchID = &branchID.Int64

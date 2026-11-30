@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -122,12 +123,52 @@ type Config struct {
 	TileURL           string        // 自部署瓦片地址，前端底图可选
 }
 
+// MetricsSnapshot 地图服务运行指标。
+type MetricsSnapshot struct {
+	Provider          string    `json:"provider"`
+	StartedAt         time.Time `json:"started_at"`
+	UptimeSeconds     int64     `json:"uptime_seconds"`
+	GeocodeTotal      int64     `json:"geocode_total"`
+	GeocodeCacheHits  int64     `json:"geocode_cache_hits"`
+	ReverseTotal      int64     `json:"reverse_total"`
+	ReverseCacheHits  int64     `json:"reverse_cache_hits"`
+	POITotal          int64     `json:"poi_total"`
+	POICacheHits      int64     `json:"poi_cache_hits"`
+	DistanceTotal     int64     `json:"distance_total"`
+	DistanceCacheHits int64     `json:"distance_cache_hits"`
+	DistanceFallback  int64     `json:"distance_fallback"`
+	RouteTotal        int64     `json:"route_total"`
+	RouteCacheHits    int64     `json:"route_cache_hits"`
+	RouteFallback     int64     `json:"route_fallback"`
+	ProviderCalls     int64     `json:"provider_calls"`
+	ProviderErrors    int64     `json:"provider_errors"`
+}
+
+type geoMetrics struct {
+	started           time.Time
+	geocodeTotal      atomic.Int64
+	geocodeCacheHits  atomic.Int64
+	reverseTotal      atomic.Int64
+	reverseCacheHits  atomic.Int64
+	poiTotal          atomic.Int64
+	poiCacheHits      atomic.Int64
+	distanceTotal     atomic.Int64
+	distanceCacheHits atomic.Int64
+	distanceFallback  atomic.Int64
+	routeTotal        atomic.Int64
+	routeCacheHits    atomic.Int64
+	routeFallback     atomic.Int64
+	providerCalls     atomic.Int64
+	providerErrors    atomic.Int64
+}
+
 // Service 地图服务。
 type Service struct {
 	provider Provider
 	cfg      Config
 	cache    *ttlCache
 	regions  *RegionStore
+	metrics  *geoMetrics
 }
 
 // NewService 创建地图服务；provider 可为 nil（仅直线距离/导航链接可用）。
@@ -142,6 +183,34 @@ func NewService(provider Provider, cfg Config) *Service {
 		cfg:      cfg,
 		cache:    newTTLCache(cacheTTL),
 		regions:  regions,
+		metrics:  &geoMetrics{started: time.Now()},
+	}
+}
+
+// Metrics 返回运行指标快照。
+func (s *Service) Metrics() MetricsSnapshot {
+	m := s.metrics
+	if m == nil {
+		return MetricsSnapshot{Provider: s.ProviderName()}
+	}
+	return MetricsSnapshot{
+		Provider:          s.ProviderName(),
+		StartedAt:         m.started,
+		UptimeSeconds:     int64(time.Since(m.started).Seconds()),
+		GeocodeTotal:      m.geocodeTotal.Load(),
+		GeocodeCacheHits:  m.geocodeCacheHits.Load(),
+		ReverseTotal:      m.reverseTotal.Load(),
+		ReverseCacheHits:  m.reverseCacheHits.Load(),
+		POITotal:          m.poiTotal.Load(),
+		POICacheHits:      m.poiCacheHits.Load(),
+		DistanceTotal:     m.distanceTotal.Load(),
+		DistanceCacheHits: m.distanceCacheHits.Load(),
+		DistanceFallback:  m.distanceFallback.Load(),
+		RouteTotal:        m.routeTotal.Load(),
+		RouteCacheHits:    m.routeCacheHits.Load(),
+		RouteFallback:     m.routeFallback.Load(),
+		ProviderCalls:     m.providerCalls.Load(),
+		ProviderErrors:    m.providerErrors.Load(),
 	}
 }
 
@@ -181,15 +250,19 @@ func (s *Service) Geocode(ctx context.Context, address, city string) ([]GeocodeR
 	if city == "" {
 		city = s.cfg.DefaultCity
 	}
+	s.metrics.geocodeTotal.Add(1)
 	key := cacheKey("geocode", address, city)
 	if v, ok := s.cache.get(key); ok {
+		s.metrics.geocodeCacheHits.Add(1)
 		return v.([]GeocodeResult), nil
 	}
 	if s.provider == nil {
 		return nil, ErrProviderUnavailable
 	}
+	s.metrics.providerCalls.Add(1)
 	items, err := s.provider.Geocode(ctx, address, city)
 	if err != nil {
+		s.metrics.providerErrors.Add(1)
 		return nil, err
 	}
 	s.cache.set(key, items)
@@ -201,15 +274,19 @@ func (s *Service) ReverseGeocode(ctx context.Context, point Point) (*GeocodeResu
 	if !point.Valid() {
 		return nil, errors.New("geo: 坐标不合法")
 	}
+	s.metrics.reverseTotal.Add(1)
 	key := cacheKey("reverse", formatPoint(point))
 	if v, ok := s.cache.get(key); ok {
+		s.metrics.reverseCacheHits.Add(1)
 		return v.(*GeocodeResult), nil
 	}
 	if s.provider == nil {
 		return nil, ErrProviderUnavailable
 	}
+	s.metrics.providerCalls.Add(1)
 	item, err := s.provider.ReverseGeocode(ctx, point)
 	if err != nil {
+		s.metrics.providerErrors.Add(1)
 		return nil, err
 	}
 	s.cache.set(key, item)
@@ -228,15 +305,19 @@ func (s *Service) SearchPOI(ctx context.Context, keyword, city string, limit int
 	if limit <= 0 || limit > 50 {
 		limit = 10
 	}
+	s.metrics.poiTotal.Add(1)
 	key := cacheKey("poi", keyword, city, strconv.Itoa(limit))
 	if v, ok := s.cache.get(key); ok {
+		s.metrics.poiCacheHits.Add(1)
 		return v.([]Place), nil
 	}
 	if s.provider == nil {
 		return nil, ErrProviderUnavailable
 	}
+	s.metrics.providerCalls.Add(1)
 	items, err := s.provider.SearchPOI(ctx, keyword, city, limit)
 	if err != nil {
+		s.metrics.providerErrors.Add(1)
 		return nil, err
 	}
 	s.cache.set(key, items)
@@ -257,15 +338,21 @@ func (s *Service) Distance(ctx context.Context, origins []Point, destination Poi
 		}
 	}
 	mode = normalizeMode(mode)
+	s.metrics.distanceTotal.Add(1)
 	key := cacheKey("distance", formatPoints(origins), formatPoint(destination), mode)
 	if v, ok := s.cache.get(key); ok {
+		s.metrics.distanceCacheHits.Add(1)
 		return v.([]Distance), nil
 	}
 	if s.provider != nil {
+		s.metrics.providerCalls.Add(1)
 		items, err := s.provider.Distance(ctx, origins, destination, mode)
 		if err == nil && len(items) > 0 {
 			s.cache.set(key, items)
 			return items, nil
+		}
+		if err != nil {
+			s.metrics.providerErrors.Add(1)
 		}
 		if s.cfg.DisableFallback {
 			if err != nil {
@@ -277,6 +364,7 @@ func (s *Service) Distance(ctx context.Context, origins []Point, destination Poi
 	if s.cfg.DisableFallback {
 		return nil, ErrProviderUnavailable
 	}
+	s.metrics.distanceFallback.Add(1)
 	items := make([]Distance, 0, len(origins))
 	for i, origin := range origins {
 		meters := int(math.Round(HaversineMeters(origin, destination)))
@@ -298,15 +386,21 @@ func (s *Service) Route(ctx context.Context, origin, destination Point, mode str
 		return nil, errors.New("geo: 坐标不合法")
 	}
 	mode = normalizeMode(mode)
+	s.metrics.routeTotal.Add(1)
 	key := cacheKey("route", formatPoint(origin), formatPoint(destination), mode)
 	if v, ok := s.cache.get(key); ok {
+		s.metrics.routeCacheHits.Add(1)
 		return v.(*Route), nil
 	}
 	if s.provider != nil {
+		s.metrics.providerCalls.Add(1)
 		item, err := s.provider.Route(ctx, origin, destination, mode)
 		if err == nil && item != nil {
 			s.cache.set(key, item)
 			return item, nil
+		}
+		if err != nil {
+			s.metrics.providerErrors.Add(1)
 		}
 		if s.cfg.DisableFallback {
 			if err != nil {
@@ -318,6 +412,7 @@ func (s *Service) Route(ctx context.Context, origin, destination Point, mode str
 	if s.cfg.DisableFallback {
 		return nil, ErrProviderUnavailable
 	}
+	s.metrics.routeFallback.Add(1)
 	meters := int(math.Round(HaversineMeters(origin, destination)))
 	item := &Route{
 		DistanceMeters:  meters,

@@ -96,6 +96,34 @@ func TestProviderCache(t *testing.T) {
 	}
 }
 
+func TestProviderMetrics(t *testing.T) {
+	provider := &fakeProvider{}
+	svc := NewService(provider, Config{CacheTTL: time.Minute})
+	ctx := context.Background()
+	if _, err := svc.Geocode(ctx, "天安门", "北京"); err != nil {
+		t.Fatalf("geocode: %v", err)
+	}
+	if _, err := svc.Geocode(ctx, "天安门", "北京"); err != nil {
+		t.Fatalf("geocode cached: %v", err)
+	}
+	if _, err := svc.SearchPOI(ctx, "故宫", "北京", 5); err != nil {
+		t.Fatalf("poi: %v", err)
+	}
+	if _, err := svc.Distance(ctx, []Point{{Lat: 39.9, Lng: 116.4}}, Point{Lat: 39.91, Lng: 116.41}, ModeDriving); err != nil {
+		t.Fatalf("distance: %v", err)
+	}
+	if _, err := svc.Route(ctx, Point{Lat: 39.9, Lng: 116.4}, Point{Lat: 39.91, Lng: 116.41}, ModeDriving); err != nil {
+		t.Fatalf("route: %v", err)
+	}
+	metrics := svc.Metrics()
+	if metrics.Provider != "fake" || metrics.GeocodeTotal != 2 || metrics.GeocodeCacheHits != 1 {
+		t.Fatalf("unexpected geocode metrics: %+v", metrics)
+	}
+	if metrics.POITotal != 1 || metrics.DistanceTotal != 1 || metrics.RouteTotal != 1 || metrics.ProviderCalls != 4 {
+		t.Fatalf("unexpected metrics: %+v", metrics)
+	}
+}
+
 func TestGeocodeWithoutProvider(t *testing.T) {
 	svc := NewService(nil, Config{})
 	_, err := svc.Geocode(context.Background(), "天安门", "")

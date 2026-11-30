@@ -66,7 +66,8 @@ APP_GEO_OSM_TIMEOUT_SECONDS=15
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/v1/geo/provider` | 当前 provider、缓存/降级配置 |
+| GET | `/api/v1/geo/provider` | 当前 provider、缓存/降级配置、瓦片地址 |
+| GET | `/api/v1/geo/metrics` | 调用次数、缓存命中、降级、provider 错误等运行指标 |
 | GET | `/api/v1/geo/regions?parent=` | 行政区划级联；空=省级；`86` 为根 |
 | GET | `/api/v1/geo/geocode?address=&city=` | 地理编码（需 osm/amap provider） |
 | GET | `/api/v1/geo/reverse?lat=&lng=` | 逆地理编码（需 osm/amap provider） |
@@ -174,7 +175,8 @@ POST /api/v1/geo/distance
 - POI 搜索（Overpass 优先，Nominatim 兜底）
 - 逆地理编码
 - 高德/百度/Apple/Google 导航跳转
-- 显示当前 provider 与瓦片地址
+- 显示当前 provider、瓦片地址与调用/缓存/降级指标
+- 优惠列表支持「定位并排序」：浏览器定位 → OSRM 距离 → 按距离排序并显示距离
 
 API 层：`src/api/geo.ts`，类型：`src/types/geo.ts`。
 

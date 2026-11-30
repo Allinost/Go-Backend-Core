@@ -117,6 +117,8 @@ type Offer struct {
 	District     string   `json:"district,omitempty"`
 	Rating       float64  `json:"rating,omitempty"`
 	Available    bool     `json:"available,omitempty"`
+	Lat          *float64 `json:"lat,omitempty"`
+	Lng          *float64 `json:"lng,omitempty"`
 	NextDates    []string `json:"next_dates,omitempty"`
 }
 

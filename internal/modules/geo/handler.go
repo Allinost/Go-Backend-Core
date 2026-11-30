@@ -36,6 +36,16 @@ func (h *Handler) Provider(c *gin.Context) {
 	})
 }
 
+// Metrics 地图服务运行指标。
+// @Summary      地图服务指标
+// @Tags         geo
+// @Produce      json
+// @Success      200  {object}  response.Response{data=geo.MetricsSnapshot}
+// @Router       /geo/metrics [get]
+func (h *Handler) Metrics(c *gin.Context) {
+	response.Success(c, h.svc.Metrics())
+}
+
 // Regions 行政区划级联数据（离线，不调用地图 API）。
 // @Summary      行政区划
 // @Tags         geo
