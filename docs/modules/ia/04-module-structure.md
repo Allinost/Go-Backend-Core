@@ -75,12 +75,11 @@ handler.go                    service.go                   repository.go
 func (m *Module) Name() string { return "zzz-ia" }   // module.go:40
 
 Init(cfg):                                            // module.go:45-83
-  1. 取 MySQL main 连接池（nil 则报错）→ NewRepository（原生 SQL）
+  1. 取 PostgreSQL main 连接池（nil 则报错）→ NewRepository（原生 SQL）
   2. NewService(repo)
   3. 构建 quote.Registry（pkg/net 客户端 + 东财 UA/Referer + 断路器配置）
   4. 可选: modules.Get("webhook") → AttachWebhook（未注册仅告警）
-  5. （建表已由 migrations/mysql/008_legacy_modules_schema.sql 统一管理）
-     migratePositionTargetCols    // 存量列兼容（忽略 Duplicate column）
+  5. 表结构由 migrations/postgres/014_ia.sql 统一管理
   6. NewJobScheduler(svc).Start() // 内部 ticker 调度器
   7. registerSchedulerTask()      // 集中调度占位 zzz_ia_daily_maintenance
   8. NewHandler(svc)

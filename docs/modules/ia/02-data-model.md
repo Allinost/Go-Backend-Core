@@ -2,10 +2,11 @@
 
 ## 1. 数据库
 
-- **数据库**: MySQL `main` 连接池（`database.DB.MySQL["main"]`）
+- **数据库**: PostgreSQL `main` 连接池（`database.DB.Postgres["main"].SQLDB`）
 - **表名**: `zzz_ia_{表名}`，共 **13 张**
-- **建表方式**: `migrations/mysql/008_legacy_modules_schema.sql` 统一 `CREATE TABLE IF NOT EXISTS`（P8 收敛，模块启动不再建表）
-- **列兼容**: 目标价列已包含在 `migrations/mysql/008_legacy_modules_schema.sql` 的建表 DDL 中（P8 统一处理）
+- **建表方式**: `migrations/postgres/014_ia.sql` 统一 `CREATE TABLE IF NOT EXISTS`（模块启动不再建表）
+- **类型映射**: 金额 `numeric`、JSON `jsonb`、布尔 `boolean`、时间 `timestamptz`
+- **占位符**: 仓库内部仍写 `?`，执行前由 `rebind` 统一转换为 PostgreSQL `$N`
 - **ORM**: 不用 GORM；repository 为原生 `database/sql` + 手写 SQL，model 用 `db:`/`json:` tag
 
 ---

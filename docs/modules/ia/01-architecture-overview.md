@@ -35,7 +35,7 @@ service.go (1340 行)  业务校验 · 交易构建 · 持仓重放引擎
 repository.go (2100 行)  原生 SQL · 13 张 zzz_ia_* 表
         │
         ▼
-MySQL main 连接池 (database.DB.MySQL["main"])
+PostgreSQL main 连接池 (database.DB.Postgres["main"].SQLDB)
 
 旁路依赖:
   quote/ 子包 ── 东方财富 / 天天基金 / open.er-api (经 pkg/net 熔断 HTTP)
@@ -122,7 +122,7 @@ MySQL main 连接池 (database.DB.MySQL["main"])
 
 ```
 zzz-ia Module
-  ├── internal/database                  # MySQL main 连接池（原生 *sql.DB）
+  ├── internal/database                  # PostgreSQL main 连接池（原生 *sql.DB）
   ├── internal/config                    # 外部化 HTTP/断路器配置（Net.HTTP.*）
   ├── internal/modules                   # 模块注册表（取 webhook 可选依赖）
   ├── internal/modules/webhook           # 到期/告警通知（可选，未注册仅告警）
@@ -134,7 +134,7 @@ zzz-ia Module
   └── github.com/google/uuid             # 主键生成
 ```
 
-**仅依赖 MySQL `main` 一个数据库实例**，不依赖 Redis/缓存/事件总线，可独立运行。
+**仅依赖 PostgreSQL `main` 一个数据库实例**，不依赖 Redis/缓存/事件总线，可独立运行。
 
 ---
 

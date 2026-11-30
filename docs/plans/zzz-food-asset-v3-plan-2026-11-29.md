@@ -513,8 +513,8 @@ POST   /api/v1/zzz-asset/retirement/plans/:id/simulate
 
 | 编号 | 需求 | 说明 |
 |---|---|---|
-| IA-MG-01 | PG 迁移 | 13 张 `zzz_ia_*` 表迁到 PostgreSQL，运行时不再依赖 MySQL |
-| IA-MG-02 | 模块接入 | `feature-V3` 注册 ia，保留 `/api/v1/zzz-ia` |
+| IA-MG-01 | PG 迁移 | 13 张 `zzz_ia_*` 表迁到 PostgreSQL，运行时不再依赖 MySQL（已实现，`014_ia.sql`） |
+| IA-MG-02 | 模块接入 | `feature-V3` 注册 ia，保留 `/api/v1/zzz-ia`（已实现，独立于 LegacyModulesEnabled） |
 | IA-MG-03 | 数据迁移 | V2 MySQL 快照 → `cmd/v3migrate` → PG，行数/主键/金额/时间/FK 校验 |
 | IA-MG-04 | 功能对齐 | 账户/标的/流水/交易/持仓/定投/费用/分红/告警/筛选/建议/分析报表全部对齐 V2 |
 | IA-MG-05 | 行情 | 东方财富/基金/汇率/K 线 provider 迁移，保留熔断与缓存 |
@@ -815,3 +815,4 @@ ia:       IA-00-01 → 00-02 → 01-01 → 01-02 → 02-04 → 03-02（可立即
 | 2026-11-30 | v1.18：构建器节点复制/删除、校验面板、发布备注、份量换算（1/2/3/4/6/8 人份） | AI |
 | 2026-11-30 | v1.19：OpenClaw MCP 增加资产账户/条目/汇率/快照写入和美食储值流水写入；补齐 geo 数据 LICENSE | AI |
 | 2026-11-30 | v1.20：每日快照改 00:05 cron；美食储值流水抽屉；资产退休方案编辑/删除 | AI |
+| 2026-11-30 | v1.21：ia 投资分析迁移到 PostgreSQL（014_ia.sql，13 表）；ia 不再依赖 MySQL 并独立注册；新增 PG 集成测试；构建器右键/快捷键、优惠编辑、资产图表增强 | AI |

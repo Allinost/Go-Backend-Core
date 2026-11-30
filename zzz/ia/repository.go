@@ -38,6 +38,38 @@ func NewRepository(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
+// rebind 将 MySQL 风格的 ? 占位符转换为 PostgreSQL 的 $N。
+// 该仓库所有 SQL 均由内部常量拼接，不含字符串字面量中的 ?，可安全顺序替换。
+func rebind(q string) string {
+	if !strings.Contains(q, "?") {
+		return q
+	}
+	var b strings.Builder
+	b.Grow(len(q) + 8)
+	n := 0
+	for i := 0; i < len(q); i++ {
+		if q[i] == '?' {
+			n++
+			fmt.Fprintf(&b, "$%d", n)
+			continue
+		}
+		b.WriteByte(q[i])
+	}
+	return b.String()
+}
+
+func (r *Repository) exec(ctx context.Context, q string, args ...any) (sql.Result, error) {
+	return r.db.ExecContext(ctx, rebind(q), args...)
+}
+
+func (r *Repository) query(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, rebind(q), args...)
+}
+
+func (r *Repository) queryRow(ctx context.Context, q string, args ...any) *sql.Row {
+	return r.db.QueryRowContext(ctx, rebind(q), args...)
+}
+
 // ============================================================================
 // 账户
 // ============================================================================
@@ -55,7 +87,7 @@ func (r *Repository) CreateAccount(ctx context.Context, req *CreateAccountReq) (
 	if method == "" {
 		method = string(CostMethodWA)
 	}
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.exec(ctx,
 		fmt.Sprintf(`INSERT INTO %s (id, name, type, broker, currency, cost_method, status, remark) VALUES (?,?,?,?,?,?, 'active', ?)`, tableAccounts),
 		id, req.Name, req.Type, req.Broker, currency, method, req.Remark)
 	if err != nil {
@@ -66,7 +98,7 @@ func (r *Repository) CreateAccount(ctx context.Context, req *CreateAccountReq) (
 
 // GetAccount 按 ID 获取账户
 func (r *Repository) GetAccount(ctx context.Context, id string) (*Account, error) {
-	row := r.db.QueryRowContext(ctx,
+	row := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, accountCols, tableAccounts), id)
 	return scanAccount(row)
 }
@@ -101,7 +133,7 @@ func (r *Repository) UpdateAccount(ctx context.Context, id string, req *UpdateAc
 		return r.GetAccount(ctx, id)
 	}
 	args = append(args, id)
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.exec(ctx,
 		fmt.Sprintf(`UPDATE %s SET %s WHERE id = ?`, tableAccounts, strings.Join(sets, ", ")), args...)
 	if err != nil {
 		return nil, err
@@ -111,7 +143,7 @@ func (r *Repository) UpdateAccount(ctx context.Context, id string, req *UpdateAc
 
 // DeleteAccount 删除账户
 func (r *Repository) DeleteAccount(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableAccounts), id)
+	_, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableAccounts), id)
 	return err
 }
 
@@ -135,13 +167,13 @@ func (r *Repository) ListAccounts(ctx context.Context, req *ListAccountsReq) ([]
 	w := strings.Join(conds, " AND ")
 
 	var total int
-	if err := r.db.QueryRowContext(ctx,
+	if err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableAccounts, w), cargs...).Scan(&total); err != nil {
 		return nil, false, 0, err
 	}
 	q := fmt.Sprintf(`SELECT %s FROM %s WHERE %s ORDER BY created_at DESC LIMIT ? OFFSET ?`,
 		accountCols, tableAccounts, w)
-	rows, err := r.db.QueryContext(ctx, q, appendInt(cargs, req.PageSize+1, req.Offset())...)
+	rows, err := r.query(ctx, q, appendInt(cargs, req.PageSize+1, req.Offset())...)
 	if err != nil {
 		return nil, false, 0, err
 	}
@@ -193,7 +225,7 @@ func (r *Repository) CreateAsset(ctx context.Context, req *CreateAssetReq) (*Ass
 	if currency == "" {
 		currency = "CNY"
 	}
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.exec(ctx,
 		fmt.Sprintf(`INSERT INTO %s (id, code, name, asset_type, sub_type, market, currency, tracking_index,
 			annual_rate, start_date, maturity_date, lock_days, risk_level, issuer, status, remark)
 			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?)`, tableAssets),
@@ -210,7 +242,7 @@ func (r *Repository) CreateAsset(ctx context.Context, req *CreateAssetReq) (*Ass
 
 // GetAsset 按 ID 获取标的
 func (r *Repository) GetAsset(ctx context.Context, id string) (*Asset, error) {
-	row := r.db.QueryRowContext(ctx,
+	row := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, assetCols, tableAssets), id)
 	return scanAsset(row)
 }
@@ -218,7 +250,7 @@ func (r *Repository) GetAsset(ctx context.Context, id string) (*Asset, error) {
 // AssetExistsByCode 检查 code+market 是否已存在
 func (r *Repository) AssetExistsByCode(ctx context.Context, code, market string) (bool, error) {
 	var n int
-	err := r.db.QueryRowContext(ctx,
+	err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE code = ? AND market = ?`, tableAssets), code, market).Scan(&n)
 	return n > 0, err
 }
@@ -277,7 +309,7 @@ func (r *Repository) UpdateAsset(ctx context.Context, id string, req *UpdateAsse
 		return r.GetAsset(ctx, id)
 	}
 	args = append(args, id)
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.exec(ctx,
 		fmt.Sprintf(`UPDATE %s SET %s WHERE id = ?`, tableAssets, strings.Join(sets, ", ")), args...)
 	if err != nil {
 		return nil, err
@@ -287,7 +319,7 @@ func (r *Repository) UpdateAsset(ctx context.Context, id string, req *UpdateAsse
 
 // DeleteAsset 删除标的
 func (r *Repository) DeleteAsset(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableAssets), id)
+	_, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableAssets), id)
 	return err
 }
 
@@ -315,13 +347,13 @@ func (r *Repository) ListAssets(ctx context.Context, req *ListAssetsReq) ([]Asse
 	w := strings.Join(conds, " AND ")
 
 	var total int
-	if err := r.db.QueryRowContext(ctx,
+	if err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableAssets, w), cargs...).Scan(&total); err != nil {
 		return nil, false, 0, err
 	}
 	q := fmt.Sprintf(`SELECT %s FROM %s WHERE %s ORDER BY created_at DESC LIMIT ? OFFSET ?`,
 		assetCols, tableAssets, w)
-	rows, err := r.db.QueryContext(ctx, q, appendInt(cargs, req.PageSize+1, req.Offset())...)
+	rows, err := r.query(ctx, q, appendInt(cargs, req.PageSize+1, req.Offset())...)
 	if err != nil {
 		return nil, false, 0, err
 	}
@@ -401,42 +433,42 @@ const txCols = `id, account_id, asset_id, trade_type, shares, price, amount, fee
 
 // CreateTransaction 创建交易流水
 func (r *Repository) CreateTransaction(ctx context.Context, t *Transaction) (*Transaction, error) {
-	res, err := r.db.ExecContext(ctx,
+	var id int64
+	err := r.queryRow(ctx,
 		fmt.Sprintf(`INSERT INTO %s (account_id, asset_id, trade_type, shares, price, amount, fee, fee_detail, tax,
-			trade_at, settle_date, status, remark) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, tableTxs),
+			trade_at, settle_date, status, remark) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, tableTxs),
 		t.AccountID, t.AssetID, t.TradeType, t.Shares, t.Price, t.Amount, t.Fee, nullStr(t.FeeDetail), t.Tax,
-		t.TradeAt, nullStr(t.SettleDate), t.Status, t.Remark)
+		t.TradeAt, nullStr(t.SettleDate), t.Status, t.Remark).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
-	id, _ := res.LastInsertId()
 	return r.GetTransaction(ctx, id)
 }
 
 // GetTransaction 按 ID 获取交易流水
 func (r *Repository) GetTransaction(ctx context.Context, id int64) (*Transaction, error) {
-	row := r.db.QueryRowContext(ctx,
+	row := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, txCols, tableTxs), id)
 	return scanTx(row)
 }
 
 // UpdateTxStatus 更新交易状态（在途确认）
 func (r *Repository) UpdateTxStatus(ctx context.Context, id int64, status string) error {
-	_, err := r.db.ExecContext(ctx,
-		fmt.Sprintf(`UPDATE %s SET status = ?, settle_date = COALESCE(settle_date, CURDATE()) WHERE id = ?`, tableTxs), status, id)
+	_, err := r.exec(ctx,
+		fmt.Sprintf(`UPDATE %s SET status = ?, settle_date = COALESCE(settle_date, CURRENT_DATE) WHERE id = ?`, tableTxs), status, id)
 	return err
 }
 
 // UpdateTxResult 回放引擎回写卖出结算结果
 func (r *Repository) UpdateTxResult(ctx context.Context, id int64, method string, pnl float64) error {
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.exec(ctx,
 		fmt.Sprintf(`UPDATE %s SET method = ?, realized_pnl = ? WHERE id = ?`, tableTxs), method, pnl, id)
 	return err
 }
 
 // DeleteTransaction 删除交易流水
 func (r *Repository) DeleteTransaction(ctx context.Context, id int64) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableTxs), id)
+	_, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableTxs), id)
 	return err
 }
 
@@ -471,13 +503,13 @@ func (r *Repository) ListTransactions(ctx context.Context, req *ListTransactions
 	w := strings.Join(conds, " AND ")
 
 	var total int
-	if err := r.db.QueryRowContext(ctx,
+	if err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableTxs, w), cargs...).Scan(&total); err != nil {
 		return nil, false, 0, err
 	}
 	q := fmt.Sprintf(`SELECT %s FROM %s WHERE %s ORDER BY trade_at DESC, id DESC LIMIT ? OFFSET ?`,
 		txCols, tableTxs, w)
-	rows, err := r.db.QueryContext(ctx, q, appendInt(cargs, req.PageSize+1, req.Offset())...)
+	rows, err := r.query(ctx, q, appendInt(cargs, req.PageSize+1, req.Offset())...)
 	if err != nil {
 		return nil, false, 0, err
 	}
@@ -498,7 +530,7 @@ func (r *Repository) ListTransactions(ctx context.Context, req *ListTransactions
 func (r *Repository) ListConfirmedByAcctAsset(ctx context.Context, accountID, assetID string) ([]Transaction, error) {
 	q := fmt.Sprintf(`SELECT %s FROM %s WHERE account_id = ? AND asset_id = ? AND status = 'confirmed'
 		ORDER BY trade_at ASC, id ASC`, txCols, tableTxs)
-	rows, err := r.db.QueryContext(ctx, q, accountID, assetID)
+	rows, err := r.query(ctx, q, accountID, assetID)
 	if err != nil {
 		return nil, err
 	}
@@ -549,12 +581,12 @@ func scanTxs(rows *sql.Rows) ([]Transaction, error) {
 
 // UpsertPosition 写入重放结果；保留已有 last_price 字段不被覆盖
 func (r *Repository) UpsertPosition(ctx context.Context, p *Position) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`INSERT INTO %s
+	_, err := r.exec(ctx, fmt.Sprintf(`INSERT INTO %s
 		(account_id, asset_id, shares, available_shares, locked_shares, avg_cost, cost_amount, currency, status)
 		VALUES (?,?,?,?,?,?,?,?,?)
-		ON DUPLICATE KEY UPDATE shares = VALUES(shares), available_shares = VALUES(available_shares),
-		locked_shares = VALUES(locked_shares), avg_cost = VALUES(avg_cost), cost_amount = VALUES(cost_amount),
-		currency = VALUES(currency), status = VALUES(status)`, tablePositions),
+		ON CONFLICT (account_id, asset_id) DO UPDATE SET shares = EXCLUDED.shares, available_shares = EXCLUDED.available_shares,
+		locked_shares = EXCLUDED.locked_shares, avg_cost = EXCLUDED.avg_cost, cost_amount = EXCLUDED.cost_amount,
+		currency = EXCLUDED.currency, status = EXCLUDED.status`, tablePositions),
 		p.AccountID, p.AssetID, p.Shares, p.AvailableShares, p.LockedShares, p.AvgCost, p.CostAmount, p.Currency, p.Status)
 	return err
 }
@@ -581,10 +613,10 @@ func (r *Repository) ListPositions(ctx context.Context, req *ListPositionsReq) (
 		conds = append(conds, "a.asset_type = ?")
 		args = append(args, req.AssetType)
 	}
-	q := fmt.Sprintf(`SELECT %s, a.code, a.name, a.asset_type, a.market, a.sub_type FROM %s p
+	q := fmt.Sprintf(`SELECT %s, a.id, a.code, a.name, a.asset_type, a.market, a.sub_type FROM %s p
 		JOIN %s a ON a.id = p.asset_id WHERE %s ORDER BY p.cost_amount DESC`,
 		posCols, tablePositions, tableAssets, strings.Join(conds, " AND "))
-	rows, err := r.db.QueryContext(ctx, q, args...)
+	rows, err := r.query(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -627,14 +659,14 @@ func (r *Repository) ListPositions(ctx context.Context, req *ListPositionsReq) (
 // PositionExists 判断账户下是否存在持仓或已确认交易（删除账户前置校验）
 func (r *Repository) PositionExists(ctx context.Context, accountID string) (bool, error) {
 	var n int
-	if err := r.db.QueryRowContext(ctx,
+	if err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE account_id = ? AND shares <> 0`, tablePositions), accountID).Scan(&n); err != nil {
 		return true, err
 	}
 	if n > 0 {
 		return true, nil
 	}
-	err := r.db.QueryRowContext(ctx,
+	err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE account_id = ?`, tableTxs), accountID).Scan(&n)
 	return n > 0, err
 }
@@ -651,7 +683,7 @@ func (r *Repository) ReplaceRealizedPnL(ctx context.Context, accountID, assetID 
 	}
 	defer tx.Rollback()
 	if _, err = tx.ExecContext(ctx,
-		fmt.Sprintf(`DELETE FROM %s WHERE account_id = ? AND asset_id = ?`, tableRealized), accountID, assetID); err != nil {
+		rebind(fmt.Sprintf(`DELETE FROM %s WHERE account_id = ? AND asset_id = ?`, tableRealized)), accountID, assetID); err != nil {
 		return err
 	}
 	if len(lots) > 0 {
@@ -671,7 +703,7 @@ func (r *Repository) ReplaceRealizedPnL(ctx context.Context, accountID, assetID 
 			args = append(args, l.AccountID, l.AssetID, l.TransactionID, lotID, l.Method,
 				l.Shares, l.SellPrice, l.CostPrice, l.GrossPnL, l.Fee, l.Tax, l.NetPnL, l.RealizedAt)
 		}
-		if _, err = tx.ExecContext(ctx, sb.String(), args...); err != nil {
+		if _, err = tx.ExecContext(ctx, rebind(sb.String()), args...); err != nil {
 			return err
 		}
 	}
@@ -684,17 +716,17 @@ func (r *Repository) ReplaceRealizedPnL(ctx context.Context, accountID, assetID 
 
 // CreateCashFlow 创建资金流水
 func (r *Repository) CreateCashFlow(ctx context.Context, c *CashFlow) (*CashFlow, error) {
-	res, err := r.db.ExecContext(ctx,
+	var id int64
+	err := r.queryRow(ctx,
 		fmt.Sprintf(`INSERT INTO %s (account_id, flow_type, amount, currency, flow_date, counter_account_id, remark)
-			VALUES (?,?,?,?,?,?,?)`, tableCashFlows),
-		c.AccountID, c.FlowType, c.Amount, c.Currency, c.FlowDate, nullStr(c.CounterAcctID), c.Remark)
+			VALUES (?,?,?,?,?,?,?) RETURNING id`, tableCashFlows),
+		c.AccountID, c.FlowType, c.Amount, c.Currency, c.FlowDate, nullStr(c.CounterAcctID), c.Remark).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
-	id, _ := res.LastInsertId()
 	var out CashFlow
 	var counterAcct, remark sql.NullString
-	err = r.db.QueryRowContext(ctx,
+	err = r.queryRow(ctx,
 		fmt.Sprintf(`SELECT id, account_id, flow_type, amount, currency, flow_date, counter_account_id, remark, created_at
 			FROM %s WHERE id = ?`, tableCashFlows), id).
 		Scan(&out.ID, &out.AccountID, &out.FlowType, &out.Amount, &out.Currency, &out.FlowDate, &counterAcct, &remark, &out.CreatedAt)
@@ -708,7 +740,7 @@ func (r *Repository) CreateCashFlow(ctx context.Context, c *CashFlow) (*CashFlow
 
 // DeleteCashFlow 删除资金流水
 func (r *Repository) DeleteCashFlow(ctx context.Context, id int64) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableCashFlows), id)
+	_, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableCashFlows), id)
 	return err
 }
 
@@ -735,11 +767,11 @@ func (r *Repository) ListCashFlows(ctx context.Context, req *ListCashFlowsReq) (
 	w := strings.Join(conds, " AND ")
 
 	var total int
-	if err := r.db.QueryRowContext(ctx,
+	if err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableCashFlows, w), cargs...).Scan(&total); err != nil {
 		return nil, false, 0, err
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.query(ctx,
 		fmt.Sprintf(`SELECT id, account_id, flow_type, amount, currency, flow_date, counter_account_id, remark, created_at
 			FROM %s WHERE %s ORDER BY flow_date DESC, id DESC LIMIT ? OFFSET ?`, tableCashFlows, w),
 		appendInt(cargs, req.PageSize+1, req.Offset())...)
@@ -778,7 +810,7 @@ type CashBalanceRow struct {
 
 // CashBalances 全部账户现金余额（入金-出金净额）
 func (r *Repository) CashBalances(ctx context.Context) ([]CashBalanceRow, error) {
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT account_id, currency,
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT account_id, currency,
 		SUM(CASE WHEN flow_type IN ('deposit','transfer_in') THEN amount ELSE -amount END)
 		FROM %s GROUP BY account_id, currency`, tableCashFlows))
 	if err != nil {
@@ -802,17 +834,17 @@ func (r *Repository) CashBalances(ctx context.Context) ([]CashBalanceRow, error)
 
 // CreateFee 创建费用记录
 func (r *Repository) CreateFee(ctx context.Context, f *FeeRecord) (*FeeRecord, error) {
-	res, err := r.db.ExecContext(ctx,
+	var id int64
+	err := r.queryRow(ctx,
 		fmt.Sprintf(`INSERT INTO %s (account_id, asset_id, fee_type, amount, currency, charge_date, period, remark)
-			VALUES (?,?,?,?,?,?,?,?)`, tableFees),
-		f.AccountID, nullStr(f.AssetID), f.FeeType, f.Amount, f.Currency, f.ChargeDate, nullStr(f.Period), f.Remark)
+			VALUES (?,?,?,?,?,?,?,?) RETURNING id`, tableFees),
+		f.AccountID, nullStr(f.AssetID), f.FeeType, f.Amount, f.Currency, f.ChargeDate, nullStr(f.Period), f.Remark).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
-	id, _ := res.LastInsertId()
 	var out FeeRecord
 	var assetID, period, remark sql.NullString
-	err = r.db.QueryRowContext(ctx,
+	err = r.queryRow(ctx,
 		fmt.Sprintf(`SELECT id, account_id, asset_id, fee_type, amount, currency, charge_date, period, remark, created_at
 			FROM %s WHERE id = ?`, tableFees), id).
 		Scan(&out.ID, &out.AccountID, &assetID, &out.FeeType, &out.Amount, &out.Currency, &out.ChargeDate, &period, &remark, &out.CreatedAt)
@@ -827,7 +859,7 @@ func (r *Repository) CreateFee(ctx context.Context, f *FeeRecord) (*FeeRecord, e
 
 // DeleteFee 删除费用记录
 func (r *Repository) DeleteFee(ctx context.Context, id int64) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableFees), id)
+	_, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableFees), id)
 	return err
 }
 
@@ -858,11 +890,11 @@ func (r *Repository) ListFees(ctx context.Context, req *ListFeesReq) ([]FeeRecor
 	w := strings.Join(conds, " AND ")
 
 	var total int
-	if err := r.db.QueryRowContext(ctx,
+	if err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableFees, w), cargs...).Scan(&total); err != nil {
 		return nil, false, 0, err
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.query(ctx,
 		fmt.Sprintf(`SELECT id, account_id, asset_id, fee_type, amount, currency, charge_date, period, remark, created_at
 			FROM %s WHERE %s ORDER BY charge_date DESC, id DESC LIMIT ? OFFSET ?`, tableFees, w),
 		appendInt(cargs, req.PageSize+1, req.Offset())...)
@@ -902,7 +934,7 @@ type FeeSumRow struct {
 
 // FeeSums 各账户累计费用
 func (r *Repository) FeeSums(ctx context.Context) ([]FeeSumRow, error) {
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.query(ctx,
 		fmt.Sprintf(`SELECT account_id, currency, SUM(amount) FROM %s GROUP BY account_id, currency`, tableFees))
 	if err != nil {
 		return nil, err
@@ -928,7 +960,7 @@ const dcaCols = `id, name, account_id, asset_id, amount, cycle, exec_day, start_
 // CreateDCAPlan 创建定投计划
 func (r *Repository) CreateDCAPlan(ctx context.Context, p *DCAPlan) (*DCAPlan, error) {
 	p.ID = uuid.NewString()
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.exec(ctx,
 		fmt.Sprintf(`INSERT INTO %s (id, name, account_id, asset_id, amount, cycle, exec_day, start_date, end_date, next_exec_date, status, auto_buy, remark)
 			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, tableDCA),
 		p.ID, p.Name, p.AccountID, p.AssetID, p.Amount, p.Cycle, p.ExecDay,
@@ -941,7 +973,7 @@ func (r *Repository) CreateDCAPlan(ctx context.Context, p *DCAPlan) (*DCAPlan, e
 
 // GetDCAPlan 获取定投计划
 func (r *Repository) GetDCAPlan(ctx context.Context, id string) (*DCAPlan, error) {
-	row := r.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, dcaCols, tableDCA), id)
+	row := r.queryRow(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, dcaCols, tableDCA), id)
 	return scanDCA(row)
 }
 
@@ -976,7 +1008,7 @@ func (r *Repository) UpdateDCAPlan(ctx context.Context, id string, req *UpdateDC
 	}
 	if len(sets) > 0 {
 		args = append(args, id)
-		if _, err := r.db.ExecContext(ctx,
+		if _, err := r.exec(ctx,
 			fmt.Sprintf(`UPDATE %s SET %s WHERE id = ?`, tableDCA, strings.Join(sets, ", ")), args...); err != nil {
 			return nil, err
 		}
@@ -986,14 +1018,14 @@ func (r *Repository) UpdateDCAPlan(ctx context.Context, id string, req *UpdateDC
 
 // UpdateDCANextExec 更新定投计划下次执行日期
 func (r *Repository) UpdateDCANextExec(ctx context.Context, id, date string) error {
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.exec(ctx,
 		fmt.Sprintf(`UPDATE %s SET next_exec_date = ? WHERE id = ?`, tableDCA), date, id)
 	return err
 }
 
 // DeleteDCAPlan 删除定投计划
 func (r *Repository) DeleteDCAPlan(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableDCA), id)
+	_, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableDCA), id)
 	return err
 }
 
@@ -1016,11 +1048,11 @@ func (r *Repository) ListDCAPlans(ctx context.Context, req *ListDCAPlansReq) ([]
 	w := strings.Join(conds, " AND ")
 
 	var total int
-	if err := r.db.QueryRowContext(ctx,
+	if err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableDCA, w), cargs...).Scan(&total); err != nil {
 		return nil, false, 0, err
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.query(ctx,
 		fmt.Sprintf(`SELECT %s FROM %s WHERE %s ORDER BY created_at DESC LIMIT ? OFFSET ?`, dcaCols, tableDCA, w),
 		appendInt(cargs, req.PageSize+1, req.Offset())...)
 	if err != nil {
@@ -1032,13 +1064,13 @@ func (r *Repository) ListDCAPlans(ctx context.Context, req *ListDCAPlansReq) ([]
 	for rows.Next() {
 		var p DCAPlan
 		var endDate, remark sql.NullString
-		var autoBuy int
+		var autoBuy bool
 		if err := rows.Scan(&p.ID, &p.Name, &p.AccountID, &p.AssetID, &p.Amount, &p.Cycle, &p.ExecDay,
 			&p.StartDate, &endDate, &p.NextExecDate, &p.Status, &autoBuy, &remark, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, false, 0, err
 		}
 		p.EndDate = endDate.String
-		p.AutoBuy = autoBuy == 1
+		p.AutoBuy = autoBuy
 		p.Remark = remark.String
 		items = append(items, p)
 	}
@@ -1055,14 +1087,14 @@ func (r *Repository) ListDCAPlans(ctx context.Context, req *ListDCAPlansReq) ([]
 func scanDCA(row *sql.Row) (*DCAPlan, error) {
 	var p DCAPlan
 	var endDate, remark sql.NullString
-	var autoBuy int
+	var autoBuy bool
 	err := row.Scan(&p.ID, &p.Name, &p.AccountID, &p.AssetID, &p.Amount, &p.Cycle, &p.ExecDay,
 		&p.StartDate, &endDate, &p.NextExecDate, &p.Status, &autoBuy, &remark, &p.CreatedAt, &p.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
 	p.EndDate = endDate.String
-	p.AutoBuy = autoBuy == 1
+	p.AutoBuy = autoBuy
 	p.Remark = remark.String
 	return &p, nil
 }
@@ -1085,9 +1117,9 @@ func scanAlloc(row *sql.Row) (*AllocationItem, error) {
 
 // UpsertFxRate 录入/更新汇率（同币对同日期覆盖）
 func (r *Repository) UpsertFxRate(ctx context.Context, f *FxRate) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`INSERT INTO %s (base_ccy, quote_ccy, rate, rate_date, source)
+	_, err := r.exec(ctx, fmt.Sprintf(`INSERT INTO %s (base_ccy, quote_ccy, rate, rate_date, source)
 		VALUES (?,?,?,?,?)
-		ON DUPLICATE KEY UPDATE rate = VALUES(rate), source = VALUES(source)`, tableFx),
+		ON CONFLICT (base_ccy, quote_ccy, rate_date) DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source`, tableFx),
 		f.BaseCcy, f.QuoteCcy, f.Rate, f.RateDate, f.Source)
 	return err
 }
@@ -1112,7 +1144,7 @@ func (r *Repository) ListFxRates(ctx context.Context, req *ListFxRatesReq) ([]Fx
 		conds = append(conds, "rate_date <= ?")
 		args = append(args, req.End)
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.query(ctx,
 		fmt.Sprintf(`SELECT id, base_ccy, quote_ccy, rate, rate_date, source FROM %s WHERE %s ORDER BY rate_date DESC, id DESC LIMIT 500`,
 			tableFx, strings.Join(conds, " AND ")), args...)
 	if err != nil {
@@ -1132,9 +1164,9 @@ func (r *Repository) ListFxRates(ctx context.Context, req *ListFxRatesReq) ([]Fx
 
 // LatestFxRates 每个币对的最新汇率：map["USD->CNY"] = rate
 func (r *Repository) LatestFxRates(ctx context.Context) (map[string]float64, error) {
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT f.base_ccy, f.quote_ccy, f.rate FROM %s f
-		JOIN (SELECT base_ccy, quote_ccy, MAX(CONCAT(rate_date, LPAD(id, 10, '0'))) AS mk FROM %s GROUP BY base_ccy, quote_ccy) m
-		ON f.base_ccy = m.base_ccy AND f.quote_ccy = m.quote_ccy AND CONCAT(f.rate_date, LPAD(f.id, 10, '0')) = m.mk`,
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT f.base_ccy, f.quote_ccy, f.rate FROM %s f
+		JOIN (SELECT base_ccy, quote_ccy, MAX(CONCAT(rate_date, LPAD(id::text, 10, '0'))) AS mk FROM %s GROUP BY base_ccy, quote_ccy) m
+		ON f.base_ccy = m.base_ccy AND f.quote_ccy = m.quote_ccy AND CONCAT(f.rate_date, LPAD(f.id::text, 10, '0')) = m.mk`,
 		tableFx, tableFx))
 	if err != nil {
 		return nil, err
@@ -1161,7 +1193,7 @@ const allocCols = `id, account_id, category, target_ratio, tolerance, status, re
 // CreateAllocation 创建配置目标项
 func (r *Repository) CreateAllocation(ctx context.Context, a *AllocationItem) (*AllocationItem, error) {
 	a.ID = uuid.NewString()
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.exec(ctx,
 		fmt.Sprintf(`INSERT INTO %s (id, account_id, category, target_ratio, tolerance, status, remark)
 			VALUES (?,?,?,?,?, 'active', ?)`, tableAlloc),
 		a.ID, nullStr(a.AccountID), a.Category, a.TargetRatio, a.Tolerance, a.Remark)
@@ -1173,7 +1205,7 @@ func (r *Repository) CreateAllocation(ctx context.Context, a *AllocationItem) (*
 
 // GetAllocation 获取配置目标项
 func (r *Repository) GetAllocation(ctx context.Context, id string) (*AllocationItem, error) {
-	row := r.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, allocCols, tableAlloc), id)
+	row := r.queryRow(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, allocCols, tableAlloc), id)
 	return scanAlloc(row)
 }
 
@@ -1199,7 +1231,7 @@ func (r *Repository) UpdateAllocation(ctx context.Context, id string, req *Updat
 	}
 	if len(sets) > 0 {
 		args = append(args, id)
-		if _, err := r.db.ExecContext(ctx,
+		if _, err := r.exec(ctx,
 			fmt.Sprintf(`UPDATE %s SET %s WHERE id = ?`, tableAlloc, strings.Join(sets, ", ")), args...); err != nil {
 			return nil, err
 		}
@@ -1209,7 +1241,7 @@ func (r *Repository) UpdateAllocation(ctx context.Context, id string, req *Updat
 
 // DeleteAllocation 删除配置目标项
 func (r *Repository) DeleteAllocation(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableAlloc), id)
+	_, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableAlloc), id)
 	return err
 }
 
@@ -1224,7 +1256,7 @@ func (r *Repository) ListAllocations(ctx context.Context, req *ListAllocationsRe
 		conds = append(conds, "status = ?")
 		args = append(args, req.Status)
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.query(ctx,
 		fmt.Sprintf(`SELECT %s FROM %s WHERE %s ORDER BY category`, allocCols, tableAlloc, strings.Join(conds, " AND ")), args...)
 	if err != nil {
 		return nil, err
@@ -1265,7 +1297,7 @@ func (r *Repository) SumActiveRatios(ctx context.Context, accountID, excludeCate
 	}
 	var sum float64
 	var existingCategory string
-	err := r.db.QueryRowContext(ctx,
+	err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COALESCE(SUM(target_ratio),0), COALESCE(MAX(category),'') FROM %s WHERE %s`,
 			tableAlloc, strings.Join(conds, " AND ")), args...).Scan(&sum, &existingCategory)
 	return sum, existingCategory, err
@@ -1286,7 +1318,7 @@ type IncomeAggRow struct {
 
 // IncomeAggs 交易收益聚合（仅 confirmed）
 func (r *Repository) IncomeAggs(ctx context.Context) ([]IncomeAggRow, error) {
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`
+	rows, err := r.query(ctx, fmt.Sprintf(`
 		SELECT t.account_id, a.currency,
 			SUM(CASE WHEN t.trade_type = 'dividend_cash' THEN GREATEST(t.amount - t.tax, 0) ELSE 0 END) AS dividend_net,
 			SUM(t.tax) AS tax_paid,
@@ -1318,7 +1350,7 @@ type RealizedAggRow struct {
 
 // RealizedAggs 各账户已实现收益合计
 func (r *Repository) RealizedAggs(ctx context.Context) ([]RealizedAggRow, error) {
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`
+	rows, err := r.query(ctx, fmt.Sprintf(`
 		SELECT rp.account_id, a.currency, SUM(rp.net_pnl)
 		FROM %s rp JOIN %s a ON a.id = rp.asset_id
 		GROUP BY rp.account_id, a.currency`, tableRealized, tableAssets))
@@ -1361,7 +1393,7 @@ type QuotableAsset struct {
 
 // ListQuotableAssets 查询有持仓的股票/ETF/基金标的（去重）
 func (r *Repository) ListQuotableAssets(ctx context.Context) ([]QuotableAsset, error) {
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT DISTINCT a.id, a.code, a.market, a.currency, a.asset_type, COALESCE(a.sub_type,'')
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT DISTINCT a.id, a.code, a.market, a.currency, a.asset_type, COALESCE(a.sub_type,'')
 		FROM %s a JOIN %s p ON p.asset_id = a.id AND p.status = 'holding'
 		WHERE a.asset_type IN ('stock','etf','fund') AND a.status = 'active'`, tableAssets, tablePositions))
 	if err != nil {
@@ -1381,8 +1413,8 @@ func (r *Repository) ListQuotableAssets(ctx context.Context) ([]QuotableAsset, e
 
 // UpsertPrice 写入价格/净值历史（同标的同日覆盖）
 func (r *Repository) UpsertPrice(ctx context.Context, assetID, navDate string, nav float64, source string) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`INSERT INTO %s (asset_id, nav_date, nav, source)
-		VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE nav = VALUES(nav), source = VALUES(source)`, tablePrices),
+	_, err := r.exec(ctx, fmt.Sprintf(`INSERT INTO %s (asset_id, nav_date, nav, source)
+		VALUES (?,?,?,?) ON CONFLICT (asset_id, nav_date) DO UPDATE SET nav = EXCLUDED.nav, source = EXCLUDED.source`, tablePrices),
 		assetID, navDate, nav, source)
 	return err
 }
@@ -1392,7 +1424,7 @@ func (r *Repository) ListPriceHistory(ctx context.Context, assetID string, limit
 	if limit <= 0 || limit > 1000 {
 		limit = 500
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.query(ctx,
 		fmt.Sprintf(`SELECT asset_id, nav_date, nav, source FROM %s WHERE asset_id = ? ORDER BY nav_date DESC LIMIT ?`, tablePrices),
 		assetID, limit)
 	if err != nil {
@@ -1412,7 +1444,7 @@ func (r *Repository) ListPriceHistory(ctx context.Context, assetID string, limit
 
 // UpdatePositionPriceByAsset 按标的批量刷新持仓最新价（跨账户）
 func (r *Repository) UpdatePositionPriceByAsset(ctx context.Context, assetID string, price float64, source string) error {
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET last_price = ?, last_price_source = ?, last_price_at = NOW()
+	_, err := r.exec(ctx, fmt.Sprintf(`UPDATE %s SET last_price = ?, last_price_source = ?, last_price_at = NOW()
 		WHERE asset_id = ? AND status = 'holding'`, tablePositions), price, source, assetID)
 	return err
 }
@@ -1431,7 +1463,7 @@ func (r *Repository) SetPositionTarget(ctx context.Context, accountID, assetID s
 	if targetPrice > 0 || stopLossPrice > 0 {
 		setAt = time.Now()
 	}
-	res, err := r.db.ExecContext(ctx, fmt.Sprintf(`UPDATE %s
+	res, err := r.exec(ctx, fmt.Sprintf(`UPDATE %s
 		SET target_price = ?, stop_loss_price = ?, target_set_at = ?
 		WHERE account_id = ? AND asset_id = ? AND status = 'holding'`, tablePositions),
 		target, stop, setAt, accountID, assetID)
@@ -1463,7 +1495,7 @@ type InterestAsset struct {
 
 // ListInterestAssets 查询需自动计息的存款/理财持仓（约定利率>0、已起息、未到期）
 func (r *Repository) ListInterestAssets(ctx context.Context, today string) ([]InterestAsset, error) {
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT p.account_id, a.id, a.code, a.name,
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT p.account_id, a.id, a.code, a.name,
 			a.annual_rate, COALESCE(a.start_date,''), COALESCE(a.maturity_date,''), p.cost_amount, p.shares
 		FROM %s a JOIN %s p ON p.asset_id = a.id AND p.status = 'holding' AND p.cost_amount > 0
 		WHERE a.asset_type IN ('deposit','wealth') AND a.annual_rate > 0 AND a.status = 'active'
@@ -1488,9 +1520,9 @@ func (r *Repository) ListInterestAssets(ctx context.Context, today string) ([]In
 // InterestAutoExistsToday 判断某持仓当日是否已生成过自动计息流水（幂等防重）
 func (r *Repository) InterestAutoExistsToday(ctx context.Context, accountID, assetID, date string) (bool, error) {
 	var n int
-	err := r.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s
+	err := r.queryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s
 		WHERE account_id = ? AND asset_id = ? AND trade_type = 'interest' AND remark = 'auto-accrual'
-		AND trade_at >= ? AND trade_at < DATE_ADD(?, INTERVAL 1 DAY)`, tableTxs),
+		AND trade_at >= ?::timestamptz AND trade_at < (?::timestamptz + INTERVAL '1 day')`, tableTxs),
 		accountID, assetID, date+" 00:00:00", date).Scan(&n)
 	return n > 0, err
 }
@@ -1498,7 +1530,7 @@ func (r *Repository) InterestAutoExistsToday(ctx context.Context, accountID, ass
 // SumAssetInterest 汇总某持仓累计利息（含手工与自动）
 func (r *Repository) SumAssetInterest(ctx context.Context, accountID, assetID string) (float64, error) {
 	var sum sql.NullFloat64
-	err := r.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT SUM(amount) FROM %s
+	err := r.queryRow(ctx, fmt.Sprintf(`SELECT SUM(amount) FROM %s
 		WHERE account_id = ? AND asset_id = ? AND trade_type = 'interest' AND status = 'confirmed'`,
 		tableTxs), accountID, assetID).Scan(&sum)
 	return sum.Float64, err
@@ -1514,12 +1546,12 @@ func (r *Repository) SnapshotUpsert(ctx context.Context, s *PortfolioSnapshot) e
 	if s.AccountID != "" {
 		acctID = s.AccountID
 	}
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`INSERT INTO %s
+	_, err := r.exec(ctx, fmt.Sprintf(`INSERT INTO %s
 		(snap_date, account_id, total_cost, total_value, total_pnl, cash_amount, by_type, by_currency)
 		VALUES (?,?,?,?,?,?,?,?)
-		ON DUPLICATE KEY UPDATE total_cost = VALUES(total_cost), total_value = VALUES(total_value),
-		total_pnl = VALUES(total_pnl), cash_amount = VALUES(cash_amount),
-		by_type = VALUES(by_type), by_currency = VALUES(by_currency)`, tableSnaps),
+		ON CONFLICT (snap_date, account_id) DO UPDATE SET total_cost = EXCLUDED.total_cost, total_value = EXCLUDED.total_value,
+		total_pnl = EXCLUDED.total_pnl, cash_amount = EXCLUDED.cash_amount,
+		by_type = EXCLUDED.by_type, by_currency = EXCLUDED.by_currency`, tableSnaps),
 		s.SnapDate, acctID, s.TotalCost, s.TotalValue, s.TotalPnL, s.CashAmount,
 		nullStr(s.ByType), nullStr(s.ByCurrency))
 	return err
@@ -1545,11 +1577,11 @@ func (r *Repository) ListMaturingAssets(ctx context.Context, withinDays int) ([]
 	if withinDays <= 0 {
 		withinDays = 7
 	}
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT p.account_id, a.id, a.code, a.name, a.asset_type,
-			DATE_FORMAT(a.maturity_date, '%%Y-%%m-%%d'), DATEDIFF(a.maturity_date, CURDATE())
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT p.account_id, a.id, a.code, a.name, a.asset_type,
+			to_char(a.maturity_date, 'YYYY-MM-DD'), (a.maturity_date - CURRENT_DATE)
 		FROM %s a JOIN %s p ON p.asset_id = a.id AND p.status = 'holding'
 		WHERE a.status = 'active' AND a.maturity_date IS NOT NULL
-		AND a.maturity_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL ? DAY)
+		AND a.maturity_date BETWEEN CURRENT_DATE AND CURRENT_DATE + (? * INTERVAL '1 day')
 		ORDER BY a.maturity_date`, tableAssets, tablePositions), withinDays)
 	if err != nil {
 		return nil, err
@@ -1586,7 +1618,7 @@ func (r *Repository) ListSnapshotsRange(ctx context.Context, accountID, start, e
 		conds = append(conds, "snap_date <= ?")
 		args = append(args, end)
 	}
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT snap_date, account_id, total_cost, total_value, total_pnl, cash_amount
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT snap_date, account_id, total_cost, total_value, total_pnl, cash_amount
 		FROM %s WHERE %s ORDER BY snap_date ASC`, tableSnaps, strings.Join(conds, " AND ")), args...)
 	if err != nil {
 		return nil, err
@@ -1609,12 +1641,12 @@ func (r *Repository) ListSnapshotsRange(ctx context.Context, accountID, start, e
 func (r *Repository) LatestSnapshotBefore(ctx context.Context, accountID, date string) (*PortfolioSnapshot, error) {
 	var row *sql.Row
 	if accountID != "" {
-		row = r.db.QueryRowContext(ctx,
+		row = r.queryRow(ctx,
 			fmt.Sprintf(`SELECT snap_date, COALESCE(total_value,0), COALESCE(total_pnl,0) FROM %s
 				WHERE account_id = ? AND snap_date <= ? ORDER BY snap_date DESC LIMIT 1`, tableSnaps),
 			accountID, date)
 	} else {
-		row = r.db.QueryRowContext(ctx,
+		row = r.queryRow(ctx,
 			fmt.Sprintf(`SELECT snap_date, COALESCE(total_value,0), COALESCE(total_pnl,0) FROM %s
 				WHERE account_id IS NULL AND snap_date <= ? ORDER BY snap_date DESC LIMIT 1`, tableSnaps),
 			date)
@@ -1656,7 +1688,7 @@ func (r *Repository) ListCashFlowsRange(ctx context.Context, accountID, start, e
 		conds = append(conds, "flow_date <= ?")
 		args = append(args, end)
 	}
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT flow_date, currency, flow_type, amount
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT flow_date, currency, flow_type, amount
 		FROM %s WHERE %s ORDER BY flow_date ASC`, tableCashFlows, strings.Join(conds, " AND ")), args...)
 	if err != nil {
 		return nil, err
@@ -1675,9 +1707,9 @@ func (r *Repository) ListCashFlowsRange(ctx context.Context, accountID, start, e
 
 // RealizedLotsByAsset 读取某持仓已实现收益台账（按写入顺序）
 func (r *Repository) RealizedLotsByAsset(ctx context.Context, accountID, assetID string) ([]RealizedPnL, error) {
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT id, account_id, asset_id, transaction_id,
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT id, account_id, asset_id, transaction_id,
 		COALESCE(lot_transaction_id,0), method, shares, sell_price, cost_price, gross_pnl, fee, tax, net_pnl,
-		DATE_FORMAT(realized_at, '%%Y-%%m-%%d')
+		to_char(realized_at, 'YYYY-MM-DD')
 		FROM %s WHERE account_id = ? AND asset_id = ? ORDER BY id ASC`, tableRealized), accountID, assetID)
 	if err != nil {
 		return nil, err
@@ -1713,7 +1745,7 @@ func (r *Repository) ListReviewedAssets(ctx context.Context, accountID string) (
 		conds = append(conds, "t.account_id = ?")
 		args = append(args, accountID)
 	}
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT DISTINCT t.account_id, a.id, a.code, a.name, a.asset_type, a.currency
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT DISTINCT t.account_id, a.id, a.code, a.name, a.asset_type, a.currency
 		FROM %s t JOIN %s a ON a.id = t.asset_id WHERE %s`, tableTxs, tableAssets, strings.Join(conds, " AND ")), args...)
 	if err != nil {
 		return nil, err
@@ -1753,7 +1785,7 @@ func (r *Repository) TradeFeeSums(ctx context.Context, accountID, start, end str
 		conds = append(conds, "trade_at <= ?")
 		args = append(args, end+" 23:59:59")
 	}
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT YEAR(trade_at), SUM(fee), SUM(tax) FROM %s
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT YEAR(trade_at), SUM(fee), SUM(tax) FROM %s
 		WHERE %s GROUP BY YEAR(trade_at) ORDER BY YEAR(trade_at)`, tableTxs, strings.Join(conds, " AND ")), args...)
 	if err != nil {
 		return nil, err
@@ -1793,7 +1825,7 @@ func (r *Repository) StandaloneFeeAggs(ctx context.Context, accountID, start, en
 		conds = append(conds, "charge_date <= ?")
 		args = append(args, end)
 	}
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT fee_type, YEAR(charge_date), SUM(amount) FROM %s
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT fee_type, YEAR(charge_date), SUM(amount) FROM %s
 		WHERE %s GROUP BY fee_type, YEAR(charge_date) ORDER BY YEAR(charge_date), fee_type`,
 		tableFees, strings.Join(conds, " AND ")), args...)
 	if err != nil {
@@ -1841,7 +1873,7 @@ func (r *Repository) DividendAggs(ctx context.Context, accountID, start, end str
 		conds = append(conds, "t.trade_at <= ?")
 		args = append(args, end+" 23:59:59")
 	}
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT t.account_id, a.id, a.code, a.name, a.currency,
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT t.account_id, a.id, a.code, a.name, a.currency,
 		YEAR(t.trade_at), SUM(t.amount), SUM(t.tax), SUM(GREATEST(t.amount - t.tax, 0)), COUNT(*)
 		FROM %s t JOIN %s a ON a.id = t.asset_id WHERE %s
 		GROUP BY t.account_id, a.id, a.code, a.name, a.currency, YEAR(t.trade_at)
@@ -1879,7 +1911,7 @@ func (r *Repository) ReinvestCount(ctx context.Context, accountID, start, end st
 		args = append(args, end+" 23:59:59")
 	}
 	var n int
-	err := r.db.QueryRowContext(ctx,
+	err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableTxs, strings.Join(conds, " AND ")), args...).Scan(&n)
 	return n, err
 }
@@ -1893,7 +1925,7 @@ const alertCols = `id, account_id, asset_id, alert_type, target_price, status, t
 // CreateAlert 创建价格告警规则
 func (r *Repository) CreateAlert(ctx context.Context, a *PriceAlert) (*PriceAlert, error) {
 	a.ID = uuid.NewString()
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.exec(ctx,
 		fmt.Sprintf(`INSERT INTO %s (id, account_id, asset_id, alert_type, target_price, status, note)
 			VALUES (?,?,?,?,?, 'active', ?)`, tableAlerts),
 		a.ID, a.AccountID, a.AssetID, a.AlertType, a.TargetPrice, a.Note)
@@ -1905,7 +1937,7 @@ func (r *Repository) CreateAlert(ctx context.Context, a *PriceAlert) (*PriceAler
 
 // GetAlert 获取告警规则
 func (r *Repository) GetAlert(ctx context.Context, id string) (*PriceAlert, error) {
-	row := r.db.QueryRowContext(ctx,
+	row := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, alertCols, tableAlerts), id)
 	return scanAlert(row)
 }
@@ -1932,7 +1964,7 @@ func (r *Repository) UpdateAlert(ctx context.Context, id string, req *UpdateAler
 	}
 	if len(sets) > 0 {
 		args = append(args, id)
-		if _, err := r.db.ExecContext(ctx,
+		if _, err := r.exec(ctx,
 			fmt.Sprintf(`UPDATE %s SET %s WHERE id = ?`, tableAlerts, strings.Join(sets, ", ")), args...); err != nil {
 			return nil, err
 		}
@@ -1942,7 +1974,7 @@ func (r *Repository) UpdateAlert(ctx context.Context, id string, req *UpdateAler
 
 // DeleteAlert 删除告警规则
 func (r *Repository) DeleteAlert(ctx context.Context, id string) error {
-	res, err := r.db.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableAlerts), id)
+	res, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableAlerts), id)
 	if err != nil {
 		return err
 	}
@@ -1971,11 +2003,11 @@ func (r *Repository) ListAlerts(ctx context.Context, req *ListAlertsReq) ([]Pric
 	w := strings.Join(conds, " AND ")
 
 	var total int
-	if err := r.db.QueryRowContext(ctx,
+	if err := r.queryRow(ctx,
 		fmt.Sprintf(`SELECT COUNT(*) FROM %s a WHERE %s`, tableAlerts, w), cargs...).Scan(&total); err != nil {
 		return nil, false, 0, err
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.query(ctx,
 		fmt.Sprintf(`SELECT %s, s.code, s.name FROM %s a JOIN %s s ON s.id = a.asset_id WHERE %s
 			ORDER BY a.created_at DESC LIMIT ? OFFSET ?`,
 			alertCols, tableAlerts, tableAssets, w),
@@ -2027,7 +2059,7 @@ type ActiveAlertRow struct {
 
 // ListActiveAlerts 查询全部活跃告警（联持仓取最新价）
 func (r *Repository) ListActiveAlerts(ctx context.Context) ([]ActiveAlertRow, error) {
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT al.id, al.account_id, al.asset_id, al.alert_type,
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT al.id, al.account_id, al.asset_id, al.alert_type,
 			al.target_price, al.status, al.triggered_at, al.triggered_price, al.note, al.created_at, al.updated_at,
 			s.code, s.name, COALESCE(p.last_price, 0)
 		FROM %s al
@@ -2058,7 +2090,7 @@ func (r *Repository) ListActiveAlerts(ctx context.Context) ([]ActiveAlertRow, er
 
 // MarkAlertTriggered 标记告警已触发（乐观锁：仅 active 可转 triggered）
 func (r *Repository) MarkAlertTriggered(ctx context.Context, id string, price float64) (bool, error) {
-	res, err := r.db.ExecContext(ctx,
+	res, err := r.exec(ctx,
 		fmt.Sprintf(`UPDATE %s SET status = 'triggered', triggered_at = NOW(), triggered_price = ?
 			WHERE id = ? AND status = 'active'`, tableAlerts), price, id)
 	if err != nil {
@@ -2090,9 +2122,9 @@ func scanAlert(row *sql.Row) (*PriceAlert, error) {
 // TxTupleExists 按元组查重（导入防重复）：账户+标的+类型+成交日+份额+价格
 func (r *Repository) TxTupleExists(ctx context.Context, accountID, assetID, tradeType string, tradeAt time.Time, shares, price float64) (bool, error) {
 	var n int
-	err := r.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s
+	err := r.queryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s
 		WHERE account_id = ? AND asset_id = ? AND trade_type = ? AND shares = ? AND price = ?
-		AND trade_at >= ? AND trade_at < DATE_ADD(?, INTERVAL 1 DAY)`,
+		AND trade_at >= ?::timestamptz AND trade_at < (?::timestamptz + INTERVAL '1 day')`,
 		tableTxs), accountID, assetID, tradeType, shares, price,
 		tradeAt.Format("2006-01-02 15:04:05"), tradeAt.Format("2006-01-02 15:04:05")).Scan(&n)
 	return n > 0, err

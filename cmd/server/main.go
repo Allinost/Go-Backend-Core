@@ -139,11 +139,13 @@ func main() {
 		modules.Register(&goodser.Module{})
 	}
 
+	// V3 PG 版投资分析（ia）已迁入 PostgreSQL，独立于 V2 MySQL 模块。
+	modules.Register(&ia.Module{})
+
 	// V2 MySQL 业务模块默认不注册；V3 新机器 PG-only。
 	if cfg.LegacyModulesEnabled {
 		modules.Register(&shopchecker.Module{})
 		modules.Register(&login3rd.Module{})
-		modules.Register(&ia.Module{})
 	}
 
 	// 配置中心需先于模块初始化加载，使数据库保存的热更新项在启动时即生效

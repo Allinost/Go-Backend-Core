@@ -313,14 +313,14 @@ func (s *Service) GetAsset(ctx context.Context, id string) (*Asset, error) {
 // DeleteAsset 删除标的（仅当无任何持仓记录时允许）
 func (s *Service) DeleteAsset(ctx context.Context, id string) error {
 	var n int
-	if err := s.repo.db.QueryRowContext(ctx,
+	if err := s.repo.queryRow(ctx,
 		`SELECT COUNT(*) FROM zzz_ia_positions WHERE asset_id = ?`, id).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
 		return NewIAError(ErrAccountHasPositions)
 	}
-	_, err := s.repo.db.ExecContext(ctx, `DELETE FROM zzz_ia_assets WHERE id = ?`, id)
+	_, err := s.repo.exec(ctx, `DELETE FROM zzz_ia_assets WHERE id = ?`, id)
 	return err
 }
 
@@ -334,7 +334,7 @@ func (s *Service) UpdateLastPrice(ctx context.Context, accountID, assetID string
 	if price <= 0 {
 		return NewIAError(ErrInvalidRatio)
 	}
-	_, err := s.repo.db.ExecContext(ctx,
+	_, err := s.repo.exec(ctx,
 		`UPDATE zzz_ia_positions SET last_price = ?, last_price_at = NOW(), last_price_source = 'manual'
 		 WHERE account_id = ? AND asset_id = ?`, price, accountID, assetID)
 	return err
@@ -398,7 +398,7 @@ func (s *Service) ListCashFlows(ctx context.Context, req *ListCashFlowsReq) ([]C
 
 // DeleteCashFlow 删除资金流水
 func (s *Service) DeleteCashFlow(ctx context.Context, id int64) error {
-	res, err := s.repo.db.ExecContext(ctx, `DELETE FROM zzz_ia_cash_flows WHERE id = ?`, id)
+	res, err := s.repo.exec(ctx, `DELETE FROM zzz_ia_cash_flows WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
@@ -648,7 +648,7 @@ type fifoLot struct {
 // ReplayAccountAll 重放某账户下全部标的持仓（成本法切换时调用）
 func (s *Service) ReplayAccountAll(ctx context.Context, accountID string) error {
 	const q = `SELECT DISTINCT asset_id FROM zzz_ia_transactions WHERE account_id = ? AND status = 'confirmed'`
-	rows, err := s.repo.db.QueryContext(ctx, q, accountID)
+	rows, err := s.repo.query(ctx, q, accountID)
 	if err != nil {
 		return err
 	}
@@ -809,7 +809,7 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 func (s *Service) getPosRow(ctx context.Context, accountID, assetID string) (*Position, error) {
 	const q = `SELECT shares, available_shares FROM zzz_ia_positions WHERE account_id = ? AND asset_id = ?`
 	var shares, avail float64
-	err := s.repo.db.QueryRowContext(ctx, q, accountID, assetID).Scan(&shares, &avail)
+	err := s.repo.queryRow(ctx, q, accountID, assetID).Scan(&shares, &avail)
 	if err == sql.ErrNoRows {
 		return &Position{}, nil
 	}
@@ -1096,7 +1096,7 @@ func (s *Service) GetDCAPlan(ctx context.Context, id string) (*DCAPlan, error) {
 
 // DeleteDCAPlan 删除定投计划
 func (s *Service) DeleteDCAPlan(ctx context.Context, id string) error {
-	res, err := s.repo.db.ExecContext(ctx, `DELETE FROM zzz_ia_dca_plans WHERE id = ?`, id)
+	res, err := s.repo.exec(ctx, `DELETE FROM zzz_ia_dca_plans WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
@@ -1244,7 +1244,7 @@ func (s *Service) UpdateAllocation(ctx context.Context, id string, req *UpdateAl
 
 // DeleteAllocation 删除配置目标项
 func (s *Service) DeleteAllocation(ctx context.Context, id string) error {
-	res, err := s.repo.db.ExecContext(ctx, `DELETE FROM zzz_ia_allocations WHERE id = ?`, id)
+	res, err := s.repo.exec(ctx, `DELETE FROM zzz_ia_allocations WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}

@@ -495,7 +495,7 @@ func (s *Service) findOrCreateAsset(ctx context.Context, req *ImportTxReq, r csv
 	}
 	if dup {
 		var id string
-		if err := s.repo.db.QueryRowContext(ctx,
+		if err := s.repo.queryRow(ctx,
 			`SELECT id FROM zzz_ia_assets WHERE code = ? AND market = ?`, r.Code, r.Market).Scan(&id); err != nil {
 			return nil, false, err
 		}

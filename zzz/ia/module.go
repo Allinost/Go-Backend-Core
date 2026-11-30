@@ -40,16 +40,16 @@ func (m *Module) Name() string {
 	return "zzz-ia"
 }
 
-// Init 初始化模块：获取 MySQL 连接，初始化仓库/行情源/Service/调度器并自动建表
+// Init 初始化模块：获取 PostgreSQL 连接，初始化仓库/行情源/Service/调度器
 func (m *Module) Init(cfg *config.Config) error {
 	m.cfg = cfg
 
-	pool := database.DB.MySQL["main"]
-	if pool == nil {
-		return fmt.Errorf("zzz-ia: MySQL 连接不可用")
+	pool := database.DB.Postgres["main"]
+	if pool == nil || pool.SQLDB == nil {
+		return fmt.Errorf("zzz-ia: PostgreSQL 连接不可用")
 	}
 
-	m.repo = NewRepository(pool.DB)
+	m.repo = NewRepository(pool.SQLDB)
 	m.svc = NewService(m.repo)
 
 	// 行情数据源（HTTP 客户端带重试与熔断，支持 config.yaml 外部化配置）

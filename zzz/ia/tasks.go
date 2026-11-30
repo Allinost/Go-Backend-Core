@@ -164,7 +164,7 @@ func (s *Service) AccrueInterest(ctx context.Context) (*AccrueResult, error) {
 func (s *Service) updatePosPrice(ctx context.Context, accountID, assetID string, price float64, source string) error {
 	const q = `UPDATE zzz_ia_positions SET last_price = ?, last_price_source = ?, last_price_at = NOW()
 		WHERE account_id = ? AND asset_id = ? AND status = 'holding'`
-	_, err := s.repo.db.ExecContext(ctx, q, price, source, accountID, assetID)
+	_, err := s.repo.exec(ctx, q, price, source, accountID, assetID)
 	return err
 }
 
