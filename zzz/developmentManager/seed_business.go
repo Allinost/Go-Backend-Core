@@ -131,7 +131,7 @@ var seedBusinessTasks = []seedBusinessTask{
 		Description: "两点/多点距离矩阵；步行/驾车/骑行路线；生成高德/百度/Apple/Google 导航链接；无 Key 时距离用 haversine，导航用地址/坐标外链，不内嵌 SDK。"},
 	{Key: "go-backend-core", Code: "GEO-04", Title: "缓存、配额、限流、熔断、降级与审计", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDoing, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-07", DueDate: "2026-12-08", DependsOn: []string{"GEO-02", "GEO-03"}, Requirement: "地图与导航基础服务",
 		Description: "地理编码/距离结果缓存；provider QPS/日配额；限流/熔断/超时；降级次数/失败率/配额告警与审计；默认 none 时不产生外部调用。"},
-	{Key: "go-backend-core", Code: "GEO-05", Title: "前端行政区划级联/地址/导航按钮/距离排序", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusTodo, EstimateDays: 3, Owner: "AI", StartDate: "2026-12-09", DueDate: "2026-12-11", DependsOn: []string{"GEO-03", "GEO-06"}, Requirement: "地图与导航基础服务",
+	{Key: "go-backend-core", Code: "GEO-05", Title: "前端行政区划级联/地址/导航按钮/距离排序", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 3, Owner: "AI", StartDate: "2026-12-09", DueDate: "2026-12-11", DependsOn: []string{"GEO-03", "GEO-06"}, Requirement: "地图与导航基础服务",
 		Description: "NKUI 封装：省市区级联、地址输入、可选地图选点、距离筛选/排序、导航按钮（高德/百度/Apple/Google）；无地图 Key 时回退文本地址+区域筛选。"},
 	{Key: "go-backend-core", Code: "GEO-06", Title: "行政区划字典与区域筛选（离线/可配置）", Type: TaskTypeFeature, Priority: PriorityP1, Status: TaskStatusDone, EstimateDays: 2, Owner: "AI", StartDate: "2026-12-08", DueDate: "2026-12-09", DependsOn: []string{"GEO-01"}, Requirement: "地图与导航基础服务",
 		Description: "省/市/区/街道行政区划字典（离线 JSON 或配置）；区域级联与筛选 API；也支持从业务表 DISTINCT 生成选项；不依赖地图 API。"},

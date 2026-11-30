@@ -156,7 +156,7 @@ Go-Frontend-Core 已接入：
 - API：`src/api/food.ts`
 - 类型：`src/types/food.ts`
 - 页面：`src/views/modules/zzz/food/index.vue`
-- Tab：今日推荐 / 低价日历 / 店铺 / 优惠 / 储值 / 菜谱
+- Tab：今日推荐 / 低价日历 / 店铺 / 优惠 / 储值 / 菜谱 / 地图
 - 支持：今日推荐、未来 30 天低价日历、店铺/分店、优惠规则、储值卡与流水抽屉、菜谱列表
 - 菜谱列表：关键词搜索（菜名/食材/厨具）、分类筛选、模板筛选、复制、存为模板、从模板创建
 - 菜谱构建器：`/modules/zzz/food/recipes/:id/builder`

@@ -166,6 +166,18 @@ POST /api/v1/geo/distance
 5. OSRM 当前数据集只准备了一个 profile（通常为 car）；`walking`/`cycling` 仍可能返回驾车距离/时间，需要真实步行/骑行请单独准备数据集。
 6. 仅内网访问，不发布公网端口；由 Go-Backend-Core 统一代理/鉴权。
 
+### 7.1 前端
+
+美食管理新增「地图」页（`src/views/modules/zzz/food/GeoView.vue`）：
+
+- 省/市/区三级联动（离线行政区划）
+- POI 搜索（Overpass 优先，Nominatim 兜底）
+- 逆地理编码
+- 高德/百度/Apple/Google 导航跳转
+- 显示当前 provider 与瓦片地址
+
+API 层：`src/api/geo.ts`，类型：`src/types/geo.ts`。
+
 ---
 
 ## 8. 测试
