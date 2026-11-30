@@ -16,9 +16,9 @@ func TestRegisterActions(t *testing.T) {
 		names[def.Name] = true
 	}
 	for _, want := range []string{
-		"asset.overview", "asset.account.list", "asset.ledger.list",
-		"asset.ledger.create", "asset.bill.monthly", "asset.bill.yearly",
-		"asset.retirement.simulate",
+		"asset.overview", "asset.account.list", "asset.account.create", "asset.item.create",
+		"asset.ledger.list", "asset.ledger.create", "asset.bill.monthly", "asset.bill.yearly",
+		"asset.fx.upsert", "asset.snapshot.create", "asset.retirement.simulate",
 	} {
 		if !names[want] {
 			t.Fatalf("missing action %s", want)

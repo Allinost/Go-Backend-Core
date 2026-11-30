@@ -93,6 +93,63 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 			},
 		},
 		{
+			Name:        "asset.account.create",
+			Description: "创建资产账户（银行卡/信用卡/投资/储值等）",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params CreateAccountReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.CreateAccount(ctx, &params, "openclaw")
+			},
+		},
+		{
+			Name:        "asset.item.create",
+			Description: "创建储值/续费/固定资产条目",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params CreateItemReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.CreateItem(ctx, &params, "openclaw")
+			},
+		},
+		{
+			Name:        "asset.fx.upsert",
+			Description: "写入汇率（1 单位币种 = N CNY），供资产折算使用",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params UpsertFxRateReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				if err := svc.UpsertFxRate(ctx, &params); err != nil {
+					return nil, err
+				}
+				return map[string]any{"ok": true}, nil
+			},
+		},
+		{
+			Name:        "asset.snapshot.create",
+			Description: "生成指定日期（或今天）的资产快照",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					SnapDate string `json:"snap_date"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.GenerateSnapshot(ctx, params.SnapDate)
+			},
+		},
+		{
 			Name:        "asset.bill.monthly",
 			Description: "月度账单：收入、支出、结余、分类/来源统计",
 			Scopes:      []string{authz.ScopeOwnerRead},

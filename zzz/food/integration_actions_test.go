@@ -17,7 +17,8 @@ func TestRegisterActions(t *testing.T) {
 	}
 	for _, want := range []string{
 		"food.merchant.list", "food.offer.list", "food.offer.today",
-		"food.calendar.low_price", "food.stored_value.list", "food.recipe.list",
+		"food.calendar.low_price", "food.stored_value.list", "food.stored_value.txn",
+		"food.recipe.list",
 	} {
 		if !names[want] {
 			t.Fatalf("missing action %s", want)

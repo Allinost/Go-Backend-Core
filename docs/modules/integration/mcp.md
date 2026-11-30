@@ -212,6 +212,10 @@ curl -s -X POST http://gobackendcore:29090/api/v1/integration/mcp \
 | `asset_item_list` | `owner:read` | 储值/续费/固定资产条目 |
 | `asset_ledger_list` | `owner:read` | 收支/转账流水 |
 | `asset_ledger_create` | `owner:write` | 写入分类账单，默认 `source=openclaw` |
+| `asset_account_create` | `owner:write` | 创建资产账户 |
+| `asset_item_create` | `owner:write` | 创建储值/续费/固定资产条目 |
+| `asset_fx_upsert` | `owner:write` | 写入汇率 |
+| `asset_snapshot_create` | `owner:write` | 生成资产快照 |
 | `asset_bill_monthly` | `owner:read` | 月度账单 |
 | `asset_bill_yearly` | `owner:read` | 年度账单 |
 | `asset_fx_list` | `owner:read` | 最新汇率 |
@@ -226,6 +230,7 @@ curl -s -X POST http://gobackendcore:29090/api/v1/integration/mcp \
 | `food_offer_today` | `owner:read` | 今日推荐 |
 | `food_calendar_low_price` | `owner:read` | 低价日历 |
 | `food_stored_value_list` | `owner:read` | 储值卡 |
+| `food_stored_value_txn` | `owner:write` | 储值卡充值/消费/退款/退卡/调整 |
 | `food_recipe_list` | `owner:read` | 菜谱/菜单 |
 
 示例：OpenClaw 写一笔分类支出

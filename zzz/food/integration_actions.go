@@ -84,6 +84,25 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 			},
 		},
 		{
+			Name:        "food.stored_value.txn",
+			Description: "储值卡充值/消费/退款/退卡/调整，返回交易后余额",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					CardID int64 `json:"card_id"`
+					CreateStoredValueTxnReq
+				}
+				if err := decodeFoodParams(req, &params); err != nil {
+					return nil, err
+				}
+				if params.CardID <= 0 {
+					return nil, newFoodErrorDetail(ErrParam, "card_id 必须为正整数")
+				}
+				return svc.AddStoredValueTxn(ctx, params.CardID, &params.CreateStoredValueTxnReq)
+			},
+		},
+		{
 			Name:        "food.recipe.list",
 			Description: "查询菜谱/菜单，支持分类、关键词、模板筛选",
 			Scopes:      []string{authz.ScopeOwnerRead},
