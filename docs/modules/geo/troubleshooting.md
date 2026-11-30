@@ -204,6 +204,42 @@ docker compose run --rm \
 
 离线环境可预下载 5 个文件，用本地 HTTP 服务提供，并替换 `external-data.yml` 中的 URL；参考 Overv 项目 issue #378。
 
+### BadZipFile / File is not a zip file
+
+日志里出现：
+
+```text
+Download complete (4046513 bytes)
+BadZipFile: File is not a zip file
+```
+
+`simplified-water-polygons-split-3857.zip` 正常约 **23,727,359 字节**。只有 4MB 说明下载被截断，`get-external-data.py` 没有校验 `Content-Length`，把半截文件当成 zip 解压。
+
+检查容器内文件头：
+
+```bash
+docker exec tile-server sh -c '
+  ls -lh /data/style/data/simplified-water-polygons-split-3857.zip
+  od -An -tx1 -N8 /data/style/data/simplified-water-polygons-split-3857.zip
+'
+```
+
+- `50 4b 03 04`：是 zip，但可能被截断
+- `3c 21 44 4f`（`<!DO`）：下载到的是 HTML 错误页
+
+在宿主机验证完整下载：
+
+```bash
+curl -L --fail --retry 5 --retry-delay 2 \
+  -o /tmp/simplified-water-polygons-split-3857.zip \
+  https://osmdata.openstreetmap.de/download/simplified-water-polygons-split-3857.zip
+
+ls -lh /tmp/simplified-water-polygons-split-3857.zip
+python3 -m zipfile -t /tmp/simplified-water-polygons-split-3857.zip
+```
+
+大小应为约 `23M`，且 `zipfile -t` 输出 `Done testing`。宿主机下载完整后，用本地 HTTP 方式提供给容器，避免容器网络再次截断。
+
 ### 文件下载到哪里
 
 `get-external-data.py` 的调用是：
