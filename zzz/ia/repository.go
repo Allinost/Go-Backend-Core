@@ -838,7 +838,7 @@ func (r *Repository) CreateFee(ctx context.Context, f *FeeRecord) (*FeeRecord, e
 	err := r.queryRow(ctx,
 		fmt.Sprintf(`INSERT INTO %s (account_id, asset_id, fee_type, amount, currency, charge_date, period, remark)
 			VALUES (?,?,?,?,?,?,?,?) RETURNING id`, tableFees),
-		f.AccountID, nullStr(f.AssetID), f.FeeType, f.Amount, f.Currency, f.ChargeDate, nullStr(f.Period), f.Remark).Scan(&id)
+		f.AccountID, nullStr(f.AssetID), f.FeeType, f.Amount, f.Currency, f.ChargeDate, f.Period, f.Remark).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -1785,8 +1785,8 @@ func (r *Repository) TradeFeeSums(ctx context.Context, accountID, start, end str
 		conds = append(conds, "trade_at <= ?")
 		args = append(args, end+" 23:59:59")
 	}
-	rows, err := r.query(ctx, fmt.Sprintf(`SELECT YEAR(trade_at), SUM(fee), SUM(tax) FROM %s
-		WHERE %s GROUP BY YEAR(trade_at) ORDER BY YEAR(trade_at)`, tableTxs, strings.Join(conds, " AND ")), args...)
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT EXTRACT(YEAR FROM trade_at)::int, SUM(fee), SUM(tax) FROM %s
+		WHERE %s GROUP BY EXTRACT(YEAR FROM trade_at)::int ORDER BY EXTRACT(YEAR FROM trade_at)::int`, tableTxs, strings.Join(conds, " AND ")), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1825,8 +1825,8 @@ func (r *Repository) StandaloneFeeAggs(ctx context.Context, accountID, start, en
 		conds = append(conds, "charge_date <= ?")
 		args = append(args, end)
 	}
-	rows, err := r.query(ctx, fmt.Sprintf(`SELECT fee_type, YEAR(charge_date), SUM(amount) FROM %s
-		WHERE %s GROUP BY fee_type, YEAR(charge_date) ORDER BY YEAR(charge_date), fee_type`,
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT fee_type, EXTRACT(YEAR FROM charge_date)::int, SUM(amount) FROM %s
+		WHERE %s GROUP BY fee_type, EXTRACT(YEAR FROM charge_date)::int ORDER BY EXTRACT(YEAR FROM charge_date)::int, fee_type`,
 		tableFees, strings.Join(conds, " AND ")), args...)
 	if err != nil {
 		return nil, err
@@ -1874,10 +1874,10 @@ func (r *Repository) DividendAggs(ctx context.Context, accountID, start, end str
 		args = append(args, end+" 23:59:59")
 	}
 	rows, err := r.query(ctx, fmt.Sprintf(`SELECT t.account_id, a.id, a.code, a.name, a.currency,
-		YEAR(t.trade_at), SUM(t.amount), SUM(t.tax), SUM(GREATEST(t.amount - t.tax, 0)), COUNT(*)
+		EXTRACT(YEAR FROM t.trade_at)::int, SUM(t.amount), SUM(t.tax), SUM(GREATEST(t.amount - t.tax, 0)), COUNT(*)
 		FROM %s t JOIN %s a ON a.id = t.asset_id WHERE %s
-		GROUP BY t.account_id, a.id, a.code, a.name, a.currency, YEAR(t.trade_at)
-		ORDER BY a.code, YEAR(t.trade_at)`, tableTxs, tableAssets, strings.Join(conds, " AND ")), args...)
+		GROUP BY t.account_id, a.id, a.code, a.name, a.currency, EXTRACT(YEAR FROM t.trade_at)::int
+		ORDER BY a.code, EXTRACT(YEAR FROM t.trade_at)::int`, tableTxs, tableAssets, strings.Join(conds, " AND ")), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1920,7 +1920,7 @@ func (r *Repository) ReinvestCount(ctx context.Context, accountID, start, end st
 // 价格告警
 // ============================================================================
 
-const alertCols = `id, account_id, asset_id, alert_type, target_price, status, triggered_at, triggered_price, note, created_at, updated_at`
+const alertCols = `a.id, a.account_id, a.asset_id, a.alert_type, a.target_price, a.status, a.triggered_at, a.triggered_price, a.note, a.created_at, a.updated_at`
 
 // CreateAlert 创建价格告警规则
 func (r *Repository) CreateAlert(ctx context.Context, a *PriceAlert) (*PriceAlert, error) {
@@ -1938,7 +1938,7 @@ func (r *Repository) CreateAlert(ctx context.Context, a *PriceAlert) (*PriceAler
 // GetAlert 获取告警规则
 func (r *Repository) GetAlert(ctx context.Context, id string) (*PriceAlert, error) {
 	row := r.queryRow(ctx,
-		fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, alertCols, tableAlerts), id)
+		fmt.Sprintf(`SELECT %s FROM %s a WHERE a.id = ?`, alertCols, tableAlerts), id)
 	return scanAlert(row)
 }
 
@@ -2008,7 +2008,7 @@ func (r *Repository) ListAlerts(ctx context.Context, req *ListAlertsReq) ([]Pric
 		return nil, false, 0, err
 	}
 	rows, err := r.query(ctx,
-		fmt.Sprintf(`SELECT %s, s.code, s.name FROM %s a JOIN %s s ON s.id = a.asset_id WHERE %s
+		fmt.Sprintf(`SELECT %s, s.id, s.code, s.name FROM %s a JOIN %s s ON s.id = a.asset_id WHERE %s
 			ORDER BY a.created_at DESC LIMIT ? OFFSET ?`,
 			alertCols, tableAlerts, tableAssets, w),
 		appendInt(cargs, req.PageSize+1, req.Offset())...)

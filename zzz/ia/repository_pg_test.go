@@ -50,12 +50,23 @@ func TestRepositoryIAPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.NotZero(t, flow.ID)
 
+	flows, _, totalFlows, err := svc.ListCashFlows(ctx, &ListCashFlowsReq{Page: 1, PageSize: 20, AccountID: acct.ID})
+	require.NoError(t, err)
+	require.Equal(t, 1, totalFlows)
+	require.Len(t, flows, 1)
+
 	// 买入交易 + 持仓重放
 	tx, err := svc.CreateTransaction(ctx, &CreateTransactionReq{
 		AccountID: acct.ID, AssetID: asset.ID, TradeType: "buy", Shares: 100, Price: 10, Fee: 5,
 	})
 	require.NoError(t, err)
 	require.NotZero(t, tx.ID)
+
+	txs, _, totalTxs, err := svc.ListTransactions(ctx, &ListTransactionsReq{Page: 1, PageSize: 20, AccountID: acct.ID})
+	require.NoError(t, err)
+	require.Equal(t, 1, totalTxs)
+	require.Len(t, txs, 1)
+	require.Equal(t, asset.ID, txs[0].AssetID)
 
 	positions, err := svc.ListPositions(ctx, &ListPositionsReq{AccountID: acct.ID})
 	require.NoError(t, err)
@@ -106,10 +117,32 @@ func TestRepositoryIAPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, plan.ID)
 
+	plans, _, totalPlans, err := svc.ListDCAPlans(ctx, &ListDCAPlansReq{Page: 1, PageSize: 20, AccountID: acct.ID})
+	require.NoError(t, err)
+	require.Equal(t, 1, totalPlans)
+	require.Len(t, plans, 1)
+	require.False(t, plans[0].AutoBuy)
+
 	// 资产配比
 	alloc, err := svc.CreateAllocation(ctx, &CreateAllocationReq{Category: "stock", TargetRatio: 0.5})
 	require.NoError(t, err)
 	require.NotEmpty(t, alloc.ID)
+
+	allocs, err := svc.ListAllocations(ctx, &ListAllocationsReq{})
+	require.NoError(t, err)
+	require.Len(t, allocs, 1)
+
+	// 独立费用写入/查询
+	fee, err := repo.CreateFee(ctx, &FeeRecord{
+		AccountID: acct.ID, FeeType: "management", Amount: 12.5, Currency: "CNY",
+		ChargeDate: today, Remark: "PG 测试费用",
+	})
+	require.NoError(t, err)
+	require.NotZero(t, fee.ID)
+	fees, _, totalFees, err := repo.ListFees(ctx, &ListFeesReq{Page: 1, PageSize: 20, AccountID: acct.ID})
+	require.NoError(t, err)
+	require.Equal(t, 1, totalFees)
+	require.Len(t, fees, 1)
 
 	// 价格告警
 	alert, err := svc.CreateAlert(ctx, &CreateAlertReq{
@@ -117,6 +150,21 @@ func TestRepositoryIAPostgres(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, alert.ID)
+
+	alerts, _, totalAlerts, err := svc.ListAlerts(ctx, &ListAlertsReq{Page: 1, PageSize: 20, AccountID: acct.ID})
+	require.NoError(t, err)
+	require.Equal(t, 1, totalAlerts)
+	require.Len(t, alerts, 1)
+	require.NotNil(t, alerts[0].Asset)
+	require.Equal(t, asset.ID, alerts[0].Asset.ID)
+
+	// 年度费用/分红报表使用 EXTRACT(YEAR ...) 聚合
+	feesReport, err := svc.FeesReport(ctx, &AnalyticsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.NotNil(t, feesReport)
+	dividendReport, err := svc.DividendReport(ctx, &AnalyticsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.NotNil(t, dividendReport)
 
 	// 到期检测：存款需有持仓才会进入到期提醒
 	require.NoError(t, repo.UpsertPosition(ctx, &Position{
