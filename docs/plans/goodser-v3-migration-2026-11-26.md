@@ -558,6 +558,11 @@ external/goodser-vision/
 > - 页面同时提供向量索引统计、一键重建、最近识别历史回看。
 > - Web 与 Android 共用同一套识别接口，字段已按真实响应校准。
 > - 视觉服务更换模型/重装后必须重建索引；后端只比较与当前 embedder 同名的向量，避免旧索引产生错误匹配。
+>
+> **2026-11-30 进度（Android 无真机测试）**
+> - 新增 JVM 单元测试 15 个（`TESTING.md`）：识别响应解析、复核 ViewModel、拍照识别 ViewModel、导出 ViewModel。
+> - ViewModel 改为构造注入 Repository，Repository 改 `open`，测试不依赖网络与设备。
+> - 真机回归仍待连设备后执行拍照/上传/导出。
 
 1. 依赖：
    - CameraX（`camera-core/camera-camera2/camera-lifecycle/camera-view`）
