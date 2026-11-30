@@ -54,6 +54,36 @@ docker compose up -d tile-server
 command: run
 ```
 
+### 导入报 `role "renderer" already exists`
+
+原因：`tile-db` 卷里已经有一个**未完成导入**的 PostgreSQL 数据目录。再次执行 import 时，脚本会重新 `createuser renderer`，角色已存在就报错。
+
+处理方式：清空 tile 专用卷后重新导入。
+
+```bash
+# 1. 找到 compose 项目名和 tile 卷
+docker compose ls
+docker volume ls | grep tile-db
+
+# 2. 停掉 tile 容器
+docker compose stop tile-server
+docker compose rm -f tile-server
+
+# 3. 只删除 tile 卷，不要用 docker compose down -v（会连 nominatim-db 一起删）
+docker volume rm <project>_tile-db
+
+# 4. 重新导入
+docker compose run --rm tile-server import
+
+# 5. 确认导入标记
+docker compose run --rm tile-server sh -c 'ls -lh /data/database/planet-import-complete'
+
+# 6. 启动
+docker compose up -d tile-server
+```
+
+> 如果只是 `createuser` 报错但 `planet-import-complete` 已经存在，说明导入可能已完成，可以先验证瓦片；否则按上面重置。
+
 ### 如果导入仍然失败
 
 查看完整日志：
