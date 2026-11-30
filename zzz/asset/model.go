@@ -96,7 +96,7 @@ type Account struct {
 	RepayDay         *int       `json:"repay_day,omitempty"`
 	IncludeInAssets  bool       `json:"include_in_assets"`
 	LiquidityClass   string     `json:"liquidity_class"`
-	IAAccountID      *int64     `json:"ia_account_id,omitempty"`
+	IAAccountID      *string    `json:"ia_account_id,omitempty"`
 	Status           string     `json:"status"`
 	Note             string     `json:"note"`
 	Deleted          bool       `json:"deleted"`
@@ -354,7 +354,7 @@ type CreateAccountReq struct {
 	RepayDay         *int     `json:"repay_day"`
 	IncludeInAssets  *bool    `json:"include_in_assets"`
 	LiquidityClass   string   `json:"liquidity_class"`
-	IAAccountID      *int64   `json:"ia_account_id"`
+	IAAccountID      *string  `json:"ia_account_id"`
 	Status           string   `json:"status"`
 	Note             string   `json:"note"`
 }
@@ -372,7 +372,7 @@ type UpdateAccountReq struct {
 	RepayDay         *int     `json:"repay_day"`
 	IncludeInAssets  *bool    `json:"include_in_assets"`
 	LiquidityClass   *string  `json:"liquidity_class"`
-	IAAccountID      *int64   `json:"ia_account_id"`
+	IAAccountID      *string  `json:"ia_account_id"`
 	Status           *string  `json:"status"`
 	Note             *string  `json:"note"`
 }

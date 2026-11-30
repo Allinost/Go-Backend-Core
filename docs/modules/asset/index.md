@@ -33,7 +33,7 @@ GET/PUT/DELETE /api/v1/zzz-asset/accounts/:id
 - 余额/可用余额/额度/账单日/还款日
 - `include_in_assets` 独立开关
 - 流动性：`liquid` / `short_term` / `long_term` / `fixed` / `liability`
-- `ia_account_id` 预留投资分析关联
+- `ia_account_id` 关联投资分析账户 UUID（`zzz_ia_accounts.id`），前端账户弹窗可选关联
 
 ### 1.3 条目（储值/续费/固定资产）
 

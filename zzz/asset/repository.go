@@ -199,7 +199,8 @@ func (r *Repository) ListAccounts(ctx context.Context, req *ListAccountsReq) ([]
 func scanAccount(row rowScanner) (*Account, error) {
 	var a Account
 	var available, limit sql.NullFloat64
-	var billDay, repayDay, iaID sql.NullInt64
+	var billDay, repayDay sql.NullInt64
+	var iaID sql.NullString
 	var deletedAt sql.NullTime
 	if err := row.Scan(&a.ID, &a.Name, &a.AccountType, &a.Institution, &a.Currency, &a.Last4,
 		&a.Balance, &available, &limit, &billDay, &repayDay, &a.IncludeInAssets, &a.LiquidityClass,
@@ -221,7 +222,7 @@ func scanAccount(row rowScanner) (*Account, error) {
 		a.RepayDay = &v
 	}
 	if iaID.Valid {
-		a.IAAccountID = &iaID.Int64
+		a.IAAccountID = &iaID.String
 	}
 	if deletedAt.Valid {
 		a.DeletedAt = &deletedAt.Time
