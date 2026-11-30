@@ -36,7 +36,7 @@ geo:
   osm_nominatim_url: "http://nominatim:8080"
   osm_osrm_url: "http://osrm-backend:5000"
   osm_overpass_url: "http://overpass-api/api/interpreter"
-  osm_tile_url: "http://tile-server/{z}/{x}/{y}.png"
+  osm_tile_url: "http://tile-server/tile/{z}/{x}/{y}.png"
   osm_user_agent: "go-backend-core-geo/1.0"
   osm_timeout_seconds: 15
 ```
@@ -53,7 +53,7 @@ APP_GEO_DEFAULT_COORDINATE=wgs84
 APP_GEO_OSM_NOMINATIM_URL=http://nominatim:8080
 APP_GEO_OSM_OSRM_URL=http://osrm-backend:5000
 APP_GEO_OSM_OVERPASS_URL=http://overpass-api/api/interpreter
-APP_GEO_OSM_TILE_URL=http://tile-server/{z}/{x}/{y}.png
+APP_GEO_OSM_TILE_URL=http://tile-server/tile/{z}/{x}/{y}.png
 APP_GEO_OSM_USER_AGENT=go-backend-core-geo/1.0
 APP_GEO_OSM_TIMEOUT_SECONDS=15
 ```
@@ -164,7 +164,7 @@ POST /api/v1/geo/distance
 1. `provider=osm` 且至少配置 Nominatim/OSRM 地址，否则降级。
 2. OSRM 数据集只覆盖导入的 extract 区域；区域外坐标会吸附到最近道路。
 3. Overpass/Tile 首次导入可能耗时较长；导入完成前端口不监听，POI 会走 Nominatim 兜底。
-4. `overv/openstreetmap-tile-server` 的 `command: import` 是一次性导入命令；导入完成后应移除该 command 再启动服务，否则容器会反复导入/退出，80 端口不监听。
+4. `overv/openstreetmap-tile-server` 的 `import` 是一次性导入命令；导入完成后应把 `command` 改为 `run`（或移除后使用默认 run），服务路径为 `/tile/{z}/{x}/{y}.png`。
 5. OSRM 当前数据集只准备了一个 profile（通常为 car）；`walking`/`cycling` 仍可能返回驾车距离/时间，需要真实步行/骑行请单独准备数据集。
 6. 仅内网访问，不发布公网端口；由 Go-Backend-Core 统一代理/鉴权。
 
