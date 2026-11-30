@@ -1,0 +1,855 @@
+package asset
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/Allinost/go-backend-core/internal/pkg/dbutil"
+)
+
+const (
+	tableCategory   = "zzz_asset_category"
+	tableAccount    = "zzz_asset_account"
+	tableItem       = "zzz_asset_item"
+	tableValuation  = "zzz_asset_valuation"
+	tableLedger     = "zzz_asset_ledger"
+	tableFxRate     = "zzz_asset_fx_rate"
+	tableChartPref  = "zzz_asset_chart_pref"
+	tableRetirement = "zzz_asset_retirement_plan"
+	tableSnapshot   = "zzz_asset_snapshot"
+
+	categoryColumns = `id, parent_id, kind, name, sort_order, COALESCE(color, ''), include_in_stats,
+		deleted, deleted_at, created_at, updated_at`
+	accountColumns = `id, name, account_type, COALESCE(institution, ''), currency, COALESCE(last4, ''),
+		balance, available_balance, credit_limit, bill_day, repay_day, include_in_assets, liquidity_class,
+		ia_account_id, status, COALESCE(note, ''), deleted, deleted_at,
+		COALESCE(created_by, ''), COALESCE(updated_by, ''), created_at, updated_at`
+	itemColumns = `id, category_id, name, item_type, account_id, COALESCE(vendor, ''), amount, balance, cycle,
+		next_renew_at, expire_at, auto_renew, include_in_assets, liquidity_class, source_type, COALESCE(source_ref, ''),
+		COALESCE(note, ''), deleted, deleted_at, COALESCE(created_by, ''), COALESCE(updated_by, ''), created_at, updated_at`
+	ledgerColumns = `id, account_id, item_id, entry_type, category_id, amount, currency, occurred_at,
+		COALESCE(source, ''), COALESCE(external_id, ''), COALESCE(note, ''), created_at`
+)
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+// Repository 资产管理数据访问。
+type Repository struct {
+	db *sql.DB
+}
+
+func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
+
+func (r *Repository) query(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+	return r.db.QueryContext(ctx, dbutil.Rebind(q), args...)
+}
+func (r *Repository) queryRow(ctx context.Context, q string, args ...any) *sql.Row {
+	return r.db.QueryRowContext(ctx, dbutil.Rebind(q), args...)
+}
+func (r *Repository) exec(ctx context.Context, q string, args ...any) (sql.Result, error) {
+	return r.db.ExecContext(ctx, dbutil.Rebind(q), args...)
+}
+func isNotFound(err error) bool { return errors.Is(err, sql.ErrNoRows) }
+
+// ---------- 分类 ----------
+
+func (r *Repository) ListCategories(ctx context.Context, req *ListCategoriesReq) ([]Category, error) {
+	conditions := []string{}
+	args := []any{}
+	if !req.IncludeDeleted {
+		conditions = append(conditions, "deleted = false")
+	}
+	if req.Kind != "" {
+		conditions = append(conditions, "kind = ?")
+		args = append(args, req.Kind)
+	}
+	if len(conditions) == 0 {
+		conditions = append(conditions, "1=1")
+	}
+	rows, err := r.query(ctx, "SELECT "+categoryColumns+" FROM "+tableCategory+" WHERE "+
+		strings.Join(conditions, " AND ")+" ORDER BY parent_id NULLS FIRST, sort_order, id", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Category
+	for rows.Next() {
+		c, err := scanCategory(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, *c)
+	}
+	return items, rows.Err()
+}
+
+func scanCategory(row rowScanner) (*Category, error) {
+	var c Category
+	var parent sql.NullInt64
+	var deletedAt sql.NullTime
+	if err := row.Scan(&c.ID, &parent, &c.Kind, &c.Name, &c.SortOrder, &c.Color, &c.IncludeInStats,
+		&c.Deleted, &deletedAt, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		return nil, err
+	}
+	if parent.Valid {
+		c.ParentID = &parent.Int64
+	}
+	if deletedAt.Valid {
+		c.DeletedAt = &deletedAt.Time
+	}
+	return &c, nil
+}
+
+func (r *Repository) GetCategory(ctx context.Context, id int64) (*Category, error) {
+	return scanCategory(r.queryRow(ctx, "SELECT "+categoryColumns+" FROM "+tableCategory+" WHERE id = ?", id))
+}
+
+func (r *Repository) CreateCategory(ctx context.Context, c *Category) (*Category, error) {
+	var id int64
+	err := r.queryRow(ctx, `INSERT INTO `+tableCategory+`
+		(parent_id, kind, name, sort_order, color, include_in_stats) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		c.ParentID, c.Kind, c.Name, c.SortOrder, c.Color, c.IncludeInStats).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	return r.GetCategory(ctx, id)
+}
+
+func (r *Repository) UpdateCategory(ctx context.Context, c *Category) error {
+	res, err := r.exec(ctx, `UPDATE `+tableCategory+`
+		SET parent_id = ?, name = ?, sort_order = ?, color = ?, include_in_stats = ?, updated_at = now()
+		WHERE id = ? AND deleted = false`,
+		c.ParentID, c.Name, c.SortOrder, c.Color, c.IncludeInStats, c.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteCategory(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `UPDATE `+tableCategory+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE id = ? AND deleted = false`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// CountCategoryRefs 统计分类被账户/条目/流水引用次数。
+func (r *Repository) CountCategoryRefs(ctx context.Context, id int64) (int, error) {
+	var count int
+	err := r.queryRow(ctx, `SELECT
+		(SELECT COUNT(*) FROM `+tableItem+` WHERE category_id = ? AND deleted = false) +
+		(SELECT COUNT(*) FROM `+tableLedger+` WHERE category_id = ?)`, id, id).Scan(&count)
+	return count, err
+}
+
+// ---------- 账户 ----------
+
+func (r *Repository) ListAccounts(ctx context.Context, req *ListAccountsReq) ([]Account, error) {
+	conditions := []string{}
+	args := []any{}
+	if !req.IncludeDeleted {
+		conditions = append(conditions, "deleted = false")
+	}
+	if kw := strings.TrimSpace(req.Keyword); kw != "" {
+		like := "%" + kw + "%"
+		conditions = append(conditions, "(name ILIKE ? OR institution ILIKE ? OR note ILIKE ?)")
+		args = append(args, like, like, like)
+	}
+	if req.AccountType != "" {
+		conditions = append(conditions, "account_type = ?")
+		args = append(args, req.AccountType)
+	}
+	if req.Liquidity != "" {
+		conditions = append(conditions, "liquidity_class = ?")
+		args = append(args, req.Liquidity)
+	}
+	if len(conditions) == 0 {
+		conditions = append(conditions, "1=1")
+	}
+	rows, err := r.query(ctx, "SELECT "+accountColumns+" FROM "+tableAccount+" WHERE "+
+		strings.Join(conditions, " AND ")+" ORDER BY id DESC", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Account
+	for rows.Next() {
+		a, err := scanAccount(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, *a)
+	}
+	return items, rows.Err()
+}
+
+func scanAccount(row rowScanner) (*Account, error) {
+	var a Account
+	var available, limit sql.NullFloat64
+	var billDay, repayDay, iaID sql.NullInt64
+	var deletedAt sql.NullTime
+	if err := row.Scan(&a.ID, &a.Name, &a.AccountType, &a.Institution, &a.Currency, &a.Last4,
+		&a.Balance, &available, &limit, &billDay, &repayDay, &a.IncludeInAssets, &a.LiquidityClass,
+		&iaID, &a.Status, &a.Note, &a.Deleted, &deletedAt, &a.CreatedBy, &a.UpdatedBy, &a.CreatedAt, &a.UpdatedAt); err != nil {
+		return nil, err
+	}
+	if available.Valid {
+		a.AvailableBalance = &available.Float64
+	}
+	if limit.Valid {
+		a.CreditLimit = &limit.Float64
+	}
+	if billDay.Valid {
+		v := int(billDay.Int64)
+		a.BillDay = &v
+	}
+	if repayDay.Valid {
+		v := int(repayDay.Int64)
+		a.RepayDay = &v
+	}
+	if iaID.Valid {
+		a.IAAccountID = &iaID.Int64
+	}
+	if deletedAt.Valid {
+		a.DeletedAt = &deletedAt.Time
+	}
+	return &a, nil
+}
+
+func (r *Repository) GetAccount(ctx context.Context, id int64) (*Account, error) {
+	return scanAccount(r.queryRow(ctx, "SELECT "+accountColumns+" FROM "+tableAccount+" WHERE id = ?", id))
+}
+
+func (r *Repository) CreateAccount(ctx context.Context, a *Account) (*Account, error) {
+	var id int64
+	err := r.queryRow(ctx, `INSERT INTO `+tableAccount+`
+		(name, account_type, institution, currency, last4, balance, available_balance, credit_limit, bill_day, repay_day,
+		 include_in_assets, liquidity_class, ia_account_id, status, note, created_by, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		a.Name, a.AccountType, a.Institution, a.Currency, a.Last4, a.Balance, a.AvailableBalance, a.CreditLimit,
+		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.IAAccountID, a.Status, a.Note, a.CreatedBy, a.UpdatedBy).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	return r.GetAccount(ctx, id)
+}
+
+func (r *Repository) UpdateAccount(ctx context.Context, a *Account) error {
+	res, err := r.exec(ctx, `UPDATE `+tableAccount+`
+		SET name = ?, account_type = ?, institution = ?, currency = ?, last4 = ?, balance = ?, available_balance = ?,
+		    credit_limit = ?, bill_day = ?, repay_day = ?, include_in_assets = ?, liquidity_class = ?, ia_account_id = ?,
+		    status = ?, note = ?, updated_by = ?, updated_at = now()
+		WHERE id = ? AND deleted = false`,
+		a.Name, a.AccountType, a.Institution, a.Currency, a.Last4, a.Balance, a.AvailableBalance, a.CreditLimit,
+		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.IAAccountID, a.Status, a.Note, a.UpdatedBy, a.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteAccount(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `UPDATE `+tableAccount+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE id = ? AND deleted = false`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// ---------- 条目 ----------
+
+func (r *Repository) ListItems(ctx context.Context, req *ListItemsReq) ([]Item, error) {
+	conditions := []string{}
+	args := []any{}
+	if !req.IncludeDeleted {
+		conditions = append(conditions, "deleted = false")
+	}
+	if req.CategoryID > 0 {
+		conditions = append(conditions, "category_id = ?")
+		args = append(args, req.CategoryID)
+	}
+	if req.ItemType != "" {
+		conditions = append(conditions, "item_type = ?")
+		args = append(args, req.ItemType)
+	}
+	if kw := strings.TrimSpace(req.Keyword); kw != "" {
+		like := "%" + kw + "%"
+		conditions = append(conditions, "(name ILIKE ? OR vendor ILIKE ? OR note ILIKE ?)")
+		args = append(args, like, like, like)
+	}
+	if len(conditions) == 0 {
+		conditions = append(conditions, "1=1")
+	}
+	rows, err := r.query(ctx, "SELECT "+itemColumns+" FROM "+tableItem+" WHERE "+
+		strings.Join(conditions, " AND ")+" ORDER BY id DESC", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Item
+	for rows.Next() {
+		it, err := scanItem(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, *it)
+	}
+	return items, rows.Err()
+}
+
+func scanItem(row rowScanner) (*Item, error) {
+	var it Item
+	var categoryID, accountID sql.NullInt64
+	var nextRenew, expire, deletedAt sql.NullTime
+	if err := row.Scan(&it.ID, &categoryID, &it.Name, &it.ItemType, &accountID, &it.Vendor, &it.Amount, &it.Balance,
+		&it.Cycle, &nextRenew, &expire, &it.AutoRenew, &it.IncludeInAssets, &it.LiquidityClass, &it.SourceType,
+		&it.SourceRef, &it.Note, &it.Deleted, &deletedAt, &it.CreatedBy, &it.UpdatedBy, &it.CreatedAt, &it.UpdatedAt); err != nil {
+		return nil, err
+	}
+	if categoryID.Valid {
+		it.CategoryID = &categoryID.Int64
+	}
+	if accountID.Valid {
+		it.AccountID = &accountID.Int64
+	}
+	if nextRenew.Valid {
+		it.NextRenewAt = &nextRenew.Time
+	}
+	if expire.Valid {
+		it.ExpireAt = &expire.Time
+	}
+	if deletedAt.Valid {
+		it.DeletedAt = &deletedAt.Time
+	}
+	return &it, nil
+}
+
+func (r *Repository) GetItem(ctx context.Context, id int64) (*Item, error) {
+	return scanItem(r.queryRow(ctx, "SELECT "+itemColumns+" FROM "+tableItem+" WHERE id = ?", id))
+}
+
+func (r *Repository) CreateItem(ctx context.Context, it *Item) (*Item, error) {
+	var id int64
+	err := r.queryRow(ctx, `INSERT INTO `+tableItem+`
+		(category_id, name, item_type, account_id, vendor, amount, balance, cycle, next_renew_at, expire_at,
+		 auto_renew, include_in_assets, liquidity_class, source_type, source_ref, note, created_by, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		it.CategoryID, it.Name, it.ItemType, it.AccountID, it.Vendor, it.Amount, it.Balance, it.Cycle,
+		it.NextRenewAt, it.ExpireAt, it.AutoRenew, it.IncludeInAssets, it.LiquidityClass, it.SourceType,
+		it.SourceRef, it.Note, it.CreatedBy, it.UpdatedBy).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	return r.GetItem(ctx, id)
+}
+
+func (r *Repository) UpdateItem(ctx context.Context, it *Item) error {
+	res, err := r.exec(ctx, `UPDATE `+tableItem+`
+		SET category_id = ?, name = ?, item_type = ?, account_id = ?, vendor = ?, amount = ?, balance = ?, cycle = ?,
+		    next_renew_at = ?, expire_at = ?, auto_renew = ?, include_in_assets = ?, liquidity_class = ?,
+		    source_type = ?, source_ref = ?, note = ?, updated_by = ?, updated_at = now()
+		WHERE id = ? AND deleted = false`,
+		it.CategoryID, it.Name, it.ItemType, it.AccountID, it.Vendor, it.Amount, it.Balance, it.Cycle,
+		it.NextRenewAt, it.ExpireAt, it.AutoRenew, it.IncludeInAssets, it.LiquidityClass, it.SourceType,
+		it.SourceRef, it.Note, it.UpdatedBy, it.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteItem(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `UPDATE `+tableItem+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE id = ? AND deleted = false`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// ---------- 估值 ----------
+
+func (r *Repository) ListValuations(ctx context.Context, req *ListValuationsReq) ([]Valuation, error) {
+	conditions := []string{"1=1"}
+	args := []any{}
+	if req.AccountID > 0 {
+		conditions = append(conditions, "account_id = ?")
+		args = append(args, req.AccountID)
+	}
+	if req.ItemID > 0 {
+		conditions = append(conditions, "item_id = ?")
+		args = append(args, req.ItemID)
+	}
+	if req.From != "" {
+		conditions = append(conditions, "valuation_date >= ?::date")
+		args = append(args, req.From)
+	}
+	if req.To != "" {
+		conditions = append(conditions, "valuation_date <= ?::date")
+		args = append(args, req.To)
+	}
+	rows, err := r.query(ctx, `SELECT id, account_id, item_id, value, currency, valuation_date, source, COALESCE(note, ''), created_at
+		FROM `+tableValuation+` WHERE `+strings.Join(conditions, " AND ")+` ORDER BY valuation_date DESC, id DESC`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Valuation
+	for rows.Next() {
+		var v Valuation
+		var accountID, itemID sql.NullInt64
+		if err := rows.Scan(&v.ID, &accountID, &itemID, &v.Value, &v.Currency, &v.ValuationDate, &v.Source, &v.Note, &v.CreatedAt); err != nil {
+			return nil, err
+		}
+		if accountID.Valid {
+			v.AccountID = &accountID.Int64
+		}
+		if itemID.Valid {
+			v.ItemID = &itemID.Int64
+		}
+		items = append(items, v)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) CreateValuation(ctx context.Context, v *Valuation) (*Valuation, error) {
+	var id int64
+	err := r.queryRow(ctx, `INSERT INTO `+tableValuation+`
+		(account_id, item_id, value, currency, valuation_date, source, note)
+		VALUES (?, ?, ?, ?, ?::date, ?, ?) RETURNING id`,
+		v.AccountID, v.ItemID, v.Value, v.Currency, v.ValuationDate.Format("2006-01-02"), v.Source, v.Note).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	v.ID = id
+	return v, nil
+}
+
+// ---------- 流水 ----------
+
+func (r *Repository) ListLedger(ctx context.Context, req *ListLedgerReq) ([]Ledger, bool, int, error) {
+	req.Normalize()
+	where, args := ledgerWhere(req)
+	var total int
+	if err := r.queryRow(ctx, "SELECT COUNT(*) FROM "+tableLedger+" WHERE "+where, args...).Scan(&total); err != nil {
+		return nil, false, 0, err
+	}
+	rows, err := r.query(ctx, "SELECT "+ledgerColumns+" FROM "+tableLedger+" WHERE "+where+
+		" ORDER BY occurred_at DESC, id DESC LIMIT ? OFFSET ?", append(args, req.PageSize+1, req.Offset())...)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	defer rows.Close()
+	var items []Ledger
+	for rows.Next() {
+		l, err := scanLedger(rows)
+		if err != nil {
+			return nil, false, 0, err
+		}
+		items = append(items, *l)
+	}
+	hasMore := len(items) > req.PageSize
+	if hasMore {
+		items = items[:req.PageSize]
+	}
+	return items, hasMore, total, rows.Err()
+}
+
+func ledgerWhere(req *ListLedgerReq) (string, []any) {
+	conditions := []string{"1=1"}
+	args := []any{}
+	if req.From != "" {
+		conditions = append(conditions, "occurred_at >= ?::date")
+		args = append(args, req.From)
+	}
+	if req.To != "" {
+		conditions = append(conditions, "occurred_at < (?::date + interval '1 day')")
+		args = append(args, req.To)
+	}
+	if req.CategoryID > 0 {
+		conditions = append(conditions, "category_id = ?")
+		args = append(args, req.CategoryID)
+	}
+	if req.AccountID > 0 {
+		conditions = append(conditions, "account_id = ?")
+		args = append(args, req.AccountID)
+	}
+	if req.EntryType != "" {
+		conditions = append(conditions, "entry_type = ?")
+		args = append(args, req.EntryType)
+	}
+	if req.Source != "" {
+		conditions = append(conditions, "source = ?")
+		args = append(args, req.Source)
+	}
+	if kw := strings.TrimSpace(req.Keyword); kw != "" {
+		conditions = append(conditions, "note ILIKE ?")
+		args = append(args, "%"+kw+"%")
+	}
+	return strings.Join(conditions, " AND "), args
+}
+
+func scanLedger(row rowScanner) (*Ledger, error) {
+	var l Ledger
+	var accountID, itemID, categoryID sql.NullInt64
+	if err := row.Scan(&l.ID, &accountID, &itemID, &l.EntryType, &categoryID, &l.Amount, &l.Currency,
+		&l.OccurredAt, &l.Source, &l.ExternalID, &l.Note, &l.CreatedAt); err != nil {
+		return nil, err
+	}
+	if accountID.Valid {
+		l.AccountID = &accountID.Int64
+	}
+	if itemID.Valid {
+		l.ItemID = &itemID.Int64
+	}
+	if categoryID.Valid {
+		l.CategoryID = &categoryID.Int64
+	}
+	return &l, nil
+}
+
+func (r *Repository) GetLedger(ctx context.Context, id int64) (*Ledger, error) {
+	return scanLedger(r.queryRow(ctx, "SELECT "+ledgerColumns+" FROM "+tableLedger+" WHERE id = ?", id))
+}
+
+func (r *Repository) CreateLedger(ctx context.Context, l *Ledger) (*Ledger, error) {
+	var id int64
+	err := r.queryRow(ctx, `INSERT INTO `+tableLedger+`
+		(account_id, item_id, entry_type, category_id, amount, currency, occurred_at, source, external_id, note)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		l.AccountID, l.ItemID, l.EntryType, l.CategoryID, l.Amount, l.Currency, l.OccurredAt, l.Source, l.ExternalID, l.Note).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	return r.GetLedger(ctx, id)
+}
+
+func (r *Repository) UpdateLedger(ctx context.Context, l *Ledger) error {
+	res, err := r.exec(ctx, `UPDATE `+tableLedger+`
+		SET account_id = ?, item_id = ?, entry_type = ?, category_id = ?, amount = ?, currency = ?,
+		    occurred_at = ?, source = ?, external_id = ?, note = ? WHERE id = ?`,
+		l.AccountID, l.ItemID, l.EntryType, l.CategoryID, l.Amount, l.Currency, l.OccurredAt,
+		l.Source, l.ExternalID, l.Note, l.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteLedger(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `DELETE FROM `+tableLedger+` WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// BillRow 账单聚合行。
+type BillRow struct {
+	EntryType    string
+	CategoryID   int64
+	CategoryName string
+	Source       string
+	Amount       float64
+}
+
+func (r *Repository) BillRows(ctx context.Context, from, to time.Time) ([]BillRow, error) {
+	rows, err := r.query(ctx, `SELECT l.entry_type, COALESCE(c.id, 0), COALESCE(c.name, '未分类'), COALESCE(l.source, ''),
+		SUM(l.amount)
+		FROM `+tableLedger+` l
+		LEFT JOIN `+tableCategory+` c ON c.id = l.category_id
+		WHERE l.occurred_at >= ? AND l.occurred_at < ? AND l.entry_type IN ('income', 'expense')
+		GROUP BY l.entry_type, c.id, c.name, l.source
+		ORDER BY l.entry_type, SUM(l.amount) DESC`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BillRow
+	for rows.Next() {
+		var row BillRow
+		if err := rows.Scan(&row.EntryType, &row.CategoryID, &row.CategoryName, &row.Source, &row.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, row)
+	}
+	return items, rows.Err()
+}
+
+// ---------- 汇率 ----------
+
+func (r *Repository) LatestFxRates(ctx context.Context) (map[string]float64, error) {
+	rows, err := r.query(ctx, `SELECT DISTINCT ON (currency) currency, rate_to_cny
+		FROM `+tableFxRate+` ORDER BY currency, rate_date DESC, id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[string]float64{}
+	for rows.Next() {
+		var currency string
+		var rate float64
+		if err := rows.Scan(&currency, &rate); err != nil {
+			return nil, err
+		}
+		result[currency] = rate
+	}
+	return result, rows.Err()
+}
+
+func (r *Repository) UpsertFxRate(ctx context.Context, req *UpsertFxRateReq) error {
+	date := req.RateDate
+	if date == "" {
+		date = time.Now().Format("2006-01-02")
+	}
+	_, err := r.exec(ctx, `INSERT INTO `+tableFxRate+` (currency, rate_to_cny, rate_date, note)
+		VALUES (?, ?, ?::date, ?)
+		ON CONFLICT (currency, rate_date) DO UPDATE SET rate_to_cny = EXCLUDED.rate_to_cny, note = EXCLUDED.note`,
+		strings.ToUpper(req.Currency), req.RateToCNY, date, req.Note)
+	return err
+}
+
+// ---------- 图表偏好 ----------
+
+func (r *Repository) ListChartPrefs(ctx context.Context, userID int64) ([]ChartPreference, error) {
+	rows, err := r.query(ctx, `SELECT id, user_id, chart_key, config, updated_at
+		FROM `+tableChartPref+` WHERE user_id = ? ORDER BY chart_key`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ChartPreference
+	for rows.Next() {
+		var p ChartPreference
+		var raw []byte
+		if err := rows.Scan(&p.ID, &p.UserID, &p.ChartKey, &raw, &p.UpdatedAt); err != nil {
+			return nil, err
+		}
+		if len(raw) > 0 {
+			_ = json.Unmarshal(raw, &p.Config)
+		}
+		items = append(items, p)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) UpsertChartPref(ctx context.Context, userID int64, chartKey string, cfg map[string]any) error {
+	raw, _ := json.Marshal(cfg)
+	_, err := r.exec(ctx, `INSERT INTO `+tableChartPref+` (user_id, chart_key, config)
+		VALUES (?, ?, ?::jsonb)
+		ON CONFLICT (user_id, chart_key) DO UPDATE SET config = EXCLUDED.config, updated_at = now()`,
+		userID, chartKey, string(raw))
+	return err
+}
+
+func (r *Repository) DeleteChartPref(ctx context.Context, userID int64, chartKey string) error {
+	res, err := r.exec(ctx, `DELETE FROM `+tableChartPref+` WHERE user_id = ? AND chart_key = ?`, userID, chartKey)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// ---------- 退休方案 ----------
+
+func (r *Repository) ListRetirementPlans(ctx context.Context) ([]RetirementPlan, error) {
+	rows, err := r.query(ctx, `SELECT id, name, current_age, retire_age, net_worth, monthly_expense, monthly_saving,
+		expected_return, inflation, pension, scenario, COALESCE(note, ''), created_at, updated_at
+		FROM `+tableRetirement+` ORDER BY id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RetirementPlan
+	for rows.Next() {
+		p, err := scanRetirement(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, *p)
+	}
+	return items, rows.Err()
+}
+
+func scanRetirement(row rowScanner) (*RetirementPlan, error) {
+	var p RetirementPlan
+	if err := row.Scan(&p.ID, &p.Name, &p.CurrentAge, &p.RetireAge, &p.NetWorth, &p.MonthlyExpense,
+		&p.MonthlySaving, &p.ExpectedReturn, &p.Inflation, &p.Pension, &p.Scenario, &p.Note,
+		&p.CreatedAt, &p.UpdatedAt); err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func (r *Repository) GetRetirementPlan(ctx context.Context, id int64) (*RetirementPlan, error) {
+	return scanRetirement(r.queryRow(ctx, `SELECT id, name, current_age, retire_age, net_worth, monthly_expense,
+		monthly_saving, expected_return, inflation, pension, scenario, COALESCE(note, ''), created_at, updated_at
+		FROM `+tableRetirement+` WHERE id = ?`, id))
+}
+
+func (r *Repository) CreateRetirementPlan(ctx context.Context, p *RetirementPlan) (*RetirementPlan, error) {
+	var id int64
+	err := r.queryRow(ctx, `INSERT INTO `+tableRetirement+`
+		(name, current_age, retire_age, net_worth, monthly_expense, monthly_saving, expected_return, inflation, pension, scenario, note)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		p.Name, p.CurrentAge, p.RetireAge, p.NetWorth, p.MonthlyExpense, p.MonthlySaving,
+		p.ExpectedReturn, p.Inflation, p.Pension, p.Scenario, p.Note).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	return r.GetRetirementPlan(ctx, id)
+}
+
+func (r *Repository) UpdateRetirementPlan(ctx context.Context, p *RetirementPlan) error {
+	res, err := r.exec(ctx, `UPDATE `+tableRetirement+`
+		SET name = ?, current_age = ?, retire_age = ?, net_worth = ?, monthly_expense = ?, monthly_saving = ?,
+		    expected_return = ?, inflation = ?, pension = ?, scenario = ?, note = ?, updated_at = now()
+		WHERE id = ?`,
+		p.Name, p.CurrentAge, p.RetireAge, p.NetWorth, p.MonthlyExpense, p.MonthlySaving,
+		p.ExpectedReturn, p.Inflation, p.Pension, p.Scenario, p.Note, p.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteRetirementPlan(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `DELETE FROM `+tableRetirement+` WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// ---------- 快照 / 趋势 ----------
+
+func (r *Repository) UpsertSnapshot(ctx context.Context, s *AssetSnapshot) (*AssetSnapshot, error) {
+	var id int64
+	err := r.queryRow(ctx, `INSERT INTO `+tableSnapshot+`
+		(snap_date, total_assets, total_liabilities, net_worth, by_liquidity, by_account_type, by_currency)
+		VALUES (?::date, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb)
+		ON CONFLICT (snap_date) DO UPDATE SET
+			total_assets = EXCLUDED.total_assets,
+			total_liabilities = EXCLUDED.total_liabilities,
+			net_worth = EXCLUDED.net_worth,
+			by_liquidity = EXCLUDED.by_liquidity,
+			by_account_type = EXCLUDED.by_account_type,
+			by_currency = EXCLUDED.by_currency,
+			updated_at = now()
+		RETURNING id`,
+		s.SnapDate.Format("2006-01-02"), s.TotalAssets, s.TotalLiabilities, s.NetWorth,
+		string(s.ByLiquidity), string(s.ByAccountType), string(s.ByCurrency)).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	return r.GetSnapshot(ctx, id)
+}
+
+func (r *Repository) GetSnapshot(ctx context.Context, id int64) (*AssetSnapshot, error) {
+	var s AssetSnapshot
+	var liq, acc, cur []byte
+	err := r.queryRow(ctx, `SELECT id, snap_date, total_assets, total_liabilities, net_worth,
+		by_liquidity, by_account_type, by_currency, created_at, updated_at
+		FROM `+tableSnapshot+` WHERE id = ?`, id).
+		Scan(&s.ID, &s.SnapDate, &s.TotalAssets, &s.TotalLiabilities, &s.NetWorth, &liq, &acc, &cur, &s.CreatedAt, &s.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	s.ByLiquidity, s.ByAccountType, s.ByCurrency = liq, acc, cur
+	return &s, nil
+}
+
+func (r *Repository) ListSnapshots(ctx context.Context, from, to time.Time) ([]AssetSnapshot, error) {
+	rows, err := r.query(ctx, `SELECT id, snap_date, total_assets, total_liabilities, net_worth,
+		by_liquidity, by_account_type, by_currency, created_at, updated_at
+		FROM `+tableSnapshot+` WHERE snap_date >= ?::date AND snap_date <= ?::date ORDER BY snap_date`,
+		from.Format("2006-01-02"), to.Format("2006-01-02"))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssetSnapshot
+	for rows.Next() {
+		var s AssetSnapshot
+		var liq, acc, cur []byte
+		if err := rows.Scan(&s.ID, &s.SnapDate, &s.TotalAssets, &s.TotalLiabilities, &s.NetWorth, &liq, &acc, &cur, &s.CreatedAt, &s.UpdatedAt); err != nil {
+			return nil, err
+		}
+		s.ByLiquidity, s.ByAccountType, s.ByCurrency = liq, acc, cur
+		items = append(items, s)
+	}
+	return items, rows.Err()
+}
+
+// MonthBillRow 月度收支聚合。
+type MonthBillRow struct {
+	Period    string
+	EntryType string
+	Amount    float64
+}
+
+func (r *Repository) MonthlyBillTotals(ctx context.Context, from, to time.Time) ([]MonthBillRow, error) {
+	rows, err := r.query(ctx, `SELECT to_char(occurred_at, 'YYYY-MM'), entry_type, SUM(amount)
+		FROM `+tableLedger+`
+		WHERE occurred_at >= ? AND occurred_at < ? AND entry_type IN ('income', 'expense')
+		GROUP BY 1, 2 ORDER BY 1`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MonthBillRow
+	for rows.Next() {
+		var row MonthBillRow
+		if err := rows.Scan(&row.Period, &row.EntryType, &row.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, row)
+	}
+	return items, rows.Err()
+}
+
+// Ping 检查数据库。
+func (r *Repository) Ping(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	return r.db.PingContext(ctx)
+}

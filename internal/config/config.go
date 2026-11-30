@@ -38,6 +38,7 @@ type Config struct {
 	Net         NetConfig         `mapstructure:"net"`
 	Integration IntegrationConfig `mapstructure:"integration"`
 	Ops         OpsConfig         `mapstructure:"ops"`
+	Geo         GeoConfig         `mapstructure:"geo"`
 	// LegacyModulesEnabled 控制 shopchecker/login3rd/ia 等 V2 MySQL 模块是否注册。
 	// V3 新机器默认 false，仅 PG-only 模块运行；需要兼容 V2 时显式开启。
 	LegacyModulesEnabled bool `mapstructure:"legacy_modules_enabled"`
@@ -72,6 +73,28 @@ type OpsConfig struct {
 	StorageFlushInterval  string `mapstructure:"storage_flush_interval"`
 	StorageStageMaxMB     int    `mapstructure:"storage_stage_max_mb"`
 	StoragePrimaryTimeout string `mapstructure:"storage_primary_timeout"`
+}
+
+// GeoConfig 地图/导航基础服务配置。
+// 目标 provider=osm（自部署 Nominatim/OSRM/Overpass/Tiles）；未部署时 provider=none，
+// 服务层降级为行政区划 + 直线距离 + 外部导航链接。amap 仅保留兼容。
+type GeoConfig struct {
+	Provider          string `mapstructure:"provider"`           // none / osm / amap（amap 仅兼容）
+	AMapKey           string `mapstructure:"amap_key"`           // 高德 Web 服务 Key；仅 provider=amap 使用
+	AMapBaseURL       string `mapstructure:"amap_base_url"`      // 默认 https://restapi.amap.com
+	DefaultCity       string `mapstructure:"default_city"`       // 地理编码默认城市，可空
+	TimeoutSeconds    int    `mapstructure:"timeout_seconds"`    // HTTP 超时，默认 10
+	CacheTTLSeconds   int    `mapstructure:"cache_ttl_seconds"`  // 内存缓存 TTL，默认 300；0 关闭
+	DisableFallback   bool   `mapstructure:"disable_fallback"`   // 关闭无 provider/失败降级（不推荐）
+	DefaultCoordinate string `mapstructure:"default_coordinate"` // gcj02 / wgs84，默认 gcj02
+
+	// 自部署 OSM 栈（目标 provider=osm；部署完成后再启用）。
+	OSMNominatimURL   string `mapstructure:"osm_nominatim_url"`   // 例：http://nominatim:8080
+	OSMOSRMURL        string `mapstructure:"osm_osrm_url"`        // 例：http://osrm:5000
+	OSMOverpassURL    string `mapstructure:"osm_overpass_url"`    // 例：http://overpass/api/interpreter
+	OSMTileURL        string `mapstructure:"osm_tile_url"`        // 例：http://tiles/{z}/{x}/{y}.png
+	OSMUserAgent      string `mapstructure:"osm_user_agent"`      // Nominatim/Overpass 必须带可识别 UA
+	OSMTimeoutSeconds int    `mapstructure:"osm_timeout_seconds"` // 自部署 OSM 超时；0 沿用 TimeoutSeconds
 }
 
 type IntegrationConfig struct {

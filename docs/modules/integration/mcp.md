@@ -200,6 +200,62 @@ curl -s -X POST http://gobackendcore:29090/api/v1/integration/mcp \
 - `GET /api/v1/integration/mcp`：返回 `405`，不支持服务端主动推送。
 - 如果客户端只接受 `Accept: text/event-stream`，POST 响应会用 SSE 返回单次 JSON-RPC 结果；同时接受 JSON 时优先返回 JSON。
 
+## 3.6 资产 / 美食工具（OpenClaw）
+
+资产模块注册的 MCP 工具：
+
+| 工具名 | 作用域 | 说明 |
+|---|---|---|
+| `asset_overview` | `owner:read` | 总资产/总负债/净资产/流动性/币种 |
+| `asset_category_list` | `owner:read` | 资产分类 |
+| `asset_account_list` | `owner:read` | 账户 |
+| `asset_item_list` | `owner:read` | 储值/续费/固定资产条目 |
+| `asset_ledger_list` | `owner:read` | 收支/转账流水 |
+| `asset_ledger_create` | `owner:write` | 写入分类账单，默认 `source=openclaw` |
+| `asset_bill_monthly` | `owner:read` | 月度账单 |
+| `asset_bill_yearly` | `owner:read` | 年度账单 |
+| `asset_fx_list` | `owner:read` | 最新汇率 |
+| `asset_retirement_simulate` | `owner:read` | 退休曲线模拟 |
+
+美食模块注册的只读工具：
+
+| 工具名 | 作用域 | 说明 |
+|---|---|---|
+| `food_merchant_list` | `owner:read` | 店铺/分店 |
+| `food_offer_list` | `owner:read` | 团购/外卖优惠 |
+| `food_offer_today` | `owner:read` | 今日推荐 |
+| `food_calendar_low_price` | `owner:read` | 低价日历 |
+| `food_stored_value_list` | `owner:read` | 储值卡 |
+| `food_recipe_list` | `owner:read` | 菜谱/菜单 |
+
+示例：OpenClaw 写一笔分类支出
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "method": "tools/call",
+  "params": {
+    "name": "asset_ledger_create",
+    "arguments": {
+      "request_id": "openclaw-20261129-001",
+      "params": {
+        "entry_type": "expense",
+        "category_id": 3,
+        "amount": 12.5,
+        "currency": "CNY",
+        "occurred_at": "2026-11-29 13:30:00",
+        "note": "OpenClaw 自动记账"
+      }
+    }
+  }
+}
+```
+
+`asset.ledger.create` 是 mutating 动作，`request_id` 相同会命中幂等缓存并返回 `_meta.replayed=true`。
+
+---
+
 ## 4. 作用域与工具可见性
 
 | API Key 作用域 | 可见工具 |

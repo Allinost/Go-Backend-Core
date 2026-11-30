@@ -28,6 +28,27 @@ ops:
   storage_stage_max_mb: 64
   storage_primary_timeout: "10s"
 
+# 地图/导航基础服务（美食区域筛选/导航跳转等复用）
+# 目标 provider=osm：自部署 Nominatim/OSRM/Overpass/Tiles；未部署时 provider=none。
+# 始终保留降级：行政区划 + 地址 + 外部导航链接；amap 仅保留兼容，不作为目标。
+geo:
+  provider: none                  # none / osm / amap（amap 仅兼容）
+  default_city: ""                # 地理编码默认城市，可空
+  timeout_seconds: 10
+  cache_ttl_seconds: 300          # 0 = 关闭内存缓存
+  disable_fallback: false         # true = 失败时不降级，直接报错（不推荐）
+  default_coordinate: "gcj02"     # gcj02 / wgs84
+  # 自部署 OSM（provider=osm 时使用；部署完成后填写内网地址）
+  osm_nominatim_url: ""           # 例：http://nominatim:8080
+  osm_osrm_url: ""                # 例：http://osrm:5000
+  osm_overpass_url: ""            # 例：http://overpass/api/interpreter
+  osm_tile_url: ""                # 例：http://tiles/{z}/{x}/{y}.png
+  osm_user_agent: "go-backend-core-geo/1.0"  # Nominatim/Overpass 必须可识别
+  osm_timeout_seconds: 15
+  # 高德仅兼容保留；不推荐作为目标 provider
+  amap_key: ""
+  amap_base_url: "https://restapi.amap.com"
+
 server:
   name: go-backend-core        # 服务名称，用于日志/监控标识
   version: v0.1.0              # 当前版本号

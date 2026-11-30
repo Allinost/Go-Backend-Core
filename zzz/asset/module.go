@@ -1,0 +1,138 @@
+// Package asset 资产管理模块：账户/条目/估值/收支流水/资产总览/账单。
+// 投资交易与持仓真值仍在 zzz/ia，本模块只做资产总账与报表。
+package asset
+
+import (
+	"fmt"
+
+	"github.com/Allinost/go-backend-core/internal/config"
+	"github.com/Allinost/go-backend-core/internal/database"
+	"github.com/Allinost/go-backend-core/internal/middleware"
+	"github.com/Allinost/go-backend-core/internal/modules"
+	coreAuth "github.com/Allinost/go-backend-core/internal/modules/auth"
+	"github.com/Allinost/go-backend-core/internal/pkg/logger"
+	"github.com/Allinost/go-backend-core/internal/services/action"
+	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
+	"github.com/gin-gonic/gin"
+)
+
+type Module struct {
+	repo   *Repository
+	svc    *Service
+	h      *Handler
+	authMW gin.HandlerFunc
+	rbac   *svcAuth.RBACService
+}
+
+func NewModule() *Module { return &Module{} }
+
+func (m *Module) Name() string { return "zzz-asset" }
+
+func (m *Module) Init(cfg *config.Config) error {
+	pg := database.DB.Postgres["main"]
+	if pg == nil || pg.SQLDB == nil {
+		return fmt.Errorf("asset: PostgreSQL 连接不可用")
+	}
+	m.repo = NewRepository(pg.SQLDB)
+	m.svc = NewService(m.repo)
+	m.h = NewHandler(m.svc)
+	authMod := modules.Get("auth")
+	if authMod == nil {
+		return fmt.Errorf("asset: auth 模块未注册")
+	}
+	am, ok := authMod.(*coreAuth.Module)
+	if !ok {
+		return fmt.Errorf("asset: auth 模块类型异常")
+	}
+	m.authMW = am.AuthMiddleware()
+	m.rbac = am.RBAC()
+	if err := SeedPermissions(m.rbac); err != nil {
+		return err
+	}
+
+	type actionProvider interface {
+		Actions() *action.Registry
+	}
+	if provider, ok := modules.Get("integration").(actionProvider); ok {
+		if registry := provider.Actions(); registry != nil {
+			if err := RegisterActions(registry, m.svc); err != nil {
+				logger.Error().Err(err).Msg("asset: 注册集成动作失败")
+			}
+		}
+	}
+	m.registerSchedulerTask()
+	logger.Info().Msg("asset: 资产管理模块初始化完成")
+	return nil
+}
+
+func (m *Module) Close() error { return nil }
+
+func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
+	r.Use(m.authMW)
+	need := func(resource, action string) gin.HandlerFunc {
+		return middleware.RequirePermission(m.rbac, resource, action)
+	}
+
+	// 分类
+	r.GET("/categories", need("asset.category", "read"), m.h.ListCategories)
+	r.POST("/categories", need("asset.category", "create"), m.h.CreateCategory)
+	r.PUT("/categories/:id", need("asset.category", "update"), m.h.UpdateCategory)
+	r.DELETE("/categories/:id", need("asset.category", "delete"), m.h.DeleteCategory)
+
+	// 账户
+	r.GET("/accounts", need("asset.account", "read"), m.h.ListAccounts)
+	r.POST("/accounts", need("asset.account", "create"), m.h.CreateAccount)
+	r.GET("/accounts/:id", need("asset.account", "read"), m.h.GetAccount)
+	r.PUT("/accounts/:id", need("asset.account", "update"), m.h.UpdateAccount)
+	r.DELETE("/accounts/:id", need("asset.account", "delete"), m.h.DeleteAccount)
+
+	// 条目
+	r.GET("/items", need("asset.item", "read"), m.h.ListItems)
+	r.POST("/items", need("asset.item", "create"), m.h.CreateItem)
+	r.GET("/items/:id", need("asset.item", "read"), m.h.GetItem)
+	r.PUT("/items/:id", need("asset.item", "update"), m.h.UpdateItem)
+	r.DELETE("/items/:id", need("asset.item", "delete"), m.h.DeleteItem)
+
+	// 估值
+	r.GET("/valuations", need("asset.valuation", "read"), m.h.ListValuations)
+	r.POST("/valuations", need("asset.valuation", "create"), m.h.CreateValuation)
+
+	// 流水
+	r.GET("/ledger", need("asset.ledger", "read"), m.h.ListLedger)
+	r.POST("/ledger", need("asset.ledger", "create"), m.h.CreateLedger)
+	r.GET("/ledger/:id", need("asset.ledger", "read"), m.h.GetLedger)
+	r.PUT("/ledger/:id", need("asset.ledger", "update"), m.h.UpdateLedger)
+	r.DELETE("/ledger/:id", need("asset.ledger", "delete"), m.h.DeleteLedger)
+
+	// 报表 / 汇率
+	r.GET("/overview", need("asset.report", "read"), m.h.Overview)
+	r.GET("/bills/monthly", need("asset.report", "read"), m.h.MonthlyBill)
+	r.GET("/bills/yearly", need("asset.report", "read"), m.h.YearlyBill)
+	r.GET("/charts/composition", need("asset.report", "read"), m.h.ChartComposition)
+	r.GET("/charts/trend", need("asset.report", "read"), m.h.ChartTrend)
+	r.GET("/snapshots", need("asset.report", "read"), m.h.ListSnapshots)
+	r.POST("/snapshots", need("asset.report", "update"), m.h.GenerateSnapshot)
+	r.GET("/fx-rates", need("asset.fx", "read"), m.h.ListFxRates)
+	r.PUT("/fx-rates", need("asset.fx", "update"), m.h.UpsertFxRate)
+
+	// 图表偏好
+	r.GET("/chart-preferences", need("asset.chart", "read"), m.h.ListChartPreferences)
+	r.PUT("/chart-preferences", need("asset.chart", "update"), m.h.UpsertChartPreference)
+	r.DELETE("/chart-preferences/:key", need("asset.chart", "update"), m.h.DeleteChartPreference)
+
+	// 提前退休曲线
+	r.GET("/retirement/plans", need("asset.retirement", "read"), m.h.ListRetirementPlans)
+	r.POST("/retirement/plans", need("asset.retirement", "create"), m.h.CreateRetirementPlan)
+	r.GET("/retirement/plans/:id", need("asset.retirement", "read"), m.h.GetRetirementPlan)
+	r.PUT("/retirement/plans/:id", need("asset.retirement", "update"), m.h.UpdateRetirementPlan)
+	r.DELETE("/retirement/plans/:id", need("asset.retirement", "delete"), m.h.DeleteRetirementPlan)
+	r.POST("/retirement/plans/:id/simulate", need("asset.retirement", "read"), m.h.SimulateRetirementPlan)
+	r.POST("/retirement/simulate", need("asset.retirement", "read"), m.h.SimulateRetirement)
+}
+
+var _ interface {
+	Name() string
+	Init(*config.Config) error
+	Close() error
+	RegisterRoutes(*gin.RouterGroup)
+} = (*Module)(nil)

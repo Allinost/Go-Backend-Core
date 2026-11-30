@@ -38,6 +38,12 @@ var seedProjects = []seedProjectEntry{
 		Description: "第三方账号登录模块"},
 	{Key: "ia", Name: "投资分析", Type: ProjectTypeBackendModule, RepoPath: "zzz/ia",
 		Description: "投资组合分析与行情模块"},
+	{Key: "food", Name: "美食管理", Type: ProjectTypeBackendModule, RepoPath: "zzz/food",
+		Description: "美食管理：团购外卖店铺/渠道/储值/评分 + 私人厨房菜谱构建器（低代码流程画布）",
+		TechStack:   []string{"Go", "Gin", "PostgreSQL"}},
+	{Key: "asset", Name: "资产管理", Type: ProjectTypeBackendModule, RepoPath: "zzz/asset",
+		Description: "资产管理（从投资分析拆出）：银行卡/信用卡/理财/基金/股票/储值续费/收支账单与资产统计；投资交易真值保留在 ia",
+		TechStack:   []string{"Go", "Gin", "PostgreSQL"}},
 	{Key: "developmentmanager", Name: "项目开发管理", Type: ProjectTypeBackendModule, RepoPath: "zzz/developmentManager",
 		Description: "项目开发管理模块（本模块）：台账/部署资产/数据字典/需求/生成"},
 }
@@ -50,6 +56,11 @@ var seedRelations = []struct {
 	{From: "shopchecker", To: "go-backend-core", Type: RelationUsesBase, Note: "业务模块挂载于后端基座"},
 	{From: "login3rd", To: "go-backend-core", Type: RelationUsesBase, Note: "业务模块挂载于后端基座"},
 	{From: "ia", To: "go-backend-core", Type: RelationUsesBase, Note: "业务模块挂载于后端基座"},
+	{From: "food", To: "go-backend-core", Type: RelationUsesBase, Note: "美食管理模块挂载于后端基座"},
+	{From: "asset", To: "go-backend-core", Type: RelationUsesBase, Note: "资产管理模块挂载于后端基座"},
+	{From: "asset", To: "food", Type: RelationRelated, Note: "储值卡与续费条目的数据来源"},
+	{From: "asset", To: "ia", Type: RelationRelated, Note: "理财/基金/股票账户与持仓估值关联"},
+	{From: "food", To: "shopchecker", Type: RelationRelated, Note: "食材价格监测（Shopchecker V3 后接入）"},
 	{From: "developmentmanager", To: "go-backend-core", Type: RelationUsesBase, Note: "本模块所属基座"},
 	{From: "go-frontend-core", To: "nkui", Type: RelationUsesTemplate, Note: "前端工程基于 NKUI 模板"},
 	{From: "go-frontend-core", To: "go-backend-core", Type: RelationBindsBackendModule, Note: "前端工程对接后端基座 API"},
@@ -113,6 +124,16 @@ var seedAssets = []struct {
 		URI: "docs/modules/login3rd/", Format: "dir"},
 	{Key: "ia", Category: AssetCategoryDoc, Title: "投资分析模块文档",
 		URI: "docs/modules/ia/", Format: "dir"},
+	{Key: "food", Category: AssetCategoryDoc, Title: "美食管理 V3 规划（团购外卖 + 私人厨房）",
+		URI: "docs/plans/zzz-food-asset-v3-plan-2026-11-29.md", Format: "md", Note: "方案/数据模型/API/任务台账"},
+	{Key: "food", Category: AssetCategoryDoc, Title: "美食管理模块文档（团购外卖已实现）",
+		URI: "docs/modules/food/", Format: "dir", Note: "店铺/分店/优惠/推荐/低价日历"},
+	{Key: "asset", Category: AssetCategoryDoc, Title: "资产管理 + 投资分析 V3 规划",
+		URI: "docs/plans/zzz-food-asset-v3-plan-2026-11-29.md", Format: "md", Note: "拆分边界/数据模型/API/任务台账"},
+	{Key: "asset", Category: AssetCategoryDoc, Title: "资产管理模块文档（账户/条目/流水/报表）",
+		URI: "docs/modules/asset/", Format: "dir", Note: "资产总账 + 账单 + 汇率"},
+	{Key: "go-backend-core", Category: AssetCategoryDoc, Title: "地图/导航基础服务文档",
+		URI: "docs/modules/geo/", Format: "dir", Note: "默认 none + 自部署 OSM 规划 + 行政区划/导航"},
 
 	// 前端基座 / NKUI 模板 / 容器栈
 	{Key: "go-frontend-core", Category: AssetCategoryDoc, Title: "前端工程说明与模块登记",
@@ -175,6 +196,32 @@ var seedRequirements = []seedRequirement{
 		Content: "京东等平台第三方登录、会话保存与自动续期。\n\n文档：`docs/modules/login3rd/`"},
 	{Key: "ia", Title: "投资组合分析与行情", Type: RequirementTypeFeature, Priority: PriorityP2,
 		Content: "账户/标的/交易/持仓/定投/告警/收益分析。\n\n文档：`docs/modules/ia/`"},
+
+	// 美食管理 / 资产管理 / 投资分析 V3（2026-11-29 规划）
+	{Key: "food", Title: "团购外卖店铺与优惠管理", Type: RequirementTypeFeature, Priority: PriorityP1,
+		Status:  RequirementStatusPlanned,
+		Content: "店铺/分店/地图地点、团购外卖价格与购买渠道、周几/工作日/早午晚市/周末可用规则、筛选/今日推荐/低价日历/距离排序、储值、5 分制评分、优缺点列表、搜索。\n\n规划：`docs/plans/zzz-food-asset-v3-plan-2026-11-29.md` §2"},
+	{Key: "food", Title: "私人厨房菜谱构建器", Type: RequirementTypeFeature, Priority: PriorityP1,
+		Status:  RequirementStatusPlanned,
+		Content: "菜单/搜索/多级分类；AntV X6 低代码流程画布，厨具步骤、并行与 AND 汇合、依赖、关键路径耗时、子流程、复制/模板；厨具/食材/调料多级分类与主数据、份量换算、成本、Shopchecker 价格预留。\n\n规划：`docs/plans/zzz-food-asset-v3-plan-2026-11-29.md` §2.3"},
+	{Key: "asset", Title: "资产管理（账户/储值续费/统计/账单）", Type: RequirementTypeFeature, Priority: PriorityP1,
+		Status:  RequirementStatusPlanned,
+		Content: "从 ia 拆出银行卡、信用卡、理财、基金、股票、储值/续费；多级自定义分类与条目；是否计入资产；流动性/短期活钱/长线投资/固定资产统计；CNY/USD（默认折算回 CNY）；可配置图表；年度/月度收支账单。\n\n规划：`docs/plans/zzz-food-asset-v3-plan-2026-11-29.md` §3.2"},
+	{Key: "asset", Title: "资产管理与投资分析拆分", Type: RequirementTypeChange, Priority: PriorityP0,
+		Status:  RequirementStatusPlanned,
+		Content: "原资产管理功能在投资分析中，无独立模块。拆分后资产管理负责资产总账/负债/账单；投资分析保留交易/持仓/收益/建议。两者通过账户/标的关联，ia 为交易真值，资产模块不重复记账。\n\n规划：`docs/plans/zzz-food-asset-v3-plan-2026-11-29.md` §3.1/§3.3"},
+	{Key: "asset", Title: "提前退休曲线", Type: RequirementTypeFeature, Priority: PriorityP3,
+		Status:  RequirementStatusDraft,
+		Content: "资产统计/年度月度账单/OpenClaw MCP/API 接入完成后，提供退休年龄、净资产、支出、收益、通胀、养老金参数与三档情景曲线。\n\n规划：`docs/plans/zzz-food-asset-v3-plan-2026-11-29.md` §3.2.4"},
+	{Key: "asset", Title: "OpenClaw MCP/API 接入", Type: RequirementTypeFeature, Priority: PriorityP1,
+		Status:  RequirementStatusPlanned,
+		Content: "Go-Backend-Core 作为 MCP Server 暴露资产/账单工具与资源，同时提供 REST API；OpenClaw 可查询资产/账单、写入分类账单、触发统计；OAuth/API Key + scopes + 审计 + 幂等，默认只读。\n\n规划：`docs/plans/zzz-food-asset-v3-plan-2026-11-29.md` §3.2.3"},
+	{Key: "ia", Title: "V3 投资分析迁移与资产关联", Type: RequirementTypeChange, Priority: PriorityP1,
+		Status:  RequirementStatusPlanned,
+		Content: "13 张 zzz_ia_* 表迁 PG；保留 /api/v1/zzz-ia 契约；行情/分析/建议/告警/定投/V2 前端视图对齐；当前未使用，可立即迁移；与资产管理账户/标的关联，ia 继续作为交易与持仓真值。\n\n规划：`docs/plans/zzz-food-asset-v3-plan-2026-11-29.md` §3.3"},
+	{Key: "go-backend-core", Title: "地图与导航基础服务", Type: RequirementTypeFeature, Priority: PriorityP1,
+		Status:  RequirementStatusPlanned,
+		Content: "自用/非商用，目标 provider=osm（自部署 Nominatim/OSRM/Overpass/Tiles）代替高德；未部署/失败自动降级 provider=none：行政区划字典与区域筛选 + 地址/坐标多平台导航跳转；距离用 haversine；缓存/配额/限流/熔断/审计；前端行政区划级联、地址、导航按钮与距离排序。\n\n规划：`docs/plans/zzz-food-asset-v3-plan-2026-11-29.md` §2.5"},
 
 	// 前端与模板
 	{Key: "go-frontend-core", Title: "前端基座与管理端", Type: RequirementTypeFeature, Priority: PriorityP2,
@@ -367,6 +414,11 @@ func seedAll(ctx context.Context, repo *Repository) error {
 		}
 	}
 
+	// 美食管理 / 资产管理 / 投资分析 V3 的里程碑、任务、依赖、风险（按项目+编号幂等）
+	if err := seedBusiness(ctx, repo, ids); err != nil {
+		return err
+	}
+
 	// 历史模块数据表登记进数据字典（表结构由 migrations 008/009 管理）
 	schema, err := repo.CurrentSchema(ctx)
 	if err != nil {
@@ -433,6 +485,9 @@ func (m *Module) seedWithRetry() {
 			Int("projects", len(seedProjects)).
 			Int("assets", len(seedAssets)).
 			Int("requirements", len(seedRequirements)).
+			Int("milestones", len(seedBusinessMilestones)).
+			Int("tasks", len(seedBusinessTasks)).
+			Int("risks", len(seedBusinessRisks)).
 			Int("legacy_tables", len(seedLegacyTables)).
 			Msg("developmentmanager: 项目台账 seed 完成")
 		return

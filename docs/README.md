@@ -29,6 +29,8 @@
 | 模块 | 代码位置 | 路由前缀 | 文档 |
 |------|----------|----------|------|
 | 投资分析 | `zzz/ia` | `/api/v1/zzz-ia` | [modules/ia/](modules/ia/) ✅ |
+| 美食管理（开发中） | `zzz/food` | `/api/v1/zzz-food` | [modules/food/](modules/food/) 🟡（规划见 [plans/zzz-food-asset-v3-plan-2026-11-29.md](plans/zzz-food-asset-v3-plan-2026-11-29.md)） |
+| 资产管理（开发中） | `zzz/asset` | `/api/v1/zzz-asset` | [modules/asset/](modules/asset/) 🟡（规划见 [plans/zzz-food-asset-v3-plan-2026-11-29.md](plans/zzz-food-asset-v3-plan-2026-11-29.md)） |
 | 第三方登录 | `zzz/login3rd` | `/api/v1/login3rd` | [modules/login3rd/](modules/login3rd/) ✅ |
 | 店铺采集 | `zzz/shopchecker` | `/api/v1/shopchecker` | [modules/shopChecker/](modules/shopChecker/) ✅ |
 | 商品服务 | `zzz/goodser` | `/api/v1/goodser` | [modules/goodser/dev/](modules/goodser/dev/) ✅ |
@@ -36,6 +38,7 @@
 | 服务导航 | `internal/modules/servicenav` | `/api/v1/servicenav` | [modules/servicenav/](modules/servicenav/) ✅ |
 | Webhook | `internal/modules/webhook` | `/api/v1/webhook` | [modules/webhook/](modules/webhook/) ✅ |
 | 集成基座 | `internal/modules/integration` | `/api/v1/integration` | [modules/integration/](modules/integration/) ✅（P0-4 动作网关 + 外盒事件 + 连接器 + [MCP 端点](modules/integration/mcp.md)；[n8n / OpenClaw / LangBot 网络对接](modules/integration/connectivity.md)） |
+| 地图/导航基础服务 | `internal/services/geo` + `internal/modules/geo` | `/api/v1/geo` | [modules/geo/](modules/geo/) ✅（默认零 API 调用；行政区划 + 导航跳转；高德可选） |
 | 应用设置 | `internal/modules/settings` | `/api/v1/settings` | [modules/settings/](modules/settings/) ✅（管理员设置 + 前端顶部入口） |
 | 认证 / 运维 / 迁移等 | `internal/modules/{auth,ops,migrate,s0,s1,s2}` | `/api/v1/{name}` | ⬜ 暂无独立文档，见 [API/index.md](API/index.md) |
 

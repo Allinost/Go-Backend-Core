@@ -177,8 +177,20 @@ func resolveAssetDir(project *Project, uri string) (string, error) {
 	return "", fmt.Errorf("目录不存在或不可访问：%s", uri)
 }
 
-// withinDir 判断 target 是否位于 base 目录内
+// normalizeAssetPath 把路径统一成当前平台可比较的形式。
+// 兼容两类输入：Linux/macOS 的 /a/b，以及 Windows 的 C:\a\b（在 Linux CI 中也会被测试）。
+func normalizeAssetPath(p string) string {
+	p = strings.ReplaceAll(strings.TrimSpace(p), "\\", "/")
+	return filepath.Clean(filepath.FromSlash(p))
+}
+
+// withinDir 判断 target 是否位于 base 目录内（跨 Windows/Linux 路径分隔符）。
 func withinDir(base, target string) bool {
+	base = normalizeAssetPath(base)
+	target = normalizeAssetPath(target)
+	if base == "" || target == "" {
+		return false
+	}
 	rel, err := filepath.Rel(base, target)
 	if err != nil {
 		return false

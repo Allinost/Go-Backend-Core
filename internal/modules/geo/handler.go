@@ -1,0 +1,257 @@
+package geo
+
+import (
+	"errors"
+	"strconv"
+
+	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
+	"github.com/Allinost/go-backend-core/internal/pkg/response"
+	geosvc "github.com/Allinost/go-backend-core/internal/services/geo"
+	"github.com/gin-gonic/gin"
+)
+
+// Handler 地图/导航 HTTP 处理器。
+type Handler struct {
+	svc *geosvc.Service
+}
+
+// NewHandler 创建 Handler。
+func NewHandler(svc *geosvc.Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+// Provider 返回当前地图 provider 与降级状态。
+// @Summary      地图 provider 状态
+// @Tags         geo
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /geo/provider [get]
+func (h *Handler) Provider(c *gin.Context) {
+	response.Success(c, gin.H{
+		"provider":         h.svc.ProviderName(),
+		"disable_fallback": h.svc.Config().DisableFallback,
+		"cache_ttl":        h.svc.Config().CacheTTL.String(),
+	})
+}
+
+// Regions 行政区划级联数据（离线，不调用地图 API）。
+// @Summary      行政区划
+// @Tags         geo
+// @Produce      json
+// @Param        parent  query  string  false  "父级代码；空=省级，根 86"
+// @Success      200  {object}  response.Response{data=[]geo.Region}
+// @Router       /geo/regions [get]
+func (h *Handler) Regions(c *gin.Context) {
+	response.Success(c, h.svc.Regions(c.Query("parent")))
+}
+
+// Geocode 地址转坐标。
+// @Summary      地理编码
+// @Tags         geo
+// @Produce      json
+// @Param        address  query  string  true   "地址"
+// @Param        city     query  string  false  "城市"
+// @Success      200  {object}  response.Response{data=[]geo.GeocodeResult}
+// @Router       /geo/geocode [get]
+func (h *Handler) Geocode(c *gin.Context) {
+	address := c.Query("address")
+	if address == "" {
+		response.ParamErr(c, "address 不能为空")
+		return
+	}
+	items, err := h.svc.Geocode(c.Request.Context(), address, c.Query("city"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, items)
+}
+
+// ReverseGeocode 坐标转地址。
+// @Summary      逆地理编码
+// @Tags         geo
+// @Produce      json
+// @Param        lat  query  number  true  "纬度"
+// @Param        lng  query  number  true  "经度"
+// @Success      200  {object}  response.Response{data=geo.GeocodeResult}
+// @Router       /geo/reverse [get]
+func (h *Handler) ReverseGeocode(c *gin.Context) {
+	point, ok := parsePointQuery(c, "lat", "lng")
+	if !ok {
+		return
+	}
+	item, err := h.svc.ReverseGeocode(c.Request.Context(), point)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+// SearchPOI 搜索地点。
+// @Summary      POI 搜索
+// @Tags         geo
+// @Produce      json
+// @Param        keyword  query  string  true   "关键词"
+// @Param        city     query  string  false  "城市"
+// @Param        limit    query  int     false  "数量，默认 10，最大 50"
+// @Success      200  {object}  response.Response{data=[]geo.Place}
+// @Router       /geo/poi/search [get]
+func (h *Handler) SearchPOI(c *gin.Context) {
+	keyword := c.Query("keyword")
+	if keyword == "" {
+		response.ParamErr(c, "keyword 不能为空")
+		return
+	}
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
+	items, err := h.svc.SearchPOI(c.Request.Context(), keyword, c.Query("city"), limit)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, items)
+}
+
+// DistanceReq 距离请求。
+type DistanceReq struct {
+	Origins     []geosvc.Point `json:"origins" binding:"required"`
+	Destination geosvc.Point   `json:"destination"`
+	Mode        string         `json:"mode"`
+}
+
+// Distance 距离测量。
+// @Summary      距离测量
+// @Tags         geo
+// @Accept       json
+// @Produce      json
+// @Param        body  body  DistanceReq  true  "起点/终点"
+// @Success      200  {object}  response.Response{data=[]geo.Distance}
+// @Router       /geo/distance [post]
+func (h *Handler) Distance(c *gin.Context) {
+	var req DistanceReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	if len(req.Origins) == 0 || !req.Destination.Valid() {
+		response.ParamErr(c, "origins 不能为空且 destination 坐标必须合法")
+		return
+	}
+	items, err := h.svc.Distance(c.Request.Context(), req.Origins, req.Destination, req.Mode)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, items)
+}
+
+// RouteReq 路线请求。
+type RouteReq struct {
+	Origin      geosvc.Point `json:"origin"`
+	Destination geosvc.Point `json:"destination"`
+	Mode        string       `json:"mode"`
+}
+
+// Route 路线规划。
+// @Summary      路线规划
+// @Tags         geo
+// @Accept       json
+// @Produce      json
+// @Param        body  body  RouteReq  true  "起点/终点/模式"
+// @Success      200  {object}  response.Response{data=geo.Route}
+// @Router       /geo/route [post]
+func (h *Handler) Route(c *gin.Context) {
+	var req RouteReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	if !req.Origin.Valid() || !req.Destination.Valid() {
+		response.ParamErr(c, "origin/destination 坐标必须合法")
+		return
+	}
+	item, err := h.svc.Route(c.Request.Context(), req.Origin, req.Destination, req.Mode)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+// NavigationURL 生成导航链接。
+// 支持两种模式：
+//  1. 有坐标：to_lat/to_lng（可选 from_lat/from_lng）；
+//  2. 只有行政区划/地址：address + city（无需地图 API Key）。
+//
+// @Summary      导航链接（坐标或地址）
+// @Tags         geo
+// @Produce      json
+// @Param        to_lat    query  number  false  "终点纬度"
+// @Param        to_lng    query  number  false  "终点经度"
+// @Param        from_lat  query  number  false  "起点纬度"
+// @Param        from_lng  query  number  false  "起点经度"
+// @Param        address   query  string  false  "地址（无坐标时使用）"
+// @Param        city      query  string  false  "城市（无坐标时使用）"
+// @Param        name      query  string  false  "终点名称"
+// @Param        mode      query  string  false  "driving/walking/bicycling"
+// @Param        platform  query  string  false  "amap/baidu/apple/google，默认 amap"
+// @Success      200  {object}  response.Response{data=geo.Navigation}
+// @Router       /geo/navigation-url [get]
+func (h *Handler) NavigationURL(c *gin.Context) {
+	platform := c.Query("platform")
+	address := c.Query("address")
+	if address != "" && c.Query("to_lat") == "" {
+		item, err := h.svc.NavigationByAddress(address, c.Query("city"), c.Query("name"), platform)
+		if err != nil {
+			h.fail(c, err)
+			return
+		}
+		response.Success(c, item)
+		return
+	}
+	to, ok := parsePointQuery(c, "to_lat", "to_lng")
+	if !ok {
+		return
+	}
+	var origin *geosvc.Point
+	if c.Query("from_lat") != "" || c.Query("from_lng") != "" {
+		from, valid := parsePointQuery(c, "from_lat", "from_lng")
+		if !valid {
+			return
+		}
+		origin = &from
+	}
+	item, err := h.svc.NavigationURL(origin, to, c.Query("name"), c.Query("mode"), platform)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func parsePointQuery(c *gin.Context, latKey, lngKey string) (geosvc.Point, bool) {
+	lat, err := strconv.ParseFloat(c.Query(latKey), 64)
+	if err != nil {
+		response.ParamErr(c, latKey+" 必须是数字")
+		return geosvc.Point{}, false
+	}
+	lng, err := strconv.ParseFloat(c.Query(lngKey), 64)
+	if err != nil {
+		response.ParamErr(c, lngKey+" 必须是数字")
+		return geosvc.Point{}, false
+	}
+	point := geosvc.Point{Lat: lat, Lng: lng}
+	if !point.Valid() {
+		response.ParamErr(c, "坐标超出合法范围")
+		return geosvc.Point{}, false
+	}
+	return point, true
+}
+
+func (h *Handler) fail(c *gin.Context, err error) {
+	if errors.Is(err, geosvc.ErrProviderUnavailable) {
+		response.Fail(c, appErr.Wrap(appErr.CodeBadGateway, "地图 provider 未配置", err))
+		return
+	}
+	response.Fail(c, appErr.Wrap(appErr.CodeBadGateway, "地图服务调用失败", err))
+}

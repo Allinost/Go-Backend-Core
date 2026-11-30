@@ -1,0 +1,115 @@
+package food
+
+import (
+	"testing"
+	"time"
+)
+
+func mustDate(t *testing.T, value string) time.Time {
+	t.Helper()
+	d, err := time.ParseInLocation(dateLayout, value, time.Local)
+	if err != nil {
+		t.Fatalf("parse date: %v", err)
+	}
+	return d
+}
+
+func TestOfferAvailableOn(t *testing.T) {
+	monday := mustDate(t, "2026-11-30")
+	sunday := mustDate(t, "2026-12-06")
+	offer := Offer{
+		ID: 1, Status: "active", Price: 10,
+		Rules: []OfferRule{{
+			Weekday: []int16{1}, DayPart: []string{DayPartLunch}, DayScope: DayScopeWorkday,
+		}},
+	}
+	if !OfferAvailableOn(&offer, monday, DayPartLunch) {
+		t.Fatal("monday lunch should be available")
+	}
+	if OfferAvailableOn(&offer, monday, DayPartDinner) {
+		t.Fatal("dinner should not match lunch rule")
+	}
+	if OfferAvailableOn(&offer, sunday, DayPartLunch) {
+		t.Fatal("sunday should not match weekday/workday rule")
+	}
+}
+
+func TestOfferNoRulesAlwaysAvailable(t *testing.T) {
+	offer := Offer{Status: "active"}
+	if !OfferAvailableOn(&offer, time.Now(), "") {
+		t.Fatal("no rules should be available")
+	}
+	offer.Status = "disabled"
+	if OfferAvailableOn(&offer, time.Now(), "") {
+		t.Fatal("disabled offer should not be available")
+	}
+}
+
+func TestOfferValidRange(t *testing.T) {
+	from := mustDate(t, "2026-12-01")
+	to := mustDate(t, "2026-12-03")
+	offer := Offer{Status: "active", ValidFrom: &from, ValidTo: &to}
+	if OfferAvailableOn(&offer, mustDate(t, "2026-11-30"), "") {
+		t.Fatal("before valid_from should be unavailable")
+	}
+	if !OfferAvailableOn(&offer, mustDate(t, "2026-12-02"), "") {
+		t.Fatal("inside range should be available")
+	}
+	if OfferAvailableOn(&offer, mustDate(t, "2026-12-04"), "") {
+		t.Fatal("after valid_to should be unavailable")
+	}
+}
+
+func TestLowPriceCalendarPicksMinimum(t *testing.T) {
+	from := mustDate(t, "2026-12-01")
+	to := mustDate(t, "2026-12-02")
+	offers := []Offer{
+		{ID: 1, Title: "贵", Price: 30, Status: "active", MerchantName: "A"},
+		{ID: 2, Title: "便宜", Price: 10, Status: "active", MerchantName: "B"},
+	}
+	days := BuildLowPriceCalendar(offers, from, to)
+	if len(days) != 2 {
+		t.Fatalf("expected 2 days, got %d", len(days))
+	}
+	for _, day := range days {
+		if !day.Available || day.OfferID != 2 || day.Price != 10 {
+			t.Fatalf("unexpected day: %+v", day)
+		}
+	}
+}
+
+func TestRankRecommendations(t *testing.T) {
+	date := mustDate(t, "2026-11-30")
+	offers := []Offer{
+		{ID: 1, Price: 20, Rating: 4.5, Status: "active"},
+		{ID: 2, Price: 10, Rating: 4.8, Status: "active"},
+		{ID: 3, Price: 5, Rating: 4.8, Status: "active"},
+	}
+	ranked := RankRecommendations(offers, date, "", 2)
+	if len(ranked) != 2 || ranked[0].ID != 3 || ranked[1].ID != 2 {
+		t.Fatalf("unexpected ranking: %+v", ranked)
+	}
+	if len(ranked[0].NextDates) == 0 {
+		t.Fatal("expected next dates")
+	}
+}
+
+func TestBuildRulesValidation(t *testing.T) {
+	_, err := buildRules([]OfferRuleReq{{Weekday: []int16{8}}})
+	if err == nil {
+		t.Fatal("weekday 8 should be rejected")
+	}
+	_, err = buildRules([]OfferRuleReq{{DayPart: []string{"brunch"}}})
+	if err == nil {
+		t.Fatal("invalid day part should be rejected")
+	}
+	_, err = buildRules([]OfferRuleReq{{DayScope: "weekdays"}})
+	if err == nil {
+		t.Fatal("invalid day scope should be rejected")
+	}
+	start := "25:00"
+	_, err = buildRules([]OfferRuleReq{{StartTime: &start}})
+	if err == nil {
+		t.Fatal("invalid clock should be rejected")
+	}
+}

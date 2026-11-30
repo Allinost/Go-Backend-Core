@@ -1,0 +1,227 @@
+# 资产管理（asset）
+
+> 代码：`zzz/asset`
+> 路由：`/api/v1/zzz-asset`
+> 规划：[zzz-food-asset-v3-plan-2026-11-29.md](../../plans/zzz-food-asset-v3-plan-2026-11-29.md)
+> 定位：资产总账 + 储值/续费 + 收支账单 + 资产统计；投资交易/持仓真值仍在 `zzz/ia`。
+
+---
+
+## 1. 已实现
+
+### 1.1 分类
+
+```text
+GET/POST      /api/v1/zzz-asset/categories?kind=
+PUT/DELETE    /api/v1/zzz-asset/categories/:id
+```
+
+- 多级分类（`parent_id`）
+- kind：`stored_value` / `renewal` / `income` / `expense`
+- 是否计入统计、排序、颜色
+- 删除前检查条目/流水引用
+
+### 1.2 账户
+
+```text
+GET/POST      /api/v1/zzz-asset/accounts
+GET/PUT/DELETE /api/v1/zzz-asset/accounts/:id
+```
+
+- 类型：银行卡、信用卡、现金、投资账户、储值账户、其他
+- 币种：默认 CNY，支持 USD
+- 余额/可用余额/额度/账单日/还款日
+- `include_in_assets` 独立开关
+- 流动性：`liquid` / `short_term` / `long_term` / `fixed` / `liability`
+- `ia_account_id` 预留投资分析关联
+
+### 1.3 条目（储值/续费/固定资产）
+
+```text
+GET/POST      /api/v1/zzz-asset/items
+GET/PUT/DELETE /api/v1/zzz-asset/items/:id
+```
+
+- 分类、账户关联、供应商
+- 金额/余额、周期（monthly/quarterly/yearly/once）
+- 下次续费日、到期日、自动续费
+- 是否计入资产、流动性
+- `source_type/source_ref` 预留美食储值、OpenClaw 等来源
+
+### 1.4 估值
+
+```text
+GET/POST /api/v1/zzz-asset/valuations
+```
+
+- 账户或条目估值历史
+- 来源：manual / ia / openclaw
+
+### 1.5 流水
+
+```text
+GET/POST      /api/v1/zzz-asset/ledger
+GET/PUT/DELETE /api/v1/zzz-asset/ledger/:id
+```
+
+- 类型：income / expense / transfer / revalue / fee / interest
+- 分类、账户/条目、币种、时间、来源、外部 ID
+- 分页 + 时间/分类/账户/来源筛选
+
+### 1.6 报表
+
+```text
+GET /api/v1/zzz-asset/overview
+GET /api/v1/zzz-asset/bills/monthly?year=&month=
+GET /api/v1/zzz-asset/bills/yearly?year=
+```
+
+资产总览：
+
+- 总资产/总负债/净资产
+- 按流动性、账户类型、币种
+- 默认折算 CNY；缺汇率时列入 `missing_fx`
+- 信用卡按负债处理
+- 条目关联账户时不重复计入
+
+账单：
+
+- 月度/年度收入、支出、结余
+- 按分类、来源统计
+- 递归子分类暂由分类 ID 汇总，后续可加递归汇总
+
+### 1.7 汇率
+
+```text
+GET /api/v1/zzz-asset/fx-rates
+PUT /api/v1/zzz-asset/fx-rates
+```
+
+- `1 单位 currency = N CNY`
+- 取每个币种最新日期
+- 后续可接 ia 汇率或 OpenClaw 自动更新
+
+### 1.8 图表偏好
+
+```text
+GET    /api/v1/zzz-asset/chart-preferences
+PUT    /api/v1/zzz-asset/chart-preferences
+DELETE /api/v1/zzz-asset/chart-preferences/:key
+```
+
+- 按用户 + chart_key 保存
+- config 为 JSONB，可存图表类型、维度、指标、排序、显示开关
+- 前端做可配置图表时读取
+
+### 1.9 资产快照 / 图表数据
+
+```text
+POST /api/v1/zzz-asset/snapshots
+GET  /api/v1/zzz-asset/snapshots?from=&to=
+GET  /api/v1/zzz-asset/charts/composition
+GET  /api/v1/zzz-asset/charts/trend?months=12
+```
+
+- 快照：按日期 upsert 总资产/总负债/净资产 + 流动性/账户类型/币种结构
+- 图表组合：当前资产结构（流动性/账户类型/币种）
+- 趋势：近 N 个月的资产/负债/净资产 + 收入/支出/结余
+- 当前月没有快照时，用实时总览补点
+- 已注册调度任务 `asset_daily_snapshot`（每 24h，可手动触发），自动生成当天快照
+- 账单分类统计额外返回 `category_rollup`：子分类金额向上汇总到父分类
+
+### 1.10 提前退休曲线
+
+```text
+GET/POST      /api/v1/zzz-asset/retirement/plans
+GET/PUT/DELETE /api/v1/zzz-asset/retirement/plans/:id
+POST          /api/v1/zzz-asset/retirement/plans/:id/simulate
+POST          /api/v1/zzz-asset/retirement/simulate
+```
+
+参数：当前年龄、退休年龄、当前净资产、月支出、月储蓄、预期收益率、通胀率、月养老金、安全提取率。
+
+返回：
+
+- 退休时目标资产（默认按 4% 安全提取率）
+- 退休时实际资产、缺口
+- 可支撑年限
+- 逐年龄曲线：资产、年支出、年养老金、净提取、是否可持续
+- 警告：退休时资产低于目标、资产提前耗尽
+
+计算规则：
+
+- 退休前：资产按预期收益率增长 + 月储蓄 ×12
+- 退休后：资产增长后减去（年支出 - 年养老金）
+- 支出按通胀率逐年增长
+- 默认生命预期 90 岁
+
+---
+
+## 2. 迁移
+
+`migrations/postgres/012_asset.sql`
+
+| 表 | 用途 |
+|---|---|
+| `zzz_asset_category` | 多级分类 |
+| `zzz_asset_account` | 账户 |
+| `zzz_asset_item` | 储值/续费/固定资产条目 |
+| `zzz_asset_valuation` | 估值历史 |
+| `zzz_asset_ledger` | 收支/转账/调整流水 |
+| `zzz_asset_fx_rate` | 汇率 |
+| `zzz_asset_chart_pref` | 图表偏好（已建表，API 待做） |
+| `zzz_asset_retirement_plan` | 退休方案（已建表，API 待做） |
+
+---
+
+## 3. 权限
+
+- `asset.category` read/create/update/delete
+- `asset.account` read/create/update/delete
+- `asset.item` read/create/update/delete
+- `asset.ledger` read/create/update/delete
+- `asset.valuation` read/create
+- `asset.report` read
+- `asset.fx` read/update
+
+默认角色：`editor`（除 delete）、`viewer`（只读）。
+
+---
+
+## 3. 前端
+
+Go-Frontend-Core 已接入：
+
+- 路由：`/modules/zzz/asset`
+- API：`src/api/asset.ts`
+- 类型：`src/types/asset.ts`
+- 页面：`src/views/modules/zzz/asset/index.vue`
+- Tab：总览 / 账户 / 条目 / 流水 / 账单 / 退休
+- 支持：账户/条目新建编辑、记一笔、月度账单、趋势条形图、退休曲线 SVG
+
+## 3.1 OpenClaw / MCP
+
+已注册 MCP 工具：
+
+- `asset_overview`
+- `asset_category_list`
+- `asset_account_list`
+- `asset_item_list`
+- `asset_ledger_list`
+- `asset_ledger_create`（写，默认 `source=openclaw`，支持 `request_id` 幂等）
+- `asset_bill_monthly`
+- `asset_bill_yearly`
+- `asset_fx_list`
+- `asset_retirement_simulate`
+
+MCP 端点：`POST /api/v1/integration/mcp`，API Key 需要 `owner:read` / `owner:write`。
+
+---
+
+## 4. 待办
+
+- 图表前端（后端偏好/组合/趋势 API 已完成）
+- 退休曲线前端
+- 与 ia 账户/标的关联与估值同步
+- OpenClaw 连接器/通知（MCP 工具已可用）
+- 资产前端工作台

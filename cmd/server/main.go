@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/Allinost/go-backend-core/internal/modules/ops"
+	"github.com/Allinost/go-backend-core/zzz/asset"
+	"github.com/Allinost/go-backend-core/zzz/food"
 	"github.com/Allinost/go-backend-core/zzz/goodser"
 	"github.com/Allinost/go-backend-core/zzz/ia"
 	"github.com/Allinost/go-backend-core/zzz/login3rd"
@@ -21,6 +23,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/middleware"
 	"github.com/Allinost/go-backend-core/internal/modules"
 	"github.com/Allinost/go-backend-core/internal/modules/auth"
+	geomodule "github.com/Allinost/go-backend-core/internal/modules/geo"
 	"github.com/Allinost/go-backend-core/internal/modules/goodsercatalog"
 	"github.com/Allinost/go-backend-core/internal/modules/health"
 	"github.com/Allinost/go-backend-core/internal/modules/integration"
@@ -124,6 +127,9 @@ func main() {
 	modules.Register(&ops.Module{})
 	modules.Register(&webhook.Module{})
 	modules.Register(&servicenav.Module{})
+	modules.Register(geomodule.NewModule())
+	modules.Register(food.NewModule())
+	modules.Register(asset.NewModule())
 	modules.Register(&developmentmanager.Module{})
 	modules.Register(&settings.Module{})
 	modules.Register(&goodsercatalog.Module{})
