@@ -1496,7 +1496,7 @@ type InterestAsset struct {
 // ListInterestAssets 查询需自动计息的存款/理财持仓（约定利率>0、已起息、未到期）
 func (r *Repository) ListInterestAssets(ctx context.Context, today string) ([]InterestAsset, error) {
 	rows, err := r.query(ctx, fmt.Sprintf(`SELECT p.account_id, a.id, a.code, a.name,
-			a.annual_rate, COALESCE(a.start_date,''), COALESCE(a.maturity_date,''), p.cost_amount, p.shares
+			a.annual_rate, COALESCE(a.start_date::text,''), COALESCE(a.maturity_date::text,''), p.cost_amount, p.shares
 		FROM %s a JOIN %s p ON p.asset_id = a.id AND p.status = 'holding' AND p.cost_amount > 0
 		WHERE a.asset_type IN ('deposit','wealth') AND a.annual_rate > 0 AND a.status = 'active'
 		AND a.start_date IS NOT NULL AND a.start_date <= ?

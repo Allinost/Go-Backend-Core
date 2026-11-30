@@ -20,7 +20,174 @@ func newPGService(t *testing.T) (*Service, *Repository) {
 	return NewService(repo), repo
 }
 
-// TestRepositoryIAPostgres 覆盖 ia 迁移到 PostgreSQL 后的主要读写路径：
+// TestRepositoryIAMutationsPostgres 覆盖 ia 在 PostgreSQL 上的更新/删除/确认与报表路径。
+func TestRepositoryIAMutationsPostgres(t *testing.T) {
+	ctx := context.Background()
+	svc, repo := newPGService(t)
+	today := time.Now().Format("2006-01-02")
+
+	// 账户更新 / 删除
+	emptyAcct, err := svc.CreateAccount(ctx, &CreateAccountReq{Name: "待删除账户", Type: "broker", Currency: "CNY"})
+	require.NoError(t, err)
+	newName := "已改名账户"
+	updatedAcct, err := svc.UpdateAccount(ctx, emptyAcct.ID, &UpdateAccountReq{Name: &newName})
+	require.NoError(t, err)
+	require.Equal(t, newName, updatedAcct.Name)
+	require.NoError(t, svc.DeleteAccount(ctx, emptyAcct.ID))
+
+	// 标的更新 / 删除（无持仓）
+	emptyAsset, err := svc.CreateAsset(ctx, &CreateAssetReq{
+		Code: "TEST-001", Name: "待删除标的", AssetType: "fund", Market: "OTC", Currency: "CNY",
+	})
+	require.NoError(t, err)
+	newRisk := "R3"
+	updatedAsset, err := svc.UpdateAsset(ctx, emptyAsset.ID, &UpdateAssetReq{RiskLevel: &newRisk})
+	require.NoError(t, err)
+	require.Equal(t, newRisk, updatedAsset.RiskLevel)
+	require.NoError(t, svc.DeleteAsset(ctx, emptyAsset.ID))
+
+	// 主账户 + 标的 + 已确认买入
+	acct, err := svc.CreateAccount(ctx, &CreateAccountReq{Name: "交易账户", Type: "broker", Currency: "CNY"})
+	require.NoError(t, err)
+	asset, err := svc.CreateAsset(ctx, &CreateAssetReq{
+		Code: "000001", Name: "平安银行", AssetType: "stock", Market: "CN-SZ", Currency: "CNY",
+	})
+	require.NoError(t, err)
+
+	buy, err := svc.CreateTransaction(ctx, &CreateTransactionReq{
+		AccountID: acct.ID, AssetID: asset.ID, TradeType: "buy", Shares: 100, Price: 10,
+	})
+	require.NoError(t, err)
+
+	// 追踪目标
+	require.NoError(t, svc.SetPositionTarget(ctx, &SetPositionTargetReq{
+		AccountID: acct.ID, AssetID: asset.ID, TargetPrice: 15, StopLossPrice: 8,
+	}))
+	positions, err := svc.ListPositions(ctx, &ListPositionsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.Len(t, positions, 1)
+	require.InDelta(t, 15, positions[0].TargetPrice, 1e-6)
+	require.InDelta(t, 8, positions[0].StopLossPrice, 1e-6)
+
+	// 在途交易确认
+	pending, err := svc.CreateTransaction(ctx, &CreateTransactionReq{
+		AccountID: acct.ID, AssetID: asset.ID, TradeType: "buy", Shares: 50, Price: 11, Status: "pending",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "pending", pending.Status)
+	require.NoError(t, svc.ConfirmTransaction(ctx, pending.ID))
+	confirmed, err := repo.GetTransaction(ctx, pending.ID)
+	require.NoError(t, err)
+	require.Equal(t, "confirmed", confirmed.Status)
+
+	positions, err = svc.ListPositions(ctx, &ListPositionsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.Len(t, positions, 1)
+	require.InDelta(t, 150, positions[0].Shares, 1e-6)
+
+	// 删除在途交易并回放
+	require.NoError(t, svc.DeleteTransaction(ctx, pending.ID))
+	positions, err = svc.ListPositions(ctx, &ListPositionsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.InDelta(t, 100, positions[0].Shares, 1e-6)
+
+	// 资金流水删除
+	flow, err := svc.CreateCashFlow(ctx, &CreateCashFlowReq{
+		AccountID: acct.ID, FlowType: "deposit", Amount: 5000, FlowDate: today,
+	})
+	require.NoError(t, err)
+	require.NoError(t, svc.DeleteCashFlow(ctx, flow.ID))
+
+	// 独立费用删除
+	fee, err := repo.CreateFee(ctx, &FeeRecord{
+		AccountID: acct.ID, FeeType: "custody", Amount: 3, Currency: "CNY", ChargeDate: today,
+	})
+	require.NoError(t, err)
+	require.NoError(t, repo.DeleteFee(ctx, fee.ID))
+
+	// 定投更新 / 删除
+	plan, err := svc.CreateDCAPlan(ctx, &CreateDCAPlanReq{
+		Name: "原始定投", AccountID: acct.ID, AssetID: asset.ID, Amount: 500,
+		Cycle: "monthly", ExecDay: 1, StartDate: today,
+	})
+	require.NoError(t, err)
+	planName := "改名定投"
+	planAmount := 800.0
+	updatedPlan, err := svc.UpdateDCAPlan(ctx, plan.ID, &UpdateDCAPlanReq{Name: &planName, Amount: &planAmount})
+	require.NoError(t, err)
+	require.Equal(t, planName, updatedPlan.Name)
+	require.InDelta(t, 800, updatedPlan.Amount, 1e-6)
+	require.NoError(t, svc.DeleteDCAPlan(ctx, plan.ID))
+	plans, _, totalPlans, err := svc.ListDCAPlans(ctx, &ListDCAPlansReq{Page: 1, PageSize: 20})
+	require.NoError(t, err)
+	require.Zero(t, totalPlans)
+	require.Empty(t, plans)
+
+	// 配比更新 / 回顾 / 删除
+	alloc, err := svc.CreateAllocation(ctx, &CreateAllocationReq{Category: "stock", TargetRatio: 0.5})
+	require.NoError(t, err)
+	ratio := 0.7
+	updatedAlloc, err := svc.UpdateAllocation(ctx, alloc.ID, &UpdateAllocationReq{TargetRatio: &ratio})
+	require.NoError(t, err)
+	require.InDelta(t, 0.7, updatedAlloc.TargetRatio, 1e-6)
+	review, err := svc.AllocationReview(ctx, acct.ID)
+	require.NoError(t, err)
+	require.NotNil(t, review)
+	require.NoError(t, svc.DeleteAllocation(ctx, alloc.ID))
+
+	// 告警更新 / 删除
+	alert, err := svc.CreateAlert(ctx, &CreateAlertReq{
+		AccountID: acct.ID, AssetID: asset.ID, AlertType: "stop_loss", TargetPrice: 9,
+	})
+	require.NoError(t, err)
+	newTarget := 8.5
+	newNote := "更新后的告警"
+	updatedAlert, err := svc.UpdateAlert(ctx, alert.ID, &UpdateAlertReq{TargetPrice: &newTarget, Note: &newNote})
+	require.NoError(t, err)
+	require.InDelta(t, 8.5, updatedAlert.TargetPrice, 1e-6)
+	require.Equal(t, newNote, updatedAlert.Note)
+	require.NoError(t, svc.DeleteAlert(ctx, alert.ID))
+
+	// 汇率列表
+	require.NoError(t, repo.UpsertFxRate(ctx, &FxRate{BaseCcy: "USD", QuoteCcy: "CNY", Rate: 7.1, RateDate: today, Source: "manual"}))
+	fx, err := repo.ListFxRates(ctx, &ListFxRatesReq{BaseCcy: "USD", QuoteCcy: "CNY"})
+	require.NoError(t, err)
+	require.Len(t, fx, 1)
+
+	// 分析报表
+	risk, err := svc.RiskMetrics(ctx, &AnalyticsReq{AccountID: acct.ID}, 10)
+	require.NoError(t, err)
+	require.NotNil(t, risk)
+	returns, err := svc.ReturnsAnalytics(ctx, &AnalyticsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.NotNil(t, returns)
+	equity, err := svc.EquityCurve(ctx, &AnalyticsReq{AccountID: acct.ID}, "")
+	require.NoError(t, err)
+	require.NotNil(t, equity)
+	tradesReview, err := svc.TradesReview(ctx, &AnalyticsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	require.NotNil(t, tradesReview)
+
+	// CSV 导入 + 去重（覆盖 TxTupleExists / 自动建标的 / 重放）
+	csvText := "日期,类型,代码,市场,名称,份额,价格,费用\n2026-11-30,buy,600519,CN-SH,贵州茅台,10,100,1\n"
+	imp, err := svc.ImportTransactions(ctx, &ImportTxReq{AccountID: acct.ID, CSV: csvText, AutoCreate: true})
+	require.NoError(t, err)
+	require.Equal(t, 1, imp.TotalRows)
+	require.Equal(t, 1, imp.Created)
+	require.Empty(t, imp.Errors)
+	impAgain, err := svc.ImportTransactions(ctx, &ImportTxReq{AccountID: acct.ID, CSV: csvText, AutoCreate: true})
+	require.NoError(t, err)
+	require.Equal(t, 1, impAgain.Duplicates)
+
+	// 买入与在途交易清理后，原持仓归零
+	require.NoError(t, svc.DeleteTransaction(ctx, buy.ID))
+	positions, err = svc.ListPositions(ctx, &ListPositionsReq{AccountID: acct.ID})
+	require.NoError(t, err)
+	for _, p := range positions {
+		require.NotEqual(t, asset.ID, p.AssetID, "删除买入后原标的持仓应清除")
+	}
+}
+
 // 账户/标的/资金流水/交易/持仓/总览/汇率/净值/快照/定投/配比/告警/到期。
 func TestRepositoryIAPostgres(t *testing.T) {
 	ctx := context.Background()
@@ -167,10 +334,10 @@ func TestRepositoryIAPostgres(t *testing.T) {
 	require.NotNil(t, dividendReport)
 
 	// 到期检测：存款需有持仓才会进入到期提醒
-	require.NoError(t, repo.UpsertPosition(ctx, &Position{
-		AccountID: acct.ID, AssetID: deposit.ID, Shares: 1, AvailableShares: 1,
-		AvgCost: 100, CostAmount: 100, Currency: "CNY", Status: "holding",
-	}))
+	_, err = svc.CreateTransaction(ctx, &CreateTransactionReq{
+		AccountID: acct.ID, AssetID: deposit.ID, TradeType: "buy", Shares: 100, Price: 1,
+	})
+	require.NoError(t, err)
 	maturing, err := repo.ListMaturingAssets(ctx, 7)
 	require.NoError(t, err)
 	found := false
@@ -181,6 +348,18 @@ func TestRepositoryIAPostgres(t *testing.T) {
 		}
 	}
 	require.True(t, found, "到期 5 天的存款应出现在 7 天窗口内")
+
+	// 存款计息与到期检查（含幂等）
+	accrued, err := svc.AccrueInterest(ctx)
+	require.NoError(t, err)
+	require.Empty(t, accrued.Errors)
+	accruedAgain, err := svc.AccrueInterest(ctx)
+	require.NoError(t, err)
+	require.Empty(t, accruedAgain.Errors)
+	require.Zero(t, accruedAgain.Accrued, "同一天重复计息应全部跳过")
+	maturityCheck, err := svc.CheckMaturities(ctx)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, maturityCheck.Count, 1)
 
 	// 删除交易后重放持仓
 	require.NoError(t, svc.DeleteTransaction(ctx, tx.ID))
