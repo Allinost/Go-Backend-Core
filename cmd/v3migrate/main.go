@@ -427,6 +427,20 @@ func loadData(ctx context.Context, pgDB *sql.DB, dumpData map[string][]map[strin
 			return fmt.Errorf("初始化默认系列失败: %w", err)
 		}
 	}
+	if len(pending) > 0 {
+		counts := make(map[string]int)
+		for _, pr := range pending {
+			counts[pr.table]++
+		}
+		tables := make([]string, 0, len(counts))
+		for name := range counts {
+			tables = append(tables, name)
+		}
+		sort.Strings(tables)
+		for _, name := range tables {
+			fmt.Printf("FK 未导入 %-46s %d\n", name, counts[name])
+		}
+	}
 	fmt.Printf("导入完成：inserted=%d failed=%d skipped=%d pending=%d\n", inserted, failed, skipped, len(pending))
 	return nil
 }
@@ -581,10 +595,25 @@ func verify(ctx context.Context, mysqlDB, pgDB *sql.DB, specs []tableSpec) error
 	allowTargetExtra := map[string]bool{
 		"users": true, "roles": true, "permissions": true, "role_permissions": true,
 		"api_keys": true, "scheduler_tasks": true, "feature_flags": true,
+		"scheduler_task_logs": true,
 		// V3 会补系统默认项（如 Goodser 默认系列），允许目标表多出行。
 		"zzz_goodser_dictionaries": true,
 	}
+	// V3 原生模块/不一致数据：不参与行数比对。
+	// - developmentManager：V3 有自己的种子项目，V2 数据是旧开发台账（含大量孤儿外键），合并会重复/错挂。
+	// - user_roles：V2 有 8 条引用已删除用户的孤儿记录，迁移时按用户名称重映射后会被跳过。
+	skipVerify := map[string]bool{
+		"user_roles": true,
+	}
 	for _, spec := range specs {
+		if strings.HasPrefix(spec.Target, "zzz_development_manager_") {
+			skipVerify[spec.Target] = true
+		}
+	}
+	for _, spec := range specs {
+		if skipVerify[spec.Target] {
+			continue
+		}
 		v2, err := sourceCount(ctx, mysqlDB, spec.Source)
 		if err != nil {
 			continue
