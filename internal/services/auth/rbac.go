@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -397,37 +396,28 @@ func (s *InMemoryRBACStore) RemoveUserRole(userID uint, role string) error {
 	return fmt.Errorf("auth: 用户 %d 没有角色 %s", userID, role)
 }
 
-// MySQLRBACStore 基于 MySQL 的 RBAC 存储实现
-type MySQLRBACStore struct {
+// PostgresRBACStore 基于 PostgreSQL 的 RBAC 存储实现
+type PostgresRBACStore struct {
 	db *gorm.DB
-}
-
-// NewMySQLRBACStore 使用现有 sql.DB 创建 MySQL RBAC 存储
-func NewMySQLRBACStore(sqlDB *sql.DB) (*MySQLRBACStore, error) {
-	db, err := gorm.Open(mysql.New(mysql.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		return nil, fmt.Errorf("auth: RBAC GORM 初始化失败: %w", err)
-	}
-	return &MySQLRBACStore{db: db}, nil
 }
 
 // NewPostgresRBACStore 使用现有 sql.DB 创建 PostgreSQL RBAC 存储。
 // 表由 migrations 管理，不调用 AutoMigrate。
-func NewPostgresRBACStore(sqlDB *sql.DB) (*MySQLRBACStore, error) {
+func NewPostgresRBACStore(sqlDB *sql.DB) (*PostgresRBACStore, error) {
 	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("auth: RBAC PostgreSQL GORM 初始化失败: %w", err)
 	}
-	return &MySQLRBACStore{db: db}, nil
+	return &PostgresRBACStore{db: db}, nil
 }
 
 // AutoMigrate 自动迁移 RBAC 相关数据表
-func (s *MySQLRBACStore) AutoMigrate() error {
+func (s *PostgresRBACStore) AutoMigrate() error {
 	return s.db.AutoMigrate(&RoleModel{}, &Permission{}, &RolePermission{}, &UserRole{})
 }
 
 // EnsureDefaultPermissions 初始化默认角色权限（MySQL 实现）
-func (s *MySQLRBACStore) EnsureDefaultPermissions() error {
+func (s *PostgresRBACStore) EnsureDefaultPermissions() error {
 	// Ensure default roles exist
 	for _, role := range []string{string(RoleAdmin), string(RoleUser)} {
 		s.db.Where("name = ?", role).FirstOrCreate(&RoleModel{Name: role})
@@ -460,7 +450,7 @@ func (s *MySQLRBACStore) EnsureDefaultPermissions() error {
 }
 
 // AssignRole 为用户分配角色，已存在则更新
-func (s *MySQLRBACStore) AssignRole(userID uint, role string) error {
+func (s *PostgresRBACStore) AssignRole(userID uint, role string) error {
 	var roleModel RoleModel
 	if err := s.db.First(&roleModel, "name = ?", role).Error; err != nil {
 		return fmt.Errorf("auth: 无效角色 %s", role)
@@ -479,7 +469,7 @@ func (s *MySQLRBACStore) AssignRole(userID uint, role string) error {
 }
 
 // GetRoles 获取用户的角色列表
-func (s *MySQLRBACStore) GetRoles(userID uint) ([]string, error) {
+func (s *PostgresRBACStore) GetRoles(userID uint) ([]string, error) {
 	var roles []string
 	err := s.db.Model(&UserRole{}).Where("user_id = ?", userID).Pluck("role", &roles).Error
 	if err != nil || len(roles) == 0 {
@@ -489,7 +479,7 @@ func (s *MySQLRBACStore) GetRoles(userID uint) ([]string, error) {
 }
 
 // GetPermissions 通过 JOIN 查询获取角色列表对应的权限
-func (s *MySQLRBACStore) GetPermissions(roles []string) ([]Permission, error) {
+func (s *PostgresRBACStore) GetPermissions(roles []string) ([]Permission, error) {
 	if len(roles) == 0 {
 		return nil, nil
 	}
@@ -502,7 +492,7 @@ func (s *MySQLRBACStore) GetPermissions(roles []string) ([]Permission, error) {
 }
 
 // CreatePermission 创建权限
-func (s *MySQLRBACStore) CreatePermission(name, resource, action string) (*Permission, error) {
+func (s *PostgresRBACStore) CreatePermission(name, resource, action string) (*Permission, error) {
 	perm := Permission{
 		Name:     name,
 		Resource: resource,
@@ -515,7 +505,7 @@ func (s *MySQLRBACStore) CreatePermission(name, resource, action string) (*Permi
 }
 
 // ListPermissions 列出所有权限
-func (s *MySQLRBACStore) ListPermissions() ([]Permission, error) {
+func (s *PostgresRBACStore) ListPermissions() ([]Permission, error) {
 	var perms []Permission
 	if err := s.db.Order("id ASC").Find(&perms).Error; err != nil {
 		return nil, err
@@ -524,7 +514,7 @@ func (s *MySQLRBACStore) ListPermissions() ([]Permission, error) {
 }
 
 // UpdatePermission 更新权限
-func (s *MySQLRBACStore) UpdatePermission(id uint, name, resource, action string) error {
+func (s *PostgresRBACStore) UpdatePermission(id uint, name, resource, action string) error {
 	result := s.db.Model(&Permission{}).Where("id = ?", id).Updates(map[string]any{
 		"name":     name,
 		"resource": resource,
@@ -537,7 +527,7 @@ func (s *MySQLRBACStore) UpdatePermission(id uint, name, resource, action string
 }
 
 // DeletePermission 删除权限
-func (s *MySQLRBACStore) DeletePermission(id uint) error {
+func (s *PostgresRBACStore) DeletePermission(id uint) error {
 	// Delete role-permission associations first
 	s.db.Where("permission_id = ?", id).Delete(&RolePermission{})
 	result := s.db.Delete(&Permission{}, id)
@@ -548,7 +538,7 @@ func (s *MySQLRBACStore) DeletePermission(id uint) error {
 }
 
 // GetPermissionByID 根据ID获取权限
-func (s *MySQLRBACStore) GetPermissionByID(id uint) (*Permission, error) {
+func (s *PostgresRBACStore) GetPermissionByID(id uint) (*Permission, error) {
 	var perm Permission
 	if err := s.db.First(&perm, id).Error; err != nil {
 		return nil, fmt.Errorf("auth: 权限 %d 不存在", id)
@@ -557,12 +547,12 @@ func (s *MySQLRBACStore) GetPermissionByID(id uint) (*Permission, error) {
 }
 
 // CreateRole 创建角色
-func (s *MySQLRBACStore) CreateRole(name string) error {
+func (s *PostgresRBACStore) CreateRole(name string) error {
 	return s.db.Create(&RoleModel{Name: name}).Error
 }
 
 // ListRoles 列出所有角色
-func (s *MySQLRBACStore) ListRoles() ([]RoleModel, error) {
+func (s *PostgresRBACStore) ListRoles() ([]RoleModel, error) {
 	var roles []RoleModel
 	if err := s.db.Order("name ASC").Find(&roles).Error; err != nil {
 		return nil, err
@@ -571,7 +561,7 @@ func (s *MySQLRBACStore) ListRoles() ([]RoleModel, error) {
 }
 
 // UpdateRole 更新角色名称
-func (s *MySQLRBACStore) UpdateRole(oldName, newName string) error {
+func (s *PostgresRBACStore) UpdateRole(oldName, newName string) error {
 	tx := s.db.Begin()
 
 	var role RoleModel
@@ -598,7 +588,7 @@ func (s *MySQLRBACStore) UpdateRole(oldName, newName string) error {
 }
 
 // DeleteRole 删除角色
-func (s *MySQLRBACStore) DeleteRole(name string) error {
+func (s *PostgresRBACStore) DeleteRole(name string) error {
 	if name == string(RoleAdmin) {
 		return fmt.Errorf("auth: 不能删除管理员角色")
 	}
@@ -622,7 +612,7 @@ func (s *MySQLRBACStore) DeleteRole(name string) error {
 }
 
 // SetRolePermissions 设置角色的权限列表（全量替换）
-func (s *MySQLRBACStore) SetRolePermissions(role string, permissionIDs []uint) error {
+func (s *PostgresRBACStore) SetRolePermissions(role string, permissionIDs []uint) error {
 	var roleModel RoleModel
 	if err := s.db.First(&roleModel, "name = ?", role).Error; err != nil {
 		return fmt.Errorf("auth: 角色 %s 不存在", role)
@@ -651,7 +641,7 @@ func (s *MySQLRBACStore) SetRolePermissions(role string, permissionIDs []uint) e
 }
 
 // GetRolePermissions 获取角色的权限列表
-func (s *MySQLRBACStore) GetRolePermissions(role string) ([]Permission, error) {
+func (s *PostgresRBACStore) GetRolePermissions(role string) ([]Permission, error) {
 	var perms []Permission
 	err := s.db.Joins("JOIN role_permissions ON role_permissions.permission_id = permissions.id").
 		Where("role_permissions.role = ?", role).
@@ -660,7 +650,7 @@ func (s *MySQLRBACStore) GetRolePermissions(role string) ([]Permission, error) {
 }
 
 // GetUserPermissions 获取用户的所有权限（通过角色）
-func (s *MySQLRBACStore) GetUserPermissions(userID uint) ([]Permission, error) {
+func (s *PostgresRBACStore) GetUserPermissions(userID uint) ([]Permission, error) {
 	roles, err := s.GetRoles(userID)
 	if err != nil {
 		return nil, err
@@ -669,7 +659,7 @@ func (s *MySQLRBACStore) GetUserPermissions(userID uint) ([]Permission, error) {
 }
 
 // RemoveUserRole 移除用户的某个角色
-func (s *MySQLRBACStore) RemoveUserRole(userID uint, role string) error {
+func (s *PostgresRBACStore) RemoveUserRole(userID uint, role string) error {
 	result := s.db.Where("user_id = ? AND role = ?", userID, role).Delete(&UserRole{})
 	if result.RowsAffected == 0 {
 		return fmt.Errorf("auth: 用户 %d 没有角色 %s", userID, role)

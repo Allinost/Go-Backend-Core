@@ -28,8 +28,8 @@
 
 ## 3. 建表与命名
 
-- [ ] 表结构写在 `migrations/mysql/NNN_*.sql`，模块内**禁止** `initTables()`
-- [ ] 表名 `zzz_<模块名>_<实体>`；历史表已由 `009_rename_legacy_tables.sql` 统一
+- [ ] 表结构写在 `migrations/postgres/NNN_*.sql`，模块内**禁止** `initTables()`
+- [ ] 表名 `zzz_<模块名>_<实体>`
 - [ ] DDL 注明表用途与字段含义，新表登记数据字典（扫描导入即可）
 - [ ] 迁移只追加，不修改已应用版本；单条 SQL 内不得出现英文分号（迁移按分号拆分）
 - [ ] 错误码使用模块专属区段，登记后再使用

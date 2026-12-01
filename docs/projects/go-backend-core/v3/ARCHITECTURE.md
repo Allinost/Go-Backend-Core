@@ -66,7 +66,7 @@ Close() error
 RegisterRoutes(*gin.RouterGroup)
 ```
 
-启动时按注册顺序初始化；`legacy_modules_enabled=false` 时不注册 V2 模块。
+启动时按注册顺序初始化；所有业务模块均为 V3 PostgreSQL 模块，不再有 V2 MySQL 模块开关。
 
 ## 4. 数据存储
 

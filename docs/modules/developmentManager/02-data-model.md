@@ -22,7 +22,7 @@
 | 14 | `zzz_development_manager_requirement_version` | P4 ✅ | 需求版本快照（增改删全留痕） |
 | 15 | `zzz_development_manager_generation` | P5 ✅ | 生成任务（plan/code/doc） |
 
-## P1 已建表（migrations/mysql/002_development_manager.sql）
+## P1 已建表（migrations/postgres/004_v3_baseline.sql）
 
 ### zzz_development_manager_project — 项目台账
 
@@ -77,7 +77,7 @@
   3. 级联标记该项目全部资产索引。
 - **删除保护**：存在启用中的被依赖关联（其他项目 `uses_base` 等指向它）时默认拒绝（错误码 46106），返回被依赖清单；请求加 `force=1` 强制删除。
 
-## P2 已建表（migrations/mysql/003_development_manager_deployment.sql）
+## P2 已建表（migrations/postgres/004_v3_baseline.sql）
 
 7 张表按"容器 → 资源/卷 → 白名单组/成员 → 接入点 → 备份"顺序创建，满足外键引用。
 
@@ -98,7 +98,7 @@
 - **白名单成员删除**：硬删除（成员是关系行，无独立生命周期）。
 - **跨项目引用**：接入点引用的容器/白名单组、备份引用的容器/卷、成员引用的容器必须与所属项目一致，否则返回 46207。
 
-## P3 已建表（migrations/mysql/004_development_manager_dictionary.sql）
+## P3 已建表（migrations/postgres/004_v3_baseline.sql）
 
 | 表 | 关键字段 | 语义要点 |
 |---|---|---|
@@ -110,7 +110,7 @@
 - 已存在字段更新 `data_type / nullable / default_value / is_pk / is_index`，**保留人工填写的 `meaning`**（`meaning` 为空时才用列注释填充）；
 - 返回 `{scanned, created, updated}`；表中不存在或无字段时返回 46307。
 
-## P4 已建表（migrations/mysql/005_development_manager_requirement.sql）
+## P4 已建表（migrations/postgres/004_v3_baseline.sql）
 
 | 表 | 关键字段 | 语义要点 |
 |---|---|---|
@@ -129,7 +129,7 @@ draft ──> reviewing ──> approved ──> planned ──> developing ─�
 - 版本生成：创建 = v1；每次 PUT 更新 = 新版本；状态流转 = 新版本；删除 = 软删除 + `status=deleted` 快照。
 - 快照保存完整标题与正文，可回看任意历史版本；`change_note` 缺省为"更新需求"/"状态流转: a -> b"/"需求已删除"。
 
-## P5 已建表（migrations/mysql/006_development_manager_generation.sql）
+## P5 已建表（migrations/postgres/005_v3_pm_full.sql）
 
 | 字段组 | 字段 | 语义要点 |
 |---|---|---|

@@ -78,7 +78,7 @@ Go-Frontend-Core/src/
 
 ## 迁移与部署注意
 
-- DDL 在 `migrations/mysql/002_development_manager.sql`（P1 三表）、`003_development_manager_deployment.sql`（P2 七表）、`004_development_manager_dictionary.sql`（P3 两表）、`005_development_manager_requirement.sql`（P4 两表）、`006_development_manager_generation.sql`（P5 一表）、`007_project_type_container.sql`（类型注释扩展）、`008_legacy_modules_schema.sql`（老模块 30 张表统一迁移）、`009_rename_legacy_tables.sql`（旧表统一 `zzz_` 前缀），按序应用，需手动触发：`POST /api/v1/migrate/schema/migrate`。
+- DDL 在 `migrations/postgres/004_v3_baseline.sql`（项目/关联/资产/容器/资源/白名单/接入点/备份/数据字典/需求/生成等表）与 `migrations/postgres/005_v3_pm_full.sql`（里程碑/迭代/任务/风险/发布/评论等项目管理表），按序应用，由 migrate 模块执行。
 - 迁移按英文分号拆分执行：迁移 SQL 的注释与字符串内**不得出现英文分号**。
 - 权限播种与路由注册不依赖迁移（无表也能启动）；台账 seed 依赖迁移，未应用时后台重试并在日志中提示。
 - Swagger 已随模块生成：`swag init -g cmd/server/docs.go -o api/swagger --parseDependency --parseInternal`。
@@ -93,4 +93,4 @@ Go-Frontend-Core/src/
 - 项目类型共 6 类：`base` / `template` / `backend_module` / `frontend_module` / `frontend_base` / `container_project`。
 - 前端类型（`template` / `frontend_base` / `frontend_module`）允许**不绑定后端**，即纯前端项目；`binds_backend_module` 只在需要联调后端时添加。
 - 生成引擎按项目类型分流：后端项目输出 Go 骨架，前端项目输出 Vue 3 + TypeScript + mock 数据骨架，不引入后端依赖。
-- 历史模块 `initTables` 已在 P8 收敛到 `migrations/mysql/008_legacy_modules_schema.sql`（30 张表），`009` 统一 `zzz_` 前缀并登记数据字典；`auth` 等 GORM `AutoMigrate` 基座模块尚未改造。
+- 所有模块表结构均由 `migrations/postgres/` 统一管理；V2 MySQL 脚本已随 V2 清理删除（历史见 git）。

@@ -150,8 +150,8 @@ curl -s http://127.0.0.1:29090/api/v1/zzz-goodser/inventories \
   -H "Authorization: Bearer <Token>"
 ```
 
-> `APP_MODULES_GOODSER_ENABLED` 与 `APP_LEGACY_MODULES_ENABLED` 解耦。
-> 后者只控制 shopchecker / login3rd / ia 等仍未迁移的 V2 MySQL 模块。
+> `APP_MODULES_GOODSER_ENABLED` 只控制 Goodser 是否注册。
+> ShopChecker / Login3rd / IA 等已全部迁入 PostgreSQL，`legacy_modules_enabled` 已移除；V3 运行时不需要 MySQL。
 
 ---
 

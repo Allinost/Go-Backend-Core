@@ -51,16 +51,6 @@ func (m *Module) Init(cfg *config.Config) error {
 				m.user = store
 			}
 		}
-		if m.user == nil {
-			if pool, ok := database.DB.MySQL["main"]; ok && pool.DB != nil {
-				if store, err := auth.NewMySQLUserStore(pool.DB); err == nil {
-					if cfg.Database.AutoMigrate {
-						_ = store.AutoMigrate()
-					}
-					m.user = store
-				}
-			}
-		}
 	}
 	if m.user == nil {
 		m.user = auth.NewInMemoryUserStore()
@@ -86,17 +76,6 @@ func (m *Module) Init(cfg *config.Config) error {
 				rbacStore = store
 			}
 		}
-		if rbacStore == nil {
-			if pool, ok := database.DB.MySQL["main"]; ok && pool.DB != nil {
-				if store, err := auth.NewMySQLRBACStore(pool.DB); err == nil {
-					if cfg.Database.AutoMigrate {
-						_ = store.AutoMigrate()
-					}
-					_ = store.EnsureDefaultPermissions()
-					rbacStore = store
-				}
-			}
-		}
 	}
 	if rbacStore == nil {
 		rbacStore = auth.NewInMemoryRBACStore()
@@ -109,16 +88,6 @@ func (m *Module) Init(cfg *config.Config) error {
 		if pool, ok := database.DB.Postgres["main"]; ok && pool.SQLDB != nil {
 			if store, err := auth.NewPostgresApiKeyStore(pool.SQLDB); err == nil {
 				apikeyStore = store
-			}
-		}
-		if apikeyStore == nil {
-			if pool, ok := database.DB.MySQL["main"]; ok && pool.DB != nil {
-				if store, err := auth.NewMySQLApiKeyStore(pool.DB); err == nil {
-					if cfg.Database.AutoMigrate {
-						_ = store.AutoMigrate()
-					}
-					apikeyStore = store
-				}
 			}
 		}
 	}

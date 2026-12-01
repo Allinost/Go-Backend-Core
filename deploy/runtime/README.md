@@ -347,7 +347,7 @@ cd /opt/allinost/Go-Backend-Core/deploy/runtime
 
 后端 `29090` 不发布公网：n8n / OpenClaw / LangBot 等容器直接访问 `http://gobackendcore:29090` 即可。若确实需要宿主机直连，改 `BACKEND_BIND=0.0.0.0` 并自行加防火墙/白名单。
 
-> 若启用 `legacy_modules_enabled` 并使用 `login3rd` 远程登录 WebSocket，需要在 `Go-Frontend-Core/deploy/nginx.conf` 的 `/api/` 段补上 `Upgrade` / `Connection` 头；默认 V3 模块不需要。用 OpenResty 直接托管时同理。
+> 使用 `login3rd` 远程登录 WebSocket 时，需要在 `Go-Frontend-Core/deploy/nginx.conf` 的 `/api/` 段补上 `Upgrade` / `Connection` 头；普通 API 不需要。用 OpenResty 直接托管时同理。
 
 ## 7. 日常升级
 

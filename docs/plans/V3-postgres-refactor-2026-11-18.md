@@ -1,5 +1,7 @@
 # Go-Backend-Core V3 规划：PostgreSQL 基座与项目化管控
 
+> 历史规划文档：文中 `migrations/mysql/` 路径指 V2 迁移脚本，现已随 V2 清理删除（历史见 git）。当前 schema 以 `migrations/postgres/` 为准。
+
 > 版本：v1.0（新增配置中心：能配置的项目/能力尽量可配置；多主机/备份/外部服务排期不变）
 > 日期：2026-11-18
 > 分支：`feature-V3`（从 `feature-V2` 当前 HEAD 拉出）

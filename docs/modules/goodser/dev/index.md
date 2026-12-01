@@ -1,5 +1,7 @@
 # Goodser Phase 3 开发文档
 
+> 历史设计文档：部分路径与阶段划分已被 V3 PostgreSQL 实现取代，当前结构以 `docs/modules/goodser/index.md` 与 `migrations/postgres/008_goodser.sql` 起为准。
+
 ## 文档目录
 
 | 文件 | 内容 |

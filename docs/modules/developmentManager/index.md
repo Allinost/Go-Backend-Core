@@ -15,7 +15,7 @@
 
 ## 关键设计决策（详见规划 §0）
 
-1. **表前缀** `zzz_development_manager_`，符合 `docs/data-model.md` 规范；DDL 走 `migrations/mysql/002_development_manager.sql` 统一迁移，模块不自建表。
+1. **表前缀** `zzz_development_manager_`，符合 `docs/data-model.md` 规范；DDL 走 `migrations/postgres/004_v3_baseline.sql` 与 `005_v3_pm_full.sql` 统一迁移，模块不自建表。
 2. **软删除贯穿**：项目删除 = 软删除 + 事务级联标记关联与资产；存在启用中的被依赖关联时需 `force=1`。
 3. **权限 = 资源 × 动作矩阵**（28 个权限点，`dm.*`），模块 `Init` 幂等播种；角色可动态增删，由 admin 经 `/api/v1/auth/admin/*` 分配；`editor`/`viewer` 仅初始播种。
 4. **鉴权**：全路由组挂 `auth` 模块登录中间件 + 逐路由 `RequirePermission`（本模块是首个使用 RBAC 的 zzz 模块）。

@@ -1,5 +1,7 @@
 # Goodser Phase 3 开发架构概览
 
+> 历史设计文档：当前实现为 V3 PostgreSQL 模块，表结构见 `migrations/postgres/008_goodser.sql` 及后续脚本。
+
 ## 1. 项目背景
 
 Goodser 是一个**个人/小团队物品库存管理系统**（微信小程序前端），管理物品的入库、出库、预留、标签、状态码等库存全生命周期。

@@ -1,5 +1,7 @@
 # Goodser 实施计划
 
+> 历史设计文档：迁移脚本与目录已按 V3 PostgreSQL 调整，当前表结构见 `migrations/postgres/008_goodser.sql` 起。
+
 ## 1. 工作量估算
 
 | 模块 | 文件数 | 预估代码行 | Rust 参考行数 | 难度 |

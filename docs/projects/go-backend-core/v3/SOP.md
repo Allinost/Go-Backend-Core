@@ -246,7 +246,7 @@ database:
       conn_max_lifetime: 30m
 ```
 
-- V3 不初始化 MySQL 主库；`migrations/mysql` 只作 V2 归档。
+- V3 运行时不依赖 MySQL；`v3migrate` 可临时连接 V2 源库做迁移。V2 `migrations/mysql` 已随 V2 清理移除（历史见 git）。
 - **PG schema**：使用专用 schema `gobackendcore`（`search_path=gobackendcore,public`）。应用账号通常无权在 `public` 建表，但拥有数据库 `CREATE` 权限时，migrate 模块启动会自动创建并拥有该 schema；无需 superuser 授权。
 - 连接池不超过 PG `max_connections` 的 70%；需要时上 pgbouncer。
 - 健康检查暴露 `postgres:main`，不再暴露 `mysql:main`。

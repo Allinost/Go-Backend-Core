@@ -1,5 +1,7 @@
 # Feature-V2 规划：项目开发管理（developmentManager）
 
+> 历史规划文档：文中 `migrations/mysql/` 路径指 V2 迁移脚本，现已随 V2 清理删除（历史见 git）。当前 schema 以 `migrations/postgres/` 为准。
+
 > 分支：`feature-V2`（基于 `feature-goodser` @ 22b5c23）
 > 状态：**已核对完毕（全部决策见 §0），前缀规范已落档 `docs/data-model.md`**
 > 关联仓库：`Go-Backend-Core`（后端基座，本仓库）、`Go-Frontend-Core`（NKUI 前端基座）、`NKUI`（前端模板）

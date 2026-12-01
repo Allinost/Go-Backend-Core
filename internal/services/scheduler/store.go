@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -24,42 +23,33 @@ type Store interface {
 	TaskLogs(taskID uint) ([]TaskLog, error)
 }
 
-// MySQLStore 基于 GORM 的 MySQL 任务存储实现
-type MySQLStore struct {
+// PostgresStore 基于 GORM 的 PostgreSQL 任务存储实现
+type PostgresStore struct {
 	db *gorm.DB
-}
-
-// NewMySQLStoreFromDB 从现有 sql.DB 创建 MySQLStore
-func NewMySQLStoreFromDB(sqlDB *sql.DB) (*MySQLStore, error) {
-	db, err := gorm.Open(mysql.New(mysql.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		return nil, fmt.Errorf("scheduler: GORM 初始化失败: %w", err)
-	}
-	return &MySQLStore{db: db}, nil
 }
 
 // NewPostgresStoreFromDB 从现有 sql.DB 创建 PostgreSQL 任务存储。
 // 表由 migrations 管理，不调用 AutoMigrate。
-func NewPostgresStoreFromDB(sqlDB *sql.DB) (*MySQLStore, error) {
+func NewPostgresStoreFromDB(sqlDB *sql.DB) (*PostgresStore, error) {
 	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("scheduler: PostgreSQL GORM 初始化失败: %w", err)
 	}
-	return &MySQLStore{db: db}, nil
+	return &PostgresStore{db: db}, nil
 }
 
 // AutoMigrate 自动创建或更新任务相关数据库表
-func (s *MySQLStore) AutoMigrate() error {
+func (s *PostgresStore) AutoMigrate() error {
 	return s.db.AutoMigrate(&Task{}, &TaskLog{})
 }
 
 // CreateTask 创建新任务记录
-func (s *MySQLStore) CreateTask(t *Task) error {
+func (s *PostgresStore) CreateTask(t *Task) error {
 	return s.db.Create(t).Error
 }
 
 // UpdateTask 更新任务记录，仅更新非零字段
-func (s *MySQLStore) UpdateTask(t *Task) error {
+func (s *PostgresStore) UpdateTask(t *Task) error {
 	updates := map[string]interface{}{
 		"name":        t.Name,
 		"type":        t.Type,
@@ -77,12 +67,12 @@ func (s *MySQLStore) UpdateTask(t *Task) error {
 }
 
 // DeleteTask 删除指定 ID 的任务
-func (s *MySQLStore) DeleteTask(id uint) error {
+func (s *PostgresStore) DeleteTask(id uint) error {
 	return s.db.Delete(&Task{}, id).Error
 }
 
 // GetTask 根据 ID 查询任务
-func (s *MySQLStore) GetTask(id uint) (*Task, error) {
+func (s *PostgresStore) GetTask(id uint) (*Task, error) {
 	var t Task
 	err := s.db.First(&t, id).Error
 	if err != nil {
@@ -92,31 +82,31 @@ func (s *MySQLStore) GetTask(id uint) (*Task, error) {
 }
 
 // ListTasks 查询所有任务，按创建时间倒序排列
-func (s *MySQLStore) ListTasks() ([]Task, error) {
+func (s *PostgresStore) ListTasks() ([]Task, error) {
 	var tasks []Task
 	err := s.db.Order("created_at DESC").Find(&tasks).Error
 	return tasks, err
 }
 
 // ListActiveTasks 查询所有活跃状态的任务
-func (s *MySQLStore) ListActiveTasks() ([]Task, error) {
+func (s *PostgresStore) ListActiveTasks() ([]Task, error) {
 	var tasks []Task
 	err := s.db.Where("status = ?", TaskStatusActive).Find(&tasks).Error
 	return tasks, err
 }
 
 // CreateTaskLog 创建任务执行日志
-func (s *MySQLStore) CreateTaskLog(l *TaskLog) error {
+func (s *PostgresStore) CreateTaskLog(l *TaskLog) error {
 	return s.db.Create(l).Error
 }
 
 // UpdateTaskLog 更新任务执行日志
-func (s *MySQLStore) UpdateTaskLog(l *TaskLog) error {
+func (s *PostgresStore) UpdateTaskLog(l *TaskLog) error {
 	return s.db.Save(l).Error
 }
 
 // TaskLogs 查询指定任务的执行日志列表
-func (s *MySQLStore) TaskLogs(taskID uint) ([]TaskLog, error) {
+func (s *PostgresStore) TaskLogs(taskID uint) ([]TaskLog, error) {
 	var logs []TaskLog
 	q := s.db.Order("created_at DESC")
 	if taskID > 0 {
@@ -126,7 +116,7 @@ func (s *MySQLStore) TaskLogs(taskID uint) ([]TaskLog, error) {
 	return logs, err
 }
 
-var _ Store = (*MySQLStore)(nil)
+var _ Store = (*PostgresStore)(nil)
 
 // InMemoryStore 内存任务存储，适用于开发环境或单机测试
 type InMemoryStore struct {

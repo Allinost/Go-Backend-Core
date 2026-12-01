@@ -33,7 +33,7 @@ func (m *Module) Init(cfg *config.Config) error {
     if pool == nil {
         return fmt.Errorf("servicenav: MySQL 连接不可用")
     }
-    // 建表由 migrations/mysql/008_legacy_modules_schema.sql 统一管理
+    // 建表由 migrations/postgres/004_v3_baseline.sql 统一管理
     m.repo = NewRepository(pool.DB)
     m.svc = NewService(m.repo)
     m.h = NewHandler(m.svc)
@@ -54,7 +54,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 }
 ```
 
-建表语句见 `migrations/mysql/008_legacy_modules_schema.sql`：`zzz_servicenav_item / zzz_servicenav_type`（P8 收敛）。
+建表语句见 `migrations/postgres/004_v3_baseline.sql`：`zzz_servicenav_item / zzz_servicenav_type`。
 
 ---
 

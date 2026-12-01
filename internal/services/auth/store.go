@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -222,37 +221,28 @@ func (s *InMemoryUserStore) ChangePassword(id uint, oldPassword, newPassword str
 	return fmt.Errorf("auth: 用户 %d 不存在", id)
 }
 
-// MySQLUserStore 基于 MySQL 的用户数据存储实现
-type MySQLUserStore struct {
+// PostgresUserStore 基于 PostgreSQL 的用户数据存储实现
+type PostgresUserStore struct {
 	db *gorm.DB
-}
-
-// NewMySQLUserStore 使用现有 sql.DB 创建 MySQL 用户存储
-func NewMySQLUserStore(sqlDB *sql.DB) (*MySQLUserStore, error) {
-	db, err := gorm.Open(mysql.New(mysql.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		return nil, fmt.Errorf("auth: GORM 初始化失败: %w", err)
-	}
-	return &MySQLUserStore{db: db}, nil
 }
 
 // NewPostgresUserStore 使用现有 sql.DB 创建 PostgreSQL 用户存储。
 // V3 生产使用该构造函数，表由 migrations 管理，不调用 AutoMigrate。
-func NewPostgresUserStore(sqlDB *sql.DB) (*MySQLUserStore, error) {
+func NewPostgresUserStore(sqlDB *sql.DB) (*PostgresUserStore, error) {
 	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("auth: PostgreSQL GORM 初始化失败: %w", err)
 	}
-	return &MySQLUserStore{db: db}, nil
+	return &PostgresUserStore{db: db}, nil
 }
 
 // AutoMigrate 自动迁移 User 数据表
-func (s *MySQLUserStore) AutoMigrate() error {
+func (s *PostgresUserStore) AutoMigrate() error {
 	return s.db.AutoMigrate(&User{})
 }
 
 // CreateUser 创建用户，密码自动 bcrypt 加密后存入数据库
-func (s *MySQLUserStore) CreateUser(req RegisterRequest) (*User, error) {
+func (s *PostgresUserStore) CreateUser(req RegisterRequest) (*User, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, fmt.Errorf("auth: 密码加密失败: %w", err)
@@ -276,7 +266,7 @@ func (s *MySQLUserStore) CreateUser(req RegisterRequest) (*User, error) {
 }
 
 // FindByUsername 根据用户名查询用户
-func (s *MySQLUserStore) FindByUsername(username string) (*User, error) {
+func (s *PostgresUserStore) FindByUsername(username string) (*User, error) {
 	var user User
 	err := s.db.Where("username = ?", username).First(&user).Error
 	if err != nil {
@@ -286,7 +276,7 @@ func (s *MySQLUserStore) FindByUsername(username string) (*User, error) {
 }
 
 // FindByID 根据用户 ID 查询用户
-func (s *MySQLUserStore) FindByID(id uint) (*User, error) {
+func (s *PostgresUserStore) FindByID(id uint) (*User, error) {
 	var user User
 	err := s.db.First(&user, id).Error
 	if err != nil {
@@ -296,7 +286,7 @@ func (s *MySQLUserStore) FindByID(id uint) (*User, error) {
 }
 
 // VerifyPassword 验证用户名密码及用户状态
-func (s *MySQLUserStore) VerifyPassword(username, password string) (*User, error) {
+func (s *PostgresUserStore) VerifyPassword(username, password string) (*User, error) {
 	user, err := s.FindByUsername(username)
 	if err != nil {
 		return nil, err
@@ -314,7 +304,7 @@ func (s *MySQLUserStore) VerifyPassword(username, password string) (*User, error
 }
 
 // ListUsers 分页查询用户列表，支持模糊搜索用户名和昵称
-func (s *MySQLUserStore) ListUsers(page, pageSize int, search string) ([]User, int64, error) {
+func (s *PostgresUserStore) ListUsers(page, pageSize int, search string) ([]User, int64, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -340,7 +330,7 @@ func (s *MySQLUserStore) ListUsers(page, pageSize int, search string) ([]User, i
 }
 
 // UpdateUser 更新用户信息，仅更新非 nil 字段
-func (s *MySQLUserStore) UpdateUser(id uint, req UpdateUserRequest) (*User, error) {
+func (s *PostgresUserStore) UpdateUser(id uint, req UpdateUserRequest) (*User, error) {
 	updates := map[string]any{}
 	if req.Nickname != nil {
 		updates["nickname"] = *req.Nickname
@@ -363,12 +353,12 @@ func (s *MySQLUserStore) UpdateUser(id uint, req UpdateUserRequest) (*User, erro
 }
 
 // DeleteUser 硬删除用户记录
-func (s *MySQLUserStore) DeleteUser(id uint) error {
+func (s *PostgresUserStore) DeleteUser(id uint) error {
 	return s.db.Delete(&User{}, id).Error
 }
 
 // ChangePassword 修改密码，需验证原密码正确性
-func (s *MySQLUserStore) ChangePassword(id uint, oldPassword, newPassword string) error {
+func (s *PostgresUserStore) ChangePassword(id uint, oldPassword, newPassword string) error {
 	user, err := s.FindByID(id)
 	if err != nil {
 		return err

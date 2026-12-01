@@ -224,16 +224,6 @@ func collectDBPoolStats() map[string]monitor.DBPoolStats {
 	if database.DB == nil {
 		return stats
 	}
-	for name, pool := range database.DB.MySQL {
-		if pool.DB != nil {
-			s := pool.DB.Stats()
-			stats["mysql:"+name] = monitor.DBPoolStats{
-				Open:  s.OpenConnections,
-				InUse: s.InUse,
-				Idle:  s.Idle,
-			}
-		}
-	}
 	for name, pool := range database.DB.Postgres {
 		if pool.Pool != nil {
 			s := pool.Stat()

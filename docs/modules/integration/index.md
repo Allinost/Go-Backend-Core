@@ -202,7 +202,7 @@ Webhook 请求头：
 
 ## 6. 数据表
 
-迁移：`migrations/mysql/011_integration_foundation.sql`、`015_integration_action_idempotency.sql`
+迁移：`migrations/postgres/003_v3_ops.sql`、`004_v3_baseline.sql`
 
 | 表 | 用途 |
 |---|---|

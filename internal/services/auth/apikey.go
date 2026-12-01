@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -173,37 +172,29 @@ func (s *InMemoryApiKeyStore) Delete(id uint) error {
 	return fmt.Errorf("apikey: 密钥 %d 不存在", id)
 }
 
-type MySQLApiKeyStore struct {
+type PostgresApiKeyStore struct {
 	db *gorm.DB
-}
-
-func NewMySQLApiKeyStore(sqlDB *sql.DB) (*MySQLApiKeyStore, error) {
-	db, err := gorm.Open(mysql.New(mysql.Config{Conn: sqlDB}), &gorm.Config{})
-	if err != nil {
-		return nil, fmt.Errorf("apikey: GORM 初始化失败: %w", err)
-	}
-	return &MySQLApiKeyStore{db: db}, nil
 }
 
 // NewPostgresApiKeyStore 使用现有 sql.DB 创建 PostgreSQL API Key 存储。
 // 表由 migrations 管理，不调用 AutoMigrate。
-func NewPostgresApiKeyStore(sqlDB *sql.DB) (*MySQLApiKeyStore, error) {
+func NewPostgresApiKeyStore(sqlDB *sql.DB) (*PostgresApiKeyStore, error) {
 	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("apikey: PostgreSQL GORM 初始化失败: %w", err)
 	}
-	return &MySQLApiKeyStore{db: db}, nil
+	return &PostgresApiKeyStore{db: db}, nil
 }
 
-func (s *MySQLApiKeyStore) AutoMigrate() error {
+func (s *PostgresApiKeyStore) AutoMigrate() error {
 	return s.db.AutoMigrate(&ApiKey{})
 }
 
-func (s *MySQLApiKeyStore) Create(key *ApiKey) error {
+func (s *PostgresApiKeyStore) Create(key *ApiKey) error {
 	return s.db.Create(key).Error
 }
 
-func (s *MySQLApiKeyStore) FindByHash(hash string) (*ApiKey, error) {
+func (s *PostgresApiKeyStore) FindByHash(hash string) (*ApiKey, error) {
 	var key ApiKey
 	err := s.db.Where("key_hash = ? AND status = 'active'", hash).First(&key).Error
 	if err != nil {
@@ -212,13 +203,13 @@ func (s *MySQLApiKeyStore) FindByHash(hash string) (*ApiKey, error) {
 	return &key, nil
 }
 
-func (s *MySQLApiKeyStore) ListByUser(userID uint) ([]ApiKey, error) {
+func (s *PostgresApiKeyStore) ListByUser(userID uint) ([]ApiKey, error) {
 	var keys []ApiKey
 	err := s.db.Where("user_id = ?", userID).Order("id DESC").Find(&keys).Error
 	return keys, err
 }
 
-func (s *MySQLApiKeyStore) ListAll(page, pageSize int) ([]ApiKey, int64, error) {
+func (s *PostgresApiKeyStore) ListAll(page, pageSize int) ([]ApiKey, int64, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -237,12 +228,12 @@ func (s *MySQLApiKeyStore) ListAll(page, pageSize int) ([]ApiKey, int64, error) 
 	return keys, total, err
 }
 
-func (s *MySQLApiKeyStore) Update(id uint, updates map[string]any) error {
+func (s *PostgresApiKeyStore) Update(id uint, updates map[string]any) error {
 	updates["updated_at"] = time.Now()
 	return s.db.Model(&ApiKey{}).Where("id = ?", id).Updates(updates).Error
 }
 
-func (s *MySQLApiKeyStore) Delete(id uint) error {
+func (s *PostgresApiKeyStore) Delete(id uint) error {
 	return s.db.Delete(&ApiKey{}, id).Error
 }
 
