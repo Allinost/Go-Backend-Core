@@ -82,6 +82,19 @@ func (s *Scheduler) Start() error {
 	s.cron = cron.New(cron.WithSeconds())
 	s.cron.Start()
 
+	return nil
+}
+
+// LoadTasks 加载并调度所有活跃任务。
+// 必须在所有模块 Init 完成后调用，确保各模块的任务处理器已注册。
+func (s *Scheduler) LoadTasks() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.cron == nil {
+		return nil
+	}
+
 	activeTasks, err := s.store.ListActiveTasks()
 	if err != nil {
 		return fmt.Errorf("scheduler: 加载任务失败: %w", err)
@@ -93,7 +106,6 @@ func (s *Scheduler) Start() error {
 			log.Printf("scheduler: 调度任务 %s 失败: %v", t.Name, err)
 		}
 	}
-
 	return nil
 }
 

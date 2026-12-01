@@ -154,6 +154,17 @@ func main() {
 	// 初始化所有模块（调用 Init，不挂载路由）
 	modules.InitAll(cfg)
 
+	// 所有模块处理器已注册后再加载持久化任务，避免 asset/ia 等模块任务被跳过。
+	if schedMod := modules.Get("scheduler"); schedMod != nil {
+		if sm, ok := schedMod.(*scheduler.Module); ok {
+			if sc := sm.GetScheduler(); sc != nil {
+				if err := sc.LoadTasks(); err != nil {
+					logger.Error().Err(err).Msg("加载调度任务失败")
+				}
+			}
+		}
+	}
+
 	// ========== 主引擎 :29090 — 业务 API ==========
 	gin.SetMode(cfg.Server.Mode)
 	mainR := gin.New()

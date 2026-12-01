@@ -7,6 +7,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/database"
 	"github.com/Allinost/go-backend-core/internal/modules"
+	coreAuth "github.com/Allinost/go-backend-core/internal/modules/auth"
 	"github.com/Allinost/go-backend-core/internal/modules/webhook"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 	centralscheduler "github.com/Allinost/go-backend-core/internal/services/scheduler"
@@ -24,6 +25,7 @@ type Module struct {
 	sched       *scheduler.Scheduler
 	colRegistry *collector.Registry
 	whSvc       *webhook.Service
+	authMW      gin.HandlerFunc
 }
 
 // Name 返回模块名称，用于路由前缀 /api/v1/shopchecker/*
@@ -35,12 +37,12 @@ func (m *Module) Name() string {
 func (m *Module) Init(cfg *config.Config) error {
 	m.cfg = cfg
 
-	pg := database.DB.Postgres["main"]
-	if pg == nil || pg.SQLDB == nil {
-		return fmt.Errorf("shopchecker: PostgreSQL 连接不可用")
+	pool := database.Main()
+	if pool == nil {
+		return fmt.Errorf("shopchecker: PostgreSQL main 连接不可用")
 	}
 
-	m.repo = NewRepository(pg.SQLDB)
+	m.repo = NewRepository(pool)
 
 	m.colRegistry = collector.NewRegistry()
 	m.colRegistry.Register(string(PlatformJD), collector.NewJDCollector())
@@ -57,6 +59,17 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.whSvc = whMod.(*webhook.Module).GetService()
 
 	m.svc = NewService(m.repo, m.whSvc, m.colRegistry)
+
+	// 依赖 auth 模块，所有 API 要求登录。
+	authMod := modules.Get("auth")
+	if authMod == nil {
+		return fmt.Errorf("shopchecker: auth 模块未注册")
+	}
+	am, ok := authMod.(*coreAuth.Module)
+	if !ok {
+		return fmt.Errorf("shopchecker: auth 模块类型异常")
+	}
+	m.authMW = am.AuthMiddleware()
 
 	m.sched = scheduler.New(m.svc, m.svc.RunCheck)
 	m.sched.Start()
@@ -120,6 +133,8 @@ func (m *Module) registerSchedulerTask() {
 
 // RegisterRoutes 注册模块路由到 /api/v1/shopchecker/* 下
 func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
+	r.Use(m.authMW)
+
 	r.GET("/products", m.h.ListProducts)
 	r.POST("/products", m.h.CreateProduct)
 	r.GET("/products/:id", m.h.GetProduct)

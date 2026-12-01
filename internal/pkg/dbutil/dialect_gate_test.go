@@ -33,6 +33,8 @@ func TestV3DialectGate(t *testing.T) {
 		"internal/services/migrate",
 		"zzz/developmentManager",
 		"zzz/goodser",
+		"zzz/shopchecker",
+		"zzz/login3rd",
 	}
 
 	allowed := map[string]bool{

@@ -33,7 +33,7 @@ type tableSpec struct {
 	Target string
 }
 
-// tableSpecs 只迁移 V3 需要的表；goodser / shopchecker / login3rd 已迁入 PostgreSQL。
+// tableSpecs 只迁移已完成 V3 迁移的业务模块表；未迁移模块默认拒绝。
 // Source 是 V2 表名，Target 是 V3 表名（部分 GORM 表已改名）。
 var tableSpecs = []tableSpec{
 	{"users", "users"}, {"role_models", "roles"}, {"permissions", "permissions"},
@@ -84,14 +84,29 @@ var tableSpecs = []tableSpec{
 	{"zzz_goodser_returns", "zzz_goodser_returns"},
 	{"zzz_goodser_stock_movements", "zzz_goodser_stock_movements"},
 
-	// ShopChecker（V2 MySQL → V3 PG）：表名保持一致。
+	// Shopchecker（V2 MySQL → V3 PG）：3 张表。
 	{"zzz_shopchecker_products", "zzz_shopchecker_products"},
 	{"zzz_shopchecker_price_records", "zzz_shopchecker_price_records"},
 	{"zzz_shopchecker_notification_logs", "zzz_shopchecker_notification_logs"},
 
-	// Login3rd（V2 MySQL → V3 PG）：先平台后账号。
+	// Login3rd（V2 MySQL → V3 PG）：平台表先于账号表。
 	{"zzz_login3rd_platforms", "zzz_login3rd_platforms"},
 	{"zzz_login3rd_accounts", "zzz_login3rd_accounts"},
+
+	// 投资分析 ia（V2 MySQL → V3 PG）：13 张表，按依赖顺序排列。
+	{"zzz_ia_accounts", "zzz_ia_accounts"},
+	{"zzz_ia_assets", "zzz_ia_assets"},
+	{"zzz_ia_fx_rates", "zzz_ia_fx_rates"},
+	{"zzz_ia_cash_flows", "zzz_ia_cash_flows"},
+	{"zzz_ia_transactions", "zzz_ia_transactions"},
+	{"zzz_ia_fees", "zzz_ia_fees"},
+	{"zzz_ia_positions", "zzz_ia_positions"},
+	{"zzz_ia_price_history", "zzz_ia_price_history"},
+	{"zzz_ia_portfolio_snapshots", "zzz_ia_portfolio_snapshots"},
+	{"zzz_ia_realized_pnl", "zzz_ia_realized_pnl"},
+	{"zzz_ia_dca_plans", "zzz_ia_dca_plans"},
+	{"zzz_ia_allocations", "zzz_ia_allocations"},
+	{"zzz_ia_price_alerts", "zzz_ia_price_alerts"},
 }
 
 func sourceTables(specs []tableSpec) []string {
@@ -106,38 +121,71 @@ func sourceTables(specs []tableSpec) []string {
 	return out
 }
 
-// scopedTableSpecs 按迁移范围筛选表；scope=goodser 只处理 zzz_goodser_*，shopchecker 只处理 zzz_shopchecker_*。
+// scopedTableSpecs 按迁移范围筛选表。
+// scope 可取 all / core / public / pm / business / goodser / shopchecker / login3rd / ia。
 func scopedTableSpecs(scope string) []tableSpec {
-	switch strings.ToLower(strings.TrimSpace(scope)) {
-	case "", "all":
+	scope = strings.ToLower(strings.TrimSpace(scope))
+	if scope == "" || scope == "all" {
 		return tableSpecs
-	case "goodser":
-		out := make([]tableSpec, 0, 24)
-		for _, spec := range tableSpecs {
-			if strings.HasPrefix(spec.Target, "zzz_goodser_") {
-				out = append(out, spec)
-			}
-		}
-		return out
-	case "shopchecker":
-		out := make([]tableSpec, 0, 3)
-		for _, spec := range tableSpecs {
-			if strings.HasPrefix(spec.Target, "zzz_shopchecker_") {
-				out = append(out, spec)
-			}
-		}
-		return out
-	case "login3rd":
-		out := make([]tableSpec, 0, 2)
-		for _, spec := range tableSpecs {
-			if strings.HasPrefix(spec.Target, "zzz_login3rd_") {
-				out = append(out, spec)
-			}
-		}
-		return out
-	default:
-		return nil
 	}
+
+	coreTables := map[string]bool{
+		"users": true, "roles": true, "permissions": true,
+		"role_permissions": true, "user_roles": true, "api_keys": true,
+		"file_references": true,
+	}
+	publicTables := map[string]bool{
+		"zzz_integration_connectors": true, "zzz_integration_outbox": true,
+		"zzz_integration_action_logs": true,
+		"zzz_webhook_configs":         true, "zzz_webhook_delivery_logs": true,
+		"zzz_servicenav_type": true, "zzz_servicenav_item": true,
+	}
+	businessPrefixes := []string{
+		"zzz_goodser_", "zzz_shopchecker_", "zzz_login3rd_", "zzz_ia_",
+	}
+
+	prefixes := map[string]string{
+		"goodser":     "zzz_goodser_",
+		"shopchecker": "zzz_shopchecker_",
+		"login3rd":    "zzz_login3rd_",
+		"ia":          "zzz_ia_",
+	}
+
+	out := make([]tableSpec, 0, 24)
+	for _, spec := range tableSpecs {
+		switch scope {
+		case "core":
+			if coreTables[spec.Target] {
+				out = append(out, spec)
+			}
+		case "public":
+			if publicTables[spec.Target] {
+				out = append(out, spec)
+			}
+		case "pm":
+			if strings.HasPrefix(spec.Target, "zzz_development_manager_") &&
+				spec.Target != "zzz_development_manager_db_table" &&
+				spec.Target != "zzz_development_manager_db_column" {
+				out = append(out, spec)
+			}
+		case "business":
+			for _, p := range businessPrefixes {
+				if strings.HasPrefix(spec.Target, p) {
+					out = append(out, spec)
+					break
+				}
+			}
+		default:
+			p, ok := prefixes[scope]
+			if !ok {
+				return nil
+			}
+			if strings.HasPrefix(spec.Target, p) {
+				out = append(out, spec)
+			}
+		}
+	}
+	return out
 }
 
 func existingSourceTables(ctx context.Context, db *sql.DB, specs []tableSpec) ([]string, error) {
@@ -187,7 +235,7 @@ func main() {
 	flagSet.StringVar(&schema, "schema", "v3_rehearsal", "rehearsal 目标 schema")
 	flagSet.BoolVar(&keep, "keep", false, "rehearsal 后保留 schema")
 	flagSet.StringVar(&sourceTZ, "source-tz", "Asia/Shanghai", "V2 MySQL DATETIME 时区")
-	flagSet.StringVar(&scope, "scope", "all", "迁移范围：all | goodser | shopchecker | login3rd")
+	flagSet.StringVar(&scope, "scope", "all", "迁移范围：all | core | public | pm | business | goodser | shopchecker | login3rd | ia")
 	_ = flagSet.Parse(flag.Args()[1:])
 	if sourceTZ != "" {
 		if loc, err := time.LoadLocation(sourceTZ); err == nil {
@@ -196,7 +244,7 @@ func main() {
 	}
 	specs := scopedTableSpecs(scope)
 	if len(specs) == 0 {
-		fail("未知 -scope: " + scope + "（仅支持 all / goodser / shopchecker / login3rd）")
+		fail("未知 -scope: " + scope + "（仅支持 all / core / public / pm / business / goodser / shopchecker / login3rd / ia）")
 	}
 
 	cfg, err := config.Load("config.yaml")
@@ -594,10 +642,15 @@ func verify(ctx context.Context, mysqlDB, pgDB *sql.DB, specs []tableSpec) error
 	// 这些表在 V3 启动后会由种子/管理员新增行，允许 target >= source。
 	allowTargetExtra := map[string]bool{
 		"users": true, "roles": true, "permissions": true, "role_permissions": true,
-		"api_keys": true, "scheduler_tasks": true, "feature_flags": true,
-		"scheduler_task_logs": true,
-		// V3 会补系统默认项（如 Goodser 默认系列），允许目标表多出行。
+		"api_keys": true, "scheduler_tasks": true, "scheduler_task_logs": true, "feature_flags": true,
+		"user_roles":                  true,
+		"zzz_integration_action_logs": true,
+		// V3 会补系统默认项（如 Goodser 默认系列、login3rd 平台 seed），允许目标表多出行。
 		"zzz_goodser_dictionaries": true,
+		"zzz_login3rd_platforms":   true,
+	}
+	allowExtra := func(table string) bool {
+		return allowTargetExtra[table] || strings.HasPrefix(table, "zzz_development_manager_")
 	}
 	// V3 原生模块/不一致数据：不参与行数比对。
 	// - developmentManager：V3 有自己的种子项目，V2 数据是旧开发台账（含大量孤儿外键），合并会重复/错挂。
@@ -627,7 +680,7 @@ func verify(ctx context.Context, mysqlDB, pgDB *sql.DB, specs []tableSpec) error
 		if v2 == v3 {
 			continue
 		}
-		if allowTargetExtra[spec.Target] && v3 > v2 {
+		if allowExtra(spec.Target) && v3 > v2 {
 			continue
 		}
 		fmt.Printf("DIFF     %-46s v2=%d v3=%d\n", spec.Target, v2, v3)
@@ -755,8 +808,18 @@ func insertRow(ctx context.Context, pgDB *sql.DB, table string, row map[string]a
 		}
 		typeCache[table] = meta
 	}
+
+	// 这些表使用自然键做幂等，不迁移 V2 自增 ID，避免与 V3 已有记录冲突。
+	omitIdentity := map[string]bool{
+		"users": true, "permissions": true, "api_keys": true,
+		"user_roles": true, "role_permissions": true,
+	}
+
 	keys := make([]string, 0, len(row))
 	for k := range row {
+		if omitIdentity[table] && k == "id" {
+			continue
+		}
 		if _, ok := meta.types[k]; !ok {
 			continue
 		}

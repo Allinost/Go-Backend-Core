@@ -9,8 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Allinost/go-backend-core/internal/pkg/dbutil"
 	"github.com/google/uuid"
+
+	"github.com/Allinost/go-backend-core/internal/pkg/dbutil"
 )
 
 const (
@@ -19,38 +20,14 @@ const (
 	tableNotifLogs    = "zzz_shopchecker_notification_logs"
 )
 
-// querier 抽象出 Query/Exec，便于把 MySQL 风格占位符统一改写为 PostgreSQL $n。
-type querier interface {
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
-// rebindQuerier 在交给 PG 驱动前把 ? 改写为 $n（复用 Goodser 迁移时的做法）。
-type rebindQuerier struct {
-	db *sql.DB
-}
-
-func (q rebindQuerier) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	return q.db.QueryContext(ctx, dbutil.Rebind(query), args...)
-}
-
-func (q rebindQuerier) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
-	return q.db.QueryRowContext(ctx, dbutil.Rebind(query), args...)
-}
-
-func (q rebindQuerier) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	return q.db.ExecContext(ctx, dbutil.Rebind(query), args...)
-}
-
 // Repository 数据访问层
 type Repository struct {
-	db querier
+	db *dbutil.RebindDB
 }
 
-// NewRepository 创建 Repository（V3 使用 PostgreSQL）
+// NewRepository 创建 Repository，SQL 保留 ? 占位符，由 RebindDB 改写为 PostgreSQL 的 $n。
 func NewRepository(db *sql.DB) *Repository {
-	return &Repository{db: rebindQuerier{db: db}}
+	return &Repository{db: dbutil.NewRebindDB(db)}
 }
 
 // scanProductRow 通用行解析，处理 JSON 字段反序列化
@@ -180,7 +157,7 @@ func (r *Repository) ListProducts(ctx context.Context, req *ListProductsReq) ([]
 		args = append(args, req.Platform)
 	}
 	if req.Keyword != "" {
-		conditions = append(conditions, "name LIKE ?")
+		conditions = append(conditions, "name ILIKE ?")
 		args = append(args, "%"+req.Keyword+"%")
 	}
 	if req.Enabled != nil {
@@ -414,17 +391,15 @@ func (r *Repository) SavePriceRecord(ctx context.Context, productID string, pric
 			raw = string(b)
 		}
 	}
-	result, err := r.db.ExecContext(ctx,
+	result := r.db.QueryRowContext(ctx,
 		`INSERT INTO `+tablePriceRecords+` (product_id, price, original_price, title, stock_status, is_notified, raw_data, error_msg, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 RETURNING id`,
 		productID, price, originalPrice, title, stockStatus, false, raw, errMsg, now,
 	)
-	if err != nil {
-		return nil, err
-	}
 
-	id, err := result.LastInsertId()
-	if err != nil {
+	var id int64
+	if err := result.Scan(&id); err != nil {
 		return nil, err
 	}
 

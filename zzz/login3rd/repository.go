@@ -10,38 +10,14 @@ import (
 	"github.com/Allinost/go-backend-core/internal/pkg/dbutil"
 )
 
-// querier 抽象出 Query/Exec，便于把 MySQL 风格占位符统一改写为 PostgreSQL $n。
-type querier interface {
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
-// rebindQuerier 在交给 PG 驱动前把 ? 改写为 $n。
-type rebindQuerier struct {
-	db *sql.DB
-}
-
-func (q rebindQuerier) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	return q.db.QueryContext(ctx, dbutil.Rebind(query), args...)
-}
-
-func (q rebindQuerier) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
-	return q.db.QueryRowContext(ctx, dbutil.Rebind(query), args...)
-}
-
-func (q rebindQuerier) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	return q.db.ExecContext(ctx, dbutil.Rebind(query), args...)
-}
-
 // Repository 数据库操作层
 type Repository struct {
-	db querier
+	db *dbutil.RebindDB
 }
 
-// NewRepository 创建 Repository（V3 使用 PostgreSQL）
+// NewRepository 创建 Repository，SQL 保留 ? 占位符，由 RebindDB 改写为 PostgreSQL 的 $n。
 func NewRepository(db *sql.DB) *Repository {
-	return &Repository{db: rebindQuerier{db: db}}
+	return &Repository{db: dbutil.NewRebindDB(db)}
 }
 
 // ---------- Platform ----------
@@ -202,16 +178,14 @@ func (r *Repository) CreateAccount(ctx context.Context, a *Account) (*Account, e
 		  session_data, login_method, session_expires_at, last_verified_at, verified_status,
 		  status, last_login_at, last_error)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 RETURNING id`,
+		 RETURNING id, created_at, updated_at`,
 		a.PlatformID, a.Label, a.Username, a.EncryptedPwd, a.EncryptedToken,
 		nullJSON(webhookJSON), nullJSON(sessionJSON),
 		a.LoginMethod, a.SessionExpiresAt, a.LastVerifiedAt, a.VerifiedStatus,
-		a.Status, a.LastLoginAt, a.LastError).Scan(&a.ID)
+		a.Status, a.LastLoginAt, a.LastError).Scan(&a.ID, &a.CreatedAt, &a.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
-	a.CreatedAt = time.Now()
-	a.UpdatedAt = time.Now()
 	return a, nil
 }
 
@@ -243,6 +217,8 @@ func (r *Repository) GetAccountByPlatform(ctx context.Context, platformID string
 
 // ListAccounts 分页查询账号列表
 func (r *Repository) ListAccounts(ctx context.Context, req *ListAccountsReq) ([]Account, bool, int, error) {
+	req.Normalize()
+
 	where := "WHERE 1=1"
 	args := []any{}
 	if req.PlatformID != "" {
@@ -254,7 +230,7 @@ func (r *Repository) ListAccounts(ctx context.Context, req *ListAccountsReq) ([]
 		args = append(args, req.Status)
 	}
 	if req.Keyword != "" {
-		where += " AND (label LIKE ? OR username LIKE ?)"
+		where += " AND (label ILIKE ? OR username ILIKE ?)"
 		kw := "%" + req.Keyword + "%"
 		args = append(args, kw, kw)
 	}

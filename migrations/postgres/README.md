@@ -24,6 +24,18 @@ APP_DATABASE_POSTGRES_MAIN_SEARCH_PATH=gobackendcore,public
 | 005 | `005_v3_pm_full.sql` | 里程碑/任务/依赖/风险/发布/基线/迭代等 |
 | 006 | `006_v3_updated_at.sql` | 全表 `updated_at` 触发器（数据库时间兜底） |
 | 007 | `007_v3_table_comments.sql` | 基座/公共表注释与核心字段注释 |
+| 008 | `008_goodser.sql` | Goodser 库存/商品/订单等业务表 |
+| 009 | `009_goodser_catalog.sql` | Goodser 商品目录/图鉴 |
+| 010 | `010_food.sql` | 美食管理基础表 |
+| 011 | `011_food_recipe.sql` | 美食菜谱表 |
+| 012 | `012_asset.sql` | 资产管理基础表 |
+| 013 | `013_asset_snapshot.sql` | 资产快照表 |
+| 014 | `014_ia.sql` | 投资分析 13 张业务表 |
+| 015 | `015_asset_ia_ref.sql` | 资产与 ia 关联 |
+| 016 | `016_geo_audit.sql` | 地图/导航审计 |
+| 017 | `017_shopchecker.sql` | 店铺采集 3 张业务表 |
+| 018 | `018_login3rd.sql` | 第三方登录 2 张业务表 |
+| 019 | `019_role_permissions_unique.sql` | 角色权限关联唯一索引 |
 
 ## 执行
 

@@ -10,6 +10,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/database"
 	"github.com/Allinost/go-backend-core/internal/modules"
+	coreAuth "github.com/Allinost/go-backend-core/internal/modules/auth"
 	"github.com/Allinost/go-backend-core/internal/modules/webhook"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 	"github.com/Allinost/go-backend-core/internal/services/scheduler"
@@ -19,12 +20,13 @@ import (
 
 // Module Login3rd 模块
 type Module struct {
-	cfg   *config.Config
-	h     *Handler
-	svc   *Service
-	repo  *Repository
-	whSvc *webhook.Service
-	sch   *SessionChecker
+	cfg    *config.Config
+	h      *Handler
+	svc    *Service
+	repo   *Repository
+	whSvc  *webhook.Service
+	sch    *SessionChecker
+	authMW gin.HandlerFunc
 }
 
 // Name 返回模块名称，路由挂载至 /api/v1/login3rd
@@ -37,12 +39,12 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.cfg = cfg
 	SetPublicBaseURL(cfg.Server.PublicBaseURL)
 
-	pg := database.DB.Postgres["main"]
-	if pg == nil || pg.SQLDB == nil {
-		return fmt.Errorf("login3rd: PostgreSQL 连接不可用")
+	pool := database.Main()
+	if pool == nil {
+		return fmt.Errorf("login3rd: PostgreSQL main 连接不可用")
 	}
 
-	m.repo = NewRepository(pg.SQLDB)
+	m.repo = NewRepository(pool)
 
 	whMod := modules.Get("webhook")
 	if whMod == nil {
@@ -51,6 +53,17 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.whSvc = whMod.(*webhook.Module).GetService()
 
 	m.svc = NewService(m.repo, m.whSvc)
+
+	// 依赖 auth 模块，账号与平台管理 API 要求登录；远程浏览器 token 页面单独公开。
+	authMod := modules.Get("auth")
+	if authMod == nil {
+		return fmt.Errorf("login3rd: auth 模块未注册")
+	}
+	am, ok := authMod.(*coreAuth.Module)
+	if !ok {
+		return fmt.Errorf("login3rd: auth 模块类型异常")
+	}
+	m.authMW = am.AuthMiddleware()
 
 	// 注册 Provider（京东/七鲜/京东移动版共用京东登录；淘宝/天猫共用淘宝登录；拼多多独立）
 	jdProv := provider.NewJDCollector()
@@ -138,28 +151,32 @@ func (m *Module) registerSessionCheckTask() {
 
 // RegisterRoutes 注册路由到 /api/v1/login3rd/*
 func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
-	// 平台
-	r.GET("/platforms", m.h.ListPlatforms)
-
-	// 账号 CRUD
-	r.POST("/accounts", m.h.CreateAccount)
-	r.GET("/accounts", m.h.ListAccounts)
-	r.GET("/accounts/:id", m.h.GetAccount)
-	r.PUT("/accounts/:id", m.h.UpdateAccount)
-	r.DELETE("/accounts/:id", m.h.DeleteAccount)
-
-	// 登录操作
-	r.POST("/accounts/:id/login", m.h.AutoLogin)
-	r.POST("/accounts/:id/remote-login", m.h.CreateRemoteSession)
-	r.GET("/accounts/:id/status", m.h.GetAccountStatus)
-	r.POST("/accounts/:id/refresh", m.h.RefreshSession)
-	r.POST("/accounts/:id/verify", m.h.VerifySession)
-	r.POST("/accounts/:id/logout", m.h.Logout)
-
-	// 远程浏览器
+	// 远程浏览器页面使用一次性 token 鉴权，不能要求 JWT。
 	r.GET("/remote/session/:token", m.h.RemoteSessionPage)
 	r.GET("/remote/session/:token/status", m.h.RemoteSessionStatus)
 	r.GET("/remote/session/:token/ws", m.h.RemoteSessionWS)
+
+	// 平台与账号管理要求登录。
+	api := r.Group("")
+	api.Use(m.authMW)
+
+	// 平台
+	api.GET("/platforms", m.h.ListPlatforms)
+
+	// 账号 CRUD
+	api.POST("/accounts", m.h.CreateAccount)
+	api.GET("/accounts", m.h.ListAccounts)
+	api.GET("/accounts/:id", m.h.GetAccount)
+	api.PUT("/accounts/:id", m.h.UpdateAccount)
+	api.DELETE("/accounts/:id", m.h.DeleteAccount)
+
+	// 登录操作
+	api.POST("/accounts/:id/login", m.h.AutoLogin)
+	api.POST("/accounts/:id/remote-login", m.h.CreateRemoteSession)
+	api.GET("/accounts/:id/status", m.h.GetAccountStatus)
+	api.POST("/accounts/:id/refresh", m.h.RefreshSession)
+	api.POST("/accounts/:id/verify", m.h.VerifySession)
+	api.POST("/accounts/:id/logout", m.h.Logout)
 }
 
 var _ interface {

@@ -1,5 +1,6 @@
 # Goodser V2 MySQL → V3 PostgreSQL 迁移 Runbook
 
+> 通用步骤与 shopchecker/login3rd/ia 见 [business-modules-v2-to-v3.md](business-modules-v2-to-v3.md)。
 > 适用：`cmd/v3migrate` + `migrations/postgres/008_goodser.sql`
 > 前置：V3 已应用 PG 迁移 008/009；`.env` 同时配置 V2 MySQL 与 V3 PostgreSQL main。
 
@@ -150,8 +151,8 @@ curl -s http://127.0.0.1:29090/api/v1/zzz-goodser/inventories \
   -H "Authorization: Bearer <Token>"
 ```
 
-> `APP_MODULES_GOODSER_ENABLED` 只控制 Goodser 是否注册。
-> ShopChecker / Login3rd / IA 等已全部迁入 PostgreSQL，`legacy_modules_enabled` 已移除；V3 运行时不需要 MySQL。
+> `APP_MODULES_GOODSER_ENABLED` 控制 Goodser 是否注册；`shopchecker` / `login3rd` / `ia`
+> 已完成 PostgreSQL 迁移并在 V3 默认注册，不再依赖 `legacy_modules_enabled`。
 
 ---
 

@@ -12,7 +12,7 @@ V3.0 是 PG-only 的新机器基座，目标是把 V2 的 MySQL 业务模块从�
 - 文件存储与 Redis 暂存降级
 - 数据迁移、备份、UAT 与部署文档
 
-V2 业务模块（goodser / shopchecker / login3rd / ia）默认不注册，MySQL 默认不连接。需要兼容旧数据时通过 `cmd/v3migrate` 离线导入。
+V2 业务模块（goodser / shopchecker / login3rd / ia）已完成 PostgreSQL 迁移并在 V3 注册，运行时不再依赖 MySQL。V2 旧数据通过 `cmd/v3migrate` 离线导入。
 
 ## 2. 部署拓扑
 
@@ -66,7 +66,7 @@ Close() error
 RegisterRoutes(*gin.RouterGroup)
 ```
 
-启动时按注册顺序初始化；所有业务模块均为 V3 PostgreSQL 模块，不再有 V2 MySQL 模块开关。
+启动时按注册顺序初始化；业务模块（goodser / shopchecker / login3rd / ia）均使用 PostgreSQL main。
 
 ## 4. 数据存储
 

@@ -1,8 +1,10 @@
 # Go-Backend-Core 全局配置文件
 # 优先级：Docker Secret > 环境变量(APP_*) > 此文件 > 内置默认值
 
-# V3 PG 版 Goodser（图鉴/库存/订单）默认不注册；迁移验证通过后设 true
-modules_goodser_enabled: false
+# V3 业务模块（goodser/shopchecker/login3rd/ia）均已迁移 PostgreSQL。
+# Goodser 保留独立开关，验证后启用；其余模块默认注册。
+# V3 PG 版 Goodser（图鉴/库存/订单）默认启用
+modules_goodser_enabled: true
 
 # Goodser 平铺图导出
 goodser:

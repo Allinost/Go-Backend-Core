@@ -81,6 +81,26 @@ func TestAddTask(t *testing.T) {
 	assert.Equal(t, "test-task", got.Name)
 }
 
+// TestLoadTasks 验证 Start 后由 main 在模块全部 Init 完成时加载持久化任务。
+func TestLoadTasks(t *testing.T) {
+	resetState()
+	RegisterHandler(&testHandler{name: "work"})
+	store := NewInMemoryStore()
+	task := &Task{Name: "persisted", Type: TaskTypeCron, Expression: "@every 1h", Handler: "work"}
+	require.NoError(t, store.CreateTask(task))
+
+	s := New(store, SchedulerConfig{}, nil, nil)
+	require.NoError(t, s.Start())
+	defer s.Stop()
+	require.NoError(t, s.LoadTasks())
+
+	s.mu.Lock()
+	entryID, ok := s.cronJobs[task.ID]
+	s.mu.Unlock()
+	require.True(t, ok)
+	assert.NotZero(t, entryID)
+}
+
 func TestAddTaskDuplicate(t *testing.T) {
 	resetState()
 	RegisterHandler(&testHandler{name: "work"})
