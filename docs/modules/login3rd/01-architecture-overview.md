@@ -33,7 +33,7 @@ service.go          账号 CRUD · 加解密 · 登录/验证/刷新/登出 · �
 repository.go       原生 SQL · zzz_login3rd_platforms / zzz_login3rd_accounts
         │
         ▼
-MySQL main 连接池
+PostgreSQL main 连接池
 
 旁路依赖:
   webhook 模块 ── 会话过期/登录失败告警（Init 强依赖，必须先注册）
@@ -113,7 +113,7 @@ MySQL main 连接池
 
 ```
 login3rd Module
-  ├── internal/database                  # MySQL main 连接池（原生 *sql.DB）
+  ├── internal/database                  # PostgreSQL main 连接池（原生 *sql.DB）
   ├── internal/config                    # crypto.master_key_hex · net.chrome_remote_url
   ├── internal/modules                   # 模块注册表
   ├── internal/modules/webhook           # ⚠️ 强依赖（Init 失败即退出），必须先于 login3rd 注册

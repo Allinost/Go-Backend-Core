@@ -2,11 +2,11 @@
 
 ## 1. 数据库
 
-- **数据库**: MySQL `main` 连接池（`database.DB.MySQL["main"]`）
+- **数据库**: PostgreSQL `main` 连接池（`database.DB.Postgres["main"].SQLDB`）
 - **表名**: `zzz_login3rd_platforms` / `zzz_login3rd_accounts`（2 张）
-- **建表方式**: `migrations/mysql/008_legacy_modules_schema.sql` 统一建表（P8），模块启动时 `repo.SeedPlatforms` 幂等写入平台数据
-- **ORM**: 不用 GORM；原生 `database/sql` + 手写 SQL，model 用 `db:`/`json:` tag
-- **不走 `migrations/` 目录**（与 `ia` 模块一致）
+- **建表方式**: `migrations/postgres/018_login3rd.sql`；模块启动时 `repo.SeedPlatforms` 幂等写入平台数据
+- **ORM**: 不用 GORM；原生 `database/sql` + 手写 SQL，`?` 占位符由 rebind 统一改写为 `$n`
+- **数据迁移**: `v3migrate dump/load/verify -scope login3rd`
 
 ---
 
@@ -23,7 +23,7 @@
 | has_auto | BOOL | 是否支持自动登录 |
 | login_url | VARCHAR | 登录页地址 |
 | home_url | VARCHAR | 登录成功跳转首页（判定用） |
-| form_config | JSON | 表单选择器配置（`FormConfig`） |
+| form_config | JSONB | 表单选择器配置（`FormConfig`） |
 | icon_url | VARCHAR | 图标 |
 
 **`FormConfig`**（`model.go:24-34`，存于 `form_config` JSON 列）：
@@ -42,16 +42,16 @@
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| id | BIGINT PK AUTO_INCREMENT | ?? ID |
+| id | BIGINT PK IDENTITY | 自增 ID |
 | platform_id | VARCHAR FK | 所属平台 |
 | label / username | VARCHAR | 备注名 / 登录用户名 |
 | **encrypted_password** | TEXT | **AES-256-GCM 加密**的密码（`json:"-"`） |
 | **encrypted_token** | TEXT | 加密的备用 token（`json:"-"`） |
-| webhook_ids | JSON | 告警接收的 webhook ID 数组 |
-| session_data | JSON | 会话（`SessionData`，**明文 Cookie JSON**） |
+| webhook_ids | JSONB | 告警接收的 webhook ID 数组 |
+| session_data | JSONB | 会话（`SessionData`，**明文 Cookie JSON**） |
 | login_method | VARCHAR | `auto` / `remote` / `manual` |
-| session_expires_at | DATETIME | 会话过期时间 |
-| last_verified_at | DATETIME | 最近验证时间 |
+| session_expires_at | TIMESTAMPTZ | 会话过期时间 |
+| last_verified_at | TIMESTAMPTZ | 最近验证时间 |
 | verified_status | VARCHAR | `valid` / `expired` / `unknown` |
 | status | VARCHAR | `active` / `expired` / `disabled` |
 | last_login_at / last_error | — | 最近登录时间 / 最近错误 |

@@ -145,10 +145,8 @@ func main() {
 	// ShopChecker 已迁到 V3 PostgreSQL，不再依赖 V2 MySQL。
 	modules.Register(&shopchecker.Module{})
 
-	// 其余 V2 MySQL 业务模块默认不注册；V3 新机器 PG-only。
-	if cfg.LegacyModulesEnabled {
-		modules.Register(&login3rd.Module{})
-	}
+	// Login3rd 已迁到 V3 PostgreSQL，不再依赖 V2 MySQL。
+	modules.Register(&login3rd.Module{})
 
 	// 配置中心需先于模块初始化加载，使数据库保存的热更新项在启动时即生效
 	settings.PrepareConfigCenter(cfg)

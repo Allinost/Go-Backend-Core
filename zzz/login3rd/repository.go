@@ -6,16 +6,42 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/Allinost/go-backend-core/internal/pkg/dbutil"
 )
 
-// Repository 数据库操作层
-type Repository struct {
+// querier 抽象出 Query/Exec，便于把 MySQL 风格占位符统一改写为 PostgreSQL $n。
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// rebindQuerier 在交给 PG 驱动前把 ? 改写为 $n。
+type rebindQuerier struct {
 	db *sql.DB
 }
 
-// NewRepository 创建 Repository
+func (q rebindQuerier) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return q.db.QueryContext(ctx, dbutil.Rebind(query), args...)
+}
+
+func (q rebindQuerier) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	return q.db.QueryRowContext(ctx, dbutil.Rebind(query), args...)
+}
+
+func (q rebindQuerier) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return q.db.ExecContext(ctx, dbutil.Rebind(query), args...)
+}
+
+// Repository 数据库操作层
+type Repository struct {
+	db querier
+}
+
+// NewRepository 创建 Repository（V3 使用 PostgreSQL）
 func NewRepository(db *sql.DB) *Repository {
-	return &Repository{db: db}
+	return &Repository{db: rebindQuerier{db: db}}
 }
 
 // ---------- Platform ----------
@@ -53,11 +79,11 @@ func (r *Repository) SeedPlatforms(ctx context.Context) error {
 			`INSERT INTO zzz_login3rd_platforms
 			 (id, name, category, login_type, has_auto, login_url, home_url, form_config)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-			 ON DUPLICATE KEY UPDATE
-			 has_auto    = VALUES(has_auto),
-			 form_config = VALUES(form_config),
-			 login_url   = VALUES(login_url),
-			 home_url    = VALUES(home_url)`,
+			 ON CONFLICT (id) DO UPDATE SET
+			 has_auto    = EXCLUDED.has_auto,
+			 form_config = EXCLUDED.form_config,
+			 login_url   = EXCLUDED.login_url,
+			 home_url    = EXCLUDED.home_url`,
 			p.ID, p.Name, p.Category, p.LoginType, p.HasAuto, p.LoginURL, p.HomeURL, formStr)
 		if err != nil {
 			return fmt.Errorf("seed platform %s 失败: %w", p.ID, err)
@@ -170,21 +196,20 @@ var seedPlatforms = []struct {
 func (r *Repository) CreateAccount(ctx context.Context, a *Account) (*Account, error) {
 	webhookJSON, _ := json.Marshal(a.WebhookIDs)
 	sessionJSON, _ := json.Marshal(a.SessionData)
-	res, err := r.db.ExecContext(ctx,
+	err := r.db.QueryRowContext(ctx,
 		`INSERT INTO zzz_login3rd_accounts
 		 (platform_id, label, username, encrypted_password, encrypted_token, webhook_ids,
 		  session_data, login_method, session_expires_at, last_verified_at, verified_status,
 		  status, last_login_at, last_error)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 RETURNING id`,
 		a.PlatformID, a.Label, a.Username, a.EncryptedPwd, a.EncryptedToken,
 		nullJSON(webhookJSON), nullJSON(sessionJSON),
 		a.LoginMethod, a.SessionExpiresAt, a.LastVerifiedAt, a.VerifiedStatus,
-		a.Status, a.LastLoginAt, a.LastError)
+		a.Status, a.LastLoginAt, a.LastError).Scan(&a.ID)
 	if err != nil {
 		return nil, err
 	}
-	id, _ := res.LastInsertId()
-	a.ID = id
 	a.CreatedAt = time.Now()
 	a.UpdatedAt = time.Now()
 	return a, nil

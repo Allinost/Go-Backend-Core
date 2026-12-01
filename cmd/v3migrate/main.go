@@ -33,7 +33,7 @@ type tableSpec struct {
 	Target string
 }
 
-// tableSpecs 只迁移 V3.0 需要的表；业务模块表（goodser/ia/login3rd/shopchecker）默认拒绝。
+// tableSpecs 只迁移 V3 需要的表；goodser / shopchecker / login3rd 已迁入 PostgreSQL。
 // Source 是 V2 表名，Target 是 V3 表名（部分 GORM 表已改名）。
 var tableSpecs = []tableSpec{
 	{"users", "users"}, {"role_models", "roles"}, {"permissions", "permissions"},
@@ -88,6 +88,10 @@ var tableSpecs = []tableSpec{
 	{"zzz_shopchecker_products", "zzz_shopchecker_products"},
 	{"zzz_shopchecker_price_records", "zzz_shopchecker_price_records"},
 	{"zzz_shopchecker_notification_logs", "zzz_shopchecker_notification_logs"},
+
+	// Login3rd（V2 MySQL → V3 PG）：先平台后账号。
+	{"zzz_login3rd_platforms", "zzz_login3rd_platforms"},
+	{"zzz_login3rd_accounts", "zzz_login3rd_accounts"},
 }
 
 func sourceTables(specs []tableSpec) []string {
@@ -119,6 +123,14 @@ func scopedTableSpecs(scope string) []tableSpec {
 		out := make([]tableSpec, 0, 3)
 		for _, spec := range tableSpecs {
 			if strings.HasPrefix(spec.Target, "zzz_shopchecker_") {
+				out = append(out, spec)
+			}
+		}
+		return out
+	case "login3rd":
+		out := make([]tableSpec, 0, 2)
+		for _, spec := range tableSpecs {
+			if strings.HasPrefix(spec.Target, "zzz_login3rd_") {
 				out = append(out, spec)
 			}
 		}
@@ -175,7 +187,7 @@ func main() {
 	flagSet.StringVar(&schema, "schema", "v3_rehearsal", "rehearsal 目标 schema")
 	flagSet.BoolVar(&keep, "keep", false, "rehearsal 后保留 schema")
 	flagSet.StringVar(&sourceTZ, "source-tz", "Asia/Shanghai", "V2 MySQL DATETIME 时区")
-	flagSet.StringVar(&scope, "scope", "all", "迁移范围：all | goodser | shopchecker")
+	flagSet.StringVar(&scope, "scope", "all", "迁移范围：all | goodser | shopchecker | login3rd")
 	_ = flagSet.Parse(flag.Args()[1:])
 	if sourceTZ != "" {
 		if loc, err := time.LoadLocation(sourceTZ); err == nil {
@@ -184,7 +196,7 @@ func main() {
 	}
 	specs := scopedTableSpecs(scope)
 	if len(specs) == 0 {
-		fail("未知 -scope: " + scope + "（仅支持 all / goodser / shopchecker）")
+		fail("未知 -scope: " + scope + "（仅支持 all / goodser / shopchecker / login3rd）")
 	}
 
 	cfg, err := config.Load("config.yaml")

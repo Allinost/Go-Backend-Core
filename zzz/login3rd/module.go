@@ -37,12 +37,12 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.cfg = cfg
 	SetPublicBaseURL(cfg.Server.PublicBaseURL)
 
-	pool := database.DB.MySQL["main"]
-	if pool == nil {
-		return fmt.Errorf("login3rd: MySQL 连接不可用")
+	pg := database.DB.Postgres["main"]
+	if pg == nil || pg.SQLDB == nil {
+		return fmt.Errorf("login3rd: PostgreSQL 连接不可用")
 	}
 
-	m.repo = NewRepository(pool.DB)
+	m.repo = NewRepository(pg.SQLDB)
 
 	whMod := modules.Get("webhook")
 	if whMod == nil {

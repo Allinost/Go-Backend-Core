@@ -6,7 +6,7 @@
 
 | 文件 | 职责 | 测试 |
 |------|------|------|
-| `module.go` | 模块入口：Name/Init/Close/RegisterRoutes、平台 seed、scheduler 任务注册（建表已移至 migrations 008） | ❌ |
+| `module.go` | 模块入口：Name/Init/Close/RegisterRoutes、平台 seed、scheduler 任务注册（建表已移至 `migrations/postgres/018_login3rd.sql`） | ❌ |
 | `handler.go` | HTTP 层：15 个 handler、统一错误处理、远程/本地登录页内嵌 HTML、WebSocket 指令转发 | ❌ |
 | `service.go` | 业务层：账号 CRUD、加密、登录/验证/刷新/登出、webhook 通知、远程会话编排、Provider 注册 | ❌ |
 | `repository.go` | 数据访问：原生 SQL（平台/账号 CRUD、session 更新、状态标记）、seed 数据 | ❌ |
@@ -55,13 +55,13 @@ handler.go                  service.go                    repository.go
 func (m *Module) Name() string { return "login3rd" }   // module.go:32
 
 Init(cfg):                                             // module.go:37-74
-  1. 取 MySQL main 连接池（nil 则报错）
-  2. NewRepository(pool.DB)
+  1. 取 PostgreSQL main 连接池（`Postgres["main"].SQLDB`，nil 则报错）
+  2. NewRepository(pg.SQLDB)
   3. modules.Get("webhook") → GetService()   // ⚠️ 强依赖，缺失则 Init 失败
   4. NewService(repo, whSvc)
   5. provider.NewJDCollector()，以 jd / qixian / jdm 三个平台 ID 注册同一实例
-  6. SeedPlatforms      // 平台 seed（建表由 migrations 008 管理）
-     repo.SeedPlatforms   // 7 个平台，ON DUPLICATE KEY UPDATE 幂等
+  6. SeedPlatforms      // 平台 seed（建表由 migrations/postgres/018_login3rd.sql 管理）
+     repo.SeedPlatforms   // 8 个平台，ON CONFLICT (id) DO UPDATE 幂等
   7. NewHandler(m.svc)
   8. sessionCheckSvc = m.svc            // 供 scheduler handler 使用
   9. registerSessionCheckTask()         // 24h 任务 login3rd_session_check（scheduler 缺失仅 Warn）
@@ -161,7 +161,7 @@ type Provider interface {
 
 1. **零测试覆盖** — 优先补 crypto 往返、降级链分支、JD Verify 判定
 2. `Close()` 中 `m.sch` 从未赋值，实际为空操作（会话检查已改由 centralized scheduler 驱动，建议清理死代码与旧 `SessionChecker`）
-3. DDL 内联在 `module.go`，未纳入 `migrations/` 版本化
+3. DDL 已纳入 `migrations/postgres/018_login3rd.sql`（V3 PostgreSQL）
 4. `session_data` 明文存储 Cookie，建议评估加密或限制 DB 访问
 5. `getHost()` 已改为读取 `server.public_base_url`；未配置时仍回落旧地址，部署时建议显式设置
 6. 单实例假设（远程会话存内存 map），多实例部署需外置会话存储
