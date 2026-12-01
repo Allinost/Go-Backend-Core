@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Allinost/go-backend-core/internal/pkg/dbutil"
 	"github.com/google/uuid"
 )
 
@@ -18,14 +19,38 @@ const (
 	tableNotifLogs    = "zzz_shopchecker_notification_logs"
 )
 
-// Repository 数据访问层
-type Repository struct {
+// querier 抽象出 Query/Exec，便于把 MySQL 风格占位符统一改写为 PostgreSQL $n。
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// rebindQuerier 在交给 PG 驱动前把 ? 改写为 $n（复用 Goodser 迁移时的做法）。
+type rebindQuerier struct {
 	db *sql.DB
 }
 
-// NewRepository 创建 Repository
+func (q rebindQuerier) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return q.db.QueryContext(ctx, dbutil.Rebind(query), args...)
+}
+
+func (q rebindQuerier) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	return q.db.QueryRowContext(ctx, dbutil.Rebind(query), args...)
+}
+
+func (q rebindQuerier) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return q.db.ExecContext(ctx, dbutil.Rebind(query), args...)
+}
+
+// Repository 数据访问层
+type Repository struct {
+	db querier
+}
+
+// NewRepository 创建 Repository（V3 使用 PostgreSQL）
 func NewRepository(db *sql.DB) *Repository {
-	return &Repository{db: db}
+	return &Repository{db: rebindQuerier{db: db}}
 }
 
 // scanProductRow 通用行解析，处理 JSON 字段反序列化
@@ -347,7 +372,7 @@ func (r *Repository) DeleteProduct(ctx context.Context, id string) error {
 // FindDueProducts 查询需要检查的商品
 func (r *Repository) FindDueProducts(ctx context.Context, limit int) ([]Product, error) {
 	query := "SELECT " + productColumns + " FROM " + tableProducts +
-		" WHERE enabled = 1 AND (next_check_at IS NULL OR next_check_at <= NOW())" +
+		" WHERE enabled = TRUE AND (next_check_at IS NULL OR next_check_at <= NOW())" +
 		" ORDER BY next_check_at ASC LIMIT ?"
 
 	rows, err := r.db.QueryContext(ctx, query, limit)
@@ -436,7 +461,7 @@ func (r *Repository) UpdateNextCheck(ctx context.Context, productID string, next
 // MarkPriceRecordNotified 标记价格记录已通知
 func (r *Repository) MarkPriceRecordNotified(ctx context.Context, recordID int64) error {
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE `+tablePriceRecords+` SET is_notified = 1 WHERE id = ?`, recordID,
+		`UPDATE `+tablePriceRecords+` SET is_notified = TRUE WHERE id = ?`, recordID,
 	)
 	return err
 }
@@ -559,7 +584,7 @@ func (r *Repository) GetDashboardStats(ctx context.Context) (*DashboardResp, err
 	}
 
 	err = r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM `+tableProducts+` WHERE enabled = 1`,
+		`SELECT COUNT(*) FROM `+tableProducts+` WHERE enabled = TRUE`,
 	).Scan(&stats.EnabledProducts)
 	if err != nil {
 		return nil, err
@@ -576,7 +601,7 @@ func (r *Repository) GetDashboardStats(ctx context.Context) (*DashboardResp, err
 	}
 
 	err = r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM `+tablePriceRecords+` WHERE created_at >= ? AND is_notified = 1`, todayStart,
+		`SELECT COUNT(*) FROM `+tablePriceRecords+` WHERE created_at >= ? AND is_notified = TRUE`, todayStart,
 	).Scan(&stats.TodayNotified)
 	if err != nil {
 		return nil, err
@@ -622,7 +647,7 @@ func (r *Repository) GetProductStats(ctx context.Context, productID string) (tot
 	}
 
 	err = r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM `+tablePriceRecords+` WHERE product_id = ? AND is_notified = 1`, productID,
+		`SELECT COUNT(*) FROM `+tablePriceRecords+` WHERE product_id = ? AND is_notified = TRUE`, productID,
 	).Scan(&totalDrops)
 	if err != nil {
 		return 0, 0, err

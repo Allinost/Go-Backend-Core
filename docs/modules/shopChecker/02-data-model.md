@@ -23,37 +23,37 @@
 | target_price | DECIMAL(12,2) | DEFAULT 0 | 目标价（低于此价通知），0 表示任何降价都通知 |
 | price_drop_ratio | DECIMAL(5,2) | DEFAULT 0 | 降价比例阈值（百分比），0 表示任何降价都通知 |
 | last_price | DECIMAL(12,2) | DEFAULT 0 | 最近一次抓取的价格 |
-| last_checked_at | DATETIME | NULL | 最近一次检查时间 |
-| next_check_at | DATETIME | NULL | 下次检查时间 |
+| last_checked_at | TIMESTAMPTZ | NULL | 最近一次检查时间 |
+| next_check_at | TIMESTAMPTZ | NULL | 下次检查时间 |
 | check_interval | VARCHAR(20) | NOT NULL DEFAULT '1h' | 检查周期（Go duration 格式：30m/1h/6h/1d） |
 | cron_expr | VARCHAR(100) | DEFAULT '' | 自定义 cron 表达式（优先级高于 check_interval） |
-| custom_webhook_ids | JSON | NULL | 商品专属 Webhook ID 数组，覆盖渠道级；为空时使用渠道级 |
-| enabled | TINYINT(1) | NOT NULL DEFAULT 1 | 是否启用监控 |
-| enabled | TINYINT(1) | NOT NULL DEFAULT 1 | 是否启用监控 |
+| custom_webhook_ids | JSONB | NULL | 商品专属 Webhook ID 数组，覆盖渠道级；为空时使用渠道级 |
+| enabled | BOOLEAN | NOT NULL DEFAULT TRUE | 是否启用监控 |
 | remark | TEXT | NULL | 备注 |
-| created_at | DATETIME | DEFAULT CURRENT_TIMESTAMP | 创建时间 |
-| updated_at | DATETIME | DEFAULT CURRENT_TIMESTAMP ON UPDATE | 更新时间 |
+| created_at | TIMESTAMPTZ | DEFAULT now() | 创建时间 |
+| updated_at | TIMESTAMPTZ | DEFAULT now() | 更新时间（由代码显式写入） |
 
 索引：
-- `idx_enabled_next_check` (enabled, next_check_at) — 调度器查询待检查商品
-- `idx_platform` (platform)
+- `idx_shopchecker_products_enabled_next` (enabled, next_check_at) — 调度器查询待检查商品
+- `idx_shopchecker_products_platform` (platform)
 
 ### 2.2 `zzz_shopchecker_price_records` — 价格历史记录
 
 | 字段 | 类型 | 约束 | 说明 |
 |------|------|------|------|
-| id | BIGINT | PK AUTO_INCREMENT | 自增 ID |
+| id | BIGINT | PK IDENTITY | 自增 ID |
 | product_id | VARCHAR(36) | NOT NULL, INDEX | 关联商品 ID |
 | price | DECIMAL(12,2) | NOT NULL | 本次抓取价格 |
 | original_price | DECIMAL(12,2) | DEFAULT 0 | 划线价/原价 |
 | title | VARCHAR(255) | DEFAULT '' | 抓取时的商品标题 |
-| is_notified | TINYINT(1) | DEFAULT 0 | 是否已发送降价通知 |
-| raw_data | JSON | NULL | 原始抓取数据（备用） |
+| is_notified | BOOLEAN | DEFAULT FALSE | 是否已发送降价通知 |
+| raw_data | JSONB | NULL | 原始抓取数据（备用） |
 | error_msg | VARCHAR(500) | DEFAULT '' | 抓取错误信息（失败时记录） |
-| created_at | DATETIME | DEFAULT CURRENT_TIMESTAMP | 记录时间 |
+| created_at | TIMESTAMPTZ | DEFAULT now() | 记录时间 |
 
 索引：
-- `idx_product_created` (product_id, created_at) — 历史价格查询
+- `idx_shopchecker_price_records_product` (product_id)
+- `idx_shopchecker_price_records_created` (created_at)
 
 ### 2.3 `zzz_shopchecker_notification_logs` — 降价通知记录
 
@@ -61,14 +61,14 @@ ShopChecker 仅记录**降价事件的业务上下文**，实际的 Webhook 投�
 
 | 字段 | 类型 | 约束 | 说明 |
 |------|------|------|------|
-| id | BIGINT | PK AUTO_INCREMENT | 自增 ID |
+| id | BIGINT | PK IDENTITY | 自增 ID |
 | product_id | VARCHAR(36) | NOT NULL, INDEX | 关联商品 ID |
 | price_record_id | BIGINT | NOT NULL | 关联价格记录 ID |
-| webhook_ids | JSON | NOT NULL | 发送的目标 Webhook ID 列表 |
+| webhook_ids | JSONB | NOT NULL | 发送的目标 Webhook ID 列表 |
 | old_price | DECIMAL(12,2) | DEFAULT 0 | 原始价格 |
 | new_price | DECIMAL(12,2) | DEFAULT 0 | 新价格 |
 | result_summary | VARCHAR(50) | DEFAULT '' | 投递结果概要：`all_success` / `partial` / `all_failed` |
-| created_at | DATETIME | DEFAULT CURRENT_TIMESTAMP | 发送时间 |
+| created_at | TIMESTAMPTZ | DEFAULT now() | 发送时间 |
 
 ---
 

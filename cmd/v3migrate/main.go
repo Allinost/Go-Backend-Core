@@ -83,6 +83,11 @@ var tableSpecs = []tableSpec{
 	{"zzz_goodser_outbound_orders", "zzz_goodser_outbound_orders"},
 	{"zzz_goodser_returns", "zzz_goodser_returns"},
 	{"zzz_goodser_stock_movements", "zzz_goodser_stock_movements"},
+
+	// ShopChecker（V2 MySQL → V3 PG）：表名保持一致。
+	{"zzz_shopchecker_products", "zzz_shopchecker_products"},
+	{"zzz_shopchecker_price_records", "zzz_shopchecker_price_records"},
+	{"zzz_shopchecker_notification_logs", "zzz_shopchecker_notification_logs"},
 }
 
 func sourceTables(specs []tableSpec) []string {
@@ -97,7 +102,7 @@ func sourceTables(specs []tableSpec) []string {
 	return out
 }
 
-// scopedTableSpecs 按迁移范围筛选表；scope=goodser 只处理 zzz_goodser_*。
+// scopedTableSpecs 按迁移范围筛选表；scope=goodser 只处理 zzz_goodser_*，shopchecker 只处理 zzz_shopchecker_*。
 func scopedTableSpecs(scope string) []tableSpec {
 	switch strings.ToLower(strings.TrimSpace(scope)) {
 	case "", "all":
@@ -106,6 +111,14 @@ func scopedTableSpecs(scope string) []tableSpec {
 		out := make([]tableSpec, 0, 24)
 		for _, spec := range tableSpecs {
 			if strings.HasPrefix(spec.Target, "zzz_goodser_") {
+				out = append(out, spec)
+			}
+		}
+		return out
+	case "shopchecker":
+		out := make([]tableSpec, 0, 3)
+		for _, spec := range tableSpecs {
+			if strings.HasPrefix(spec.Target, "zzz_shopchecker_") {
 				out = append(out, spec)
 			}
 		}
@@ -162,7 +175,7 @@ func main() {
 	flagSet.StringVar(&schema, "schema", "v3_rehearsal", "rehearsal 目标 schema")
 	flagSet.BoolVar(&keep, "keep", false, "rehearsal 后保留 schema")
 	flagSet.StringVar(&sourceTZ, "source-tz", "Asia/Shanghai", "V2 MySQL DATETIME 时区")
-	flagSet.StringVar(&scope, "scope", "all", "迁移范围：all | goodser")
+	flagSet.StringVar(&scope, "scope", "all", "迁移范围：all | goodser | shopchecker")
 	_ = flagSet.Parse(flag.Args()[1:])
 	if sourceTZ != "" {
 		if loc, err := time.LoadLocation(sourceTZ); err == nil {
@@ -171,7 +184,7 @@ func main() {
 	}
 	specs := scopedTableSpecs(scope)
 	if len(specs) == 0 {
-		fail("未知 -scope: " + scope + "（仅支持 all / goodser）")
+		fail("未知 -scope: " + scope + "（仅支持 all / goodser / shopchecker）")
 	}
 
 	cfg, err := config.Load("config.yaml")

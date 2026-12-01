@@ -31,16 +31,16 @@ func (m *Module) Name() string {
 	return "shopchecker"
 }
 
-// Init 初始化模块：获取 MySQL 连接，创建仓库/采集器注册表/Service/Scheduler/Handler，自动建表
+// Init 初始化模块：获取 PostgreSQL 连接，创建仓库/采集器注册表/Service/Scheduler/Handler
 func (m *Module) Init(cfg *config.Config) error {
 	m.cfg = cfg
 
-	pool := database.DB.MySQL["main"]
-	if pool == nil {
-		return fmt.Errorf("shopchecker: MySQL 连接不可用")
+	pg := database.DB.Postgres["main"]
+	if pg == nil || pg.SQLDB == nil {
+		return fmt.Errorf("shopchecker: PostgreSQL 连接不可用")
 	}
 
-	m.repo = NewRepository(pool.DB)
+	m.repo = NewRepository(pg.SQLDB)
 
 	m.colRegistry = collector.NewRegistry()
 	m.colRegistry.Register(string(PlatformJD), collector.NewJDCollector())

@@ -1,7 +1,8 @@
 # 店铺采集模块（shopchecker）
 
 > 代码位置：`zzz/shopchecker` ｜ 路由前缀：`/api/v1/shopchecker`
-> 建表：`migrations/mysql/008_legacy_modules_schema.sql`（P8 收敛，模块不再 initTables）
+> 建表：`migrations/postgres/017_shopchecker.sql`（V3 PostgreSQL；模块不 initTables）
+> 数据迁移：`v3migrate dump/load/verify -scope shopchecker`
 
 ## 文档目录
 

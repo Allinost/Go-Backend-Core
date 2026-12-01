@@ -142,9 +142,11 @@ func main() {
 	// V3 PG 版投资分析（ia）已迁入 PostgreSQL，独立于 V2 MySQL 模块。
 	modules.Register(&ia.Module{})
 
-	// V2 MySQL 业务模块默认不注册；V3 新机器 PG-only。
+	// ShopChecker 已迁到 V3 PostgreSQL，不再依赖 V2 MySQL。
+	modules.Register(&shopchecker.Module{})
+
+	// 其余 V2 MySQL 业务模块默认不注册；V3 新机器 PG-only。
 	if cfg.LegacyModulesEnabled {
-		modules.Register(&shopchecker.Module{})
 		modules.Register(&login3rd.Module{})
 	}
 

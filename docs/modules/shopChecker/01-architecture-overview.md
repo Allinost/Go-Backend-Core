@@ -43,8 +43,8 @@ go-backend-core/
 │       └── scheduler/                # 调度器
 │           └── scheduler.go          # 定时任务调度 + 结果处理
 ├── docs/modules/shopChecker/         # 设计文档
-├── migrations/mysql/
-│   └── 003_zzz_shopchecker_init.up.sql
+├── migrations/postgres/
+│   └── 017_shopchecker.sql            # V3 建表（jsonb / timestamptz / boolean）
 └── config.yaml                       # 新增 zzz_shopchecker 配置段
 ```
 
@@ -54,7 +54,7 @@ go-backend-core/
 
 ```
 ShopChecker Module
-  ├── internal/database           # DBManager 获取 MySQL Pool
+  ├── internal/database           # DBManager 获取 PostgreSQL Pool
   ├── internal/services/scheduler # 框架定时任务调度器 (robfig/cron)
   ├── internal/pkg/response       # 统一响应格式
   ├── internal/pkg/errors         # 错误码体系
