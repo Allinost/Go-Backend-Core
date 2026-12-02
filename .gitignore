@@ -61,6 +61,12 @@ bin/
 backups/
 reports/
 
-# 发布产物（含二进制和 .env，不入库）
-/release/
+# 发布产物（二进制/密钥/迁移副本不入库；仅保留 release/docker 编排文件）
+/release/*
+!/release/README.md
+!/release/docker/
+/release/docker/*
+!/release/docker/docker-compose.yml
+!/release/docker/.env.example
+!/release/docker/README.md
 /deploy/runtime/release/

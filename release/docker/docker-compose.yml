@@ -1,0 +1,163 @@
+# ============================================================
+# Go-Backend-Core 后端运行编排
+#
+# 传输位置：release/docker/docker-compose.yml
+# 服务器位置：与 release 同级，例如：
+#   /vol2/1000/Server/Docker/GoCore/docker-compose.yml
+#   /vol2/1000/Server/Docker/GoCore/.env
+#   /vol2/1000/Server/Docker/GoCore/release/
+#
+# 使用前把本文件和 .env 移到 release 同级目录
+#
+# 目录约定：
+#   <compose 目录>/
+#   ├── docker-compose.yml           # 本文件
+#   ├── .env                         # Compose 接线参数（PG/Redis/域名/端口）
+#   └── release/
+#       ├── server                   # 后端二进制
+#       ├── config.yaml
+#       ├── .env                     # 应用密钥（由 .env.example 复制）
+#       └── migrations/postgres/
+#
+# 启动：
+#   cp .env.example .env
+#   vi .env
+#   cp release/.env.example release/.env
+#   vi release/.env
+#   docker compose up -d backend
+#
+# 首次建表：
+#   curl -X POST http://127.0.0.1:29090/api/v1/migrate/schema/migrate
+# ============================================================
+
+name: go-backend-core
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  backend:
+    image: golang:1.26-alpine
+    container_name: go-backend-core
+    working_dir: /app
+    command: ["/app/server"]
+    restart: unless-stopped
+
+    env_file:
+      # 应用密钥：JWT、CryptoKey、RustFS、OAuth 等
+      - ./release/.env
+
+    environment:
+      TZ: "Asia/Shanghai"
+
+      # 固定 deploy，避免 release/.env 里的 APP_DEV_* / APP_HOST_* 覆盖容器内地址
+      APP_PROFILE: "deploy"
+      APP_SERVER_MODE: "release"
+      APP_SERVER_PORT: "29090"
+      APP_SERVER_DEBUG_PORT: "29092"
+      APP_CONFIG_WATCH: "false"
+      APP_DATABASE_FAILOVER_MODE: "manual"
+
+      # PostgreSQL：使用 1panel-network 内的容器名/别名
+      APP_DATABASE_POSTGRES_MAIN_ENABLED: "true"
+      APP_DATABASE_POSTGRES_MAIN_HOST: "${PG_HOST:-pgvector}"
+      APP_DATABASE_POSTGRES_MAIN_PORT: "${PG_PORT:-5432}"
+      APP_DATABASE_POSTGRES_MAIN_USER: "${PG_USER:?set PG_USER in .env}"
+      APP_DATABASE_POSTGRES_MAIN_PASSWORD: "${PG_PASSWORD:?set PG_PASSWORD in .env}"
+      APP_DATABASE_POSTGRES_MAIN_DBNAME: "${PG_DB:?set PG_DB in .env}"
+      # 重要：必须与现有数据库 schema 一致。
+      #   新库：gobackendcore,public
+      #   复用已有 public 表：public
+      APP_DATABASE_POSTGRES_MAIN_SEARCH_PATH: "${PG_SEARCH_PATH:-public}"
+      APP_DATABASE_POSTGRES_MAIN_SSLMODE: "${PG_SSLMODE:-disable}"
+      APP_DATABASE_POSTGRES_NAS_ENABLED: "false"
+
+      # Redis：地址/密码/DB 由 deploy/runtime/.env 接线
+      APP_REDIS_MAIN_ENABLED: "${REDIS_ENABLED:-true}"
+      APP_REDIS_MAIN_ADDR: "${REDIS_ADDR:-Redis:6379}"
+      APP_REDIS_MAIN_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
+      APP_REDIS_MAIN_DB: "${REDIS_DB:-9}"
+
+      # 对外地址（login3rd 回调、远程登录链接）
+      APP_SERVER_PUBLIC_BASE_URL: "${SERVER_PUBLIC_BASE_URL:-https://gc.hailong.site:8408}"
+
+      # V3 业务模块开关
+      APP_MODULES_GOODSER_ENABLED: "true"
+
+      APP_SETTINGS_FILE: "data/settings.json"
+      SHOPCHECKER_DATA_DIR: "/data/shopchecker"
+      CHROME_REMOTE_URL: "${CHROME_REMOTE_URL:-ws://chrome-browser:3000}"
+
+    volumes:
+      # release 产物逐个只读挂载；不要整体挂载 /app:ro，否则无法创建 data/logs 挂载点
+      - ./release/server:/app/server:ro
+      - ./release/config.yaml:/app/config.yaml:ro
+      - ./release/migrations:/app/migrations:ro
+      - ./release/.env:/app/.env:ro
+
+      # 持久化数据
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - shopchecker_data:/data/shopchecker
+
+      # 时区（golang:alpine 不自带 tzdata）
+      - /etc/localtime:/etc/localtime:ro
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
+
+    ports:
+      # 默认只绑本机，交给 1Panel / OpenResty 反代
+      - "${BACKEND_BIND:-127.0.0.1}:29090:29090"
+      - "${BACKEND_BIND:-127.0.0.1}:29092:29092"
+
+    networks:
+      1panel-network:
+        aliases:
+          - gobackendcore
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:29090/api/v1/health/ping >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+    logging: *default-logging
+
+  # ------------------------------------------------------------
+  # 可选：浏览器采集（shopchecker / login3rd 需要时启用）
+  #   docker compose --profile chrome up -d
+  # ------------------------------------------------------------
+  chrome-browser:
+    profiles: ["chrome"]
+    image: browserless/chrome:1.61.1-chrome-stable
+    container_name: chrome-browser
+    restart: unless-stopped
+    shm_size: "2gb"
+    environment:
+      TZ: "Asia/Shanghai"
+      EXTERNAL: "ws://chrome-browser:3000"
+      CONNECTION_TIMEOUT: "600000"
+      MAX_CONCURRENT_SESSIONS: "1"
+    ports:
+      - "127.0.0.1:${CHROME_HOST_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/json/version',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      1panel-network:
+        aliases:
+          - chrome
+    logging: *default-logging
+
+networks:
+  1panel-network:
+    external: true
+
+volumes:
+  shopchecker_data:
