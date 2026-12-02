@@ -60,3 +60,7 @@ bin/
 # 迁移 dump / 报告（含业务数据，不入库）
 backups/
 reports/
+
+# 发布产物（含二进制和 .env，不入库）
+/release/
+/deploy/runtime/release/

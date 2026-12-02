@@ -19,6 +19,7 @@
 | 文件 | 用途 |
 |---|---|
 | `docker-compose.yml` | 后端运行、前端运行（profile `frontend-nginx`）、可选 chrome |
+| `docker-compose.release.yml` | 直接使用 `release/` 预编译产物的后端编排 |
 | `.env.example` | Compose 的 PG/Redis/域名/端口参数 |
 | `scripts/build-backend.sh` | 编译 `bin/server`、`bin/v3admin` |
 | `scripts/build-frontend.sh` | 构建 `dist/`（自动处理 NKUI） |
