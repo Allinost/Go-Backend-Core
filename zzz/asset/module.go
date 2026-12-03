@@ -46,6 +46,7 @@ func (m *Module) Init(cfg *config.Config) error {
 	}
 	m.authMW = am.AuthMiddleware()
 	m.rbac = am.RBAC()
+	m.h.rbac = m.rbac
 	if err := SeedPermissions(m.rbac); err != nil {
 		return err
 	}
@@ -92,13 +93,13 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	// 账户
 	r.GET("/accounts", need("asset.account", "read"), m.h.ListAccounts)
 	r.POST("/accounts", need("asset.account", "create"), m.h.CreateAccount)
-	r.GET("/accounts/:id", need("asset.account", "read"), m.h.GetAccount)
-	r.GET("/accounts/:id/ia-valuation", need("asset.account", "read"), m.h.GetIAAccountValuation)
-	r.GET("/accounts/:id/shares", need("asset.share", "read"), m.h.ListAccountShares)
-	r.POST("/accounts/:id/shares", need("asset.share", "create"), m.h.AddAccountShare)
-	r.DELETE("/accounts/:id/shares/:subject_id", need("asset.share", "delete"), m.h.RemoveAccountShare)
-	r.PUT("/accounts/:id", need("asset.account", "update"), m.h.UpdateAccount)
-	r.DELETE("/accounts/:id", need("asset.account", "delete"), m.h.DeleteAccount)
+	r.GET("/accounts/:id", need("asset.account", "read"), m.accountAccess(false), m.h.GetAccount)
+	r.GET("/accounts/:id/ia-valuation", need("asset.account", "read"), m.accountAccess(false), m.h.GetIAAccountValuation)
+	r.GET("/accounts/:id/shares", need("asset.share", "read"), m.accountAccess(false), m.h.ListAccountShares)
+	r.POST("/accounts/:id/shares", need("asset.share", "create"), m.accountAccess(true), m.h.AddAccountShare)
+	r.DELETE("/accounts/:id/shares/:subject_id", need("asset.share", "delete"), m.accountAccess(true), m.h.RemoveAccountShare)
+	r.PUT("/accounts/:id", need("asset.account", "update"), m.accountAccess(true), m.h.UpdateAccount)
+	r.DELETE("/accounts/:id", need("asset.account", "delete"), m.accountAccess(true), m.h.DeleteAccount)
 
 	// 条目
 	r.GET("/items", need("asset.item", "read"), m.h.ListItems)

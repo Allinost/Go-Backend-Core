@@ -7,10 +7,14 @@ import (
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
+	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
 	"github.com/gin-gonic/gin"
 )
 
-type Handler struct{ svc *Service }
+type Handler struct {
+	svc  *Service
+	rbac *svcAuth.RBACService
+}
 
 func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
@@ -101,6 +105,13 @@ func (h *Handler) ListAccounts(c *gin.Context) {
 		return
 	}
 	items, err := h.svc.ListAccounts(c.Request.Context(), &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	uid := int64(c.GetUint("user_id"))
+	admin := h.rbac != nil && h.rbac.IsAdmin(uint(uid))
+	items, err = h.svc.FilterReadableAccounts(c.Request.Context(), items, uid, admin)
 	if err != nil {
 		h.fail(c, err)
 		return

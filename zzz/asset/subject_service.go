@@ -363,10 +363,18 @@ func (s *Service) CanReadAccount(ctx context.Context, accountID, userID int64, a
 	if acc.SubjectID == nil {
 		return true, nil
 	}
-	if role, err := s.subjectMemberRole(ctx, *acc.SubjectID, userID); err != nil {
+	members, err := s.repo.ListSubjectMembers(ctx, *acc.SubjectID)
+	if err != nil {
 		return false, err
-	} else if role != "" {
+	}
+	// 主体还没有成员时保持兼容，避免升级后把所有人挡在外面。
+	if len(members) == 0 {
 		return true, nil
+	}
+	for _, m := range members {
+		if m.UserID == userID {
+			return true, nil
+		}
 	}
 	shares, err := s.repo.ListAccountShares(ctx, accountID)
 	if err != nil {
@@ -400,10 +408,18 @@ func (s *Service) CanWriteAccount(ctx context.Context, accountID, userID int64, 
 	if acc.SubjectID == nil {
 		return true, nil
 	}
-	if role, err := s.subjectMemberRole(ctx, *acc.SubjectID, userID); err != nil {
+	members, err := s.repo.ListSubjectMembers(ctx, *acc.SubjectID)
+	if err != nil {
 		return false, err
-	} else if role == SubjectRoleOwner || role == SubjectRoleEditor {
+	}
+	// 主体还没有成员时保持兼容。
+	if len(members) == 0 {
 		return true, nil
+	}
+	for _, m := range members {
+		if m.UserID == userID && (m.Role == SubjectRoleOwner || m.Role == SubjectRoleEditor) {
+			return true, nil
+		}
 	}
 	shares, err := s.repo.ListAccountShares(ctx, accountID)
 	if err != nil {

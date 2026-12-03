@@ -13,6 +13,24 @@ func (s *Service) validateAccountSubject(ctx context.Context, subjectID *int64) 
 	return nil
 }
 
+// FilterReadableAccounts 按主体成员/共享关系过滤账户列表。
+func (s *Service) FilterReadableAccounts(ctx context.Context, accounts []Account, userID int64, admin bool) ([]Account, error) {
+	if admin {
+		return accounts, nil
+	}
+	out := make([]Account, 0, len(accounts))
+	for _, acc := range accounts {
+		ok, err := s.CanReadAccount(ctx, acc.ID, userID, false)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, acc)
+		}
+	}
+	return out, nil
+}
+
 // validateLinkedAccount 校验资金链主账户存在且不形成环。
 func (s *Service) validateLinkedAccount(ctx context.Context, selfID int64, linkedID *int64) error {
 	if linkedID == nil || *linkedID <= 0 {

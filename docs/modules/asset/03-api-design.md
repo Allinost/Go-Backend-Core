@@ -92,6 +92,7 @@
 - `subject_id` 不存在返回 44009。
 - `linked_account_id` 不存在返回 44003，形成环返回 44022。
 - 费用/收入科目强制 `include_in_assets=false`、`include_in_stats=false`。
+- 账户列表/详情/共享路由启用主体鉴权：管理员放行；账户无主体或主体无成员时兼容放行；主体有成员后按 owner/editor/viewer 与共享权限控制。
 
 ## 4.2 汇率同步（M0-03）
 
