@@ -55,6 +55,9 @@ func (s *Service) CreateJournal(ctx context.Context, req *CreateJournalReq, acto
 	if err != nil {
 		return nil, err
 	}
+	if err := s.applyAutoRulesToPostings(ctx, subjectID, entryType, source, req.Vendor, req.Note, postings); err != nil {
+		return nil, err
+	}
 	if err := validatePostings(postings); err != nil {
 		return nil, err
 	}

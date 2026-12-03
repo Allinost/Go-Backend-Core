@@ -14,6 +14,7 @@ const (
 	assetSnapshotTaskName     = "asset_daily_snapshot"
 	assetFxSyncTaskName       = "asset_fx_sync"
 	assetJournalPurgeTaskName = "asset_journal_purge"
+	assetReminderTaskName     = "asset_reminder_scan"
 )
 
 type dailySnapshotHandler struct {
@@ -68,7 +69,27 @@ func (h *journalPurgeHandler) Execute(ctx context.Context, _ json.RawMessage) er
 	return nil
 }
 
-// registerSchedulerTask 注册资产快照、汇率同步与回收站清理任务。
+type reminderScanHandler struct {
+	svc *Service
+}
+
+func (h *reminderScanHandler) Name() string { return assetReminderTaskName }
+
+func (h *reminderScanHandler) Execute(ctx context.Context, _ json.RawMessage) error {
+	if h.svc == nil {
+		return nil
+	}
+	result, err := h.svc.ScanReminders(ctx)
+	if err != nil {
+		return err
+	}
+	if result.Created > 0 {
+		logger.Info().Int("created", result.Created).Msg("asset: 生成财务提醒")
+	}
+	return nil
+}
+
+// registerSchedulerTask 注册资产快照、汇率同步、回收站清理与提醒任务。
 func (m *Module) registerSchedulerTask() {
 	schedMod := modules.Get("scheduler")
 	if schedMod == nil {
@@ -85,11 +106,13 @@ func (m *Module) registerSchedulerTask() {
 	centralscheduler.RegisterHandler(&dailySnapshotHandler{svc: m.svc})
 	centralscheduler.RegisterHandler(&fxSyncHandler{svc: m.svc})
 	centralscheduler.RegisterHandler(&journalPurgeHandler{svc: m.svc})
+	centralscheduler.RegisterHandler(&reminderScanHandler{svc: m.svc})
 
 	ensureCronTask(s, assetSnapshotTaskName, "0 5 0 * * *", 60)
 	// 汇率源通常在 UTC 00:00 后更新，留出缓冲。
 	ensureCronTask(s, assetFxSyncTaskName, "0 20 0 * * *", 60)
 	ensureCronTask(s, assetJournalPurgeTaskName, "0 40 0 * * *", 60)
+	ensureCronTask(s, assetReminderTaskName, "0 50 0 * * *", 60)
 }
 
 func ensureCronTask(s *centralscheduler.Scheduler, name, expression string, timeout int) {

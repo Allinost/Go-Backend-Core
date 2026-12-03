@@ -93,6 +93,20 @@ legacy_ledger=3（未改动）
 
 注意：022 已写入期初凭证和 `zzz_fin_opening`，不要只删表不回滚账户 `subject_id` 与余额。
 
+## 5.1 M1-M3 结构迁移（2026-12-03 追加）
+
+| 版本 | 文件 | 结果 |
+|---|---|---|
+| 023 | `023_fin_budget_rule.sql` | 成功 |
+| 024 | `024_fin_reminder.sql` | 成功 |
+| 025 | `025_fin_insurance.sql` | 成功 |
+
+- 备份：`backups/prod-finance-20261203-m1m3/GoBackendCoreDatabase-pre-023-024-025.dump.gz`
+- 142 张表，2007 行，116320 bytes
+- SHA256：`73d1bfe6af304f44555b85e40fd866715ee998afd359c421cfac77f00288cc11`
+- 只新增结构，未写入预算/规则/提醒/保险数据。
+- 业务数据由 OpenClaw 后续写入。
+
 ## 6. 后续
 
 - 生产后端尚未重启/部署新代码，新的凭证 API、FX 同步任务、账户鉴权要等发布后生效。

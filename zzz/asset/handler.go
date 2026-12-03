@@ -636,7 +636,8 @@ func (h *Handler) fail(c *gin.Context, err error) {
 		switch ae.Code {
 		case ErrCategoryNotFound, ErrAccountNotFound, ErrItemNotFound, ErrLedgerNotFound,
 			ErrSubjectNotFound, ErrSubjectMemberNotFound, ErrShareNotFound,
-			ErrJournalNotFound, ErrTrashNotFound:
+			ErrJournalNotFound, ErrTrashNotFound, ErrBudgetNotFound, ErrRuleNotFound,
+			ErrPolicyNotFound, ErrPremiumNotFound, ErrReminderNotFound:
 			code = appErr.CodeNotFound
 		case ErrSubjectCycle, ErrSubjectHasChildren, ErrSubjectHasAccounts, ErrInvalidParentSubject,
 			ErrJournalUnbalanced, ErrMissingFxRate, ErrJournalVoided:

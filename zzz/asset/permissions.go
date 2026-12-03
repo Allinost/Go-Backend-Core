@@ -54,6 +54,20 @@ var PermissionSpecs = []PermSpec{
 	{Resource: "asset.journal", Action: "delete", Desc: "作废记账凭证"},
 	{Resource: "asset.trash", Action: "read", Desc: "查看凭证回收站"},
 	{Resource: "asset.trash", Action: "delete", Desc: "清理凭证回收站"},
+	{Resource: "asset.budget", Action: "read", Desc: "查看预算"},
+	{Resource: "asset.budget", Action: "create", Desc: "新建预算"},
+	{Resource: "asset.budget", Action: "update", Desc: "修改预算"},
+	{Resource: "asset.budget", Action: "delete", Desc: "删除预算"},
+	{Resource: "asset.rule", Action: "read", Desc: "查看分类规则"},
+	{Resource: "asset.rule", Action: "create", Desc: "新建分类规则"},
+	{Resource: "asset.rule", Action: "update", Desc: "修改分类规则"},
+	{Resource: "asset.rule", Action: "delete", Desc: "删除分类规则"},
+	{Resource: "asset.reminder", Action: "read", Desc: "查看财务提醒"},
+	{Resource: "asset.reminder", Action: "update", Desc: "处理财务提醒"},
+	{Resource: "asset.insurance", Action: "read", Desc: "查看保险保单"},
+	{Resource: "asset.insurance", Action: "create", Desc: "新建保险保单"},
+	{Resource: "asset.insurance", Action: "update", Desc: "修改保险保单与缴费"},
+	{Resource: "asset.insurance", Action: "delete", Desc: "删除保险保单"},
 }
 
 func init() {

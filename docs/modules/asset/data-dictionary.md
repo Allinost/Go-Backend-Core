@@ -1,6 +1,6 @@
 # 资产管理数据字典
 
-> 迁移：`migrations/postgres/012_asset.sql`、`013_asset_snapshot.sql`、`015_asset_ia_ref.sql`、`020_fin_subject.sql`、`021_asset_double_entry.sql`、`022_fin_opening.sql`
+> 迁移：`migrations/postgres/012_asset.sql`、`013_asset_snapshot.sql`、`015_asset_ia_ref.sql`、`020_fin_subject.sql`、`021_asset_double_entry.sql`、`022_fin_opening.sql`、`023_fin_budget_rule.sql`、`024_fin_reminder.sql`、`025_fin_insurance.sql`
 > 金额统一 `numeric(20,4)`，汇率 `numeric(20,8)`，JSON 统计字段为 `jsonb`。
 
 ## 1. 分类
@@ -73,6 +73,25 @@
 ## 2.3 期初（022）
 
 `zzz_fin_opening` 记录每个账户 `as_of=2027-01-01` 的期初余额与生成凭证。外币按 2027-01-01 前最新汇率折算；缺汇率迁移失败。
+
+## 2.4 预算与规则（023）
+
+| 表 | 说明 |
+|---|---|
+| `zzz_fin_budget` | 预算：主体/分类/周期/金额/币种/rollover |
+| `zzz_fin_category_rule` | 分类规则：priority、match_field、keyword、金额区间、mode dry_run/auto |
+
+## 2.5 提醒（024）
+
+`zzz_fin_reminder`：kind、ref、due_date、priority、status、dedup_key、payload。`dedup_key` 唯一，重复扫描不会重复生成。
+
+## 2.6 保险（025）
+
+| 表 | 说明 |
+|---|---|
+| `zzz_insurance_policy` | 保单：保单号、险种、保额、保费、缴费频率、起止、净值开关、附件 JSON |
+| `zzz_insurance_insured` | 被保人 |
+| `zzz_insurance_premium` | 缴费期次：due_date、status、journal_id |
 
 ## 3. 条目
 

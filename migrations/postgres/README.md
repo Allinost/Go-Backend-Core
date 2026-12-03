@@ -41,6 +41,9 @@ APP_DATABASE_POSTGRES_MAIN_SEARCH_PATH=gobackendcore,public
 | 020 | `020_fin_subject.sql` | 财务主体树/成员/账户共享/期初表 |
 | 021 | `021_asset_double_entry.sql` | 复式记账凭证/分录/回收站与系统分类 |
 | 022 | `022_fin_opening.sql` | 2027-01-01 期初分录，USD 按汇率折算，缺汇率失败 |
+| 023 | `023_fin_budget_rule.sql` | 预算与分类规则（dry_run/auto） |
+| 024 | `024_fin_reminder.sql` | 财务提醒中心（信用卡/预算/保险） |
+| 025 | `025_fin_insurance.sql` | 保险保单、被保人、缴费计划 |
 
 ## 执行
 

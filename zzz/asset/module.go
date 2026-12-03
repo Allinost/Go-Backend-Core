@@ -132,6 +132,41 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/journals/:id", need("asset.journal", "read"), m.h.GetJournal)
 	r.DELETE("/journals/:id", need("asset.journal", "delete"), m.h.TrashJournal)
 	r.POST("/journals/:id/refund", need("asset.journal", "create"), m.h.CreateRefund)
+	r.POST("/journals/:id/apply-rules", need("asset.rule", "update"), m.h.ApplyRulesToJournal)
+
+	// 预算
+	r.GET("/budgets", need("asset.budget", "read"), m.h.ListBudgets)
+	r.POST("/budgets", need("asset.budget", "create"), m.h.CreateBudget)
+	r.GET("/budgets/progress", need("asset.budget", "read"), m.h.BudgetProgress)
+	r.GET("/budgets/:id", need("asset.budget", "read"), m.h.GetBudget)
+	r.PUT("/budgets/:id", need("asset.budget", "update"), m.h.UpdateBudget)
+	r.DELETE("/budgets/:id", need("asset.budget", "delete"), m.h.DeleteBudget)
+
+	// 分类规则
+	r.GET("/rules", need("asset.rule", "read"), m.h.ListCategoryRules)
+	r.POST("/rules", need("asset.rule", "create"), m.h.CreateCategoryRule)
+	r.POST("/rules/dry-run", need("asset.rule", "read"), m.h.DryRunCategoryRules)
+	r.GET("/rules/:id", need("asset.rule", "read"), m.h.GetCategoryRule)
+	r.PUT("/rules/:id", need("asset.rule", "update"), m.h.UpdateCategoryRule)
+	r.DELETE("/rules/:id", need("asset.rule", "delete"), m.h.DeleteCategoryRule)
+
+	// 提醒
+	r.GET("/reminders", need("asset.reminder", "read"), m.h.ListReminders)
+	r.POST("/reminders/scan", need("asset.reminder", "update"), m.h.ScanReminders)
+	r.POST("/reminders/:id/read", need("asset.reminder", "update"), m.h.MarkReminderRead)
+
+	// 保险
+	r.GET("/insurance/policies", need("asset.insurance", "read"), m.h.ListInsurancePolicies)
+	r.POST("/insurance/policies", need("asset.insurance", "create"), m.h.CreateInsurancePolicy)
+	r.GET("/insurance/policies/:id", need("asset.insurance", "read"), m.h.GetInsurancePolicy)
+	r.PUT("/insurance/policies/:id", need("asset.insurance", "update"), m.h.UpdateInsurancePolicy)
+	r.DELETE("/insurance/policies/:id", need("asset.insurance", "delete"), m.h.DeleteInsurancePolicy)
+	r.GET("/insurance/policies/:id/insureds", need("asset.insurance", "read"), m.h.ListInsured)
+	r.POST("/insurance/policies/:id/insureds", need("asset.insurance", "update"), m.h.AddInsured)
+	r.DELETE("/insurance/policies/:id/insureds/:insured_id", need("asset.insurance", "update"), m.h.RemoveInsured)
+	r.POST("/insurance/policies/:id/premiums", need("asset.insurance", "update"), m.h.GeneratePremiums)
+	r.GET("/insurance/premiums", need("asset.insurance", "read"), m.h.ListPremiums)
+	r.POST("/insurance/premiums/:id/pay", need("asset.insurance", "update"), m.h.PayPremium)
 
 	// 报表 / 汇率
 	r.GET("/overview", need("asset.report", "read"), m.h.Overview)

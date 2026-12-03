@@ -108,6 +108,44 @@
 - 主源 `open.er-api.com`，失败切 `frankfurter.app`。
 - 返回每个币种的 `rate_to_cny`、`rate_date`、`source`、`status`。
 
+## 4.3 M1 预算与规则
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET/POST | `/budgets` | `asset.budget:*` | 预算列表/创建 |
+| GET/PUT/DELETE | `/budgets/:id` | `asset.budget:*` | 预算详情/更新/删除 |
+| GET | `/budgets/progress` | `asset.budget:read` | 预算执行进度 |
+| GET/POST | `/rules` | `asset.rule:*` | 分类规则列表/创建 |
+| GET/PUT/DELETE | `/rules/:id` | `asset.rule:*` | 规则详情/更新/删除 |
+| POST | `/rules/dry-run` | `asset.rule:read` | 试跑规则 |
+| POST | `/journals/:id/apply-rules` | `asset.rule:update` | 对已有凭证应用 auto 规则 |
+
+预算金额和规则 min/max 均为 string；`period_type=month|year`，`period_key=YYYY-MM|YYYY`。规则 `mode=dry_run|auto`，auto 规则会在创建凭证时自动补分类。
+
+## 4.4 M2 提醒
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/reminders` | `asset.reminder:read` | 提醒列表，默认 open |
+| POST | `/reminders/:id/read` | `asset.reminder:update` | 标记已读 |
+| POST | `/reminders/scan` | `asset.reminder:update` | 手动扫描 |
+
+提醒类型：`credit_card_bill`、`credit_card_repay`、`budget_overrun`、`insurance_premium`。每日 00:50 自动扫描，`dedup_key` 幂等。
+
+## 4.5 M3 保险
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET/POST | `/insurance/policies` | `asset.insurance:*` | 保单列表/创建 |
+| GET/PUT/DELETE | `/insurance/policies/:id` | `asset.insurance:*` | 保单详情/更新/删除 |
+| GET/POST | `/insurance/policies/:id/insureds` | `asset.insurance:*` | 被保人 |
+| DELETE | `/insurance/policies/:id/insureds/:insured_id` | `asset.insurance:update` | 移除被保人 |
+| POST | `/insurance/policies/:id/premiums` | `asset.insurance:update` | 生成缴费计划 |
+| GET | `/insurance/premiums` | `asset.insurance:read` | 缴费期次 |
+| POST | `/insurance/premiums/:id/pay` | `asset.insurance:update` | 缴费并入账 |
+
+缴费生成 `source=insurance`、`external_id=premium-<id>` 的复式凭证；当前仅支持 CNY 保费和 CNY 付款账户。保单附件以 `attachments` JSON 保存 fileref。
+
 ## 5. 错误码
 
 | 码 | 含义 |
@@ -126,3 +164,8 @@
 | 44020 | 回收站条目不存在 |
 | 44021 | 汇率同步失败 |
 | 44022 | 资金链账户形成环 |
+| 44023 | 预算不存在 |
+| 44024 | 分类规则不存在 |
+| 44025 | 保单不存在 |
+| 44026 | 缴费期次不存在 |
+| 44027 | 提醒不存在 |

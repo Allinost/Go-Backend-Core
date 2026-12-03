@@ -25,6 +25,11 @@ const (
 	ErrTrashNotFound         = 44020
 	ErrFxSyncFailed          = 44021
 	ErrLinkedAccountCycle    = 44022
+	ErrBudgetNotFound        = 44023
+	ErrRuleNotFound          = 44024
+	ErrPolicyNotFound        = 44025
+	ErrPremiumNotFound       = 44026
+	ErrReminderNotFound      = 44027
 )
 
 var errMessages = map[int]string{
@@ -50,6 +55,11 @@ var errMessages = map[int]string{
 	ErrTrashNotFound:         "回收站条目不存在",
 	ErrFxSyncFailed:          "汇率同步失败",
 	ErrLinkedAccountCycle:    "资金链账户不能形成环",
+	ErrBudgetNotFound:        "预算不存在",
+	ErrRuleNotFound:          "分类规则不存在",
+	ErrPolicyNotFound:        "保单不存在",
+	ErrPremiumNotFound:       "缴费期次不存在",
+	ErrReminderNotFound:      "提醒不存在",
 }
 
 type AssetError struct {
