@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -22,7 +23,20 @@ var (
 // 默认同步币种；实际还会合并账户表和已有汇率中的币种。
 var defaultFxCurrencies = []string{"USD", "EUR", "HKD", "JPY", "GBP", "AUD", "CAD", "SGD"}
 
-var fxHTTPClient = &http.Client{Timeout: 15 * time.Second}
+var fxHTTPClient = newFxHTTPClient()
+
+// newFxHTTPClient 优先 IPv4 建连，避免部分环境 IPv6 路由不可达导致等满超时。
+func newFxHTTPClient() *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if conn, err := dialer.DialContext(ctx, "tcp4", addr); err == nil {
+			return conn, nil
+		}
+		return dialer.DialContext(ctx, network, addr)
+	}
+	return &http.Client{Timeout: 30 * time.Second, Transport: transport}
+}
 
 type fxQuote struct {
 	Currency  string
