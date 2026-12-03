@@ -146,6 +146,21 @@
 
 缴费生成 `source=insurance`、`external_id=premium-<id>` 的复式凭证；当前仅支持 CNY 保费和 CNY 付款账户。保单附件以 `attachments` JSON 保存 fileref。
 
+## 4.6 M4 年度报表与税务
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/reports/annual` | `asset.report:read` | 年度收支、月度、分类 |
+| GET | `/reports/tax/export` | `asset.report:read` | CSV 税务导出 |
+| POST | `/reports/archive` | `asset.report:update` | 归档年度报表摘要 |
+| GET | `/reports/archives` | `asset.report:read` | 归档列表 |
+
+参数：`year`、`subject_id`。CSV 带 UTF-8 BOM，字段为日期/类型/分类/商户/金额CNY/币种/来源/备注。
+
+## 4.7 M5 投资主体
+
+`zzz_ia_accounts` 增加 `subject_id`，`/zzz-asset/reconciliation?subject_id=` 同时过滤资产账户与 ia 账户。
+
 ## 5. 错误码
 
 | 码 | 含义 |

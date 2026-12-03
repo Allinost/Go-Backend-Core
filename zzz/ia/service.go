@@ -55,6 +55,18 @@ func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq) (*Ac
 	if req.CostMethod != "" && !validCostMethods[req.CostMethod] {
 		return nil, NewIAError(ErrInvalidCostMethod)
 	}
+	if req.SubjectID != nil && *req.SubjectID <= 0 {
+		req.SubjectID = nil
+	}
+	if req.SubjectID != nil {
+		ok, err := s.repo.SubjectExists(ctx, *req.SubjectID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, NewIAError(ErrSubjectNotFound)
+		}
+	}
 	return s.repo.CreateAccount(ctx, req)
 }
 
@@ -68,6 +80,20 @@ func (s *Service) UpdateAccount(ctx context.Context, id string, req *UpdateAccou
 	}
 	if req.CostMethod != nil && !validCostMethods[*req.CostMethod] {
 		return nil, NewIAError(ErrInvalidCostMethod)
+	}
+	if req.SubjectID != nil {
+		if *req.SubjectID <= 0 {
+			zero := int64(0)
+			req.SubjectID = &zero
+		} else {
+			ok, err := s.repo.SubjectExists(ctx, *req.SubjectID)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, NewIAError(ErrSubjectNotFound)
+			}
+		}
 	}
 	acct, err := s.repo.UpdateAccount(ctx, id, req)
 	if err == sql.ErrNoRows {

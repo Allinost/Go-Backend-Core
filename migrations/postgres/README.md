@@ -44,6 +44,8 @@ APP_DATABASE_POSTGRES_MAIN_SEARCH_PATH=gobackendcore,public
 | 023 | `023_fin_budget_rule.sql` | 预算与分类规则（dry_run/auto） |
 | 024 | `024_fin_reminder.sql` | 财务提醒中心（信用卡/预算/保险） |
 | 025 | `025_fin_insurance.sql` | 保险保单、被保人、缴费计划 |
+| 026 | `026_fin_report_archive.sql` | 年度报表归档元数据 |
+| 027 | `027_ia_subject.sql` | 投资分析账户挂财务主体 |
 
 ## 执行
 

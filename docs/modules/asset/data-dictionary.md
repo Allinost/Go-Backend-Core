@@ -93,6 +93,14 @@
 | `zzz_insurance_insured` | 被保人 |
 | `zzz_insurance_premium` | 缴费期次：due_date、status、journal_id |
 
+## 2.7 报表归档（026）
+
+`zzz_fin_archive`：year、subject_id、scope、summary JSONB、row_count、created_by。用于年度报表归档。
+
+## 2.8 投资主体（027）
+
+`zzz_ia_accounts.subject_id`：投资分析账户归属财务主体，资产-投资对账可按主体过滤。
+
 ## 3. 条目
 
 ### zzz_asset_item

@@ -165,6 +165,7 @@ type Account struct {
 	CostMethod string    `json:"cost_method" db:"cost_method"`
 	Status     string    `json:"status" db:"status"`
 	Remark     string    `json:"remark,omitempty" db:"remark"`
+	SubjectID  *int64    `json:"subject_id,omitempty" db:"subject_id"`
 	CreatedAt  time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
 }
@@ -380,6 +381,7 @@ type CreateAccountReq struct {
 	Currency   string `json:"currency,omitempty"`    // 默认 CNY
 	CostMethod string `json:"cost_method,omitempty"` // 默认 wa
 	Remark     string `json:"remark,omitempty"`
+	SubjectID  *int64 `json:"subject_id,omitempty"`
 }
 
 // UpdateAccountReq 更新账户请求
@@ -391,15 +393,17 @@ type UpdateAccountReq struct {
 	CostMethod *string `json:"cost_method,omitempty"`
 	Status     *string `json:"status,omitempty"`
 	Remark     *string `json:"remark,omitempty"`
+	SubjectID  *int64  `json:"subject_id,omitempty"`
 }
 
 // ListAccountsReq 账户列表请求
 type ListAccountsReq struct {
-	Page     int    `form:"page"`
-	PageSize int    `form:"page_size"`
-	Type     string `form:"type"`
-	Status   string `form:"status"`
-	Keyword  string `form:"keyword"`
+	Page      int    `form:"page"`
+	PageSize  int    `form:"page_size"`
+	Type      string `form:"type"`
+	Status    string `form:"status"`
+	Keyword   string `form:"keyword"`
+	SubjectID *int64 `form:"subject_id"`
 }
 
 func (r *ListAccountsReq) Normalize()  { normalizePage(&r.Page, &r.PageSize) }

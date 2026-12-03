@@ -177,6 +177,12 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/insurance/premiums", need("asset.insurance", "read"), m.h.ListPremiums)
 	r.POST("/insurance/premiums/:id/pay", need("asset.insurance", "update"), m.h.PayPremium)
 
+	// 年度报表 / 税务归档
+	r.GET("/reports/annual", need("asset.report", "read"), m.h.AnnualReport)
+	r.GET("/reports/tax/export", need("asset.report", "read"), m.h.TaxExport)
+	r.POST("/reports/archive", need("asset.report", "update"), m.h.ArchiveAnnualReport)
+	r.GET("/reports/archives", need("asset.report", "read"), m.h.ListArchives)
+
 	// 报表 / 汇率
 	r.GET("/overview", need("asset.report", "read"), m.h.Overview)
 	r.GET("/reconciliation", need("asset.report", "read"), m.h.Reconciliation)

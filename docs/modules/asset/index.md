@@ -66,6 +66,14 @@ POST           /api/v1/zzz-asset/journals/trash/purge
 - 保险：`/insurance/policies`、被保人、`/insurance/premiums`、缴费入账
 - 详见 [03-api-design.md](03-api-design.md) 与 [data-dictionary.md](data-dictionary.md)
 
+### 1.0.4 M4-M5 后端
+
+- 年度报表：`/reports/annual`
+- 税务 CSV：`/reports/tax/export`
+- 年度归档：`/reports/archive`、`/reports/archives`
+- `zzz_ia_accounts.subject_id`，资产-投资对账支持 `subject_id` 过滤
+- 券商只读接入待后续
+
 ### 1.1 分类
 
 ```text

@@ -74,7 +74,7 @@ func (r *Repository) queryRow(ctx context.Context, q string, args ...any) *sql.R
 // 账户
 // ============================================================================
 
-const accountCols = `id, name, type, broker, currency, cost_method, status, remark, created_at, updated_at`
+const accountCols = `id, name, type, broker, currency, cost_method, status, remark, subject_id, created_at, updated_at`
 
 // CreateAccount 创建账户
 func (r *Repository) CreateAccount(ctx context.Context, req *CreateAccountReq) (*Account, error) {
@@ -88,8 +88,8 @@ func (r *Repository) CreateAccount(ctx context.Context, req *CreateAccountReq) (
 		method = string(CostMethodWA)
 	}
 	_, err := r.exec(ctx,
-		fmt.Sprintf(`INSERT INTO %s (id, name, type, broker, currency, cost_method, status, remark) VALUES (?,?,?,?,?,?, 'active', ?)`, tableAccounts),
-		id, req.Name, req.Type, req.Broker, currency, method, req.Remark)
+		fmt.Sprintf(`INSERT INTO %s (id, name, type, broker, currency, cost_method, status, remark, subject_id) VALUES (?,?,?,?,?,?, 'active', ?, ?)`, tableAccounts),
+		id, req.Name, req.Type, req.Broker, currency, method, req.Remark, req.SubjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +129,13 @@ func (r *Repository) UpdateAccount(ctx context.Context, id string, req *UpdateAc
 	if req.Remark != nil {
 		appendSet("remark", *req.Remark)
 	}
+	if req.SubjectID != nil {
+		if *req.SubjectID <= 0 {
+			appendSet("subject_id", nil)
+		} else {
+			appendSet("subject_id", *req.SubjectID)
+		}
+	}
 	if len(sets) == 0 {
 		return r.GetAccount(ctx, id)
 	}
@@ -139,6 +146,13 @@ func (r *Repository) UpdateAccount(ctx context.Context, id string, req *UpdateAc
 		return nil, err
 	}
 	return r.GetAccount(ctx, id)
+}
+
+// SubjectExists 校验财务主体存在。
+func (r *Repository) SubjectExists(ctx context.Context, id int64) (bool, error) {
+	var exists bool
+	err := r.queryRow(ctx, `SELECT EXISTS(SELECT 1 FROM zzz_fin_subject WHERE id = ? AND deleted = false)`, id).Scan(&exists)
+	return exists, err
 }
 
 // DeleteAccount 删除账户
@@ -163,6 +177,10 @@ func (r *Repository) ListAccounts(ctx context.Context, req *ListAccountsReq) ([]
 		conds = append(conds, "(name LIKE ? OR broker LIKE ?)")
 		kw := "%" + req.Keyword + "%"
 		cargs = append(cargs, kw, kw)
+	}
+	if req.SubjectID != nil && *req.SubjectID > 0 {
+		conds = append(conds, "subject_id = ?")
+		cargs = append(cargs, *req.SubjectID)
 	}
 	w := strings.Join(conds, " AND ")
 
@@ -191,9 +209,13 @@ func (r *Repository) ListAccounts(ctx context.Context, req *ListAccountsReq) ([]
 
 func scanAccount(row *sql.Row) (*Account, error) {
 	var a Account
-	err := row.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.Status, &a.Remark, &a.CreatedAt, &a.UpdatedAt)
+	var subjectID sql.NullInt64
+	err := row.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt)
 	if err != nil {
 		return nil, err
+	}
+	if subjectID.Valid {
+		a.SubjectID = &subjectID.Int64
 	}
 	return &a, nil
 }
@@ -203,8 +225,12 @@ func scanAccounts(rows *sql.Rows) ([]Account, error) {
 	var items []Account
 	for rows.Next() {
 		var a Account
-		if err := rows.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.Status, &a.Remark, &a.CreatedAt, &a.UpdatedAt); err != nil {
+		var subjectID sql.NullInt64
+		if err := rows.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt); err != nil {
 			return nil, err
+		}
+		if subjectID.Valid {
+			a.SubjectID = &subjectID.Int64
 		}
 		items = append(items, a)
 	}

@@ -126,6 +126,7 @@ func (h *Handler) GetIAAccountValuation(c *gin.Context) {
 // Reconciliation 对比资产账户余额与关联 ia 账户市值。
 func (h *Handler) Reconciliation(c *gin.Context) {
 	ctx := c.Request.Context()
+	subjectID := reportSubjectID(c)
 	accounts, err := h.svc.ListAccounts(ctx, &ListAccountsReq{})
 	if err != nil {
 		h.fail(c, err)
@@ -141,7 +142,7 @@ func (h *Handler) Reconciliation(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	iaAccounts, _, _, err := iaSvc.ListAccounts(ctx, &ia.ListAccountsReq{Page: 1, PageSize: 100})
+	iaAccounts, _, _, err := iaSvc.ListAccounts(ctx, &ia.ListAccountsReq{Page: 1, PageSize: 100, SubjectID: subjectID})
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -154,6 +155,9 @@ func (h *Handler) Reconciliation(c *gin.Context) {
 	resp := &ReconciliationResp{Items: []ReconciliationItem{}, UnlinkedIAAccounts: []string{}}
 	linked := make(map[string]bool)
 	for _, a := range accounts {
+		if subjectID != nil && (a.SubjectID == nil || *a.SubjectID != *subjectID) {
+			continue
+		}
 		if a.IAAccountID == nil || *a.IAAccountID == "" {
 			continue
 		}

@@ -107,6 +107,18 @@ legacy_ledger=3（未改动）
 - 只新增结构，未写入预算/规则/提醒/保险数据。
 - 业务数据由 OpenClaw 后续写入。
 
+## 5.2 M4-M5 结构迁移（2026-12-03 追加）
+
+| 版本 | 文件 | 结果 |
+|---|---|---|
+| 026 | `026_fin_report_archive.sql` | 成功 |
+| 027 | `027_ia_subject.sql` | 成功 |
+
+- 备份：`backups/prod-finance-20261203-m4m5/GoBackendCoreDatabase-pre-026-027.dump.gz`
+- 148 张表，2010 行，116743 bytes
+- SHA256：`55aa9cbf39d1eb3e0ce6e9535ad3ea4174c665f607d70ccacacf43510aa69a42`
+- 027 只给 `zzz_ia_accounts` 增加 `subject_id`，未改历史数据。
+
 ## 6. 后续
 
 - 生产后端尚未重启/部署新代码，新的凭证 API、FX 同步任务、账户鉴权要等发布后生效。

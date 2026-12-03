@@ -14,6 +14,7 @@ const (
 	ErrDCAPlanNotFound     = 42007
 	ErrAllocationNotFound  = 42008
 	ErrFxRateNotFound      = 42009
+	ErrSubjectNotFound     = 42010
 
 	// 参数校验错误 (42100-42199)
 	ErrInvalidAccountType  = 42100
@@ -75,6 +76,7 @@ var errMsgs = map[int]string{
 	ErrDCAPlanNotFound:     "定投计划不存在",
 	ErrAllocationNotFound:  "配置目标不存在",
 	ErrFxRateNotFound:      "汇率记录不存在",
+	ErrSubjectNotFound:     "财务主体不存在",
 
 	ErrInvalidAccountType:  "无效的账户类型",
 	ErrInvalidCostMethod:   "无效的成本核算方法（wa/fifo）",
