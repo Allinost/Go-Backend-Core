@@ -3,25 +3,39 @@ package asset
 import "fmt"
 
 const (
-	ErrParam            = 44001
-	ErrCategoryNotFound = 44002
-	ErrAccountNotFound  = 44003
-	ErrItemNotFound     = 44004
-	ErrLedgerNotFound   = 44005
-	ErrInvalidType      = 44006
-	ErrInvalidAmount    = 44007
-	ErrInvalidDate      = 44008
+	ErrParam                 = 44001
+	ErrCategoryNotFound      = 44002
+	ErrAccountNotFound       = 44003
+	ErrItemNotFound          = 44004
+	ErrLedgerNotFound        = 44005
+	ErrInvalidType           = 44006
+	ErrInvalidAmount         = 44007
+	ErrInvalidDate           = 44008
+	ErrSubjectNotFound       = 44009
+	ErrSubjectCycle          = 44010
+	ErrSubjectHasChildren    = 44011
+	ErrSubjectHasAccounts    = 44012
+	ErrInvalidParentSubject  = 44013
+	ErrSubjectMemberNotFound = 44014
+	ErrShareNotFound         = 44015
 )
 
 var errMessages = map[int]string{
-	ErrParam:            "参数错误",
-	ErrCategoryNotFound: "资产分类不存在",
-	ErrAccountNotFound:  "资产账户不存在",
-	ErrItemNotFound:     "资产条目不存在",
-	ErrLedgerNotFound:   "资产流水不存在",
-	ErrInvalidType:      "类型非法",
-	ErrInvalidAmount:    "金额非法",
-	ErrInvalidDate:      "日期格式应为 YYYY-MM-DD",
+	ErrParam:                 "参数错误",
+	ErrCategoryNotFound:      "资产分类不存在",
+	ErrAccountNotFound:       "资产账户不存在",
+	ErrItemNotFound:          "资产条目不存在",
+	ErrLedgerNotFound:        "资产流水不存在",
+	ErrInvalidType:           "类型非法",
+	ErrInvalidAmount:         "金额非法",
+	ErrInvalidDate:           "日期格式应为 YYYY-MM-DD",
+	ErrSubjectNotFound:       "财务主体不存在",
+	ErrSubjectCycle:          "主体层级不能形成环",
+	ErrSubjectHasChildren:    "主体仍有子主体",
+	ErrSubjectHasAccounts:    "主体仍有账户",
+	ErrInvalidParentSubject:  "父主体非法",
+	ErrSubjectMemberNotFound: "主体成员不存在",
+	ErrShareNotFound:         "账户共享授权不存在",
 }
 
 type AssetError struct {

@@ -383,8 +383,10 @@ func (h *Handler) DeleteLedger(c *gin.Context) {
 
 // ---------- 报表 / 汇率 ----------
 
+// Overview 资产总览。scope 为空时保持旧行为；传入 person/family/include_managed/include_hidden 时按主体口径过滤。
 func (h *Handler) Overview(c *gin.Context) {
-	item, err := h.svc.Overview(c.Request.Context())
+	subjectID, _ := strconv.ParseInt(c.Query("subject_id"), 10, 64)
+	item, err := h.svc.ScopedOverview(c.Request.Context(), c.Query("scope"), subjectID)
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -621,8 +623,11 @@ func (h *Handler) fail(c *gin.Context, err error) {
 	if errors.As(err, &ae) {
 		code := appErr.CodeParamErr
 		switch ae.Code {
-		case ErrCategoryNotFound, ErrAccountNotFound, ErrItemNotFound, ErrLedgerNotFound:
+		case ErrCategoryNotFound, ErrAccountNotFound, ErrItemNotFound, ErrLedgerNotFound,
+			ErrSubjectNotFound, ErrSubjectMemberNotFound, ErrShareNotFound:
 			code = appErr.CodeNotFound
+		case ErrSubjectCycle, ErrSubjectHasChildren, ErrSubjectHasAccounts, ErrInvalidParentSubject:
+			code = appErr.CodeParamErr
 		}
 		response.Fail(c, appErr.New(code, ae.Message()).WithDetail(ae.Detail))
 		return

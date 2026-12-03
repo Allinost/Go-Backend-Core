@@ -1,6 +1,6 @@
 # 资产管理数据字典
 
-> 迁移：`migrations/postgres/012_asset.sql`、`013_asset_snapshot.sql`、`015_asset_ia_ref.sql`
+> 迁移：`migrations/postgres/012_asset.sql`、`013_asset_snapshot.sql`、`015_asset_ia_ref.sql`、`020_fin_subject.sql`
 > 金额统一 `numeric(20,4)`，汇率 `numeric(20,8)`，JSON 统计字段为 `jsonb`。
 
 ## 1. 分类
@@ -39,11 +39,26 @@
 | include_in_assets | boolean | 是否计入总资产/净资产 |
 | liquidity_class | varchar | liquid/short_term/long_term/fixed/liability |
 | ia_account_id | varchar(36) | 关联 `zzz_ia_accounts.id`（UUID） |
+| subject_id | bigint | 所属财务主体 |
+| ownership | varchar | own/joint/managed/third_party |
+| include_in_stats | boolean | 账户级统计开关 |
+| share_scope | varchar | private/household/custom |
+| linked_account_id | bigint | 资金链去重主账户 |
+| bill_currency | varchar | 信用卡账单币种 |
 | status | varchar | active/inactive |
 | note | text | 备注 |
 | created_by / updated_by | varchar | 操作人 |
 
 信用卡按 `liability` 处理，不计入资产合计，但计入负债/净资产。
+
+## 2.1 财务主体（020）
+
+| 表 | 说明 |
+|---|---|
+| `zzz_fin_subject` | 主体树：person/family/org、`include_in_stats`、软删除 |
+| `zzz_fin_subject_member` | 主体成员角色 owner/editor/viewer，`(subject_id,user_id)` 唯一 |
+| `zzz_asset_account_share` | 账户共享授权：read/write、过期时间，`(account_id,subject_id)` 唯一 |
+| `zzz_fin_opening` | 期初余额记录，`(account_id,as_of)` 唯一，关联生成的 journal |
 
 ## 3. 条目
 

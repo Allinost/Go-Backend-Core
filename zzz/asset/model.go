@@ -97,6 +97,12 @@ type Account struct {
 	IncludeInAssets  bool       `json:"include_in_assets"`
 	LiquidityClass   string     `json:"liquidity_class"`
 	IAAccountID      *string    `json:"ia_account_id,omitempty"`
+	SubjectID        *int64     `json:"subject_id,omitempty"`
+	Ownership        string     `json:"ownership"`
+	IncludeInStats   bool       `json:"include_in_stats"`
+	ShareScope       string     `json:"share_scope"`
+	LinkedAccountID  *int64     `json:"linked_account_id,omitempty"`
+	BillCurrency     string     `json:"bill_currency"`
 	Status           string     `json:"status"`
 	Note             string     `json:"note"`
 	Deleted          bool       `json:"deleted"`

@@ -79,11 +79,24 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.PUT("/categories/:id", need("asset.category", "update"), m.h.UpdateCategory)
 	r.DELETE("/categories/:id", need("asset.category", "delete"), m.h.DeleteCategory)
 
+	// 财务主体
+	r.GET("/subjects", need("asset.subject", "read"), m.h.ListSubjects)
+	r.POST("/subjects", need("asset.subject", "create"), m.h.CreateSubject)
+	r.GET("/subjects/:id", need("asset.subject", "read"), m.h.GetSubject)
+	r.PUT("/subjects/:id", need("asset.subject", "update"), m.h.UpdateSubject)
+	r.DELETE("/subjects/:id", need("asset.subject", "delete"), m.h.DeleteSubject)
+	r.GET("/subjects/:id/members", need("asset.subject", "read"), m.h.ListSubjectMembers)
+	r.POST("/subjects/:id/members", need("asset.subject", "update"), m.h.AddSubjectMember)
+	r.DELETE("/subjects/:id/members/:user_id", need("asset.subject", "update"), m.h.RemoveSubjectMember)
+
 	// 账户
 	r.GET("/accounts", need("asset.account", "read"), m.h.ListAccounts)
 	r.POST("/accounts", need("asset.account", "create"), m.h.CreateAccount)
 	r.GET("/accounts/:id", need("asset.account", "read"), m.h.GetAccount)
 	r.GET("/accounts/:id/ia-valuation", need("asset.account", "read"), m.h.GetIAAccountValuation)
+	r.GET("/accounts/:id/shares", need("asset.share", "read"), m.h.ListAccountShares)
+	r.POST("/accounts/:id/shares", need("asset.share", "create"), m.h.AddAccountShare)
+	r.DELETE("/accounts/:id/shares/:subject_id", need("asset.share", "delete"), m.h.RemoveAccountShare)
 	r.PUT("/accounts/:id", need("asset.account", "update"), m.h.UpdateAccount)
 	r.DELETE("/accounts/:id", need("asset.account", "delete"), m.h.DeleteAccount)
 

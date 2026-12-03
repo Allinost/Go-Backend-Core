@@ -42,6 +42,13 @@ var PermissionSpecs = []PermSpec{
 	{Resource: "asset.retirement", Action: "create", Desc: "新建退休方案"},
 	{Resource: "asset.retirement", Action: "update", Desc: "修改退休方案"},
 	{Resource: "asset.retirement", Action: "delete", Desc: "删除退休方案"},
+	{Resource: "asset.subject", Action: "read", Desc: "查看财务主体"},
+	{Resource: "asset.subject", Action: "create", Desc: "新建财务主体"},
+	{Resource: "asset.subject", Action: "update", Desc: "修改财务主体"},
+	{Resource: "asset.subject", Action: "delete", Desc: "删除财务主体"},
+	{Resource: "asset.share", Action: "read", Desc: "查看账户共享"},
+	{Resource: "asset.share", Action: "create", Desc: "新增账户共享"},
+	{Resource: "asset.share", Action: "delete", Desc: "移除账户共享"},
 }
 
 func init() {

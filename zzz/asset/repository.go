@@ -26,7 +26,9 @@ const (
 		deleted, deleted_at, created_at, updated_at`
 	accountColumns = `id, name, account_type, COALESCE(institution, ''), currency, COALESCE(last4, ''),
 		balance, available_balance, credit_limit, bill_day, repay_day, include_in_assets, liquidity_class,
-		ia_account_id, status, COALESCE(note, ''), deleted, deleted_at,
+		ia_account_id, subject_id, COALESCE(ownership, 'own'), COALESCE(include_in_stats, true),
+		COALESCE(share_scope, 'private'), linked_account_id, COALESCE(bill_currency, 'CNY'),
+		status, COALESCE(note, ''), deleted, deleted_at,
 		COALESCE(created_by, ''), COALESCE(updated_by, ''), created_at, updated_at`
 	itemColumns = `id, category_id, name, item_type, account_id, COALESCE(vendor, ''), amount, balance, cycle,
 		next_renew_at, expire_at, auto_renew, include_in_assets, liquidity_class, source_type, COALESCE(source_ref, ''),
@@ -201,10 +203,12 @@ func scanAccount(row rowScanner) (*Account, error) {
 	var available, limit sql.NullFloat64
 	var billDay, repayDay sql.NullInt64
 	var iaID sql.NullString
+	var subjectID, linkedID sql.NullInt64
 	var deletedAt sql.NullTime
 	if err := row.Scan(&a.ID, &a.Name, &a.AccountType, &a.Institution, &a.Currency, &a.Last4,
 		&a.Balance, &available, &limit, &billDay, &repayDay, &a.IncludeInAssets, &a.LiquidityClass,
-		&iaID, &a.Status, &a.Note, &a.Deleted, &deletedAt, &a.CreatedBy, &a.UpdatedBy, &a.CreatedAt, &a.UpdatedAt); err != nil {
+		&iaID, &subjectID, &a.Ownership, &a.IncludeInStats, &a.ShareScope, &linkedID, &a.BillCurrency,
+		&a.Status, &a.Note, &a.Deleted, &deletedAt, &a.CreatedBy, &a.UpdatedBy, &a.CreatedAt, &a.UpdatedAt); err != nil {
 		return nil, err
 	}
 	if available.Valid {
@@ -223,6 +227,12 @@ func scanAccount(row rowScanner) (*Account, error) {
 	}
 	if iaID.Valid {
 		a.IAAccountID = &iaID.String
+	}
+	if subjectID.Valid {
+		a.SubjectID = &subjectID.Int64
+	}
+	if linkedID.Valid {
+		a.LinkedAccountID = &linkedID.Int64
 	}
 	if deletedAt.Valid {
 		a.DeletedAt = &deletedAt.Time

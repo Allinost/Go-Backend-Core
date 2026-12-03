@@ -8,6 +8,8 @@ V3 的 Schema 只由本目录迁移管理，**生产禁用 AutoMigrate**。
 APP_DATABASE_POSTGRES_MAIN_SEARCH_PATH=gobackendcore,public
 ```
 
+- 开发库可使用 `gobackendcore,public`；**生产当前使用 `public`**。
+- 迁移文件不写死 schema 名，依赖连接 `search_path`。
 - 表创建在 `gobackendcore` schema，`public` 仅兜底。
 - 应用账号需要数据库 `CREATE` 权限；migrate 模块启动时会自动执行：
   `CREATE SCHEMA IF NOT EXISTS gobackendcore AUTHORIZATION CURRENT_USER`。
@@ -36,6 +38,7 @@ APP_DATABASE_POSTGRES_MAIN_SEARCH_PATH=gobackendcore,public
 | 017 | `017_shopchecker.sql` | 店铺采集 3 张业务表 |
 | 018 | `018_login3rd.sql` | 第三方登录 2 张业务表 |
 | 019 | `019_role_permissions_unique.sql` | 角色权限关联唯一索引 |
+| 020 | `020_fin_subject.sql` | 财务主体树/成员/账户共享/期初表 |
 
 ## 执行
 

@@ -2,13 +2,28 @@
 
 > 代码：`zzz/asset`
 > 路由：`/api/v1/zzz-asset`
-> 规划：[zzz-food-asset-v3-plan-2026-11-29.md](../../plans/zzz-food-asset-v3-plan-2026-11-29.md)
+> 规划：[zzz-food-asset-v3-plan-2026-11-29.md](../../plans/zzz-food-asset-v3-plan-2026-11-29.md) · [财务域主规划](../../plans/gbc-finance-master-plan-2026-12-03.md)
 > 数据字典：[data-dictionary.md](data-dictionary.md)
 > 定位：资产总账 + 储值/续费 + 收支账单 + 资产统计；投资交易/持仓真值仍在 `zzz/ia`。
 
 ---
 
 ## 1. 已实现
+
+### 1.0 财务主体（M0-01）
+
+```text
+GET/POST      /api/v1/zzz-asset/subjects
+GET/PUT/DELETE /api/v1/zzz-asset/subjects/:id
+GET/POST/DELETE /api/v1/zzz-asset/subjects/:id/members
+GET/POST/DELETE /api/v1/zzz-asset/accounts/:id/shares
+```
+
+- 个人 / 家庭 / 组织主体树
+- 主体成员角色：owner / editor / viewer
+- 账户共享：read / write，可设过期时间
+- 统计口径 `Countable`：managed/third_party 恒不计，joint 只进家庭，主体/账户统计开关生效
+- `GET /overview?scope=person|family|include_managed|include_hidden&subject_id=` 按主体过滤
 
 ### 1.1 分类
 
