@@ -18,7 +18,19 @@ zzz/asset/
 ├── fx_sync.go                 # 汇率主源/备用源与每日同步
 ├── fx_handler.go              # 手动触发汇率同步
 ├── account_enrichment.go      # 账户主体/资金链环检测
-├── scheduler_handler.go       # 快照/汇率/回收站定时任务
+├── planning_model.go          # 预算/分类规则
+├── planning_repository.go     # 预算进度/规则匹配 SQL
+├── planning_service.go        # 预算进度、dry_run、auto 归类
+├── planning_handler.go        # 预算/规则 API
+├── reminder_model.go          # 提醒
+├── reminder_repository.go     # 提醒去重/已读
+├── reminder_service.go        # 信用卡/预算/保费扫描
+├── reminder_handler.go        # 提醒 API
+├── insurance_model.go         # 保单/被保人/缴费
+├── insurance_repository.go    # 保单与缴费 SQL
+├── insurance_service.go       # 缴费生成复式凭证
+├── insurance_handler.go       # 保险 API
+├── scheduler_handler.go       # 快照/汇率/回收站/提醒定时任务
 ├── service.go                 # 既有资产服务
 ├── repository.go              # 既有资产 SQL
 └── model.go                   # 既有模型 + 账户新增列

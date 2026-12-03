@@ -58,6 +58,14 @@ POST           /api/v1/zzz-asset/journals/trash/purge
 - 手动同步：`POST /api/v1/zzz-asset/fx-rates/sync`
 - 详见 [05-fx-sync.md](05-fx-sync.md)
 
+### 1.0.3 M1-M3 后端
+
+- 预算：`/budgets`、`/budgets/progress`
+- 分类规则：`/rules`、`/rules/dry-run`、`/journals/:id/apply-rules`，auto 规则在创建凭证时自动补分类
+- 提醒：`/reminders`、`/reminders/:id/read`、`/reminders/scan`；每日 00:50 扫描信用卡/预算/保费
+- 保险：`/insurance/policies`、被保人、`/insurance/premiums`、缴费入账
+- 详见 [03-api-design.md](03-api-design.md) 与 [data-dictionary.md](data-dictionary.md)
+
 ### 1.1 分类
 
 ```text
