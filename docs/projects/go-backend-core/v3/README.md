@@ -10,6 +10,7 @@
 > 性能基线：[PERF_BASELINE.md](PERF_BASELINE.md)
 > V2 冻结基线：[V2_BASELINE.md](V2_BASELINE.md)
 > 状态：**V3.0 开发中（PG 迁移完成，PM 高级前端已完成）** · 更新日期：2026-12-03
+> **当前进度（PM 台账已同步）**：V3.0 共 61 任务，`done 52 / doing 2 / todo 7`；剩余 P8-01、P8-06、P9-01～05，以及 P0-01 的 MySQL 物理快照确认。
 
 ---
 
@@ -176,12 +177,12 @@
 
 | 编号 | 任务 | 类型 | 优先级 | 预估 | 依赖 | 状态 | 验收/备注 |
 |---|---|---|---|---:|---|---|---|
-| V3-P8-01 | 新机器部署：Compose/env/PG 卷/健康检查/密钥 | ops | P0 | 1.5 | P1-05、P4-05 | todo | 新机器可起 |
+| V3-P8-01 | 新机器部署：Compose/env/PG 卷/健康检查/密钥 | ops | P0 | 1.5 | P1-05、P4-05 | todo | release/docker 编排已就绪；待新机器部署/健康检查/密钥注入 |
 | V3-P8-02 | 备份恢复：`pg_dump/pg_restore`/保留策略/演练 | ops | P0 | 1.0 | P8-01 | doing | 备份/恢复脚本与 Runbook 已就绪；真实恢复演练待做 |
 | V3-P8-03 | 文档：架构/技术选型/数据模型/部署/README/模块文档 | docs | P1 | 1.0 | P4-05 | done | ARCHITECTURE/DATA_MODEL/DEPLOY/SOP/UAT/README 已齐 |
 | V3-P8-04 | 监控：PG exporter/面板/告警（连接/慢查询/复制） | ops | P1 | 0.5 | P8-01 | done | postgres-exporter + alerts + MONITORING.md 已就绪 |
 | V3-P8-05 | UAT 脚本与检查表 | docs | P1 | 0.5 | P8-03 | done | `UAT.md` 检查表已就绪，待实际执行 |
-| V3-P8-06 | 公网反代/证书：新二级域名（待定）站点/证书/HTTPS/反代本机 V3:80；转发头/限流/安全头/WS/上传 | ops | P0 | 1.0 | P1-05、P4-06 | todo | 域名就绪后配置；不阻塞 P0/P1；真实 IP 正确 |
+| V3-P8-06 | 公网反代/证书：新二级域名（待定）站点/证书/HTTPS/反代本机 V3:80；转发头/限流/安全头/WS/上传 | ops | P0 | 1.0 | P1-05、P4-06 | todo | 待域名确定；OpenResty/1Panel 443/HTTPS/安全头/限流 |
 | V3-P8-09 | 多主机台账/SSH：云服务器/主机/备份机、凭据加密、连通/状态 | feature | P0 | 1.5 | P3-02 | done | 台账/SSH 已实现；凭据不返明文 |
 | V3-P8-10 | 多主机 API/权限/审计：CRUD、test、status、RBAC、审计 | feature | P0 | 0.5 | P8-09 | done | 主机台账/凭据加密/SSH 连通/状态已实测 |
 | V3-P8-11 | 维护模式：`shutdown`/`migrate_return`/`migrate_no_return`、同步确认、反向同步确认、L1/ACloud URL 归属、状态/审计 | feature | P0 | 1.5 | P8-10、P1-06 | done | 后端 API/状态机/审计/前端维护页均已完成 |
@@ -190,11 +191,11 @@
 
 | 编号 | 任务 | 类型 | 优先级 | 预估 | 依赖 | 状态 | 验收/备注 |
 |---|---|---|---|---:|---|---|---|
-| V3-P9-01 | 新机器上线：最终 bootstrap/校验/启动/冒烟 | ops | P0 | 1.0 | P6-04、P8-05 | todo | 窗口内完成 |
-| V3-P9-02 | 并行观察 7 天 + 回滚演练 + 事件记录 | ops | P0 | 1.0 | P9-01 | todo | 无 P0/P1；V2 正常 |
-| V3-P9-03 | V3.0 发布：release notes/复盘/台账关闭 | docs | P0 | 1.0 | P9-02 | todo | v3.0.0 |
-| V3-P9-04 | V3.1+ 准备：业务模块迁移清单/需求登记/老机器保留策略 | ops | P1 | 0.5 | P9-03 | todo | 后续里程碑就绪 |
-| V3-P9-05 | 公网安全评审：暴露面/权限/限流/密钥/管理入口/日志 | test | P0 | 0.5 | P9-01、P8-06 | todo | 无高危；整改闭环 |
+| V3-P9-01 | 新机器上线：最终 bootstrap/校验/启动/冒烟 | ops | P0 | 1.0 | P6-04、P8-05 | todo | 使用 release/docker + deploy/runtime；bootstrap/verify/冒烟 |
+| V3-P9-02 | 并行观察 7 天 + 回滚演练 + 事件记录 | ops | P0 | 1.0 | P9-01 | todo | 观察 7 天；回滚 V2；记录事件 |
+| V3-P9-03 | V3.0 发布：release notes/复盘/台账关闭 | docs | P0 | 1.0 | P9-02 | todo | release notes/复盘/关闭台账；tag v3.0.0 |
+| V3-P9-04 | V3.1+ 准备：业务模块迁移清单/需求登记/老机器保留策略 | ops | P1 | 0.5 | P9-03 | todo | V3.1+ 业务模块迁移清单/老机器保留 |
+| V3-P9-05 | 公网安全评审：暴露面/权限/限流/密钥/管理入口/日志 | test | P0 | 0.5 | P9-01、P8-06 | todo | 公网安全评审；整改闭环 |
 
 ### 任务汇总
 
