@@ -11,6 +11,7 @@
 > V2 冻结基线：[V2_BASELINE.md](V2_BASELINE.md)
 > 状态：**V3.0 开发中（PG 迁移完成，PM 高级前端已完成）** · 更新日期：2026-12-03
 > **当前进度（PM 台账已同步）**：V3.0 共 61 任务，`done 52 / doing 2 / todo 7`；剩余 P8-01、P8-06、P9-01～05，以及 P0-01 的 MySQL 物理快照确认。
+> 生产库同步脚本：`scripts/v3-pm-sync-2026-12-03.sql`（按 project_key + code 幂等更新）。
 
 ---
 
