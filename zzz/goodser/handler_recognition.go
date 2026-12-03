@@ -53,32 +53,6 @@ func (h *Handler) CreateRecognition(c *gin.Context) {
 	response.Success(c, job)
 }
 
-// ListRecognitionJobs 识别历史。
-// @Summary      识别历史
-// @Tags         zzz-goodser
-// @Produce      json
-// @Param        id     path   string  true   "目录 ID"
-// @Param        limit  query  int     false  "条数"
-// @Success      200  {object}  response.Response{data=[]RecognitionJob}
-// @Router       /zzz-goodser/inventories/{id}/recognitions [get]
-func (h *Handler) ListRecognitionJobs(c *gin.Context) {
-	limit := 20
-	if raw := c.Query("limit"); raw != "" {
-		if v, err := strconv.Atoi(raw); err == nil {
-			limit = v
-		}
-	}
-	items, err := h.svc.ListRecognitionJobs(c.Request.Context(), c.Param("id"), limit)
-	if err != nil {
-		h.handleError(c, err)
-		return
-	}
-	if items == nil {
-		items = []RecognitionJob{}
-	}
-	response.Success(c, items)
-}
-
 // GetRecognition 查询识别任务。
 // @Summary      查询识别任务
 // @Tags         zzz-goodser
@@ -147,6 +121,21 @@ func (h *Handler) ApplyRecognition(c *gin.Context) {
 		return
 	}
 	response.Success(c, job)
+}
+
+// PurgeRecognitionHistory 清理识别历史与对象存储中的历史原图。
+// @Summary      清理识别历史
+// @Tags         zzz-goodser
+// @Produce      json
+// @Success      200  {object}  response.Response{data=RecognitionCleanupResult}
+// @Router       /zzz-goodser/recognitions [delete]
+func (h *Handler) PurgeRecognitionHistory(c *gin.Context) {
+	result, err := h.svc.PurgeRecognitionHistory(c.Request.Context())
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+	response.Success(c, result)
 }
 
 // RebuildEmbeddings 重建商品图片向量索引。

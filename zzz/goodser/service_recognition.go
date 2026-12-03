@@ -1,7 +1,6 @@
 package goodser
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -61,22 +60,8 @@ func (s *Service) CreateRecognition(ctx context.Context, inventoryID string, ima
 	if createdBy > 0 {
 		job.CreatedBy = &createdBy
 	}
-	// 上传原图，便于事后复核；失败不阻塞识别。
-	if s.store != nil && len(image) > 0 {
-		contentType := http.DetectContentType(image)
-		ext := ".jpg"
-		if strings.Contains(contentType, "png") {
-			ext = ".png"
-		} else if strings.Contains(contentType, "webp") {
-			ext = ".webp"
-		}
-		key := "goodser/recognitions/" + job.ID + ext
-		if _, err := s.store.Upload(ctx, key, bytes.NewReader(image), storage.WithContentType(contentType)); err == nil {
-			if signed, err := s.store.SignedURL(ctx, key, exportURLLifetime); err == nil {
-				job.ImageURL = stripQuery(signed)
-			}
-		}
-	}
+	// 拍照识别按“即用即弃”处理：不保存上传原图，避免历史图片占用对象存储。
+	// image_url 仅保留调用方传入的外部地址，用于本次任务排查。
 	if err := s.repo.CreateRecognitionJob(ctx, job); err != nil {
 		return nil, err
 	}
@@ -143,11 +128,6 @@ func (s *Service) GetRecognition(ctx context.Context, id string) (*RecognitionJo
 	job.Items = items
 	job.Groups = s.buildRecognitionGroups(ctx, items)
 	return job, nil
-}
-
-// ListRecognitionJobs 识别历史。
-func (s *Service) ListRecognitionJobs(ctx context.Context, inventoryID string, limit int) ([]RecognitionJob, error) {
-	return s.repo.ListRecognitionJobs(ctx, inventoryID, limit)
 }
 
 // ConfirmRecognitionItem 人工确认/修改单个识别项。
@@ -242,7 +222,14 @@ func (s *Service) ApplyRecognition(ctx context.Context, jobID string, req *Recog
 	if err := s.repo.UpdateRecognitionJob(ctx, job.ID, RecognitionStatusApplied, result, nil, &now); err != nil {
 		return nil, err
 	}
-	return s.GetRecognition(ctx, jobID)
+	job.Status = RecognitionStatusApplied
+	job.Result = result
+	job.FinishedAt = &now
+	job.Groups = draft
+	// 不保留识别历史：草稿生成后立即删除任务与可能存在的旧图片。
+	s.discardRecognitionJob(ctx, job.ID)
+	job.ImageURL = ""
+	return job, nil
 }
 
 // RebuildEmbeddings 重建某库存目录下商品图片向量。
@@ -488,6 +475,69 @@ func (s *Service) failRecognition(ctx context.Context, jobID string, err error) 
 	}
 	now := time.Now().UTC()
 	_ = s.repo.UpdateRecognitionJob(context.Background(), jobID, RecognitionStatusFailed, nil, &msg, &now)
+	// 失败任务同样不保留历史，清理可能存在的图片。
+	s.discardRecognitionJob(context.Background(), jobID)
+}
+
+// discardRecognitionJob 删除任务及其原图（如果历史任务曾保存过图片）。
+func (s *Service) discardRecognitionJob(ctx context.Context, jobID string) {
+	job, err := s.repo.GetRecognitionJob(ctx, jobID)
+	if err == nil && job.ImageURL != "" {
+		s.deleteRecognitionImage(ctx, job.ImageURL)
+	}
+	_ = s.repo.DeleteRecognitionJob(ctx, jobID)
+}
+
+// deleteRecognitionImage 根据历史图片 URL 还原对象 key 并删除。
+func (s *Service) deleteRecognitionImage(ctx context.Context, rawURL string) {
+	if s.store == nil || strings.TrimSpace(rawURL) == "" {
+		return
+	}
+	const marker = "/goodser/recognitions/"
+	idx := strings.Index(rawURL, marker)
+	if idx < 0 {
+		return
+	}
+	key := rawURL[idx+1:]
+	if cut := strings.IndexAny(key, "?#"); cut >= 0 {
+		key = key[:cut]
+	}
+	if key != "" {
+		_ = s.store.Delete(ctx, key)
+	}
+}
+
+// RecognitionCleanupResult 识别历史清理结果。
+type RecognitionCleanupResult struct {
+	DeletedObjects int      `json:"deleted_objects"`
+	DeletedJobs    int64    `json:"deleted_jobs"`
+	FailedObjects  int      `json:"failed_objects"`
+	FailedPaths    []string `json:"failed_paths,omitempty"`
+}
+
+// PurgeRecognitionHistory 清理所有识别历史与已保存图片。
+func (s *Service) PurgeRecognitionHistory(ctx context.Context) (*RecognitionCleanupResult, error) {
+	result := &RecognitionCleanupResult{}
+	if s.store != nil {
+		files, err := s.store.List(ctx, "goodser/recognitions/", storage.WithRecursive(true))
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			if err := s.store.Delete(ctx, f.Path); err != nil {
+				result.FailedObjects++
+				result.FailedPaths = append(result.FailedPaths, f.Path)
+				continue
+			}
+			result.DeletedObjects++
+		}
+	}
+	deleted, err := s.repo.DeleteAllRecognitionJobs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result.DeletedJobs = deleted
+	return result, nil
 }
 
 func candidateInfo(raw json.RawMessage, productID string) (string, string, string) {
@@ -520,7 +570,8 @@ func embedderModelName(model map[string]any) string {
 	return ""
 }
 
-func normalizeRecognitionMode(mode string) string {	switch strings.ToLower(strings.TrimSpace(mode)) {
+func normalizeRecognitionMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case RecognitionModeSimilarity:
 		return RecognitionModeSimilarity
 	default:

@@ -129,12 +129,19 @@ func TestRecognitionCreateAndApply(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, RecognitionStatusApplied, applied.Status)
 	require.NotEmpty(t, applied.Groups)
+	// 识别不保留历史：apply 后任务应被删除。
+	_, err = svc.GetRecognition(ctx, job.ID)
+	require.Error(t, err)
 
 	// 未确认时不应允许 apply
 	job2, err := svc.CreateRecognition(ctx, inv.ID, []byte("fake-image"), "https://example.com/scan2.jpg", "multi", 0)
 	require.NoError(t, err)
 	_, err = svc.ApplyRecognition(ctx, job2.ID, &RecognitionApplyRequest{})
 	require.Error(t, err)
+
+	cleanup, err := svc.PurgeRecognitionHistory(ctx)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, cleanup.DeletedJobs, int64(1))
 }
 
 // TestRebuildEmbeddings 覆盖图片下载 + /v1/embed + jsonb 向量写入。
@@ -199,7 +206,7 @@ func TestRebuildEmbeddings(t *testing.T) {
 	require.Equal(t, 1, stats["products_with_image"])
 }
 
-// TestRecognitionVisionFailure 视觉不可用时应落库失败任务。
+// TestRecognitionVisionFailure 视觉不可用时返回错误，且不保留失败任务。
 func TestRecognitionVisionFailure(t *testing.T) {
 	ctx := context.Background()
 	repo := newPGRepository(t)
@@ -213,9 +220,7 @@ func TestRecognitionVisionFailure(t *testing.T) {
 
 	jobs, err := repo.ListRecognitionJobs(ctx, inv.ID, 10)
 	require.NoError(t, err)
-	require.Len(t, jobs, 1)
-	require.Equal(t, RecognitionStatusFailed, jobs[0].Status)
-	require.NotNil(t, jobs[0].Error)
+	require.Empty(t, jobs)
 }
 
 type failingVision struct{}

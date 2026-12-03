@@ -253,11 +253,11 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.PUT("/export-templates/:tid", write, m.h.UpdateExportTemplate)
 	r.DELETE("/export-templates/:tid", write, m.h.DeleteExportTemplate)
 
-	// 图片识别与向量索引
+	// 图片识别与向量索引（识别按即用即弃处理，不保留历史）
 	inv.POST("/recognitions", write, m.h.CreateRecognition)
-	inv.GET("/recognitions", read, m.h.ListRecognitionJobs)
 	inv.POST("/embeddings/rebuild", write, m.h.RebuildEmbeddings)
 	inv.GET("/embeddings/stats", read, m.h.EmbeddingStats)
+	r.DELETE("/recognitions", write, m.h.PurgeRecognitionHistory)
 	r.GET("/recognitions/:rid", read, m.h.GetRecognition)
 	r.POST("/recognitions/:rid/items/:iid/confirm", write, m.h.ConfirmRecognitionItem)
 	r.POST("/recognitions/:rid/apply", write, m.h.ApplyRecognition)

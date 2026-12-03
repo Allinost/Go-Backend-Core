@@ -34,6 +34,36 @@ func (r *Repository) UpdateRecognitionJob(ctx context.Context, id, status string
 	return err
 }
 
+// DeleteRecognitionJob 删除单个识别任务；识别项由外键级联删除，反馈按 job_id 显式清理。
+func (r *Repository) DeleteRecognitionJob(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM zzz_goodser_recognition_feedback WHERE job_id = ?`, id); err != nil {
+		return err
+	}
+	_, err := r.db.ExecContext(ctx, `DELETE FROM `+tableRecognitionJobs+` WHERE id = ?`, id)
+	return err
+}
+
+// DeleteAllRecognitionJobs 清空识别历史，返回删除的任务数。
+func (r *Repository) DeleteAllRecognitionJobs(ctx context.Context) (int64, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM zzz_goodser_recognition_feedback`); err != nil {
+		return 0, err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM `+tableRecognitionJobs)
+	if err != nil {
+		return 0, err
+	}
+	deleted, _ := res.RowsAffected()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return deleted, nil
+}
+
 func (r *Repository) GetRecognitionJob(ctx context.Context, id string) (*RecognitionJob, error) {
 	row := r.db.QueryRowContext(ctx,
 		`SELECT id, inventory_id, image_url, mode, status, result, error, created_by, created_at, finished_at
