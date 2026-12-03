@@ -54,7 +54,7 @@ type Module struct {
 func (m *Module) Name() string { return "webhook" }
 
 func (m *Module) Init(cfg *config.Config) error {
-    pool := database.DB.MySQL["main"]
+    pool := database.DB.Postgres["main"]
     m.repo = repository.New(pool.DB)
 
     // 初始化发送器工厂

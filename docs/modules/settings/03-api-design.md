@@ -24,7 +24,7 @@ GET /api/v1/settings
       "langbot_url": "http://langbot:5300"
     },
     "status": [
-      { "name": "mysql:main", "status": "ok" },
+      { "name": "postgres:main", "status": "ok" },
       { "name": "redis:main", "status": "ok" }
     ],
     "meta": {
@@ -34,7 +34,7 @@ GET /api/v1/settings
       "settings_file": "data/settings.json",
       "persisted": true,
       "chrome_remote_url": "ws://chrome-browser:3000",
-      "read_only_keys": ["mysql", "redis", "jwt", "postgres", "rustfs", "chrome"]
+      "read_only_keys": ["redis", "jwt", "postgres", "rustfs"]
     }
   }
 }

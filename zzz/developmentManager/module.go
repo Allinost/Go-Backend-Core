@@ -32,7 +32,7 @@ func (m *Module) Name() string {
 	return "developmentmanager"
 }
 
-// Init 初始化模块：取 MySQL 连接、装配鉴权、幂等播种权限点、启动台账 seed
+// Init 初始化模块：取 PostgreSQL 连接、装配鉴权、幂等播种权限点、启动台账 seed
 func (m *Module) Init(cfg *config.Config) error {
 	m.cfg = cfg
 

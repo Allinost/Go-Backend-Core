@@ -28,7 +28,7 @@ func (m *Module) Name() string {
 	return "servicenav"
 }
 
-// Init 初始化模块：获取 MySQL 连接并初始化依赖（建表由 migrations 统一管理）
+// Init 初始化模块：获取 PostgreSQL 连接并初始化依赖（建表由 migrations 统一管理）
 func (m *Module) Init(cfg *config.Config) error {
 	m.cfg = cfg
 

@@ -5,7 +5,7 @@
 
 ## 1. 当前任务
 
-Go-Backend-Core V3.0：把基座、公共能力、项目管理模块迁移到 PostgreSQL，部署到新机器，通过 OpenResty 开放公网；业务模块继续留在 V2 老机器，后续按模块迁移。
+Go-Backend-Core V3.0：基座、公共能力、项目管理与业务模块均运行在 PostgreSQL；部署到新机器，通过 OpenResty 开放公网。V2 MySQL 已冻结，仅保留 `cmd/v3migrate` 离线迁移能力。
 
 **关键时间与形态：**
 
@@ -30,19 +30,12 @@ Go-Backend-Core V3.0：把基座、公共能力、项目管理模块迁移到 Po
 - `internal/services/*`（V3.0 需要的公共能力）
 - `internal/pkg/*`、`pkg/*`（仅必要改动）
 - `zzz/developmentManager/*`（含项目管理扩展）
-- `cmd/server`、新增 `cmd/v3migrate`
+- `zzz/goodser/*`、`zzz/ia/*`、`zzz/login3rd/*`、`zzz/shopchecker/*`（已完成 PG 迁移，改动需补 PG 回归）
+- `cmd/server`、`cmd/v3migrate`
 - `migrations/postgres/*`
 - 相关文档、测试、脚本
 
-**禁止修改（V3.0）：**
-
-- `zzz/goodser/*`
-- `zzz/ia/*`
-- `zzz/login3rd/*`
-- `zzz/shopchecker/*`
-- 它们的路由注册、表、数据、前端模块
-
-> 发现范围外问题：登记到任务日志/新任务，不要顺手改。
+> 业务模块已迁入 V3 PostgreSQL；新增改动必须有 PG 集成/回归证据。发现范围外问题：登记到任务日志/新任务，不要顺手改。
 
 ## 3. 关键约束
 
@@ -51,7 +44,7 @@ Go-Backend-Core V3.0：把基座、公共能力、项目管理模块迁移到 Po
 2. **迁移唯一**：Schema 只由 `migrations/postgres` 管理；生产 `auto_migrate=false`。
 3. **GORM 保留**：PG 驱动；连接复用 `database.Main()`；禁止生产 AutoMigrate。
 4. **API 契约**：保持 `/api/v1`；新增字段/端点向后兼容。
-5. **业务模块冻结**：V3.0 不改/不注册业务模块。
+5. **业务模块已迁移**：goodser / shopchecker / login3rd / ia 均已在 V3 注册并使用 PG；改动需回归对应模块测试。
 6. **V3 为 PM/用户/RBAC 唯一事实源**：V2 在上线前冻结，不做双向同步。
 7. **公网最小暴露**：新机器反代只开放 443；V3 容器 80 仅本机/内网；80/29090/29092/管理面板不直连公网；管理接口白名单。
 8. **人工合并**：AI 不自动合并/发布/删除数据。
@@ -61,7 +54,7 @@ Go-Backend-Core V3.0：把基座、公共能力、项目管理模块迁移到 Po
 ## 4. 仓库地图
 
 ```
-cmd/server/                  # 唯一入口；V3.0 只注册基座/公共/PM
+cmd/server/                  # 唯一入口；基座/公共/PM/业务模块均注册（PG）
 internal/
   config/                    # Viper 配置；database.postgres.main
   database/                  # Manager；Main()/PG()；健康检查；breaker

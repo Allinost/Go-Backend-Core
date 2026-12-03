@@ -54,7 +54,7 @@ internal/
   pkg/                  logger/errors/response/dbutil
 migrations/postgres/    PG schema 迁移
 zzz/developmentManager/ PM 模块（V3 核心业务）
-zzz/...                 V2 legacy 模块（默认不加载）
+zzz/goodser, ia, login3rd, shopchecker/  已迁入 PG 的业务模块
 ```
 
 模块统一实现：

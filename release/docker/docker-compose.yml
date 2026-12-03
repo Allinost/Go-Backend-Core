@@ -82,7 +82,7 @@ services:
       APP_REDIS_MAIN_DB: "${REDIS_DB:-9}"
 
       # 对外地址（login3rd 回调、远程登录链接）
-      APP_SERVER_PUBLIC_BASE_URL: "${SERVER_PUBLIC_BASE_URL:-https://gc.hailong.site:8408}"
+      APP_SERVER_PUBLIC_BASE_URL: "${SERVER_PUBLIC_BASE_URL:-https://api.example.com:8408}"
 
       # V3 业务模块开关
       APP_MODULES_GOODSER_ENABLED: "true"

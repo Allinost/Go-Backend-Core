@@ -178,7 +178,7 @@ func (h *Handler) buildView() (*View, error) {
 		SettingsFile:    h.store.Path(),
 		Persisted:       h.store.Exists(),
 		ChromeRemoteURL: h.cfg.Net.ChromeRemoteURL,
-		ReadOnlyKeys:    []string{"mysql", "redis", "jwt", "postgres", "rustfs"},
+		ReadOnlyKeys:    []string{"redis", "jwt", "postgres", "rustfs"},
 	}
 	return &View{Settings: data, Status: items, Meta: meta}, nil
 }

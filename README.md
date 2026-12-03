@@ -2,10 +2,12 @@
 
 模块化 Go 后端服务（Modular Monolith），基于 **Gin** 的模块注册表架构，提供统一 API 网关、多业务模块与公共服务，支撑 Web / 小程序 / App 等多端接入。
 
+> **V3.0 当前线**：PostgreSQL 单一运行时。V2 MySQL 已冻结，仅保留 `cmd/v3migrate` 离线数据迁移能力。V3 规划/部署/SOP 见 [`docs/projects/go-backend-core/v3/`](docs/projects/go-backend-core/v3/README.md)。
+
 - **模块化架构** — `Module` 接口 + 全局注册表，15 个模块按注册顺序初始化、逆序关闭
 - **统一三层结构** — Handler → Service → Repository，模块间经 Service Interface 解耦
 - **双引擎** — 主引擎 `:29090` 业务 API，调试引擎 `:29092` Swagger UI + 健康检查
-- **多数据源** — MySQL / PostgreSQL / Redis / MinIO / RustFS，统一 Manager + 熔断保护
+- **V3 PG 单一运行时** — PostgreSQL 主库 / Redis / RustFS，统一 Manager + 故障切换；MySQL 仅用于 `cmd/v3migrate` 离线读取 V2 数据
 - **可观测** — Prometheus 指标、zerolog 结构化日志、独立审计日志
 
 ## 技术栈
@@ -13,7 +15,7 @@
 | 层级 | 选型 |
 |------|------|
 | 语言 / 框架 | Go 1.26 · Gin |
-| 数据库 | MySQL（主库）· PostgreSQL · Redis · MinIO · RustFS |
+| 数据库 | PostgreSQL（V3 主库）· Redis · RustFS；MySQL 仅 v3migrate 离线迁移 |
 | ORM | GORM + 原生 `database/sql`（业务模块多为手写 SQL） |
 | 任务调度 | robfig/cron · asynq · 模块内 ticker |
 | 认证 | JWT（golang-jwt）· RBAC 中间件 |
@@ -26,7 +28,8 @@
 ### 环境要求
 
 - Go 1.26+
-- MySQL 8（必需）；Redis / PostgreSQL / MinIO 按需（`docker compose up` 可拉起 `app` + `chrome` 服务）
+- PostgreSQL（V3 必需）、Redis；RustFS 按需。`docker-compose.yml` 只拉起 `app` + `chrome`，PG/Redis 使用 1panel-network 内现有容器
+- V2 MySQL 仅执行 `cmd/v3migrate` 时需要，V3 运行时不连接
 
 ### 运行
 
@@ -77,7 +80,7 @@ go-backend-core/
 │   └── goodser/          #   商品服务
 ├── pkg/                  # 公开可复用库（apierror/crypto/net/pagination，均含测试）
 ├── api/                  # swagger 生成物 + proto 定义
-├── migrations/           # 版本化迁移脚本（mysql/ postgres/）
+├── migrations/           # 版本化迁移脚本（仅 postgres/；V2 mysql 已归档）
 ├── deploy/               # Docker、Compose、Prometheus、Grafana
 ├── docs/                 # 项目文档 ← 从 docs/README.md 开始
 ├── scripts/              # 运维脚本

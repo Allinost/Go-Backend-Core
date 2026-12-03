@@ -28,7 +28,7 @@ func (m *Module) Name() string {
 	return "webhook"
 }
 
-// Init 初始化模块：获取 MySQL 连接和 Redis（可选），初始化仓库/发送器工厂/限流器/去重器，自动建表并注册路由
+// Init 初始化模块：获取 PostgreSQL 连接和 Redis（可选），初始化仓库/发送器工厂/限流器/去重器并注册路由
 func (m *Module) Init(cfg *config.Config) error {
 	m.cfg = cfg
 

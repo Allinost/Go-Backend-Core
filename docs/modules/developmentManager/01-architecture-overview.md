@@ -27,7 +27,7 @@ zzz/developmentManager/
 
 | 依赖 | 用途 | 获取方式 |
 |---|---|---|
-| `database.DB.MySQL["main"]` | MySQL 连接池（`*sql.DB`） | Init 时直接取 |
+| `database.DB.Postgres["main"]` | PostgreSQL 连接池（`*sql.DB`） | Init 时直接取 |
 | `internal/modules/auth` | 登录中间件 + RBAC 服务 | `modules.Get("auth")` → `AuthMiddleware()` / `RBAC()` |
 | `internal/middleware` | `RequirePermission(rbac, resource, action)` | 逐路由挂载 |
 | `internal/services/audit` | 写操作审计（包级 Record*） | handler 内调用，失败不阻断 |
@@ -46,7 +46,7 @@ zzz/developmentManager/
 
 - **P1（已完成）**：项目台账 + 关联 + 资产索引 + 权限/seed。
 - **P2（已完成）**：部署资产（container/resource_alloc/volume_mapping/access_point/whitelist×2/backup）。
-- **P3（已完成）**：数据字典（表/字段 + `information_schema` 扫描导入）。
+- **P3（已完成）**：数据字典（表/字段 + PostgreSQL `pg_catalog` 扫描导入）。
 - **P4（已完成）**：需求管理（CRUD + 状态机 + 版本快照）。
 - **P5（已完成）**：生成流程（plan/code/doc，模板主线 + AI 可选降级 + 受限自动提交）；代码生成按项目类型分流（后端 Go / 前端 Vue+TS+mock）。
 - **P6（已完成）**：前端模块（Go-Frontend-Core，Web），列表页 + 六 Tab 详情页。

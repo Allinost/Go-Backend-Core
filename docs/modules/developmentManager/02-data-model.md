@@ -102,11 +102,11 @@
 
 | 表 | 关键字段 | 语义要点 |
 |---|---|---|
-| `db_table` | project_id、db_type(mysql/postgres)、table_schema、table_name、purpose、status(active/deprecated/dropped)、module_name、created_note | UK(project_id, table_schema, table_name)；库名留空时创建时自动取 `DATABASE()`；删除为硬删除并级联删字段 |
+| `db_table` | project_id、db_type(mysql/postgres，兼容历史登记)、table_schema、table_name、purpose、status(active/deprecated/dropped)、module_name、created_note | UK(project_id, table_schema, table_name)；库名留空时创建时自动取 `current_schema()`；删除为硬删除并级联删字段 |
 | `db_column` | table_id、column_name、data_type、nullable、default_value、meaning、example、is_pk、is_index、note | UK(table_id, column_name)；`default_value` 可 NULL（区分"无默认值"）；扫描导入以列注释作为 `meaning` 初稿，已有非空含义不覆盖 |
 
-扫描导入（`POST /tables/:id/scan-import`）读取 `information_schema.COLUMNS`：
-- 只支持 `db_type=mysql`（本期）；按 `ORDINAL_POSITION` 顺序导入；
+扫描导入（`POST /tables/:id/scan-import`）读取 PostgreSQL `pg_catalog` / `information_schema`：
+- V3 生产支持 `db_type=postgres`，按 `attnum` 顺序导入；`mysql` 仅兼容历史登记；
 - 已存在字段更新 `data_type / nullable / default_value / is_pk / is_index`，**保留人工填写的 `meaning`**（`meaning` 为空时才用列注释填充）；
 - 返回 `{scanned, created, updated}`；表中不存在或无字段时返回 46307。
 

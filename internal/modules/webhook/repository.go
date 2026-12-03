@@ -1,4 +1,4 @@
-// Package webhook 数据访问层 — MySQL + Redis
+// Package webhook 数据访问层 — PostgreSQL + Redis
 
 package webhook
 
@@ -21,7 +21,7 @@ const (
 	tableDeliveryLogs = "zzz_webhook_delivery_logs"
 )
 
-// Repository 数据访问层，封装 MySQL 和 Redis 操作
+// Repository 数据访问层，封装 PostgreSQL 和 Redis 操作
 type Repository struct {
 	db  *sql.DB
 	rdb *redis.Client

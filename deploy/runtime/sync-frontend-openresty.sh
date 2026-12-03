@@ -13,7 +13,7 @@ set -eu
 cd "$(dirname "$0")"
 
 ROOT="${ALLINOST_ROOT:-$(cd ../../.. && pwd)}"
-SITE_ROOT="${SITE_ROOT:-${1:-/vol2/1000/Server/1Panel/1panel/www/sites/go.hailong.site/index}}"
+SITE_ROOT="${SITE_ROOT:-${1:-/vol2/1000/Server/1Panel/1panel/www/sites/app.example.com/index}}"
 
 if [ ! -d "$SITE_ROOT" ]; then
   echo "网站目录不存在: $SITE_ROOT" >&2

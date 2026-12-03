@@ -66,11 +66,11 @@ zzz_servicenav_type (服务类型)             zzz_servicenav_item (服务条目
 
 ```
 servicenav Module
-  ├── internal/database            # MySQL Pool (database.DB.MySQL["main"])
+  ├── internal/database            # PostgreSQL Pool (database.DB.Postgres["main"])
   ├── internal/pkg/response        # 统一响应格式
   ├── internal/pkg/errors          # 错误码体系
   ├── internal/pkg/logger          # 结构化日志
   └── github.com/google/uuid       # 主键生成
 ```
 
-不依赖 Redis、不依赖其他业务模块，纯 MySQL 单机即可运行。
+不依赖 Redis、不依赖其他业务模块，V3 PostgreSQL 单库即可运行。

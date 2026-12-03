@@ -8,7 +8,8 @@
 > 数据模型：[DATA_MODEL.md](DATA_MODEL.md)
 > 监控：[MONITORING.md](MONITORING.md)
 > 性能基线：[PERF_BASELINE.md](PERF_BASELINE.md)
-> 状态：**V3.0 开发中（PM 高级前端已完成）** · 更新日期：2026-11-23
+> V2 冻结基线：[V2_BASELINE.md](V2_BASELINE.md)
+> 状态：**V3.0 开发中（PG 迁移完成，PM 高级前端已完成）** · 更新日期：2026-12-03
 
 ---
 
@@ -82,7 +83,7 @@
 
 | 编号 | 任务 | 类型 | 优先级 | 预估 | 依赖 | 状态 | 验收/备注 |
 |---|---|---|---|---:|---|---|---|
-| V3-P0-01 | 冻结 V2 基线：tag、MySQL 快照、行数与数据字典 | ops | P0 | 1.0 | — | todo | 产出 V2 快照与行数清单 |
+| V3-P0-01 | 冻结 V2 基线：tag、MySQL 快照、行数与数据字典 | ops | P0 | 1.0 | — | doing | V2 分支/tag 与迁移行数已登记（见 V2_BASELINE.md）；MySQL 物理快照待 ops 确认 |
 | V3-P0-02 | 确认 V3.0 范围、并行期认证/数据归属/路由 | ops | P0 | 1.0 | P0-01 | done | README 范围/边界已定稿 |
 | V3-P0-03 | 建 `feature-V3`、CI 基线、看板与周报机制 | ops | P1 | 0.5 | P0-02 | done | 分支/Verify 流水线/台账/看板/周报已就绪 |
 
@@ -94,8 +95,8 @@
 | V3-P1-01 | 配置 PG 主库：`sslmode/search_path/timezone/池` + `.env.example` | refactor | P0 | 1.0 | P0-03 | done | `database.postgres.main` 可加载 |
 | V3-P1-02 | `database.Manager`：PG 主库、`Main()/PG()`、健康检查、热加载 | refactor | P0 | 1.5 | P1-01 | done | 模块不再直接取 MySQL |
 | V3-P1-03 | pgx stdlib `*sql.DB` 封装、事务助手、错误映射 | refactor | P1 | 1.0 | P1-02 | done | 现有仓库可复用 `*sql.DB` |
-| V3-P1-04 | 启动 fail-fast、s0→health 改名、s1/s2 删除、移除 MySQL fallback | refactor | P0 | 1.0 | P1-02 | done | health 路由可用；PG 不可用即退出；MySQL 兼容保留给未迁移模块 |
-| V3-P1-05 | Compose/.env/config：postgres 服务、移除 V3 mysql | ops | P1 | 0.5 | P1-01 | blocked | 待业务模块移出/认证迁 PG 后切 V3 Compose |
+| V3-P1-04 | 启动 fail-fast、s0→health 改名、s1/s2 删除、移除 MySQL fallback | refactor | P0 | 1.0 | P1-02 | done | health 路由可用；PG 不可用即退出；业务模块均已迁 PG，MySQL 仅 v3migrate 离线使用 |
+| V3-P1-05 | Compose/.env/config：postgres 服务、移除 V3 mysql | ops | P1 | 0.5 | P1-01 | done | release/docker 与 deploy/runtime 均 PG-only；config MySQL 默认 disabled，仅 v3migrate 离线源 |
 | V3-P1-06 | 配置中心：Schema/默认值/校验/优先级/热更新/审计/脱敏/管理 API | feature | P0 | 2.0 | P1-01 | done | 框架/内存/API/PG 持久化/前端配置中心已完成 |
 
 ### V3-P2 Schema 基线（6 个，6.5 人日）

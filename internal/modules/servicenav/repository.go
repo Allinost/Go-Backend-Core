@@ -1,4 +1,4 @@
-// Package servicenav 数据访问层 — MySQL
+// Package servicenav 数据访问层 — PostgreSQL
 
 package servicenav
 

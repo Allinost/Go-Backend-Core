@@ -21,7 +21,7 @@ internal/modules/settings/
 | `internal/config` | 读取默认值、更新 `Server.PublicBaseURL` |
 | `internal/modules/auth` | `AuthMiddleware()` + `RBAC()` |
 | `internal/middleware.RequirePermission` | admin 限定（`*/*`） |
-| `internal/database.Health()` | MySQL/Redis/PostgreSQL/RustFS 状态 |
+| `internal/database.Health()` | PostgreSQL/Redis/RustFS 状态 |
 | `zzz/login3rd.SetPublicBaseURL` | 立即应用回调/远程登录地址 |
 
 ## 鉴权

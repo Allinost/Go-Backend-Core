@@ -59,8 +59,8 @@ curl http://127.0.0.1:29090/api/v1/health/modules
 
 ## 3. 域名
 
-- 前端：`https://go.hailong.site:8408`
-- 后端：`https://gc.hailong.site:8408`
+- 前端：`https://app.example.com:8408`
+- 后端：`https://api.example.com:8408`
 
 ## 4. 注意
 

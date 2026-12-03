@@ -238,11 +238,11 @@ func (m *Module) restore(c *gin.Context) {
 
 // transfer 跨库迁移
 // @Summary      跨数据库迁移数据
-// @Description  将数据从当前数据库迁移到另一个数据库
+// @Description  V3 仅支持迁移到 PostgreSQL；MySQL 源数据请使用 cmd/v3migrate 离线迁移
 // @Tags         migrate
 // @Accept       json
 // @Produce      json
-// @Param        body  body  object{target_db_type=string,target_name=string,tables=[]string,create_table=bool}  true  "迁移选项"
+// @Param        body  body  object{target_db_type=string,target_name=string,tables=[]string,create_table=bool}  true  "迁移选项（target_db_type 仅支持 postgres）"
 // @Success      200  {object}  response.Response
 // @Failure      500  {object}  response.Response
 // @Router       /migrate/transfer [post]
@@ -263,17 +263,17 @@ func (m *Module) transfer(c *gin.Context) {
 		return
 	}
 
-	var targetAdapter svc.DBAdapter
-	if req.TargetDBType == "mysql" || req.TargetDBType == "postgres" {
-		if pool, ok := database.DB.MySQL["main"]; ok && pool.DB != nil && req.TargetDBType == "mysql" {
-			targetAdapter = svc.NewMySQLAdapter(pool.DB)
-		} else if pool, ok := database.DB.Postgres["main"]; ok && pool.Pool != nil && req.TargetDBType == "postgres" {
-			targetAdapter = svc.NewPostgresAdapter(pool.Pool)
-		}
+	// V3 运行时只允许 PostgreSQL；MySQL 仅由 cmd/v3migrate 离线读取。
+	if req.TargetDBType != "postgres" {
+		response.Fail(c, appErrors.New(appErrors.CodeParamErr, "V3 仅支持目标数据库 postgres；MySQL 请使用 cmd/v3migrate 离线迁移"))
+		return
 	}
-
+	var targetAdapter svc.DBAdapter
+	if pool, ok := database.DB.Postgres["main"]; ok && pool.Pool != nil {
+		targetAdapter = svc.NewPostgresAdapter(pool.Pool)
+	}
 	if targetAdapter == nil {
-		response.Fail(c, appErrors.New(appErrors.CodeParamErr, "目标数据库未连接或类型不支持"))
+		response.Fail(c, appErrors.New(appErrors.CodeParamErr, "目标 PostgreSQL 未连接"))
 		return
 	}
 

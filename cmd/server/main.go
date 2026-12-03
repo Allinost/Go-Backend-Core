@@ -182,7 +182,7 @@ func main() {
 	debugR.Use(gin.Recovery())
 
 	// Swagger UI — 环境预设 + 手动输入 + ?backend=IP:PORT（cookie 持久化）
-	defaultBackend := "192.168.1.36:29090"
+	defaultBackend := "localhost:29090"
 	if cfg.Server.Swagger.BackendAddr != "" {
 		defaultBackend = cfg.Server.Swagger.BackendAddr
 	}

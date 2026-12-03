@@ -9,7 +9,7 @@
 
 - 前端可在页面内切换后端 API 地址、站点标题、内网/EasyTier 域名与主题，无需重新构建；
 - 管理员可在页面内配置公开访问地址、前端默认参数、Browser 地址、n8n / OpenClaw / LangBot 地址；
-- 展示 MySQL / Redis / PostgreSQL / RustFS 健康状态；
+- 展示 PostgreSQL / Redis / RustFS 健康状态（V3 不连接 MySQL）；
 - 密码、JWT、数据库连接等敏感项仍由 `.env` 管理，只读展示，不在页面落库。
 
 ## 文档目录

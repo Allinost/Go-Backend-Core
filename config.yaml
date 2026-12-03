@@ -105,8 +105,8 @@ database:
       fallback_host: ""        # L1 不可用时切到 L2；空表示不启用
       fallback_port: 5432
 
-    nas:                       # NAS 上的 PostgreSQL 实例（仅 NAS 场景使用）
-      enabled: true            # 是否启用 PostgreSQL
+    nas:                       # NAS 上的 PostgreSQL 实例（V3 仅保留 main，默认关闭）
+      enabled: false           # 是否启用 PostgreSQL
       host: localhost
       port: 5432
       user: postgres

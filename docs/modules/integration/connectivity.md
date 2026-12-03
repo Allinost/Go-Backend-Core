@@ -19,7 +19,7 @@
 
 **统一原则**
 
-1. 三者都不直连 MySQL/Redis，也不复用 Web 控制台 JWT。
+1. 三者都不直连 PostgreSQL/Redis，也不复用 Web 控制台 JWT。
 2. 业务调用统一走动作网关：`POST /api/v1/integration/actions/{action}`。
 3. 外部工具只拿 `X-API-Key`，按作用域最小授权。
 4. 生产容器之间用 **容器名 / 服务名 + 容器端口**；开发机用 **`et.example.com` + 宿主机发布端口**。
@@ -176,7 +176,7 @@ docker exec n8n sh -lc \
 ### 4.4 开发环境 EasyTier
 
 1. 开发机先连上 EasyTier，确认 `et.example.com` 可解析、可访问。
-2. 本机后端 `.env` 继续使用 `EASY_TIER_NAS_URL=et.example.com`（MySQL/Redis 等基础设施）。
+2. 本机后端 `.env` 使用 `APP_DATABASE_POSTGRES_MAIN_*` / `APP_REDIS_MAIN_*` 指向可用基础设施（V3 不连接 MySQL）。
 3. 开发机访问 n8n/OpenClaw/LangBot 时，用 **宿主机发布端口**：
    ```bash
    curl -I http://et.example.com:5678

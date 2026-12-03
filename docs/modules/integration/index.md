@@ -123,7 +123,7 @@ Goodser 模块初始化时向动作网关注册以下动作：
 - `Event`：`id/topic/source/aggregate_type/aggregate_id/payload/status/attempts/last_error`
 - `Store`：`Append/Get/List/MarkDelivered/MarkFailed`
 - `Service`：`Emit/List/MarkDelivered/MarkFailed`
-- `MemoryStore`（单测）与 `MySQLStore`（生产）
+- `MemoryStore`（单测）与 `PostgresStore`（生产）
 
 状态流转：
 

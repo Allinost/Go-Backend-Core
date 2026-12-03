@@ -170,7 +170,7 @@ var errMsgs = map[int]string{
 	ErrInvalidTableStatus: "无效的表状态（active/deprecated/dropped）",
 	ErrInvalidColumnName:  "字段名非法（1-128 位，仅允许字母/数字/下划线）",
 	ErrDuplicateColumn:    "同表内该字段已存在",
-	ErrScanUnsupported:    "当前数据库类型不支持扫描导入（本期仅支持 mysql）",
+	ErrScanUnsupported:    "当前数据库类型不支持扫描导入（V3 支持 postgres，mysql 仅历史登记）",
 	ErrScanFailed:         "扫描 information_schema 失败",
 
 	ErrRequirementNotFound:          "需求不存在",

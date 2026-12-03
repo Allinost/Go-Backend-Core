@@ -40,7 +40,7 @@
 
 ## 3. 核心原则
 
-1. **范围冻结**：V3.0 不改业务模块（goodser/ia/login3rd/shopchecker）。发现范围外问题，登记新任务，不顺手改。
+1. **业务模块已迁入 PG**：goodser/ia/login3rd/shopchecker 已在 V3 注册并使用 PostgreSQL；新增改动必须有 PG 集成/回归证据。V2 冻结，不再新增功能。
 2. **迁移唯一**：Schema 只由 `migrations/postgres` 管理；生产 `auto_migrate=false`。
 3. **PG 唯一**：V3 运行时 SQL 使用 `$n`、`jsonb`、`boolean`、`timestamptz`；不引入 MySQL 语法。
 4. **契约优先**：保持 `/api/v1`；新增字段/端点向后兼容。
@@ -453,7 +453,7 @@ make swagger
 |---|---|
 | 版本 | 1Panel 社区版 **2.5.1**；API 前缀 `/api/v2` |
 | 开发机 | `http://10.144.144.10:58331`（仅开发/联调） |
-| 云服务器 | `https://gtp.hailong.site`；安全入口 `EternallyAscend` |
+| 云服务器 | `https://panel.example.com`；安全入口 `<panel-admin>` |
 | 生产 | 新机器本机/内网地址；面板不公网 |
 | Swagger | `{host}:{port}/1panel/swagger/index.html`（需登录；未登录 401） |
 | Header | `1Panel-Token`、`1Panel-Timestamp`（秒级） |
@@ -478,7 +478,7 @@ make swagger
 - 管理 API：`/api/v1/ops/onepanel/instances`（read/manage/test）。
 - 首次接入：通过管理 API/CLI 写入实例；不要把 Key 写进 `config.yaml`/代码/文档。
 - 1Panel-skills：按其只读模块（monitoring/containers/websites/apps/logs/cronjobs/task-center/nodes）实现 Go 适配器；不复制其代码（许可证待确认，README MIT/仓库 GPL-3.0 不一致）。
-- 当前云服务器 `gtp.hailong.site` 联调结果：`401 API 接口禁止访问`；响应头 `Server: cloudflare`，需启用 API/Key 白名单并处理 Cloudflare 回源 IP 后复测。该项阻塞 P0-04，不阻塞 V3 核心。
+- 当前云服务器 `panel.example.com` 联调结果：`401 API 接口禁止访问`；响应头 `Server: cloudflare`，需启用 API/Key 白名单并处理 Cloudflare 回源 IP 后复测。该项阻塞 P0-04，不阻塞 V3 核心。
 
 ### 10.8 配置中心规范（V3.0）
 

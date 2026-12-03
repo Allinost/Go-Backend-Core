@@ -26,7 +26,7 @@
 | `upgrade.sh` | 方式 A：前后端全量升级 |
 | `upgrade-openresty.sh` | 方式 B：前后端全量升级 + 同步到 1Panel 站点目录 |
 | `sync-frontend-openresty.sh` | 方式 B：只升级前端 |
-| `openresty/go.hailong.site.locations.conf` | 1Panel OpenResty 的 location 参考片段 |
+| `openresty/app.example.com.locations.conf` | 1Panel OpenResty 的 location 参考片段 |
 
 ## 1. 目录约定
 
@@ -249,7 +249,7 @@ docker inspect <openresty容器名> \
 2. 1Panel 创建“静态网站”，本机站点目录为：
 
    ```text
-   /vol2/1000/Server/1Panel/1panel/www/sites/go.hailong.site/index
+   /vol2/1000/Server/1Panel/1panel/www/sites/app.example.com/index
    ```
 
    以 1Panel 页面显示的“网站目录”为准。
@@ -258,7 +258,7 @@ docker inspect <openresty容器名> \
 
    ```bash
    ROOT=/opt/allinost
-   SITE_ROOT=/vol2/1000/Server/1Panel/1panel/www/sites/go.hailong.site/index
+   SITE_ROOT=/vol2/1000/Server/1Panel/1panel/www/sites/app.example.com/index
    rsync -a --delete "$ROOT/Go-Frontend-Core/dist/" "$SITE_ROOT"/
    ```
 
@@ -308,7 +308,7 @@ docker inspect <openresty容器名> \
 
    本仓库已提供可直接参考的 location 片段（不含 `server{}` / `root`，避免覆盖 1Panel 生成的配置）：
 
-   [`openresty/go.hailong.site.locations.conf`](openresty/go.hailong.site.locations.conf)
+   [`openresty/app.example.com.locations.conf`](openresty/app.example.com.locations.conf)
 
 6. 上传大小与后端对齐（网站配置里加）：
 
@@ -319,8 +319,8 @@ docker inspect <openresty容器名> \
 7. 部署后验证：
 
    ```bash
-   curl -I https://go.hailong.site/
-   curl -fsS https://go.hailong.site/api/v1/health/ping
+   curl -I https://app.example.com/
+   curl -fsS https://app.example.com/api/v1/health/ping
    docker exec <openresty容器名> openresty -t
    ```
 
@@ -364,7 +364,7 @@ cd /opt/allinost/Go-Backend-Core/deploy/runtime
 ```
 
 > 采用第 6 节“方式 B（OpenResty 直接托管 dist）”时，把最后一步换成：
-> `./upgrade-openresty.sh`（脚本已内置 `/vol2/1000/Server/1Panel/1panel/www/sites/go.hailong.site/index`）。
+> `./upgrade-openresty.sh`（脚本已内置 `/vol2/1000/Server/1Panel/1panel/www/sites/app.example.com/index`）。
 
 `upgrade.sh` 等价于：
 
@@ -473,7 +473,7 @@ docker compose --profile chrome up -d chrome-browser
 
 8. **前端 404 / 白屏**  
    - 方式 A：确认 `Go-Frontend-Core/dist/index.html` 存在，且构建日志没有 Vite 报错。nginx 只读挂载 `dist`，构建完成后无需重启 nginx 也可生效；浏览器强刷即可。  
-   - 方式 B：确认 `dist` 已同步到 `/vol2/1000/Server/1Panel/1panel/www/sites/go.hailong.site/index`，并且 1Panel 站点的 `root` 指向该目录；文件权限至少 `644`、目录 `755`。
+   - 方式 B：确认 `dist` 已同步到 `/vol2/1000/Server/1Panel/1panel/www/sites/app.example.com/index`，并且 1Panel 站点的 `root` 指向该目录；文件权限至少 `644`、目录 `755`。
 
 9. **改了 `APP_SERVER_PUBLIC_BASE_URL` 不生效**  
    设置页持久化的 `data/settings.json` 会覆盖环境变量（`settings.ApplyEarly`）。检查设置页里的“后端公开地址”，或删除/修正该文件后重启。

@@ -4,7 +4,7 @@
 # OpenResty 的站点配置 / HTTPS 请在 1Panel 里自行维护。
 #
 # 本机默认站点目录：
-#   /vol2/1000/Server/1Panel/1panel/www/sites/go.hailong.site/index
+#   /vol2/1000/Server/1Panel/1panel/www/sites/app.example.com/index
 #
 # 用法：
 #   ./upgrade-openresty.sh
@@ -17,7 +17,7 @@ set -eu
 cd "$(dirname "$0")"
 
 ROOT="${ALLINOST_ROOT:-$(cd ../../.. && pwd)}"
-SITE_ROOT="${SITE_ROOT:-${1:-/vol2/1000/Server/1Panel/1panel/www/sites/go.hailong.site/index}}"
+SITE_ROOT="${SITE_ROOT:-${1:-/vol2/1000/Server/1Panel/1panel/www/sites/app.example.com/index}}"
 OPENRESTY_CONTAINER="${OPENRESTY_CONTAINER:-}"
 
 if [ ! -d "$SITE_ROOT" ]; then

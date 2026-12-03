@@ -91,7 +91,7 @@
 | 方法 | 路径 | 权限动作 | 说明 |
 |---|---|---|---|
 | GET | `/projects/:id/tables` | read | 数据表列表。query：`status`（active/deprecated/dropped）、`module_name`、`keyword`（匹配表名/用途） |
-| POST | `/projects/:id/tables` | create | 登记数据表。body：`table_name`（必填，字母/数字/下划线）、`db_type`（缺省 mysql）、`table_schema`（缺省当前库）、`purpose`、`status`（缺省 active）、`module_name`、`created_note` |
+| POST | `/projects/:id/tables` | create | 登记数据表。body：`table_name`（必填，字母/数字/下划线）、`db_type`（缺省 postgres；mysql 仅历史登记）、`table_schema`（缺省当前 schema）、`purpose`、`status`（缺省 active）、`module_name`、`created_note` |
 | GET | `/tables/:id` | read | 表详情（含 `column_count`） |
 | PUT | `/tables/:id` | update | 全量更新表登记 |
 | DELETE | `/tables/:id` | delete | 删除表登记及其字段（硬删除） |
@@ -99,10 +99,10 @@
 | POST | `/tables/:id/columns` | create | 新增字段。body：`column_name`、`data_type`（必填）、`nullable`（缺省 true）、`default_value`（可空）、`meaning`、`example`、`is_pk`、`is_index`、`note` |
 | PUT | `/columns/:id` | update | 全量更新字段 |
 | DELETE | `/columns/:id` | delete | 删除字段（硬删除） |
-| POST | `/tables/:id/scan-import` | **scan** | 从 `information_schema` 扫描字段并导入/更新；返回 `{table_id, scanned, created, updated}` |
+| POST | `/tables/:id/scan-import` | **scan** | 从 PostgreSQL `pg_catalog` 扫描字段并导入/更新；返回 `{table_id, scanned, created, updated}` |
 
 扫描导入约定：
-- 仅 `db_type=mysql` 支持（`postgres` 返回 46306）；
+- V3 生产使用 `db_type=postgres`；`mysql` 仅兼容历史登记（实际扫描走 PG）；
 - 已有字段更新类型/可空/默认值/主键/索引，**不覆盖已填写的中文含义**；
 - 库名/表名/字段名均只允许字母、数字、下划线。
 

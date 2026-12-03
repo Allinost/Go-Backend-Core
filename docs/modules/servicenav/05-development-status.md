@@ -29,7 +29,7 @@ internal/modules/servicenav/
 ├── module.go              # Module 接口实现（依赖装配 + 路由注册）
 ├── handler.go             # HTTP 处理器（swagger 注释）
 ├── service.go             # 业务逻辑（名称唯一、类型校验、删除保护、默认协议）
-├── repository.go          # 数据访问层（MySQL，JSON_CONTAINS 筛选，排序白名单）
+├── repository.go          # 数据访问层（PostgreSQL，JSONB 筛选，排序白名单）
 ├── model.go               # 数据模型 + DTO + 分页响应
 ├── errors.go              # 模块级错误码（41001-41200）
 └── servicenav_test.go     # 单元测试

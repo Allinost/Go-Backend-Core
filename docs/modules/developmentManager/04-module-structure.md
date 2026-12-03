@@ -6,7 +6,7 @@
 
 | 文件 | 职责 |
 |---|---|
-| `module.go` | `modules.Module` 实现：`Name()="developmentmanager"`、`Init`（取 MySQL 连接 → 解析 auth 模块 → 幂等播种权限 → 构建 svc/handler → 后台启动台账 seed）、`RegisterRoutes`（登录中间件 + 逐路由 `RequirePermission`）、`GetService()` 供其他模块调用 |
+| `module.go` | `modules.Module` 实现：`Name()="developmentmanager"`、`Init`（取 PostgreSQL 连接 → 解析 auth 模块 → 幂等播种权限 → 构建 svc/handler → 后台启动台账 seed）、`RegisterRoutes`（登录中间件 + 逐路由 `RequirePermission`）、`GetService()` 供其他模块调用 |
 | `handler.go` | Gin 处理器 + swag 注解（`@Router /developmentmanager/...`、`@Security BearerAuth`）；`actorName/actorID` 从 auth 中间件注入的上下文取操作人；`handleError` 统一模块错误 → HTTP 状态映射；`recordAudit` 审计（失败不阻断）；`parseID` 路径参数校验 |
 | `service.go` | 业务编排：`validateProjectReq`（key 正则/名称长度/类型/状态归一化）、创建前唯一键查重、更新时"键未变跳过查重"、删除二次确认（被依赖清单 + force）、关联创建五重校验（发起方存在/类型合法/非自关联/目标存在未删除/不重复） |
 | `repository.go` | raw SQL（`database/sql`）：三实体 CRUD、JOIN 关联两端项目 key/名称、`LIMIT n+1` 探测 has_more、`DeleteProjectTx` 事务级联软删除、`Stats` 分组统计 |
@@ -21,7 +21,7 @@
 | `deployment_handler.go` | P2 HTTP 处理器（29 条路由）+ swag 注解 + 审计 |
 | `deployment_test.go` | P2 校验逻辑、枚举集合、错误码映射单测 |
 | `dictionary_model.go` | P3 数据表/字段实体、扫描结果结构、请求结构 |
-| `dictionary_repository.go` | P3 表/字段 CRUD、`information_schema.COLUMNS` 扫描、扫描 upsert（保留人工含义） |
+| `dictionary_repository.go` | P3 表/字段 CRUD、PostgreSQL `pg_catalog` 扫描、扫描 upsert（保留人工含义） |
 | `dictionary_service.go` | P3 标识符校验、库名缺省解析、扫描导入编排 |
 | `dictionary_handler.go` | P3 HTTP 处理器（10 条路由）+ swag 注解 + 审计 |
 | `dictionary_test.go` | P3 标识符/字段归一化/枚举/错误码单测 |
@@ -39,13 +39,13 @@
 | `service_test.go` | 校验逻辑、错误码→状态映射、枚举集合数量 |
 | `permissions_test.go` | 权限命名规范/数量（28）/去重；seed 数据一致性（关联两端与资产归属均已登记、类型合法） |
 
-数据字典扫描导入实现在主包 `dictionary_repository.go`（`information_schema`）；生成引擎独立为 `generation/` 子包，便于后续替换/扩展 AI Provider。
+数据字典扫描导入实现在主包 `dictionary_repository.go`（PostgreSQL `pg_catalog`）；生成引擎独立为 `generation/` 子包，便于后续替换/扩展 AI Provider。
 
 ## 生命周期
 
 1. **注册**：`cmd/server/main.go` 中 `modules.Register(&developmentmanager.Module{})`，注册于全部 zzz 模块之后（依赖 auth 模块先 Init）。
 2. **Init**：
-   - 取 `database.DB.MySQL["main"]` 连接池（`*sql.DB`），不可用则启动失败；
+   - 取 `database.DB.Postgres["main"]` 连接池（`*sql.DB`），不可用则启动失败；
    - `modules.Get("auth")` 取 `*auth.Module` → `AuthMiddleware()`、`RBAC()`（auth 模块为此新增 `RBAC()` 访问器）；
    - `SeedPermissions` 幂等播种 28 个权限点与 editor/viewer 角色（失败则启动失败，保证接口不裸奔）；
    - `go seedWithRetry()` 后台幂等登记台账数据（迁移未应用不致命）。

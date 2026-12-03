@@ -97,7 +97,7 @@ V3 采用 **“新机器、PG-only、基座先行、V2 并行、业务模块后�
 | # | 决策 |
 |---|---|
 | 22 | 1Panel **不止一台**，后续需要多实例管理；API Key **存数据库并加密**，不写配置文件/代码。 |
-| 23 | 当前云服务器 1Panel：`gtp.hailong.site`，Key 名 `GTPanel`（值不落文档；放 Secret/DB）。 |
+| 23 | 当前云服务器 1Panel：`panel.example.com`，Key 名 `GTPanel`（值不落文档；放 Secret/DB）。 |
 | 24 | 实测 API：带 Key 返回 `401 API 接口禁止访问`；不带 Key 返回“会话已过期”。需启用 API/放行 IP 后复测。 |
 | 25 | 先按 **1Panel-skills** 的只读模块（monitoring/containers/websites/apps/logs/cronjobs/task-center/nodes）接入。 |
 | 26 | 域名仍未定，**不阻塞 P0/P1**；P8-06 边缘配置等域名就绪后再做。 |
@@ -1005,7 +1005,7 @@ v3migrate report    # 生成 Markdown/JSON 报告
 
 | 项 | 说明 |
 |---|---|
-| 安全入口 | `EternallyAscend`；面板路径 `https://gtp.hailong.site/EternallyAscend`；API 仍走 `/api/v2`（带/不带入口前缀均测过） |
+| 安全入口 | `<panel-admin>`；面板路径 `https://panel.example.com/<panel-admin>`；API 仍走 `/api/v2`（带/不带入口前缀均测过） |
 | Header | `1Panel-Token`、`1Panel-Timestamp`（秒级 Unix 时间戳） |
 | 推荐签名 | `HMAC-SHA256(API-Key, "1panel:" + timestamp)` |
 | 兼容签名 | `MD5("1panel" + API-Key + timestamp)`（旧版，后续可能移除） |
@@ -1099,7 +1099,7 @@ onepanel:
 |---|---|---|
 | id | bigint PK | 主键 |
 | name | varchar(64) UK | 实例名（如 `gtp-cloud`、`new-prod`） |
-| base_url | varchar(255) | 面板地址（如 `https://gtp.hailong.site`） |
+| base_url | varchar(255) | 面板地址（如 `https://panel.example.com`） |
 | api_key_ciphertext | text | AES-GCM 密文；禁止明文 |
 | api_key_hint | varchar(16) | 末 4 位提示，仅展示 |
 | auth_mode | varchar(16) | `hmac-sha256` / `md5` |
@@ -1156,12 +1156,12 @@ GET             /api/v1/ops/onepanel/instances/:id/nodes
 
 | 项 | 结果 |
 |---|---|
-| 地址 | `https://gtp.hailong.site`；安全入口 `EternallyAscend` |
-| 路径 | `/api/v2/dashboard/base/os` 与 `/EternallyAscend/api/v2/dashboard/base/os` 均试过 |
+| 地址 | `https://panel.example.com`；安全入口 `<panel-admin>` |
+| 路径 | `/api/v2/dashboard/base/os` 与 `/<panel-admin>/api/v2/dashboard/base/os` 均试过 |
 | 签名 | HMAC-SHA256 与 MD5 均试过 |
 | 结果 | `401 {"message":"API 接口禁止访问"}` |
 | 无鉴权 | `401 用户未登录: 当前会话已过期` |
-| 入口验证 | `/EternallyAscend` 可访问并 301 到自身，说明入口存在 |
+| 入口验证 | `/<panel-admin>` 可访问并 301 到自身，说明入口存在 |
 | 网络线索 | 响应头 `Server: cloudflare`，API 经 Cloudflare 回源；1Panel 看到的可能是 Cloudflare 回源 IP |
 | 已排除 | 安全入口路径、HMAC/MD5、秒/毫秒时间戳、浏览器 UA、原始 Key 直接当 Token |
 | 判断 | API 接口未启用 / Key 未启用或过期 / IP 白名单未放行（尤其 Cloudflare 回源 IP） |

@@ -34,7 +34,7 @@
 | 第三方登录 | `zzz/login3rd` | `/api/v1/login3rd` | [modules/login3rd/](modules/login3rd/) ✅ |
 | 店铺采集 | `zzz/shopchecker` | `/api/v1/shopchecker` | [modules/shopChecker/](modules/shopChecker/) ✅ |
 | 商品服务 | `zzz/goodser` | `/api/v1/goodser` | [modules/goodser/dev/](modules/goodser/dev/) ✅ |
-| 项目开发管理 | `zzz/developmentManager` | `/api/v1/developmentmanager` | [modules/developmentManager/](modules/developmentManager/) ✅（P1 台账 + P2 部署资产 + P3 数据字典 + P4 需求管理 + P5 生成流程 + P6 前端 Web；含容器项目与容器管理页，规划见 [plans/feature-V2-project-dev-management.md](plans/feature-V2-project-dev-management.md)） |
+| 项目开发管理 | `zzz/developmentManager` | `/api/v1/developmentmanager` | [modules/developmentManager/](modules/developmentManager/) ✅（P1 台账 + P2 部署资产 + P3 数据字典 + P4 需求管理 + P5 生成流程 + P6 前端 Web；含容器项目与容器管理页；V2 历史规划见 [plans/feature-V2-project-dev-management.md](plans/feature-V2-project-dev-management.md)） |
 | 服务导航 | `internal/modules/servicenav` | `/api/v1/servicenav` | [modules/servicenav/](modules/servicenav/) ✅ |
 | Webhook | `internal/modules/webhook` | `/api/v1/webhook` | [modules/webhook/](modules/webhook/) ✅ |
 | 集成基座 | `internal/modules/integration` | `/api/v1/integration` | [modules/integration/](modules/integration/) ✅（P0-4 动作网关 + 外盒事件 + 连接器 + [MCP 端点](modules/integration/mcp.md)；[n8n / OpenClaw / LangBot 网络对接](modules/integration/connectivity.md)） |
@@ -61,8 +61,8 @@
 | [weekly/](weekly/) | 周报与迭代总结 |
 | [docs-page/](docs-page/) | Jekyll 导航站点（仅导航，正文已指向本文档） |
 
-> **V3 入口**：[V3 PostgreSQL 化规划](plans/V3-postgres-refactor-2026-11-18.md) · [V3 路线图与任务台账](projects/go-backend-core/v3/README.md) · [V3 SOP](projects/go-backend-core/v3/SOP.md)
-> V3.0 目标 **2026-12-15 核心上线**：新机器 PG-only；配置中心、多主机台账、公网反代/HTTPS；业务模块暂留 V2，后续逐步迁移。
+> **V3 入口**：[V3 PostgreSQL 化规划](plans/V3-postgres-refactor-2026-11-18.md) · [V3 路线图与任务台账](projects/go-backend-core/v3/README.md) · [V3 SOP](projects/go-backend-core/v3/SOP.md) · [V2 冻结基线](projects/go-backend-core/v3/V2_BASELINE.md)
+> V3.0 目标 **2026-12-15 核心上线**：新机器 PG-only；配置中心、多主机台账、公网反代/HTTPS；goodser/shopchecker/login3rd/ia 已完成 PG 迁移并注册，V2 仅保留只读/回滚。
 
 ---
 
@@ -90,4 +90,4 @@
    - 约定：写中文文件一律用编辑器工具或 heredoc（`cat > file <<'EOF'`）；禁止用 `Set-Content`/`Out-File` 改写含中文的源码与文档。
    - 注意：从 PowerShell 调用 bash 时，`-lc` 的参数用**单引号**包裹，避免 `$?`、`$变量` 被 PowerShell 提前展开（双引号下会得到 `True`/空值而不是脚本结果）。
    - 复杂命令（含管道、正则、内嵌引号、中文）**写入临时 `.sh` 脚本后执行 `bash script.sh`**，避免 PowerShell 与 bash 双层引号/转义差异导致命令被拆断。
-   - **本机联调启动（仅适用于当前这台 Windows 设备，即 iMac 上的 Windows 环境）**：后端需先 `export EASY_TIER_NAS_URL=et.example.com` 再 `go run ./cmd/server`（`.env` 中 MySQL/Redis 地址引用该变量）；前端在 Go-Frontend-Core 执行 `npm run dev`（3000，Vite 代理 `/api` → `localhost:29090`）。其他设备/环境需按各自 `.env` 与网络条件调整，不可照搬该地址。
+   - **本机联调启动（仅适用于当前这台 Windows 设备）**：后端需先准备可用的 PostgreSQL/Redis（`.env` 中 `APP_DATABASE_POSTGRES_MAIN_*` / `APP_REDIS_MAIN_*`），再 `go run ./cmd/server`；前端在 Go-Frontend-Core 执行 `npm run dev`（3000，Vite 代理 `/api` → `localhost:29090`）。其他设备/环境需按各自 `.env` 与网络条件调整。

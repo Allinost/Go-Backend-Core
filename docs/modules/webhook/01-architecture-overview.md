@@ -226,7 +226,7 @@ POST /api/v1/webhook/send
 
 ```
 Webhook Module
-  ├── internal/database           # MySQL Pool
+  ├── internal/database           # PostgreSQL Pool
   ├── internal/services/cache     # Redis（限流/去重）
   ├── internal/pkg/response       # 统一响应格式
   ├── internal/pkg/errors         # 错误码体系

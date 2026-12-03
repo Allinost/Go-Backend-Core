@@ -20,8 +20,8 @@ type seedProjectEntry struct {
 
 var seedProjects = []seedProjectEntry{
 	{Key: "go-backend-core", Name: "Go-Backend-Core", Type: ProjectTypeBase, RepoPath: ".",
-		Description: "Go 后端基座工程（Gin + MySQL/Redis），业务模块以 zzz/ 目录挂载",
-		TechStack:   []string{"Go", "Gin", "MySQL", "Redis"}},
+		Description: "Go 后端基座工程（Gin + PostgreSQL/Redis），业务模块以 zzz/ 目录挂载",
+		TechStack:   []string{"Go", "Gin", "PostgreSQL", "Redis"}},
 	{Key: "nkui", Name: "NKUI", Type: ProjectTypeTemplate, RepoPath: "../NKUI",
 		Description: "前端模板（Web/移动/小程序多端）", TechStack: []string{"Vue3", "NKUI"}},
 	{Key: "go-frontend-core", Name: "Go-Frontend-Core", Type: ProjectTypeFrontendBase, RepoPath: "../Go-Frontend-Core",
@@ -437,7 +437,7 @@ func seedAll(ctx context.Context, repo *Repository) error {
 				}
 				t, err = repo.CreateTable(ctx, &DBTable{
 					ProjectID:   projectID,
-					DBType:      DBTypeMySQL,
+					DBType:      DBTypePostgres,
 					TableSchema: schema,
 					TableName:   lt.Table,
 					Purpose:     lt.Purpose,
