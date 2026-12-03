@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -171,13 +172,38 @@ type ScanTarget struct {
 
 // ScanResult 扫描结果
 type ScanResult struct {
-	TotalFiles      int                `json:"total_files"`
-	TotalSize       int64              `json:"total_size"`
-	ReferencedFiles int                `json:"referenced_files"`
-	OrphanFiles     int                `json:"orphan_files"`
-	ScanTargets     []TargetScanReport `json:"scan_targets"`
-	Orphans         []storage.FileInfo `json:"orphans,omitempty"`
-	AllReferenced   []storage.FileInfo `json:"all_referenced,omitempty"`
+	TotalFiles        int                `json:"total_files"`
+	TotalSize         int64              `json:"total_size"`
+	ReferencedFiles   int                `json:"referenced_files"`
+	ReferencedSize    int64              `json:"referenced_size"`
+	OrphanFiles       int                `json:"orphan_files"`
+	OrphanSize        int64              `json:"orphan_size"`
+	OrphanSizePercent float64            `json:"orphan_size_percent"`
+	ScanTargets       []TargetScanReport `json:"scan_targets"`
+	Prefixes          []PrefixUsage      `json:"prefixes"`
+	Modules           []ModuleUsage      `json:"modules"`
+	Orphans           []storage.FileInfo `json:"orphans,omitempty"`
+	AllReferenced     []storage.FileInfo `json:"all_referenced,omitempty"`
+	GeneratedAt       time.Time          `json:"generated_at"`
+}
+
+// PrefixUsage 按对象前缀聚合的使用情况。
+type PrefixUsage struct {
+	Prefix          string `json:"prefix"`
+	TotalFiles      int    `json:"total_files"`
+	TotalSize       int64  `json:"total_size"`
+	ReferencedFiles int    `json:"referenced_files"`
+	ReferencedSize  int64  `json:"referenced_size"`
+	OrphanFiles     int    `json:"orphan_files"`
+	OrphanSize      int64  `json:"orphan_size"`
+}
+
+// ModuleUsage 按业务模块聚合的引用情况。
+type ModuleUsage struct {
+	ModuleName      string `json:"module_name"`
+	References      int    `json:"references"`
+	ReferencedFiles int    `json:"referenced_files"`
+	ReferencedSize  int64  `json:"referenced_size"`
 }
 
 // TargetScanReport 单个目标的扫描报告
@@ -264,25 +290,128 @@ func (s *Service) ScanFileUsage(ctx context.Context, targets []ScanTarget) (*Sca
 		}
 	}
 
-	// 3. 计算引用和孤立的文件
+	// 3. 计算引用和孤立的文件，并按前缀/模块聚合大小。
 	var referenced, orphans []storage.FileInfo
+	var referencedSize, orphanSize int64
+	prefixMap := make(map[string]*PrefixUsage)
 	for fpath, fi := range fileMap {
+		prefix := extractPrefix(fpath)
+		pu := prefixMap[prefix]
+		if pu == nil {
+			pu = &PrefixUsage{Prefix: prefix}
+			prefixMap[prefix] = pu
+		}
+		pu.TotalFiles++
+		pu.TotalSize += fi.Size
 		if referencedSet[fpath] {
 			referenced = append(referenced, fi)
+			referencedSize += fi.Size
+			pu.ReferencedFiles++
+			pu.ReferencedSize += fi.Size
 		} else {
 			orphans = append(orphans, fi)
+			orphanSize += fi.Size
+			pu.OrphanFiles++
+			pu.OrphanSize += fi.Size
 		}
 	}
 
+	prefixes := make([]PrefixUsage, 0, len(prefixMap))
+	for _, p := range prefixMap {
+		prefixes = append(prefixes, *p)
+	}
+	sort.Slice(prefixes, func(i, j int) bool {
+		if prefixes[i].TotalSize == prefixes[j].TotalSize {
+			return prefixes[i].Prefix < prefixes[j].Prefix
+		}
+		return prefixes[i].TotalSize > prefixes[j].TotalSize
+	})
+
+	modules := s.moduleUsage(ctx, fileMap)
+
+	orphanPercent := float64(0)
+	if totalSize > 0 {
+		orphanPercent = float64(orphanSize) * 100 / float64(totalSize)
+	}
 	return &ScanResult{
-		TotalFiles:      len(allFiles),
-		TotalSize:       totalSize,
-		ReferencedFiles: len(referenced),
-		OrphanFiles:     len(orphans),
-		ScanTargets:     targetReports,
-		Orphans:         orphans,
-		AllReferenced:   referenced,
+		TotalFiles:        len(allFiles),
+		TotalSize:         totalSize,
+		ReferencedFiles:   len(referenced),
+		ReferencedSize:    referencedSize,
+		OrphanFiles:       len(orphans),
+		OrphanSize:        orphanSize,
+		OrphanSizePercent: orphanPercent,
+		ScanTargets:       targetReports,
+		Prefixes:          prefixes,
+		Modules:           modules,
+		Orphans:           orphans,
+		AllReferenced:     referenced,
+		GeneratedAt:       time.Now().UTC(),
 	}, nil
+}
+
+type moduleUsageAccumulator struct {
+	references int
+	keys       map[string]bool
+	size       int64
+}
+
+// moduleUsage 基于 file_references 精确引用表，聚合模块的文件数/大小。
+func (s *Service) moduleUsage(ctx context.Context, files map[string]storage.FileInfo) []ModuleUsage {
+	if s.refSvc == nil {
+		return []ModuleUsage{}
+	}
+	acc := make(map[string]*moduleUsageAccumulator)
+	const pageSize = 1000
+	for offset := 0; ; {
+		refs, total, err := s.refSvc.List(ctx, fileref.ReferenceFilter{
+			StorageName: "rustfs",
+			Offset:      offset,
+			Limit:       pageSize,
+		})
+		if err != nil {
+			logger.Warn().Err(err).Msg("读取文件引用失败，模块统计可能不完整")
+			break
+		}
+		for _, ref := range refs {
+			module := ref.ModuleName
+			if module == "" {
+				module = "unknown"
+			}
+			item := acc[module]
+			if item == nil {
+				item = &moduleUsageAccumulator{keys: make(map[string]bool)}
+				acc[module] = item
+			}
+			item.references++
+			if ref.ObjectKey != "" && !item.keys[ref.ObjectKey] {
+				item.keys[ref.ObjectKey] = true
+				if fi, ok := files[ref.ObjectKey]; ok {
+					item.size += fi.Size
+				}
+			}
+		}
+		offset += len(refs)
+		if len(refs) == 0 || offset >= int(total) {
+			break
+		}
+	}
+	out := make([]ModuleUsage, 0, len(acc))
+	for name, item := range acc {
+		out = append(out, ModuleUsage{
+			ModuleName:      name,
+			References:      item.references,
+			ReferencedFiles: len(item.keys),
+			ReferencedSize:  item.size,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].ReferencedSize == out[j].ReferencedSize {
+			return out[i].ModuleName < out[j].ModuleName
+		}
+		return out[i].ReferencedSize > out[j].ReferencedSize
+	})
+	return out
 }
 
 // quoteIdent 为 PostgreSQL 包一层双引号，避免表/列名大小写与保留字问题。
