@@ -89,6 +89,7 @@ services:
 
       APP_SETTINGS_FILE: "data/settings.json"
       SHOPCHECKER_DATA_DIR: "/data/shopchecker"
+      GOODSER_VISION_URL: "${GOODSER_VISION_URL:-http://goodser-vision:8000}"
       CHROME_REMOTE_URL: "${CHROME_REMOTE_URL:-ws://chrome-browser:3000}"
 
     volumes:
