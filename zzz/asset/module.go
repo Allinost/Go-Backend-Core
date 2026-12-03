@@ -13,6 +13,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 	"github.com/Allinost/go-backend-core/internal/services/action"
 	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
+	"github.com/Allinost/go-backend-core/internal/services/outbox"
 	"github.com/gin-gonic/gin"
 )
 
@@ -49,6 +50,14 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.h.rbac = m.rbac
 	if err := SeedPermissions(m.rbac); err != nil {
 		return err
+	}
+
+	if integration := modules.Get("integration"); integration != nil {
+		if provider, ok := integration.(interface{ Outbox() *outbox.Service }); ok {
+			if svc := provider.Outbox(); svc != nil {
+				m.svc.SetEventEmitter(svc)
+			}
+		}
 	}
 
 	type actionProvider interface {

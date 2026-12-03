@@ -6,12 +6,15 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Allinost/go-backend-core/internal/services/outbox"
 )
 
 const dateLayout = "2006-01-02"
 
 type Service struct {
-	repo *Repository
+	repo   *Repository
+	events outbox.Emitter
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }

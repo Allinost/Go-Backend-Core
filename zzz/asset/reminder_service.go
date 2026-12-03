@@ -77,6 +77,7 @@ func (s *Service) ScanReminders(ctx context.Context) (*ReminderScanResult, error
 		}
 		if created {
 			result.Created++
+			s.emitReminderCreated(ctx, reminder)
 		} else {
 			result.Skipped++
 		}
@@ -110,11 +111,16 @@ func (s *Service) ScanReminders(ctx context.Context) (*ReminderScanResult, error
 		}
 		if created {
 			result.Created++
+			s.emitReminderCreated(ctx, reminder)
 		} else {
 			result.Skipped++
 		}
 	}
 	return result, nil
+}
+
+func (s *Service) emitReminderCreated(ctx context.Context, reminder *Reminder) {
+	s.emitEvent(ctx, EventReminderCreated, "reminder", fmt.Sprint(reminder.ID), reminder)
 }
 
 func (s *Service) createCardReminder(ctx context.Context, result *ReminderScanResult, acc Account, kind string, day int, today time.Time) error {
@@ -145,6 +151,7 @@ func (s *Service) createCardReminder(ctx context.Context, result *ReminderScanRe
 	}
 	if created {
 		result.Created++
+		s.emitReminderCreated(ctx, reminder)
 	} else {
 		result.Skipped++
 	}
