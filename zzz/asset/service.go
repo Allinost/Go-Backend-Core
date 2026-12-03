@@ -183,10 +183,18 @@ func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq, acto
 	if billCurrency == "" {
 		billCurrency = currency
 	}
-	if err := s.validateAccountSubject(ctx, req.SubjectID); err != nil {
+	var subjectID *int64
+	if req.SubjectID != nil && *req.SubjectID > 0 {
+		subjectID = req.SubjectID
+	}
+	var linkedAccountID *int64
+	if req.LinkedAccountID != nil && *req.LinkedAccountID > 0 {
+		linkedAccountID = req.LinkedAccountID
+	}
+	if err := s.validateAccountSubject(ctx, subjectID); err != nil {
 		return nil, err
 	}
-	if err := s.validateLinkedAccount(ctx, 0, req.LinkedAccountID); err != nil {
+	if err := s.validateLinkedAccount(ctx, 0, linkedAccountID); err != nil {
 		return nil, err
 	}
 	return s.repo.CreateAccount(ctx, &Account{
@@ -194,8 +202,8 @@ func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq, acto
 		Last4: req.Last4, Balance: round4(balance), AvailableBalance: req.AvailableBalance,
 		CreditLimit: req.CreditLimit, BillDay: req.BillDay, RepayDay: req.RepayDay,
 		IncludeInAssets: include, LiquidityClass: liquidity, IAAccountID: req.IAAccountID,
-		SubjectID: req.SubjectID, Ownership: ownership, IncludeInStats: includeInStats,
-		ShareScope: shareScope, LinkedAccountID: req.LinkedAccountID, BillCurrency: billCurrency,
+		SubjectID: subjectID, Ownership: ownership, IncludeInStats: includeInStats,
+		ShareScope: shareScope, LinkedAccountID: linkedAccountID, BillCurrency: billCurrency,
 		Status: status, Note: req.Note, CreatedBy: actor, UpdatedBy: actor,
 	})
 }

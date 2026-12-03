@@ -42,10 +42,18 @@ func TestAccountEnrichmentPostgres(t *testing.T) {
 	require.ErrorAs(t, err, &ae)
 	require.Equal(t, ErrLinkedAccountCycle, ae.Code)
 
+	// 前端可能用 0 表示不归属/不关联，创建时必须转换为 NULL 而不是写入外键 0。
+	zero := int64(0)
+	standalone, err := svc.CreateAccount(ctx, &CreateAccountReq{
+		Name: "无主体账户", AccountType: AccountBankCard, SubjectID: &zero, LinkedAccountID: &zero,
+	}, "tester")
+	require.NoError(t, err)
+	require.Nil(t, standalone.SubjectID)
+	require.Nil(t, standalone.LinkedAccountID)
+
 	// 更新字段并清除主体。
 	newOwnership := OwnershipManaged
 	newScope := ShareScopeCustom
-	zero := int64(0)
 	updated, err := svc.UpdateAccount(ctx, acc.ID, &UpdateAccountReq{
 		Ownership: &newOwnership, ShareScope: &newScope, SubjectID: &zero,
 	}, "tester")
