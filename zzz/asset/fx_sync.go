@@ -1,0 +1,251 @@
+package asset
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"net/http"
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+)
+
+var (
+	openERAPIURL   = "https://open.er-api.com/v6/latest/USD"
+	frankfurterURL = "https://api.frankfurter.app/latest"
+)
+
+// 默认同步币种；实际还会合并账户表和已有汇率中的币种。
+var defaultFxCurrencies = []string{"USD", "EUR", "HKD", "JPY", "GBP", "AUD", "CAD", "SGD"}
+
+var fxHTTPClient = &http.Client{Timeout: 15 * time.Second}
+
+type fxQuote struct {
+	Currency  string
+	RateToCNY float64
+	RateDate  string
+	Source    string
+}
+
+// FxSyncResult 单币种同步结果。
+type FxSyncResult struct {
+	Currency  string  `json:"currency"`
+	RateToCNY float64 `json:"rate_to_cny"`
+	RateDate  string  `json:"rate_date"`
+	Source    string  `json:"source"`
+	Status    string  `json:"status"`
+}
+
+type SyncFxRatesReq struct {
+	Currencies []string `json:"currencies"`
+}
+
+// SyncFxRates 从免费公开源同步汇率：open.er-api.com 主源，Frankfurter 备用。
+func (s *Service) SyncFxRates(ctx context.Context, currencies []string) ([]FxSyncResult, error) {
+	targets, err := s.fxTargets(ctx, currencies)
+	if err != nil {
+		return nil, err
+	}
+	if len(targets) == 0 {
+		return []FxSyncResult{}, nil
+	}
+	quotes, err := fetchOpenERQuotes(ctx, targets)
+	if err != nil || len(quotes) == 0 {
+		fallback, fallbackErr := fetchFrankfurterQuotes(ctx, targets)
+		if fallbackErr != nil {
+			if err == nil {
+				err = fallbackErr
+			}
+			return nil, newErrDetail(ErrFxSyncFailed, err.Error())
+		}
+		quotes = fallback
+	}
+	results := make([]FxSyncResult, 0, len(quotes))
+	for _, q := range quotes {
+		if q.RateToCNY <= 0 || math.IsNaN(q.RateToCNY) || math.IsInf(q.RateToCNY, 0) {
+			continue
+		}
+		if err := s.repo.UpsertFxRate(ctx, &UpsertFxRateReq{
+			Currency: q.Currency, RateToCNY: q.RateToCNY, RateDate: q.RateDate,
+			Note: "auto:" + q.Source,
+		}); err != nil {
+			return results, err
+		}
+		results = append(results, FxSyncResult{
+			Currency: q.Currency, RateToCNY: q.RateToCNY, RateDate: q.RateDate,
+			Source: q.Source, Status: "updated",
+		})
+	}
+	sort.Slice(results, func(i, j int) bool { return results[i].Currency < results[j].Currency })
+	return results, nil
+}
+
+// fxTargets 合并显式币种、账户币种和默认币种。
+func (s *Service) fxTargets(ctx context.Context, currencies []string) ([]string, error) {
+	seen := map[string]bool{"CNY": true}
+	out := make([]string, 0, len(defaultFxCurrencies))
+	add := func(raw string) {
+		cur := strings.ToUpper(strings.TrimSpace(raw))
+		if len(cur) < 2 || len(cur) > 8 || seen[cur] {
+			return
+		}
+		for _, r := range cur {
+			if r < 'A' || r > 'Z' {
+				return
+			}
+		}
+		seen[cur] = true
+		out = append(out, cur)
+	}
+	for _, cur := range currencies {
+		add(cur)
+	}
+	accountCurrencies, err := s.repo.AccountCurrencies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, cur := range accountCurrencies {
+		add(cur)
+	}
+	for _, cur := range defaultFxCurrencies {
+		add(cur)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+type openERResponse struct {
+	Result             string             `json:"result"`
+	TimeLastUpdateUnix int64              `json:"time_last_update_unix"`
+	Rates              map[string]float64 `json:"rates"`
+}
+
+func fetchOpenERQuotes(ctx context.Context, targets []string) ([]fxQuote, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, openERAPIURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "go-backend-core/asset-fx-sync")
+	resp, err := fxHTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("open.er-api HTTP %d", resp.StatusCode)
+	}
+	var payload openERResponse
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return nil, err
+	}
+	return parseOpenERQuotes(payload, targets)
+}
+
+func parseOpenERQuotes(payload openERResponse, targets []string) ([]fxQuote, error) {
+	if payload.Result != "" && payload.Result != "success" {
+		return nil, fmt.Errorf("open.er-api result=%s", payload.Result)
+	}
+	cnyPerUSD := payload.Rates["CNY"]
+	if cnyPerUSD <= 0 {
+		return nil, fmt.Errorf("open.er-api 缺少 CNY 汇率")
+	}
+	date := time.Now().UTC().Format("2006-01-02")
+	if payload.TimeLastUpdateUnix > 0 {
+		date = time.Unix(payload.TimeLastUpdateUnix, 0).UTC().Format("2006-01-02")
+	}
+	quotes := make([]fxQuote, 0, len(targets))
+	for _, cur := range targets {
+		var rate float64
+		if cur == "USD" {
+			rate = cnyPerUSD
+		} else {
+			unit := payload.Rates[cur]
+			if unit <= 0 {
+				continue
+			}
+			rate = cnyPerUSD / unit
+		}
+		quotes = append(quotes, fxQuote{
+			Currency: cur, RateToCNY: roundN(rate, 8), RateDate: date, Source: "open.er-api.com",
+		})
+	}
+	if len(quotes) == 0 {
+		return nil, fmt.Errorf("open.er-api 无可用币种")
+	}
+	return quotes, nil
+}
+
+type frankfurterResponse struct {
+	Base  string             `json:"base"`
+	Date  string             `json:"date"`
+	Rates map[string]float64 `json:"rates"`
+}
+
+func fetchFrankfurterQuotes(ctx context.Context, targets []string) ([]fxQuote, error) {
+	to := make([]string, 0, len(targets))
+	for _, cur := range targets {
+		if cur != "USD" && cur != "CNY" {
+			to = append(to, cur)
+		}
+	}
+	to = append(to, "CNY")
+	q := url.Values{}
+	q.Set("from", "USD")
+	q.Set("to", strings.Join(to, ","))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, frankfurterURL+"?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "go-backend-core/asset-fx-sync")
+	resp, err := fxHTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("frankfurter HTTP %d", resp.StatusCode)
+	}
+	var payload frankfurterResponse
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return nil, err
+	}
+	return parseFrankfurterQuotes(payload, targets)
+}
+
+func parseFrankfurterQuotes(payload frankfurterResponse, targets []string) ([]fxQuote, error) {
+	cnyPerUSD := payload.Rates["CNY"]
+	if cnyPerUSD <= 0 {
+		return nil, fmt.Errorf("frankfurter 缺少 CNY 汇率")
+	}
+	date := payload.Date
+	if date == "" {
+		date = time.Now().UTC().Format("2006-01-02")
+	}
+	quotes := make([]fxQuote, 0, len(targets))
+	for _, cur := range targets {
+		var rate float64
+		if cur == "USD" {
+			rate = cnyPerUSD
+		} else {
+			unit := payload.Rates[cur]
+			if unit <= 0 {
+				continue
+			}
+			rate = cnyPerUSD / unit
+		}
+		quotes = append(quotes, fxQuote{
+			Currency: cur, RateToCNY: roundN(rate, 8), RateDate: date, Source: "frankfurter.app",
+		})
+	}
+	if len(quotes) == 0 {
+		return nil, fmt.Errorf("frankfurter 无可用币种")
+	}
+	return quotes, nil
+}
+
+func roundN(value float64, n int) float64 {
+	pow := math.Pow(10, float64(n))
+	return math.Round(value*pow) / pow
+}

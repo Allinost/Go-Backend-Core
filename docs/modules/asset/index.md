@@ -4,6 +4,7 @@
 > 路由：`/api/v1/zzz-asset`
 > 规划：[zzz-food-asset-v3-plan-2026-11-29.md](../../plans/zzz-food-asset-v3-plan-2026-11-29.md) · [财务域主规划](../../plans/gbc-finance-master-plan-2026-12-03.md)
 > 数据字典：[data-dictionary.md](data-dictionary.md)
+> 汇率同步：[05-fx-sync.md](05-fx-sync.md)
 > 定位：资产总账 + 储值/续费 + 收支账单 + 资产统计；投资交易/持仓真值仍在 `zzz/ia`。
 
 ---
@@ -46,6 +47,16 @@ POST           /api/v1/zzz-asset/journals/trash/purge
 - `source+external_id` 幂等
 - 账户 `balance` 始终等于已过账分录合计
 - 期初：`2027-01-01`，USD 按汇率折算，缺汇率迁移失败
+
+### 1.0.2 账户增强与汇率（M0-03）
+
+- 账户创建/更新支持：`subject_id`、`ownership`、`include_in_stats`、`share_scope`、`linked_account_id`、`bill_currency`
+- `ownership`：own / joint / managed / third_party
+- `share_scope`：private / household / custom
+- `linked_account_id` 做资金链去重，服务层检测环
+- 汇率每日自动同步：`asset_fx_sync`（00:20），主源 open.er-api.com，备用 Frankfurter
+- 手动同步：`POST /api/v1/zzz-asset/fx-rates/sync`
+- 详见 [05-fx-sync.md](05-fx-sync.md)
 
 ### 1.1 分类
 

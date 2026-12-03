@@ -23,6 +23,8 @@ const (
 	ErrMissingFxRate         = 44018
 	ErrJournalVoided         = 44019
 	ErrTrashNotFound         = 44020
+	ErrFxSyncFailed          = 44021
+	ErrLinkedAccountCycle    = 44022
 )
 
 var errMessages = map[int]string{
@@ -46,6 +48,8 @@ var errMessages = map[int]string{
 	ErrMissingFxRate:         "缺少汇率",
 	ErrJournalVoided:         "凭证已作废",
 	ErrTrashNotFound:         "回收站条目不存在",
+	ErrFxSyncFailed:          "汇率同步失败",
+	ErrLinkedAccountCycle:    "资金链账户不能形成环",
 }
 
 type AssetError struct {

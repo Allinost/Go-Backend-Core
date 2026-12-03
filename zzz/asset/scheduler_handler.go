@@ -10,7 +10,11 @@ import (
 	centralscheduler "github.com/Allinost/go-backend-core/internal/services/scheduler"
 )
 
-const assetSnapshotTaskName = "asset_daily_snapshot"
+const (
+	assetSnapshotTaskName     = "asset_daily_snapshot"
+	assetFxSyncTaskName       = "asset_fx_sync"
+	assetJournalPurgeTaskName = "asset_journal_purge"
+)
 
 type dailySnapshotHandler struct {
 	svc *Service
@@ -26,7 +30,45 @@ func (h *dailySnapshotHandler) Execute(ctx context.Context, _ json.RawMessage) e
 	return err
 }
 
-// registerSchedulerTask 在 centralized scheduler 中注册每日资产快照任务。
+type fxSyncHandler struct {
+	svc *Service
+}
+
+func (h *fxSyncHandler) Name() string { return assetFxSyncTaskName }
+
+func (h *fxSyncHandler) Execute(ctx context.Context, _ json.RawMessage) error {
+	if h.svc == nil {
+		return nil
+	}
+	results, err := h.svc.SyncFxRates(ctx, nil)
+	if err != nil {
+		return err
+	}
+	logger.Info().Int("count", len(results)).Msg("asset: 汇率同步完成")
+	return nil
+}
+
+type journalPurgeHandler struct {
+	svc *Service
+}
+
+func (h *journalPurgeHandler) Name() string { return assetJournalPurgeTaskName }
+
+func (h *journalPurgeHandler) Execute(ctx context.Context, _ json.RawMessage) error {
+	if h.svc == nil {
+		return nil
+	}
+	n, err := h.svc.PurgeTrash(ctx)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		logger.Info().Int64("purged", n).Msg("asset: 清理过期凭证回收站")
+	}
+	return nil
+}
+
+// registerSchedulerTask 注册资产快照、汇率同步与回收站清理任务。
 func (m *Module) registerSchedulerTask() {
 	schedMod := modules.Get("scheduler")
 	if schedMod == nil {
@@ -41,32 +83,41 @@ func (m *Module) registerSchedulerTask() {
 		return
 	}
 	centralscheduler.RegisterHandler(&dailySnapshotHandler{svc: m.svc})
+	centralscheduler.RegisterHandler(&fxSyncHandler{svc: m.svc})
+	centralscheduler.RegisterHandler(&journalPurgeHandler{svc: m.svc})
 
+	ensureCronTask(s, assetSnapshotTaskName, "0 5 0 * * *", 60)
+	// 汇率源通常在 UTC 00:00 后更新，留出缓冲。
+	ensureCronTask(s, assetFxSyncTaskName, "0 20 0 * * *", 60)
+	ensureCronTask(s, assetJournalPurgeTaskName, "0 40 0 * * *", 60)
+}
+
+func ensureCronTask(s *centralscheduler.Scheduler, name, expression string, timeout int) {
 	tasks, err := s.ListTasks()
 	if err == nil {
 		for _, t := range tasks {
-			if t.Name == assetSnapshotTaskName {
-				// 旧版本使用 24h interval；升级为每天 00:05。
-				if t.Type != centralscheduler.TaskTypeCron || t.Expression != "0 5 0 * * *" {
-					t.Type = centralscheduler.TaskTypeCron
-					t.Expression = "0 5 0 * * *"
-					t.Status = centralscheduler.TaskStatusActive
-					if err := s.UpdateTask(&t); err != nil {
-						logger.Warn().Err(err).Msg("asset: 更新每日快照任务失败")
-					}
-				}
-				return
+			if t.Name != name {
+				continue
 			}
+			if t.Type != centralscheduler.TaskTypeCron || t.Expression != expression || t.Status != centralscheduler.TaskStatusActive {
+				t.Type = centralscheduler.TaskTypeCron
+				t.Expression = expression
+				t.Status = centralscheduler.TaskStatusActive
+				if err := s.UpdateTask(&t); err != nil {
+					logger.Warn().Err(err).Str("task", name).Msg("asset: 更新调度任务失败")
+				}
+			}
+			return
 		}
 	}
 	if err := s.AddTask(&centralscheduler.Task{
-		Name:       assetSnapshotTaskName,
+		Name:       name,
 		Type:       centralscheduler.TaskTypeCron,
-		Expression: "0 5 0 * * *",
-		Handler:    assetSnapshotTaskName,
+		Expression: expression,
+		Handler:    name,
 		Status:     centralscheduler.TaskStatusActive,
-		Timeout:    60,
+		Timeout:    timeout,
 	}); err != nil {
-		logger.Warn().Err(err).Msg("asset: 注册每日快照任务失败")
+		logger.Warn().Err(err).Str("task", name).Msg("asset: 注册调度任务失败")
 	}
 }

@@ -73,6 +73,40 @@
 - 外币分录未传 `amount_cny` 时按交易日汇率自动折算；缺汇率返回 44018。
 - `source+external_id` 已存在时直接返回原凭证，不重复记账。
 
+## 4.1 账户增强（M0-03）
+
+`POST /accounts`、`PUT /accounts/:id` 新增可选字段：
+
+| 字段 | 说明 |
+|---|---|
+| subject_id | 所属财务主体；更新传 0 可清除 |
+| ownership | own/joint/managed/third_party |
+| include_in_stats | 账户级统计开关 |
+| share_scope | private/household/custom |
+| linked_account_id | 资金链主账户；更新传 0 可清除 |
+| bill_currency | 信用卡账单币种，默认账户币种 |
+
+校验：
+
+- `ownership`、`share_scope` 非法返回 44006。
+- `subject_id` 不存在返回 44009。
+- `linked_account_id` 不存在返回 44003，形成环返回 44022。
+- 费用/收入科目强制 `include_in_assets=false`、`include_in_stats=false`。
+
+## 4.2 汇率同步（M0-03）
+
+`POST /fx-rates/sync`，权限 `asset.fx:update`。
+
+请求体可选：
+
+```json
+{ "currencies": ["USD", "EUR"] }
+```
+
+- 不传时同步账户实际币种 + 常用币种。
+- 主源 `open.er-api.com`，失败切 `frankfurter.app`。
+- 返回每个币种的 `rate_to_cny`、`rate_date`、`source`、`status`。
+
 ## 5. 错误码
 
 | 码 | 含义 |
@@ -89,3 +123,5 @@
 | 44018 | 缺少汇率 |
 | 44019 | 凭证已作废 |
 | 44020 | 回收站条目不存在 |
+| 44021 | 汇率同步失败 |
+| 44022 | 资金链账户形成环 |

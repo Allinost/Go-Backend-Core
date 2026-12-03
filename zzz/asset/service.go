@@ -158,11 +158,44 @@ func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq, acto
 	if req.RepayDay != nil && (*req.RepayDay < 1 || *req.RepayDay > 31) {
 		return nil, newErrDetail(ErrParam, "还款日必须在 1-31")
 	}
+	ownership := req.Ownership
+	if ownership == "" {
+		ownership = OwnershipOwn
+	}
+	if !validOwnerships[ownership] {
+		return nil, newErrDetail(ErrInvalidType, "ownership 非法")
+	}
+	shareScope := req.ShareScope
+	if shareScope == "" {
+		shareScope = ShareScopePrivate
+	}
+	if !validShareScopes[shareScope] {
+		return nil, newErrDetail(ErrInvalidType, "share_scope 非法")
+	}
+	includeInStats := true
+	if req.IncludeInStats != nil {
+		includeInStats = *req.IncludeInStats
+	}
+	if accountType == AccountExpense || accountType == AccountRevenue {
+		includeInStats = false
+	}
+	billCurrency := strings.ToUpper(strings.TrimSpace(req.BillCurrency))
+	if billCurrency == "" {
+		billCurrency = currency
+	}
+	if err := s.validateAccountSubject(ctx, req.SubjectID); err != nil {
+		return nil, err
+	}
+	if err := s.validateLinkedAccount(ctx, 0, req.LinkedAccountID); err != nil {
+		return nil, err
+	}
 	return s.repo.CreateAccount(ctx, &Account{
 		Name: req.Name, AccountType: accountType, Institution: req.Institution, Currency: currency,
 		Last4: req.Last4, Balance: round4(balance), AvailableBalance: req.AvailableBalance,
 		CreditLimit: req.CreditLimit, BillDay: req.BillDay, RepayDay: req.RepayDay,
 		IncludeInAssets: include, LiquidityClass: liquidity, IAAccountID: req.IAAccountID,
+		SubjectID: req.SubjectID, Ownership: ownership, IncludeInStats: includeInStats,
+		ShareScope: shareScope, LinkedAccountID: req.LinkedAccountID, BillCurrency: billCurrency,
 		Status: status, Note: req.Note, CreatedBy: actor, UpdatedBy: actor,
 	})
 }
@@ -228,6 +261,52 @@ func (s *Service) UpdateAccount(ctx context.Context, id int64, req *UpdateAccoun
 	}
 	if req.IAAccountID != nil {
 		a.IAAccountID = req.IAAccountID
+	}
+	if req.SubjectID != nil {
+		if *req.SubjectID <= 0 {
+			a.SubjectID = nil
+		} else {
+			a.SubjectID = req.SubjectID
+		}
+		if err := s.validateAccountSubject(ctx, a.SubjectID); err != nil {
+			return nil, err
+		}
+	}
+	if req.Ownership != nil {
+		if !validOwnerships[*req.Ownership] {
+			return nil, newErrDetail(ErrInvalidType, "ownership 非法")
+		}
+		a.Ownership = *req.Ownership
+	}
+	if req.IncludeInStats != nil {
+		a.IncludeInStats = *req.IncludeInStats
+	}
+	if req.ShareScope != nil {
+		if !validShareScopes[*req.ShareScope] {
+			return nil, newErrDetail(ErrInvalidType, "share_scope 非法")
+		}
+		a.ShareScope = *req.ShareScope
+	}
+	if req.LinkedAccountID != nil {
+		if *req.LinkedAccountID <= 0 {
+			a.LinkedAccountID = nil
+		} else {
+			a.LinkedAccountID = req.LinkedAccountID
+		}
+	}
+	if req.BillCurrency != nil {
+		a.BillCurrency = strings.ToUpper(strings.TrimSpace(*req.BillCurrency))
+	}
+	if err := s.validateLinkedAccount(ctx, id, a.LinkedAccountID); err != nil {
+		return nil, err
+	}
+	if a.BillCurrency == "" {
+		a.BillCurrency = a.Currency
+	}
+	if a.AccountType == AccountExpense || a.AccountType == AccountRevenue {
+		a.IncludeInAssets = false
+		a.IncludeInStats = false
+		a.LiquidityClass = LiquidityFixed
 	}
 	if req.Status != nil {
 		a.Status = *req.Status

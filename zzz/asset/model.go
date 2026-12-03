@@ -364,6 +364,12 @@ type CreateAccountReq struct {
 	IncludeInAssets  *bool    `json:"include_in_assets"`
 	LiquidityClass   string   `json:"liquidity_class"`
 	IAAccountID      *string  `json:"ia_account_id"`
+	SubjectID        *int64   `json:"subject_id"`
+	Ownership        string   `json:"ownership"`
+	IncludeInStats   *bool    `json:"include_in_stats"`
+	ShareScope       string   `json:"share_scope"`
+	LinkedAccountID  *int64   `json:"linked_account_id"`
+	BillCurrency     string   `json:"bill_currency"`
 	Status           string   `json:"status"`
 	Note             string   `json:"note"`
 }
@@ -382,6 +388,12 @@ type UpdateAccountReq struct {
 	IncludeInAssets  *bool    `json:"include_in_assets"`
 	LiquidityClass   *string  `json:"liquidity_class"`
 	IAAccountID      *string  `json:"ia_account_id"`
+	SubjectID        *int64   `json:"subject_id"`
+	Ownership        *string  `json:"ownership"`
+	IncludeInStats   *bool    `json:"include_in_stats"`
+	ShareScope       *string  `json:"share_scope"`
+	LinkedAccountID  *int64   `json:"linked_account_id"`
+	BillCurrency     *string  `json:"bill_currency"`
 	Status           *string  `json:"status"`
 	Note             *string  `json:"note"`
 }

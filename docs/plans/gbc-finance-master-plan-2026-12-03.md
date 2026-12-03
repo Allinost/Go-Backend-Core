@@ -25,9 +25,10 @@
 |---|---|---|
 | M0-01 F-43 主体模型 | **done（开发库）** | 020 已应用；Subject/Member/Share/Countable/Overview scope |
 | M0-02 F-01 复式记账内核 | **done（开发库）** | 021+022 已应用；journal/posting、转账、退款、回收站、对账、期初 USD 折算 |
-| M0-03 F-02 账户增强 | next | ownership/linked/share_scope/信用卡账单币种表单与鉴权 |
-| M0-04 F-50 回收站 | todo | 复用 021 的 trash 表，补前端与定时清理 |
-| M0-05 F-41 前端拆分 | todo | 壳 + 9 Tab、ECharts、金额 string |
+| M0-03 F-02 账户增强 | **done（后端）** | 6 字段创建/更新与校验；共享鉴权 helper 已兼容历史账户 |
+| M0-03b 汇率每日同步 | **done** | open.er-api.com 主源 + Frankfurter 备用；每日 00:20 任务 |
+| M0-04 F-50 回收站 | **partial** | 021 表 + API + 每日 purge 已就绪；前端待接 |
+| M0-05 F-41 前端拆分 | next | 壳 + 9 Tab、ECharts、金额 string |
 
 ### 2.1 M0-02 已实现（开发库）
 
@@ -59,6 +60,14 @@
 - 账户表已有 `currency` 字段，支持 USD 等币种。
 - 汇率表 `zzz_asset_fx_rate` 记录 `1 单位 currency = rate_to_cny CNY`。
 - 旧 `zzz_asset_ledger` 直接存原币金额，账单未统一折算；复式模型必须同时存 `amount` 与 `amount_cny`。
+
+### 4.1.1 每日汇率同步
+
+- 主源：`https://open.er-api.com/v6/latest/USD`，免费无 Key，每天更新，支持 CNY。
+- 备用：`https://api.frankfurter.app/latest?from=USD&to=CNY`，ECB 参考汇率。
+- 任务：`asset_fx_sync`，每天 00:20 执行；失败保留旧汇率。
+- 手动：`POST /api/v1/zzz-asset/fx-rates/sync`。
+- 详见 [05-fx-sync.md](../modules/asset/05-fx-sync.md)。
 
 ### 4.2 期初 USD 分录
 
@@ -144,8 +153,8 @@
 
 ## 8. 下一步
 
-1. **M0-02 收尾**：生产 021/022 预检（写 USD 汇率、备份、维护窗口）；旧 `/bills` 与新 journal 账单切换开关。
-2. **M0-03**：账户 6 字段表单、共享鉴权接入所有账户路由、信用卡 `bill_currency`。
-3. **M0-04**：回收站前端 + 定时 purge 任务。
+1. **M0-02 收尾**：生产 020/021/022 预检（写 USD 汇率、备份、维护窗口）；旧 `/bills` 与新 journal 账单切换开关。
+2. **M0-03 收尾**：前端账户表单接入 6 字段；共享鉴权中间件上线（先给默认主体补成员）。
+3. **M0-04 收尾**：回收站前端页面。
 4. **M0-05**：前端拆分。
 5. M1/M2 在 M0 稳定后启动；M3 保险、M5 投资按本规划接入。

@@ -359,14 +359,14 @@ func (s *Service) CanReadAccount(ctx context.Context, accountID, userID int64, a
 	if err != nil {
 		return false, err
 	}
-	if acc.SubjectID != nil {
-		role, err := s.subjectMemberRole(ctx, *acc.SubjectID, userID)
-		if err != nil {
-			return false, err
-		}
-		if role != "" {
-			return true, nil
-		}
+	// 未归属主体的历史账户保持旧行为，所有具备账户权限的用户可读。
+	if acc.SubjectID == nil {
+		return true, nil
+	}
+	if role, err := s.subjectMemberRole(ctx, *acc.SubjectID, userID); err != nil {
+		return false, err
+	} else if role != "" {
+		return true, nil
 	}
 	shares, err := s.repo.ListAccountShares(ctx, accountID)
 	if err != nil {
@@ -396,14 +396,14 @@ func (s *Service) CanWriteAccount(ctx context.Context, accountID, userID int64, 
 	if err != nil {
 		return false, err
 	}
-	if acc.SubjectID != nil {
-		role, err := s.subjectMemberRole(ctx, *acc.SubjectID, userID)
-		if err != nil {
-			return false, err
-		}
-		if role == SubjectRoleOwner || role == SubjectRoleEditor {
-			return true, nil
-		}
+	// 未归属主体的历史账户保持旧行为，所有具备账户权限的用户可写。
+	if acc.SubjectID == nil {
+		return true, nil
+	}
+	if role, err := s.subjectMemberRole(ctx, *acc.SubjectID, userID); err != nil {
+		return false, err
+	} else if role == SubjectRoleOwner || role == SubjectRoleEditor {
+		return true, nil
 	}
 	shares, err := s.repo.ListAccountShares(ctx, accountID)
 	if err != nil {

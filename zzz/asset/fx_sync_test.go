@@ -1,0 +1,100 @@
+package asset
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestParseOpenERQuotes(t *testing.T) {
+	payload := openERResponse{
+		Result:             "success",
+		TimeLastUpdateUnix: 1700000000,
+		Rates: map[string]float64{
+			"USD": 1, "CNY": 7, "EUR": 0.9, "JPY": 140, "HKD": 7.8,
+		},
+	}
+	quotes, err := parseOpenERQuotes(payload, []string{"USD", "EUR", "JPY"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]float64{}
+	for _, q := range quotes {
+		got[q.Currency] = q.RateToCNY
+	}
+	if got["USD"] != 7 {
+		t.Fatalf("USD rate=%v", got["USD"])
+	}
+	if got["EUR"] != 7.77777778 {
+		t.Fatalf("EUR rate=%v", got["EUR"])
+	}
+	if got["JPY"] != 0.05 {
+		t.Fatalf("JPY rate=%v", got["JPY"])
+	}
+}
+
+func TestParseFrankfurterQuotes(t *testing.T) {
+	payload := frankfurterResponse{
+		Base: "USD",
+		Date: "2026-12-02",
+		Rates: map[string]float64{
+			"CNY": 7.2, "EUR": 0.9, "HKD": 7.8,
+		},
+	}
+	quotes, err := parseFrankfurterQuotes(payload, []string{"USD", "EUR", "HKD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]float64{}
+	for _, q := range quotes {
+		got[q.Currency] = q.RateToCNY
+	}
+	if got["USD"] != 7.2 {
+		t.Fatalf("USD rate=%v", got["USD"])
+	}
+	if got["EUR"] != 8 {
+		t.Fatalf("EUR rate=%v", got["EUR"])
+	}
+	if got["HKD"] != 0.92307692 {
+		t.Fatalf("HKD rate=%v", got["HKD"])
+	}
+}
+
+func TestSyncFxRatesPostgres(t *testing.T) {
+	payload := openERResponse{
+		Result:             "success",
+		TimeLastUpdateUnix: 1796256151,
+		Rates: map[string]float64{
+			"USD": 1, "CNY": 6.674984, "EUR": 0.921906, "HKD": 7.836662,
+		},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(payload)
+	}))
+	defer srv.Close()
+	oldURL := openERAPIURL
+	openERAPIURL = srv.URL
+	defer func() { openERAPIURL = oldURL }()
+
+	ctx := context.Background()
+	svc, _ := newPGAssetService(t)
+	results, err := svc.SyncFxRates(ctx, []string{"USD", "EUR"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) < 2 {
+		t.Fatalf("results=%v", results)
+	}
+	rates, err := svc.ListFxRates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rates["USD"] <= 0 || rates["EUR"] <= 0 {
+		t.Fatalf("rates=%v", rates)
+	}
+	if got := roundN(rates["USD"], 4); got != 6.675 {
+		t.Fatalf("USD rate=%v", rates["USD"])
+	}
+}

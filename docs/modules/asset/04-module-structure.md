@@ -15,6 +15,10 @@ zzz/asset/
 ├── journal_repository.go      # 凭证与分录 SQL、回收站、复式账单
 ├── journal_service.go         # 凭证校验、余额结转、转账、退款、对账
 ├── journal_decimal.go         # big.Rat 金额解析/4 位定点/平衡校验
+├── fx_sync.go                 # 汇率主源/备用源与每日同步
+├── fx_handler.go              # 手动触发汇率同步
+├── account_enrichment.go      # 账户主体/资金链环检测
+├── scheduler_handler.go       # 快照/汇率/回收站定时任务
 ├── service.go                 # 既有资产服务
 ├── repository.go              # 既有资产 SQL
 └── model.go                   # 既有模型 + 账户新增列
@@ -29,6 +33,8 @@ zzz/asset/
 - `CreateJournal` 在事务内写凭证头、分录并同步账户 `balance`；`source+external_id` 命中时返回原凭证。
 - 新接口金额一律 string；旧 `/ledger` 仍为 float 兼容层，M0 不迁移旧流水。
 - 021/022 不绑定 schema 名，生产 `public` 与开发 `gobackendcore` 均可运行。
+- 汇率任务每天 00:20 同步；失败保留旧值，不影响资产总览。
+- 回收站 purge 每天 00:40 清理 30 天前条目。
 
 ## 3. 已知限制
 

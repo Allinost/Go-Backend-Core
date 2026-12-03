@@ -248,10 +248,12 @@ func (r *Repository) CreateAccount(ctx context.Context, a *Account) (*Account, e
 	var id int64
 	err := r.queryRow(ctx, `INSERT INTO `+tableAccount+`
 		(name, account_type, institution, currency, last4, balance, available_balance, credit_limit, bill_day, repay_day,
-		 include_in_assets, liquidity_class, ia_account_id, status, note, created_by, updated_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		 include_in_assets, liquidity_class, ia_account_id, subject_id, ownership, include_in_stats, share_scope,
+		 linked_account_id, bill_currency, status, note, created_by, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		a.Name, a.AccountType, a.Institution, a.Currency, a.Last4, a.Balance, a.AvailableBalance, a.CreditLimit,
-		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.IAAccountID, a.Status, a.Note, a.CreatedBy, a.UpdatedBy).Scan(&id)
+		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.IAAccountID, a.SubjectID, a.Ownership,
+		a.IncludeInStats, a.ShareScope, a.LinkedAccountID, a.BillCurrency, a.Status, a.Note, a.CreatedBy, a.UpdatedBy).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -262,10 +264,12 @@ func (r *Repository) UpdateAccount(ctx context.Context, a *Account) error {
 	res, err := r.exec(ctx, `UPDATE `+tableAccount+`
 		SET name = ?, account_type = ?, institution = ?, currency = ?, last4 = ?, balance = ?, available_balance = ?,
 		    credit_limit = ?, bill_day = ?, repay_day = ?, include_in_assets = ?, liquidity_class = ?, ia_account_id = ?,
-		    status = ?, note = ?, updated_by = ?, updated_at = now()
+		    subject_id = ?, ownership = ?, include_in_stats = ?, share_scope = ?, linked_account_id = ?,
+		    bill_currency = ?, status = ?, note = ?, updated_by = ?, updated_at = now()
 		WHERE id = ? AND deleted = false`,
 		a.Name, a.AccountType, a.Institution, a.Currency, a.Last4, a.Balance, a.AvailableBalance, a.CreditLimit,
-		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.IAAccountID, a.Status, a.Note, a.UpdatedBy, a.ID)
+		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.IAAccountID, a.SubjectID, a.Ownership,
+		a.IncludeInStats, a.ShareScope, a.LinkedAccountID, a.BillCurrency, a.Status, a.Note, a.UpdatedBy, a.ID)
 	if err != nil {
 		return err
 	}
@@ -655,6 +659,25 @@ func (r *Repository) LatestFxRates(ctx context.Context) (map[string]float64, err
 		result[currency] = rate
 	}
 	return result, rows.Err()
+}
+
+// AccountCurrencies 返回账户表中实际使用的非 CNY 币种。
+func (r *Repository) AccountCurrencies(ctx context.Context) ([]string, error) {
+	rows, err := r.query(ctx, `SELECT DISTINCT UPPER(currency) FROM `+tableAccount+`
+		WHERE deleted = false AND currency <> '' AND UPPER(currency) <> 'CNY' ORDER BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var cur string
+		if err := rows.Scan(&cur); err != nil {
+			return nil, err
+		}
+		out = append(out, cur)
+	}
+	return out, rows.Err()
 }
 
 func (r *Repository) UpsertFxRate(ctx context.Context, req *UpsertFxRateReq) error {
