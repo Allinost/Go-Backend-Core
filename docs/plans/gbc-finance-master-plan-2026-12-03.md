@@ -133,11 +133,12 @@
 
 ## 7. 数据安全
 
-1. 开发库先执行 020 → 021 → 022，跑余额/账单/Firefly 对比。
-2. 生产窗口：停写 → `pg_dump` → 迁移 → 校验 → 启动。
-3. 回滚开关：`finance.ledger_engine=legacy|journal`、`finance.subject_scope=false`。
-4. 所有金额 `NUMERIC(20,4)`；新接口 string；旧接口 float 兼容仅限 M0。
-5. 删除凭证进回收站，30 天可恢复；被保险/投资引用时 409。
+1. 开发库先执行 020 → 021 → 022，跑余额/账单/Firefly 对比（已完成）。
+2. 生产预检：执行 `scripts/finance-m0-02-preflight.sql`，确认非 CNY 账户都有 2027-01-01 前汇率。
+3. 生产窗口：停写 → `pg_dump` → 迁移 → 跑 022 内置校验 → 抽查净资产/账户明细 → 启动。
+4. 回滚开关：`finance.ledger_engine=legacy|journal`、`finance.subject_scope=false`。
+5. 所有金额 `NUMERIC(20,4)`；新接口 string；旧接口 float 兼容仅限 M0。
+6. 删除凭证进回收站，30 天可恢复；被保险/投资引用时 409。
 
 ---
 
