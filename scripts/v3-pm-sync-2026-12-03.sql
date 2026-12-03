@@ -92,11 +92,11 @@ WHERE project_id = (SELECT id FROM zzz_development_manager_project WHERE project
 COMMIT;
 
 -- 校验：V3.0 任务状态分布
-SELECT status, COUNT(*) AS tasks
+SELECT t.status, COUNT(*) AS tasks
 FROM zzz_development_manager_task t
 JOIN zzz_development_manager_milestone m ON m.id = t.milestone_id
 WHERE m.version = 'V3.0'
   AND m.deleted = false
   AND t.deleted = false
-GROUP BY status
-ORDER BY status;
+GROUP BY t.status
+ORDER BY t.status;
