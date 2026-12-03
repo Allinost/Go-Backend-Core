@@ -170,6 +170,18 @@ type ScanTarget struct {
 	Column string `json:"column"`
 }
 
+// defaultScanTargets 覆盖 V3 目前使用对象存储的图片列；scan_targets 表可继续追加。
+var defaultScanTargets = []ScanTarget{
+	{Table: "zzz_goodser_products", Column: "image_url"},
+	{Table: "zzz_goodser_products", Column: "images"},
+	{Table: "zzz_goodser_catalogs", Column: "cover_url"},
+	{Table: "zzz_goodser_catalog_images", Column: "image_url"},
+	{Table: "zzz_goodser_catalog_items", Column: "image_url"},
+	{Table: "zzz_shopchecker_products", Column: "image_url"},
+	{Table: "zzz_login3rd_platforms", Column: "icon_url"},
+	{Table: "users", Column: "avatar_url"},
+}
+
 // ScanResult 扫描结果
 type ScanResult struct {
 	TotalFiles        int                `json:"total_files"`
@@ -230,10 +242,7 @@ func (s *Service) getScanTargets(ctx context.Context) []ScanTarget {
 		}
 	}
 	// 默认回退
-	return []ScanTarget{
-		{Table: "zzz_goodser_products", Column: "image_url"},
-		{Table: "zzz_goodser_products", Column: "images"},
-	}
+	return defaultScanTargets
 }
 
 // ScanFileUsage 扫描文件在数据库中的使用情况
@@ -514,11 +523,7 @@ type CleanupResult struct {
 func (s *Service) CleanupOrphans(ctx context.Context, paths []string) (*CleanupResult, error) {
 	if len(paths) == 0 {
 		// 如果没有指定路径，执行全量扫描后清理
-		defaultTargets := []ScanTarget{
-			{Table: "zzz_goodser_products", Column: "image_url"},
-			{Table: "zzz_goodser_products", Column: "images"},
-		}
-		scanResult, err := s.ScanFileUsage(ctx, defaultTargets)
+		scanResult, err := s.ScanFileUsage(ctx, defaultScanTargets)
 		if err != nil {
 			return nil, err
 		}

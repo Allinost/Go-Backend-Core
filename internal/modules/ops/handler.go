@@ -422,10 +422,7 @@ func (h *Handler) BucketStats(c *gin.Context) {
 // parseScanTargets 解析扫描目标字符串 "table1.col1,table2.col2"
 func parseScanTargets(s string) []ScanTarget {
 	if s == "" {
-		return []ScanTarget{
-			{Table: "zzz_goodser_products", Column: "image_url"},
-			{Table: "zzz_goodser_products", Column: "images"},
-		}
+		return defaultScanTargets
 	}
 	var targets []ScanTarget
 	for _, part := range strings.Split(s, ",") {
@@ -439,10 +436,7 @@ func parseScanTargets(s string) []ScanTarget {
 		}
 	}
 	if len(targets) == 0 {
-		targets = []ScanTarget{
-			{Table: "zzz_goodser_products", Column: "image_url"},
-			{Table: "zzz_goodser_products", Column: "images"},
-		}
+		targets = defaultScanTargets
 	}
 	return targets
 }

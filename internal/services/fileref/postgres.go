@@ -51,7 +51,13 @@ func (m *PostgresStore) Init(ctx context.Context) error {
 	// 首次启动插入默认扫描目标；表由 migrations 管理，运行时只做幂等 seed。
 	seed := fmt.Sprintf(`INSERT INTO %s (storage_name, table_name, column_name, module_name, reference_type, description) VALUES
 		('rustfs', 'zzz_goodser_products', 'image_url', 'goodser', 'image', '商品主图'),
-		('rustfs', 'zzz_goodser_products', 'images', 'goodser', 'image', '商品图片列表')
+		('rustfs', 'zzz_goodser_products', 'images', 'goodser', 'image', '商品图片列表'),
+		('rustfs', 'zzz_goodser_catalogs', 'cover_url', 'goodser', 'image', '图鉴封面'),
+		('rustfs', 'zzz_goodser_catalog_images', 'image_url', 'goodser', 'image', '图鉴原图'),
+		('rustfs', 'zzz_goodser_catalog_items', 'image_url', 'goodser', 'image', '图鉴切割柄图'),
+		('rustfs', 'zzz_shopchecker_products', 'image_url', 'shopchecker', 'image', '采集商品图片'),
+		('rustfs', 'zzz_login3rd_platforms', 'icon_url', 'login3rd', 'image', '平台图标'),
+		('rustfs', 'users', 'avatar_url', 'auth', 'image', '用户头像')
 		ON CONFLICT (storage_name, table_name, column_name) DO NOTHING`, targetTableName)
 	if _, err := m.execContext(ctx, seed); err != nil {
 		logger.Warn().Err(err).Msg("fileref: 插入默认扫描目标失败")
