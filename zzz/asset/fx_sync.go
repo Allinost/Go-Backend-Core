@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 )
 
 var (
@@ -53,6 +55,9 @@ func (s *Service) SyncFxRates(ctx context.Context, currencies []string) ([]FxSyn
 	}
 	quotes, err := fetchOpenERQuotes(ctx, targets)
 	if err != nil || len(quotes) == 0 {
+		if err != nil {
+			logger.Warn().Err(err).Msg("asset: 主汇率源失败，切换 Frankfurter")
+		}
 		fallback, fallbackErr := fetchFrankfurterQuotes(ctx, targets)
 		if fallbackErr != nil {
 			if err == nil {
