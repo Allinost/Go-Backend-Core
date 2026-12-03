@@ -27,7 +27,7 @@
 | M0-02 F-01 复式记账内核 | **done（开发库）** | 021+022 已应用；journal/posting、转账、退款、回收站、对账、期初 USD 折算 |
 | M0-03 F-02 账户增强 | **done** | 6 字段创建/更新与校验；前端表单已接；账户列表/详情/共享路由已接入主体与共享鉴权 |
 | M0-03b 汇率每日同步 | **done** | open.er-api.com 主源 + Frankfurter 备用；每日 00:20 任务 |
-| M0-04 F-50 回收站 | **partial** | 021 表 + API + 每日 purge 已就绪；前端待接 |
+| M0-04 F-50 回收站 | **done** | 021 表 + API + 每日 purge + 前端凭证/回收站 Tab |
 | M0-05 F-41 前端拆分 | next | 壳 + 9 Tab、ECharts、金额 string |
 
 ### 2.1 M0-02 已实现（开发库）
@@ -143,8 +143,8 @@
 ## 7. 数据安全
 
 1. 开发库先执行 020 → 021 → 022，跑余额/账单/Firefly 对比（已完成）。
-2. 生产预检：执行 `scripts/finance-m0-02-preflight.sql`，确认非 CNY 账户都有 2027-01-01 前汇率。
-3. 生产窗口：停写 → `pg_dump` → 迁移 → 跑 022 内置校验 → 抽查净资产/账户明细 → 启动。
+2. 生产预检：执行 `scripts/finance-m0-02-preflight.sql`，确认非 CNY 账户都有 2027-01-01 前汇率（已完成，无非 CNY 账户）。
+3. 生产窗口：备份 → 迁移 → 022 内置校验 → 抽查净资产/账户明细（**2026-12-03 已执行**，见 [生产执行记录](gbc-finance-prod-rollout-2026-12-03.md)）。
 4. 回滚开关：`finance.ledger_engine=legacy|journal`、`finance.subject_scope=false`。
 5. 所有金额 `NUMERIC(20,4)`；新接口 string；旧接口 float 兼容仅限 M0。
 6. 删除凭证进回收站，30 天可恢复；被保险/投资引用时 409。
