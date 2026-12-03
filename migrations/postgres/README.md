@@ -39,6 +39,8 @@ APP_DATABASE_POSTGRES_MAIN_SEARCH_PATH=gobackendcore,public
 | 018 | `018_login3rd.sql` | 第三方登录 2 张业务表 |
 | 019 | `019_role_permissions_unique.sql` | 角色权限关联唯一索引 |
 | 020 | `020_fin_subject.sql` | 财务主体树/成员/账户共享/期初表 |
+| 021 | `021_asset_double_entry.sql` | 复式记账凭证/分录/回收站与系统分类 |
+| 022 | `022_fin_opening.sql` | 2027-01-01 期初分录，USD 按汇率折算，缺汇率失败 |
 
 ## 执行
 

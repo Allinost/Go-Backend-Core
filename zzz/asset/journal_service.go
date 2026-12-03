@@ -1,0 +1,485 @@
+package asset
+
+import (
+	"context"
+	"fmt"
+	"math/big"
+	"strings"
+	"time"
+)
+
+const trashRetentionDays = 30
+
+// CreateJournal 创建复式记账凭证。
+func (s *Service) CreateJournal(ctx context.Context, req *CreateJournalReq, actor string) (*Journal, error) {
+	if len(req.Postings) < 2 {
+		return nil, newErrDetail(ErrJournalUnbalanced, "凭证至少需要两条分录")
+	}
+	entryType := req.EntryType
+	if entryType == "" {
+		entryType = JournalTypeExpense
+	}
+	if !validJournalTypes[entryType] {
+		return nil, newErr(ErrInvalidType)
+	}
+	occurred := time.Now()
+	if strings.TrimSpace(req.OccurredAt) != "" {
+		t, err := parseDateTime(req.OccurredAt)
+		if err != nil {
+			return nil, newErr(ErrInvalidDate)
+		}
+		occurred = t
+	}
+	postedAt := occurred
+	if strings.TrimSpace(req.PostedAt) != "" {
+		t, err := parseDateTime(req.PostedAt)
+		if err != nil {
+			return nil, newErr(ErrInvalidDate)
+		}
+		postedAt = t
+	}
+	source := strings.TrimSpace(req.Source)
+	if source == "" {
+		source = "manual"
+	}
+	externalID := strings.TrimSpace(req.ExternalID)
+	if externalID != "" {
+		if existing, err := s.repo.GetJournalByExternal(ctx, source, externalID); err == nil {
+			return existing, nil
+		} else if !isNotFound(err) {
+			return nil, err
+		}
+	}
+
+	postings, subjectID, err := s.preparePostings(ctx, req.SubjectID, req.Postings, occurred)
+	if err != nil {
+		return nil, err
+	}
+	if err := validatePostings(postings); err != nil {
+		return nil, err
+	}
+	tags := req.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	journal := &Journal{
+		SubjectID: subjectID, EntryType: entryType, OccurredAt: occurred, PostedAt: &postedAt,
+		CategoryID: req.CategoryID, Vendor: req.Vendor, Tags: tags, Note: req.Note,
+		Source: source, ExternalID: externalID, Status: JournalStatusPosted, CreatedBy: actor,
+	}
+	return s.repo.CreateJournalWithPostings(ctx, journal, postings)
+}
+
+// preparePostings 校验账户、补全币种与 CNY 金额，返回规范后的分录。
+func (s *Service) preparePostings(ctx context.Context, subjectID *int64, inputs []PostingReq, occurred time.Time) ([]Posting, *int64, error) {
+	postings := make([]Posting, 0, len(inputs))
+	var inferredSubject *int64
+	if subjectID != nil && *subjectID > 0 {
+		if _, err := s.GetSubject(ctx, *subjectID); err != nil {
+			return nil, nil, err
+		}
+		value := *subjectID
+		inferredSubject = &value
+	}
+	for _, in := range inputs {
+		if in.AccountID <= 0 {
+			return nil, nil, newErrDetail(ErrParam, "account_id 不能为空")
+		}
+		acc, err := s.repo.GetAccount(ctx, in.AccountID)
+		if err != nil {
+			if isNotFound(err) {
+				return nil, nil, newErr(ErrAccountNotFound)
+			}
+			return nil, nil, err
+		}
+		if acc.Deleted {
+			return nil, nil, newErrDetail(ErrAccountNotFound, acc.Name+" 已删除")
+		}
+		amount, err := parseMoney(in.Amount)
+		if err != nil {
+			return nil, nil, err
+		}
+		if amount.Sign() == 0 {
+			return nil, nil, newErrDetail(ErrInvalidAmount, "分录金额不能为 0")
+		}
+		currency := strings.ToUpper(strings.TrimSpace(in.Currency))
+		if currency == "" {
+			currency = strings.ToUpper(acc.Currency)
+		}
+		if currency == "" {
+			currency = "CNY"
+		}
+		amountText := normalizeMoney(amount)
+		var cnyText string
+		if strings.TrimSpace(in.AmountCNY) != "" {
+			cny, err := parseMoney(in.AmountCNY)
+			if err != nil {
+				return nil, nil, err
+			}
+			if currency == "CNY" && !moneyEqual(amountText, normalizeMoney(cny)) {
+				return nil, nil, newErrDetail(ErrJournalUnbalanced, "CNY 分录的 amount_cny 必须等于 amount")
+			}
+			cnyText = normalizeMoney(cny)
+		} else if currency == "CNY" {
+			cnyText = amountText
+		} else {
+			rate, ok, err := s.repo.LatestFxRate(ctx, currency, occurred)
+			if err != nil {
+				return nil, nil, err
+			}
+			if !ok {
+				return nil, nil, newErrDetail(ErrMissingFxRate, "缺少 "+currency+" 在 "+occurred.Format("2006-01-02")+" 前的汇率")
+			}
+			rateRat, err := parseMoney(rate)
+			if err != nil {
+				return nil, nil, newErrDetail(ErrMissingFxRate, currency+" 汇率非法")
+			}
+			cnyText = normalizeMoney(new(big.Rat).Mul(amount, rateRat))
+		}
+		if inferredSubject == nil && acc.SubjectID != nil && *acc.SubjectID > 0 {
+			value := *acc.SubjectID
+			inferredSubject = &value
+		}
+		postings = append(postings, Posting{
+			AccountID: in.AccountID, Amount: amountText, Currency: currency,
+			AmountCNY: cnyText, CategoryID: in.CategoryID, Memo: in.Memo,
+		})
+	}
+	return postings, inferredSubject, nil
+}
+
+// validatePostings 校验同币种 amount 平衡，或跨币种 amount_cny 平衡。
+func validatePostings(postings []Posting) error {
+	currencies := make(map[string]bool, len(postings))
+	amountSum := new(big.Rat)
+	cnySum := new(big.Rat)
+	for _, p := range postings {
+		currencies[p.Currency] = true
+		amount, err := parseMoney(p.Amount)
+		if err != nil {
+			return err
+		}
+		amountSum.Add(amountSum, amount)
+		cny, err := parseMoney(p.AmountCNY)
+		if err != nil {
+			return err
+		}
+		cnySum.Add(cnySum, cny)
+	}
+	if len(currencies) <= 1 {
+		if amountSum.Sign() != 0 {
+			return newErrDetail(ErrJournalUnbalanced, "同币种凭证借贷不平衡: "+normalizeMoney(amountSum))
+		}
+		return nil
+	}
+	if cnySum.Sign() != 0 {
+		return newErrDetail(ErrJournalUnbalanced, "跨币种凭证折算后不平衡: "+normalizeMoney(cnySum))
+	}
+	return nil
+}
+
+// CreateTransfer 账户互转，支持跨币种。
+func (s *Service) CreateTransfer(ctx context.Context, req *CreateTransferReq, actor string) (*Journal, error) {
+	if req.FromAccount <= 0 || req.ToAccount <= 0 || req.FromAccount == req.ToAccount {
+		return nil, newErrDetail(ErrParam, "转出与转入账户必须不同且有效")
+	}
+	amount, err := parseMoney(req.Amount)
+	if err != nil {
+		return nil, err
+	}
+	if amount.Sign() <= 0 {
+		return nil, newErrDetail(ErrInvalidAmount, "转账金额必须大于 0")
+	}
+	occurred := time.Now()
+	if strings.TrimSpace(req.OccurredAt) != "" {
+		t, err := parseDateTime(req.OccurredAt)
+		if err != nil {
+			return nil, newErr(ErrInvalidDate)
+		}
+		occurred = t
+	}
+	from, err := s.repo.GetAccount(ctx, req.FromAccount)
+	if err != nil {
+		if isNotFound(err) {
+			return nil, newErr(ErrAccountNotFound)
+		}
+		return nil, err
+	}
+	to, err := s.repo.GetAccount(ctx, req.ToAccount)
+	if err != nil {
+		if isNotFound(err) {
+			return nil, newErr(ErrAccountNotFound)
+		}
+		return nil, err
+	}
+	fromCurrency := strings.ToUpper(strings.TrimSpace(req.Currency))
+	if fromCurrency == "" {
+		fromCurrency = strings.ToUpper(from.Currency)
+	}
+	if fromCurrency == "" {
+		fromCurrency = "CNY"
+	}
+	fromAmount := normalizeMoney(amount)
+	var fromCNY string
+	if fromCurrency == "CNY" {
+		fromCNY = fromAmount
+	} else {
+		rate, ok, err := s.repo.LatestFxRate(ctx, fromCurrency, occurred)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, newErrDetail(ErrMissingFxRate, "缺少 "+fromCurrency+" 汇率")
+		}
+		rateRat, err := parseMoney(rate)
+		if err != nil {
+			return nil, err
+		}
+		fromCNY = normalizeMoney(new(big.Rat).Mul(amount, rateRat))
+	}
+	toCurrency := strings.ToUpper(to.Currency)
+	if toCurrency == "" {
+		toCurrency = "CNY"
+	}
+	var toAmount string
+	if strings.TrimSpace(req.ToAmount) != "" {
+		toRat, err := parseMoney(req.ToAmount)
+		if err != nil {
+			return nil, err
+		}
+		toAmount = normalizeMoney(toRat)
+	} else if toCurrency == fromCurrency {
+		toAmount = fromAmount
+	} else if toCurrency == "CNY" {
+		toAmount = fromCNY
+	} else {
+		rate, ok, err := s.repo.LatestFxRate(ctx, toCurrency, occurred)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, newErrDetail(ErrMissingFxRate, "缺少 "+toCurrency+" 汇率，请指定 to_amount")
+		}
+		rateRat, err := parseMoney(rate)
+		if err != nil {
+			return nil, err
+		}
+		cny, err := parseMoney(fromCNY)
+		if err != nil {
+			return nil, err
+		}
+		toAmount = normalizeMoney(new(big.Rat).Quo(cny, rateRat))
+	}
+	postings := []Posting{
+		{AccountID: req.FromAccount, Amount: moneyNeg(fromAmount), Currency: fromCurrency, AmountCNY: moneyNeg(fromCNY), Memo: "转出"},
+		{AccountID: req.ToAccount, Amount: toAmount, Currency: toCurrency, AmountCNY: fromCNY, Memo: "转入"},
+	}
+	if err := validatePostings(postings); err != nil {
+		return nil, err
+	}
+	subjectID := req.SubjectID
+	if subjectID == nil && from.SubjectID != nil {
+		subjectID = from.SubjectID
+	}
+	source := strings.TrimSpace(req.Source)
+	if source == "" {
+		source = "manual"
+	}
+	journal := &Journal{
+		SubjectID: subjectID, EntryType: JournalTypeTransfer, OccurredAt: occurred, PostedAt: &occurred,
+		Tags: []string{}, Note: req.Note, Source: source, ExternalID: strings.TrimSpace(req.ExternalID),
+		Status: JournalStatusPosted, CreatedBy: actor,
+	}
+	if journal.ExternalID != "" {
+		if existing, err := s.repo.GetJournalByExternal(ctx, source, journal.ExternalID); err == nil {
+			return existing, nil
+		} else if !isNotFound(err) {
+			return nil, err
+		}
+	}
+	return s.repo.CreateJournalWithPostings(ctx, journal, postings)
+}
+
+// CreateRefund 按原凭证生成反向分录。
+func (s *Service) CreateRefund(ctx context.Context, journalID int64, req *RefundReq, actor string) (*Journal, error) {
+	original, err := s.GetJournal(ctx, journalID)
+	if err != nil {
+		return nil, err
+	}
+	if original.Status != JournalStatusPosted {
+		return nil, newErr(ErrJournalVoided)
+	}
+	occurred := time.Now()
+	if strings.TrimSpace(req.OccurredAt) != "" {
+		t, err := parseDateTime(req.OccurredAt)
+		if err != nil {
+			return nil, newErr(ErrInvalidDate)
+		}
+		occurred = t
+	}
+	source := strings.TrimSpace(req.Source)
+	if source == "" {
+		source = "manual"
+	}
+	externalID := strings.TrimSpace(req.ExternalID)
+	if externalID == "" {
+		externalID = fmt.Sprintf("refund-%d", original.ID)
+	}
+	if existing, err := s.repo.GetJournalByExternal(ctx, source, externalID); err == nil {
+		return existing, nil
+	} else if !isNotFound(err) {
+		return nil, err
+	}
+	postings := make([]Posting, 0, len(original.Postings))
+	for _, p := range original.Postings {
+		postings = append(postings, Posting{
+			AccountID: p.AccountID, Amount: moneyNeg(p.Amount), Currency: p.Currency,
+			AmountCNY: moneyNeg(p.AmountCNY), CategoryID: p.CategoryID, Memo: "退款冲销",
+		})
+	}
+	if err := validatePostings(postings); err != nil {
+		return nil, err
+	}
+	note := req.Note
+	if note == "" {
+		note = fmt.Sprintf("退款冲销凭证 #%d", original.ID)
+	}
+	journal := &Journal{
+		SubjectID: original.SubjectID, EntryType: JournalTypeRefund, OccurredAt: occurred, PostedAt: &occurred,
+		CategoryID: original.CategoryID, Tags: []string{}, Note: note, Source: source, ExternalID: externalID,
+		Status: JournalStatusPosted, CreatedBy: actor,
+	}
+	return s.repo.CreateJournalWithPostings(ctx, journal, postings)
+}
+
+func (s *Service) GetJournal(ctx context.Context, id int64) (*Journal, error) {
+	journal, err := s.repo.GetJournal(ctx, id)
+	if isNotFound(err) {
+		return nil, newErr(ErrJournalNotFound)
+	}
+	return journal, err
+}
+
+func (s *Service) ListJournals(ctx context.Context, req *ListJournalsReq) ([]Journal, bool, int, error) {
+	req.Normalize()
+	return s.repo.ListJournals(ctx, req)
+}
+
+// TrashJournal 将凭证移入回收站，保留 30 天。
+func (s *Service) TrashJournal(ctx context.Context, id int64, actor, reason string) error {
+	if _, err := s.GetJournal(ctx, id); err != nil {
+		return err
+	}
+	purgeAfter := time.Now().AddDate(0, 0, trashRetentionDays)
+	if err := s.repo.TrashJournal(ctx, id, actor, reason, purgeAfter); err != nil {
+		if isNotFound(err) {
+			return newErr(ErrJournalNotFound)
+		}
+		return err
+	}
+	return nil
+}
+
+func (s *Service) ListTrash(ctx context.Context) ([]TrashEntry, error) {
+	return s.repo.ListTrash(ctx)
+}
+
+func (s *Service) RestoreJournal(ctx context.Context, trashID int64) (*Journal, error) {
+	journal, err := s.repo.RestoreJournal(ctx, trashID)
+	if isNotFound(err) {
+		return nil, newErr(ErrTrashNotFound)
+	}
+	return journal, err
+}
+
+func (s *Service) PurgeTrash(ctx context.Context) (int64, error) {
+	return s.repo.PurgeExpiredTrash(ctx)
+}
+
+// ReconciliationRow 账户余额与分录推导余额的差异。
+type ReconciliationRow struct {
+	AccountID      int64  `json:"account_id"`
+	AccountName    string `json:"account_name"`
+	StoredBalance  string `json:"stored_balance"`
+	DerivedBalance string `json:"derived_balance"`
+	Diff           string `json:"diff"`
+}
+
+// JournalReconciliation 对比账户 balance 与已过账分录合计。
+func (s *Service) JournalReconciliation(ctx context.Context) ([]ReconciliationRow, error) {
+	accounts, err := s.repo.ListAccounts(ctx, &ListAccountsReq{})
+	if err != nil {
+		return nil, err
+	}
+	derived, err := s.repo.DerivedBalances(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]ReconciliationRow, 0)
+	for _, acc := range accounts {
+		stored := normalizeMoney(new(big.Rat).SetFloat64(acc.Balance))
+		got, ok := derived[acc.ID]
+		if !ok {
+			got = "0.0000"
+		}
+		got = normalizeMoney(mustMoney(got))
+		diff := new(big.Rat).Sub(mustMoney(got), mustMoney(stored))
+		if diff.Sign() == 0 {
+			continue
+		}
+		rows = append(rows, ReconciliationRow{
+			AccountID: acc.ID, AccountName: acc.Name, StoredBalance: stored,
+			DerivedBalance: got, Diff: normalizeMoney(diff),
+		})
+	}
+	return rows, nil
+}
+
+func mustMoney(value string) *big.Rat {
+	r, err := parseMoney(value)
+	if err != nil {
+		return new(big.Rat)
+	}
+	return r
+}
+
+// MonthlyJournalBill 复式账单聚合。
+type MonthlyJournalBill struct {
+	From    string           `json:"from"`
+	To      string           `json:"to"`
+	Income  string           `json:"income"`
+	Expense string           `json:"expense"`
+	Net     string           `json:"net"`
+	Rows    []JournalBillRow `json:"rows"`
+}
+
+func (s *Service) MonthlyJournalBill(ctx context.Context, year, month int) (*MonthlyJournalBill, error) {
+	if year <= 0 {
+		year = time.Now().Year()
+	}
+	if month < 1 || month > 12 {
+		month = int(time.Now().Month())
+	}
+	from := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
+	to := from.AddDate(0, 1, 0)
+	rows, err := s.repo.JournalBillRows(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	result := &MonthlyJournalBill{From: from.Format("2006-01-02"), To: to.Format("2006-01-02"), Rows: rows}
+	income := new(big.Rat)
+	expense := new(big.Rat)
+	for _, row := range rows {
+		amount := mustMoney(row.Amount)
+		switch row.EntryType {
+		case JournalTypeIncome:
+			income.Add(income, amount)
+		case JournalTypeExpense:
+			expense.Add(expense, amount)
+		}
+	}
+	result.Income = normalizeMoney(income)
+	result.Expense = normalizeMoney(expense)
+	result.Net = normalizeMoney(new(big.Rat).Sub(income, expense))
+	return result, nil
+}

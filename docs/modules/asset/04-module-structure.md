@@ -1,4 +1,4 @@
-# asset 模块结构（M0-01）
+# asset 模块结构（M0-01 / M0-02）
 
 ## 1. 文件组织
 
@@ -10,6 +10,11 @@ zzz/asset/
 ├── subject_model.go           # Subject/Member/Share/Scope/Countable
 ├── subject_repository.go      # 主体/成员/共享 SQL
 ├── subject_service.go         # 主体 CRUD/环检测/访问判断/ScopedOverview
+├── journal_handler.go         # 凭证/转账/退款/回收站/对账/账单
+├── journal_model.go           # Journal/Posting/Trash/请求模型
+├── journal_repository.go      # 凭证与分录 SQL、回收站、复式账单
+├── journal_service.go         # 凭证校验、余额结转、转账、退款、对账
+├── journal_decimal.go         # big.Rat 金额解析/4 位定点/平衡校验
 ├── service.go                 # 既有资产服务
 ├── repository.go              # 既有资产 SQL
 └── model.go                   # 既有模型 + 账户新增列
@@ -21,10 +26,14 @@ zzz/asset/
 - 主体路由挂登录中间件，逐路由 `RequirePermission`。
 - `buildOverview` 保持旧行为；`ScopedOverview` 在传入 `scope` 时加载主体树并按 `Countable` 过滤账户。
 - 条目暂无 `subject_id`，M0 指定主体视图时不参与统计，避免错误归属。
+- `CreateJournal` 在事务内写凭证头、分录并同步账户 `balance`；`source+external_id` 命中时返回原凭证。
+- 新接口金额一律 string；旧 `/ledger` 仍为 float 兼容层，M0 不迁移旧流水。
+- 021/022 不绑定 schema 名，生产 `public` 与开发 `gobackendcore` 均可运行。
 
 ## 3. 已知限制
 
 - 账户创建/更新请求尚未暴露 M0-01 的 6 个新字段，M0-03 补齐表单与校验。
 - 共享鉴权辅助函数已实现（`CanReadAccount` / `CanWriteAccount`），尚未替换所有既有资产路由的鉴权；M0-03 统一接入。
 - 主体删除仅检查直接子主体与账户，不做跨主体资产迁移。
-- 迁移 020 不绑定 schema 名，生产 `public` 与开发 `gobackendcore` 均可运行。
+- 旧 `/bills/monthly` 仍走 legacy ledger；复式账单暂时使用 `/journals/bills/monthly`，M0-02 收尾时加引擎开关。
+- 回收站已实现 API 与表，定时 purge 任务与前端尚未接入（M0-04）。

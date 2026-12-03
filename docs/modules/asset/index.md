@@ -25,6 +25,28 @@ GET/POST/DELETE /api/v1/zzz-asset/accounts/:id/shares
 - 统计口径 `Countable`：managed/third_party 恒不计，joint 只进家庭，主体/账户统计开关生效
 - `GET /overview?scope=person|family|include_managed|include_hidden&subject_id=` 按主体过滤
 
+### 1.0.1 复式记账（M0-02）
+
+```text
+GET/POST       /api/v1/zzz-asset/journals
+GET/DELETE     /api/v1/zzz-asset/journals/:id
+POST           /api/v1/zzz-asset/journals/transfer
+POST           /api/v1/zzz-asset/journals/:id/refund
+GET            /api/v1/zzz-asset/journals/reconciliation
+GET            /api/v1/zzz-asset/journals/bills/monthly
+GET            /api/v1/zzz-asset/journals/trash
+POST           /api/v1/zzz-asset/journals/trash/:id/restore
+POST           /api/v1/zzz-asset/journals/trash/purge
+```
+
+- 凭证 + 分录；`amount` / `amount_cny` 均为 string，`NUMERIC(20,4)`
+- 同币种 `SUM(amount)=0`；跨币种 `SUM(amount_cny)=0`
+- 转账支持跨币种；退款按原凭证反向冲销
+- 凭证删除进回收站，30 天可恢复
+- `source+external_id` 幂等
+- 账户 `balance` 始终等于已过账分录合计
+- 期初：`2027-01-01`，USD 按汇率折算，缺汇率迁移失败
+
 ### 1.1 分类
 
 ```text

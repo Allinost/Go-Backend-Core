@@ -143,6 +143,11 @@ func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq, acto
 	if req.IncludeInAssets != nil {
 		include = *req.IncludeInAssets
 	}
+	// 费用/收入科目是复式记账对手方，强制不计入资产。
+	if accountType == AccountExpense || accountType == AccountRevenue {
+		include = false
+		liquidity = LiquidityFixed
+	}
 	status := req.Status
 	if status == "" {
 		status = "active"
@@ -603,6 +608,10 @@ func buildOverview(accounts []Account, items []Item, fx map[string]float64) *Ove
 		if !a.IncludeInAssets {
 			continue
 		}
+		// 费用/收入科目是复式记账对手方，不属于资产。
+		if a.AccountType == AccountExpense || a.AccountType == AccountRevenue {
+			continue
+		}
 		cny, ok := toCNY(a.Balance, a.Currency, fx)
 		if !ok {
 			missing[a.Currency] = true
@@ -845,6 +854,10 @@ func accountTypeName(key string) string {
 		return "投资账户"
 	case AccountStoredValue:
 		return "储值/储值账户"
+	case AccountExpense:
+		return "费用科目"
+	case AccountRevenue:
+		return "收入科目"
 	case ItemRenewal:
 		return "续费"
 	case ItemFixed:

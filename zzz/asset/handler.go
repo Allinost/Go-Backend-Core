@@ -624,9 +624,11 @@ func (h *Handler) fail(c *gin.Context, err error) {
 		code := appErr.CodeParamErr
 		switch ae.Code {
 		case ErrCategoryNotFound, ErrAccountNotFound, ErrItemNotFound, ErrLedgerNotFound,
-			ErrSubjectNotFound, ErrSubjectMemberNotFound, ErrShareNotFound:
+			ErrSubjectNotFound, ErrSubjectMemberNotFound, ErrShareNotFound,
+			ErrJournalNotFound, ErrTrashNotFound:
 			code = appErr.CodeNotFound
-		case ErrSubjectCycle, ErrSubjectHasChildren, ErrSubjectHasAccounts, ErrInvalidParentSubject:
+		case ErrSubjectCycle, ErrSubjectHasChildren, ErrSubjectHasAccounts, ErrInvalidParentSubject,
+			ErrJournalUnbalanced, ErrMissingFxRate, ErrJournalVoided:
 			code = appErr.CodeParamErr
 		}
 		response.Fail(c, appErr.New(code, ae.Message()).WithDetail(ae.Detail))

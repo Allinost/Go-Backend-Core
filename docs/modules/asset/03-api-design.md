@@ -38,7 +38,42 @@
 - `scope=include_managed`：家庭视图 + managed/third_party 账户。
 - `scope=include_hidden`：包含 `subject.include_in_stats=false` 的主体，标记为未计入。
 
-## 4. 错误码
+## 4. 复式记账（M0-02）
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/journals` | `asset.journal:read` | 凭证分页，支持 subject/type/from/to |
+| POST | `/journals` | `asset.journal:create` | 创建凭证，金额 string |
+| GET | `/journals/:id` | `asset.journal:read` | 凭证详情含分录 |
+| DELETE | `/journals/:id` | `asset.journal:delete` | 删除到回收站 |
+| POST | `/journals/transfer` | `asset.journal:create` | 账户互转，支持跨币种 |
+| POST | `/journals/:id/refund` | `asset.journal:create` | 反向冲销退款 |
+| GET | `/journals/reconciliation` | `asset.journal:read` | `balance` 与分录合计差异 |
+| GET | `/journals/bills/monthly` | `asset.journal:read` | 复式月度账单 |
+| GET | `/journals/trash` | `asset.trash:read` | 回收站 |
+| POST | `/journals/trash/:id/restore` | `asset.trash:delete` | 恢复 |
+| POST | `/journals/trash/purge` | `asset.trash:delete` | 清理过期 |
+
+创建凭证请求：
+
+```json
+{
+  "entry_type": "expense",
+  "occurred_at": "2027-01-02",
+  "source": "manual",
+  "external_id": "expense-20270102-1",
+  "postings": [
+    { "account_id": 1, "amount": "-100.00", "currency": "CNY" },
+    { "account_id": 2, "amount": "100.00", "currency": "CNY", "category_id": 3 }
+  ]
+}
+```
+
+- `amount`/`amount_cny` 必须为字符串；同币种校验 `SUM(amount)=0`，跨币种校验 `SUM(amount_cny)=0`。
+- 外币分录未传 `amount_cny` 时按交易日汇率自动折算；缺汇率返回 44018。
+- `source+external_id` 已存在时直接返回原凭证，不重复记账。
+
+## 5. 错误码
 
 | 码 | 含义 |
 |---|---|
@@ -49,3 +84,8 @@
 | 44013 | 父主体非法 |
 | 44014 | 主体成员不存在 |
 | 44015 | 账户共享不存在 |
+| 44016 | 记账凭证不存在 |
+| 44017 | 凭证借贷不平衡 |
+| 44018 | 缺少汇率 |
+| 44019 | 凭证已作废 |
+| 44020 | 回收站条目不存在 |

@@ -2,7 +2,7 @@
 
 > 来源：`codex-handoff-2026-12-03.zip`（OpenClaw 交接包，2026-12-02）
 > 目标仓库：`Go-Backend-Core` / `Go-Frontend-Core` @ `feature-V3`
-> 状态：**设计完成，M0-01 已开发并应用开发库**；主规划见 [gbc-finance-master-plan-2026-12-03.md](gbc-finance-master-plan-2026-12-03.md)
+> 状态：**设计完成，M0-01 + M0-02 已开发并应用开发库**；主规划见 [gbc-finance-master-plan-2026-12-03.md](gbc-finance-master-plan-2026-12-03.md)
 > 关联决策：D01–D24（已冻结：多主体、复式记账、双日期、统计口径、金额 decimal、回收站 30 天）
 > 已确认：生产 schema=`public`；期初日=`2027-01-01`；存在美元账户，期初按汇率折算。
 

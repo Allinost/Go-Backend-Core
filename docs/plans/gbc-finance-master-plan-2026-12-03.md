@@ -2,7 +2,7 @@
 
 > 目标：以资产复式记账为底座，逐步接入保险、投资分析、预算/规则、税务导出与 OpenClaw 自动化。
 > 基线：OpenClaw 交接包 D01–D24；生产 schema = `public`；业务上线日 = **2027-01-01**。
-> 当前进度：**M0-01 主体模型已开发并应用到开发库**。
+> 当前进度：**M0-01 主体模型、M0-02 复式记账内核已开发并应用到开发库**；生产 021/022 待备份与维护窗口。
 
 ---
 
@@ -24,10 +24,20 @@
 | 任务 | 状态 | 说明 |
 |---|---|---|
 | M0-01 F-43 主体模型 | **done（开发库）** | 020 已应用；Subject/Member/Share/Countable/Overview scope |
-| M0-02 F-01 复式记账内核 | next | 021+022；期初日 2027-01-01；USD 折算 |
-| M0-03 F-02 账户增强 | todo | ownership/linked/share_scope/信用卡账单币种 |
-| M0-04 F-50 回收站 | todo | trash/restore/purge/权限 |
+| M0-02 F-01 复式记账内核 | **done（开发库）** | 021+022 已应用；journal/posting、转账、退款、回收站、对账、期初 USD 折算 |
+| M0-03 F-02 账户增强 | next | ownership/linked/share_scope/信用卡账单币种表单与鉴权 |
+| M0-04 F-50 回收站 | todo | 复用 021 的 trash 表，补前端与定时清理 |
 | M0-05 F-41 前端拆分 | todo | 壳 + 9 Tab、ECharts、金额 string |
+
+### 2.1 M0-02 已实现（开发库）
+
+- `zzz_asset_journal`：凭证头，支持双日期 `occurred_at/posted_at`、`source+external_id` 幂等、`status`。
+- `zzz_asset_posting`：分录，同时存原币 `amount` 和 `amount_cny`，账户余额由分录维护。
+- `zzz_asset_journal_trash`：删除凭证进回收站，30 天可恢复。
+- 服务层：`CreateJournal`、`CreateTransfer`（跨币种）、`CreateRefund`（反向冲销）、`TrashJournal/Restore/Purge`、`JournalReconciliation`、`MonthlyJournalBill`。
+- 金额校验：同币种 `SUM(amount)=0`；跨币种 `SUM(amount_cny)=0`；全量使用 `math/big.Rat`，新接口金额为 string。
+- 022 期初：按账户余额生成 2027-01-01 凭证；USD 取 2027-01-01 前最新汇率；缺汇率直接失败并输出账户清单。
+- 开发库已应用 021/022。执行时开发库无真实账户，仅创建系统“期初余额科目”。
 
 ---
 
@@ -70,6 +80,8 @@
 - 取 `rate_date <= 2027-01-01` 的最新汇率。
 - 找不到 USD 汇率时，**迁移失败**并输出账户 ID/名称/币种清单，不允许按 1:1 静默处理。
 - 建议在上线前通过 `PUT /api/v1/zzz-asset/fx-rates` 写入 2027-01-01 的 USD 汇率。
+- 业务确认：美元资产金额不大，允许四舍五入到分的差异；但汇率口径必须显式，不能用 1:1 掩盖。
+- 当前无美元信用卡；`bill_currency` 已预留，后续接入双币种账单。
 
 ### 4.4 信用卡双币种
 
@@ -131,8 +143,8 @@
 
 ## 8. 下一步
 
-1. **M0-02**：修正 021/022 分号、public schema、USD 期初折算，开发库演练。
-2. **M0-03**：账户 6 字段表单与校验。
-3. **M0-04**：回收站 + 定时清理。
+1. **M0-02 收尾**：生产 021/022 预检（写 USD 汇率、备份、维护窗口）；旧 `/bills` 与新 journal 账单切换开关。
+2. **M0-03**：账户 6 字段表单、共享鉴权接入所有账户路由、信用卡 `bill_currency`。
+3. **M0-04**：回收站前端 + 定时 purge 任务。
 4. **M0-05**：前端拆分。
 5. M1/M2 在 M0 稳定后启动；M3 保险、M5 投资按本规划接入。

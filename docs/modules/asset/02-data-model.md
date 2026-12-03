@@ -40,11 +40,52 @@
 | linked_account_id | 资金链去重，指向主账户 |
 | bill_currency | 信用卡账单币种 |
 
-## 3. 期初表
+## 3. 复式记账（021）
+
+### zzz_asset_journal
+
+| 字段 | 说明 |
+|---|---|
+| id | 凭证 ID |
+| subject_id | 所属主体 |
+| entry_type | income/expense/transfer/refund/revalue/fee/interest |
+| occurred_at | 交易日 |
+| posted_at | 记账日，默认等于交易日 |
+| category_id / vendor / tags / note | 分类、商户、标签、备注 |
+| source / external_id | 幂等键，`source+external_id` 唯一（仅 posted） |
+| status | posted/void |
+| created_by / created_at | 审计 |
+
+### zzz_asset_posting
+
+| 字段 | 说明 |
+|---|---|
+| journal_id | 凭证 |
+| account_id | 账户或费用/收入科目 |
+| amount | 原币有符号金额，`NUMERIC(20,4)` |
+| currency | 原币 |
+| amount_cny | 写入时固化的 CNY 金额 |
+| category_id / memo | 行分类、备注 |
+
+余额不变量：`zzz_asset_account.balance = SUM(posted posting.amount)`。同币种凭证 `SUM(amount)=0`；跨币种凭证 `SUM(amount_cny)=0`。
+
+### zzz_asset_journal_trash
+
+凭证快照 + `purge_after`，删除后保留 30 天；恢复时按原 ID 回写凭证/分录并恢复账户余额。
+
+## 4. 期初表
 
 `zzz_fin_opening`：`account_id + as_of` 唯一，记录期初余额、币种、生成的 `journal_id`。M0-02 使用 `2027-01-01` 作为业务上线期初日。
 
-## 4. 统计口径
+022 行为：
+
+- 为每个 `balance <> 0` 的账户生成一张期初凭证。
+- CNY 账户 `amount_cny = amount`；外币取 2027-01-01 前最新汇率。
+- 对手方“期初余额科目”使用 CNY，`amount = amount_cny = -SUM(账户 amount_cny)`。
+- 缺外币汇率时迁移失败，输出账户 ID/名称/币种。
+- 迁移结束校验每张期初凭证 `SUM(amount_cny)=0`，并校验全部账户 `balance = SUM(posting.amount)`。
+
+## 5. 统计口径
 
 `Countable(account, subject, scope)` 是唯一实现：
 
@@ -53,7 +94,7 @@
 - `subject.include_in_stats=false`：除 `include_hidden` 外不计。
 - `ownership=joint`：只进 `family`，不进 `person`。
 
-## 5. 索引
+## 6. 索引
 
 - `idx_fin_subject_parent`（`WHERE deleted=false`）
 - `idx_fin_subject_owner`（`WHERE deleted=false`）

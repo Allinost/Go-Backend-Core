@@ -1,6 +1,6 @@
 # 资产管理数据字典
 
-> 迁移：`migrations/postgres/012_asset.sql`、`013_asset_snapshot.sql`、`015_asset_ia_ref.sql`、`020_fin_subject.sql`
+> 迁移：`migrations/postgres/012_asset.sql`、`013_asset_snapshot.sql`、`015_asset_ia_ref.sql`、`020_fin_subject.sql`、`021_asset_double_entry.sql`、`022_fin_opening.sql`
 > 金额统一 `numeric(20,4)`，汇率 `numeric(20,8)`，JSON 统计字段为 `jsonb`。
 
 ## 1. 分类
@@ -59,6 +59,20 @@
 | `zzz_fin_subject_member` | 主体成员角色 owner/editor/viewer，`(subject_id,user_id)` 唯一 |
 | `zzz_asset_account_share` | 账户共享授权：read/write、过期时间，`(account_id,subject_id)` 唯一 |
 | `zzz_fin_opening` | 期初余额记录，`(account_id,as_of)` 唯一，关联生成的 journal |
+
+## 2.2 复式记账（021）
+
+| 表 | 说明 |
+|---|---|
+| `zzz_asset_journal` | 凭证头：`entry_type`、双日期、`source+external_id` 幂等、`status` |
+| `zzz_asset_posting` | 分录：`amount` 原币有符号金额，`amount_cny` 固化折算金额 |
+| `zzz_asset_journal_trash` | 凭证回收站，`purge_after` 默认 30 天 |
+
+系统分类：期初余额、汇兑损益、历史调整-收入/支出、应收应付（`kind=system`，不计统计）。
+
+## 2.3 期初（022）
+
+`zzz_fin_opening` 记录每个账户 `as_of=2027-01-01` 的期初余额与生成凭证。外币按 2027-01-01 前最新汇率折算；缺汇率迁移失败。
 
 ## 3. 条目
 

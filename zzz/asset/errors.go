@@ -18,6 +18,11 @@ const (
 	ErrInvalidParentSubject  = 44013
 	ErrSubjectMemberNotFound = 44014
 	ErrShareNotFound         = 44015
+	ErrJournalNotFound       = 44016
+	ErrJournalUnbalanced     = 44017
+	ErrMissingFxRate         = 44018
+	ErrJournalVoided         = 44019
+	ErrTrashNotFound         = 44020
 )
 
 var errMessages = map[int]string{
@@ -36,6 +41,11 @@ var errMessages = map[int]string{
 	ErrInvalidParentSubject:  "父主体非法",
 	ErrSubjectMemberNotFound: "主体成员不存在",
 	ErrShareNotFound:         "账户共享授权不存在",
+	ErrJournalNotFound:       "记账凭证不存在",
+	ErrJournalUnbalanced:     "凭证借贷不平衡",
+	ErrMissingFxRate:         "缺少汇率",
+	ErrJournalVoided:         "凭证已作废",
+	ErrTrashNotFound:         "回收站条目不存在",
 }
 
 type AssetError struct {

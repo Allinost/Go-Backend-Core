@@ -119,6 +119,19 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.PUT("/ledger/:id", need("asset.ledger", "update"), m.h.UpdateLedger)
 	r.DELETE("/ledger/:id", need("asset.ledger", "delete"), m.h.DeleteLedger)
 
+	// 复式记账凭证
+	r.GET("/journals", need("asset.journal", "read"), m.h.ListJournals)
+	r.POST("/journals", need("asset.journal", "create"), m.h.CreateJournal)
+	r.GET("/journals/reconciliation", need("asset.journal", "read"), m.h.JournalReconciliation)
+	r.GET("/journals/bills/monthly", need("asset.journal", "read"), m.h.MonthlyJournalBill)
+	r.POST("/journals/transfer", need("asset.journal", "create"), m.h.CreateTransfer)
+	r.GET("/journals/trash", need("asset.trash", "read"), m.h.ListTrash)
+	r.POST("/journals/trash/purge", need("asset.trash", "delete"), m.h.PurgeTrash)
+	r.POST("/journals/trash/:id/restore", need("asset.trash", "delete"), m.h.RestoreJournal)
+	r.GET("/journals/:id", need("asset.journal", "read"), m.h.GetJournal)
+	r.DELETE("/journals/:id", need("asset.journal", "delete"), m.h.TrashJournal)
+	r.POST("/journals/:id/refund", need("asset.journal", "create"), m.h.CreateRefund)
+
 	// 报表 / 汇率
 	r.GET("/overview", need("asset.report", "read"), m.h.Overview)
 	r.GET("/reconciliation", need("asset.report", "read"), m.h.Reconciliation)

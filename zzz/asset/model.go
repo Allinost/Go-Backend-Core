@@ -13,6 +13,8 @@ const (
 	AccountInvestment  = "investment"
 	AccountStoredValue = "stored_value"
 	AccountOther       = "other"
+	AccountExpense     = "expense"
+	AccountRevenue     = "revenue"
 )
 
 // 流动性分类
@@ -52,6 +54,7 @@ const (
 var validAccountTypes = map[string]bool{
 	AccountBankCard: true, AccountCreditCard: true, AccountCash: true,
 	AccountInvestment: true, AccountStoredValue: true, AccountOther: true,
+	AccountExpense: true, AccountRevenue: true,
 }
 var validLiquidity = map[string]bool{
 	LiquidityLiquid: true, LiquidityShortTerm: true, LiquidityLongTerm: true,
