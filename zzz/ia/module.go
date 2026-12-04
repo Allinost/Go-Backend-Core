@@ -17,6 +17,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/modules"
 	"github.com/Allinost/go-backend-core/internal/modules/webhook"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
+	"github.com/Allinost/go-backend-core/internal/services/action"
 	centralscheduler "github.com/Allinost/go-backend-core/internal/services/scheduler"
 	"github.com/Allinost/go-backend-core/internal/services/ws"
 	pkgNet "github.com/Allinost/go-backend-core/pkg/net"
@@ -51,6 +52,16 @@ func (m *Module) Init(cfg *config.Config) error {
 
 	m.repo = NewRepository(pool.SQLDB)
 	m.svc = NewService(m.repo)
+
+	if integration := modules.Get("integration"); integration != nil {
+		if provider, ok := integration.(interface{ Actions() *action.Registry }); ok {
+			if registry := provider.Actions(); registry != nil {
+				if err := RegisterActions(registry, m.svc); err != nil {
+					logger.Error().Err(err).Msg("zzz-ia: 注册 MCP/集成动作失败")
+				}
+			}
+		}
+	}
 
 	// 行情数据源（HTTP 客户端带重试与熔断，支持 config.yaml 外部化配置）
 	httpClient := pkgNet.NewHTTPClient(iaHTTPConfig(cfg))

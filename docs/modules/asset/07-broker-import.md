@@ -57,7 +57,11 @@ POST /zzz-ia/import/transactions/json
 
 OpenClaw 只推送已成交数据，字段使用标准 `trade_date/trade_type/code/...`，不要推送委托、撤单、银证转账。详见 [03-api-design.md](03-api-design.md) 的 M5 部分。
 
-## 5. 券商专用适配器
+## 5. OpenClaw MCP 分工
+
+推荐由 OpenClaw 负责券商登录/导出/归一化，后端通过 MCP 或 REST 接收标准交易。详细架构见 [openclaw-broker-mcp-2026-12-04.md](../../plans/openclaw-broker-mcp-2026-12-04.md)。
+
+## 6. 券商专用适配器
 
 如后续拿到渤海/中金的稳定导出格式或机构数据服务，可新增：
 
