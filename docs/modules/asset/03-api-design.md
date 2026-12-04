@@ -161,6 +161,36 @@
 
 `zzz_ia_accounts` 增加 `subject_id`，`/zzz-asset/reconciliation?subject_id=` 同时过滤资产账户与 ia 账户。
 
+通用券商/OpenClaw 只读接入：
+
+```text
+POST /zzz-ia/import/transactions/json
+```
+
+```json
+{
+  "account_id": "ia-account-uuid",
+  "auto_create": true,
+  "transactions": [
+    {
+      "trade_date": "2026-12-04",
+      "trade_type": "buy",
+      "code": "000001",
+      "market": "CN-SZ",
+      "name": "平安银行",
+      "asset_type": "stock",
+      "shares": 100,
+      "price": 10,
+      "fee": 5
+    }
+  ]
+}
+```
+
+- 复用 CSV 导入的查重、自动建标的、持仓重放
+- 重复导入按账户+标的+类型+日期+份额+价格元组跳过
+- 只读接入：OpenClaw 或券商适配器只推送已成交数据，不自动交易
+
 ## 5. 错误码
 
 | 码 | 含义 |

@@ -1337,6 +1337,28 @@ func (h *Handler) ImportTransactions(c *gin.Context) {
 	response.Success(c, res)
 }
 
+// ImportTransactionsJSON 导入标准化 JSON 交易列表
+// @Summary      导入 JSON 交易列表（OpenClaw/券商只读适配）
+// @Tags         zzz-ia
+// @Accept       json
+// @Produce      json
+// @Param        body  body  ImportTxJSONReq  true  "交易列表"
+// @Success      200  {object}  response.Response{data=ImportResult}
+// @Router       /zzz-ia/import/transactions/json [post]
+func (h *Handler) ImportTransactionsJSON(c *gin.Context) {
+	var req ImportTxJSONReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	res, ierr := h.svc.ImportTransactionsJSON(c.Request.Context(), &req)
+	if ierr != nil {
+		h.handleError(c, ierr)
+		return
+	}
+	response.Success(c, res)
+}
+
 // ============================================================================
 // 个股筛选与指数分析（P6）
 // ============================================================================

@@ -213,6 +213,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 
 	// 对账单导入
 	r.POST("/import/transactions", m.h.ImportTransactions)
+	r.POST("/import/transactions/json", m.h.ImportTransactionsJSON)
 
 	// 个股筛选与指数分析
 	r.GET("/screen/dynamic-potential", m.h.ScreenDynamicPotential)

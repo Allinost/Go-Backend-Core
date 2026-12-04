@@ -1133,6 +1133,31 @@ type ImportTxReq struct {
 	DefaultType string `json:"default_type" form:"default_type"` // 自动创建时的默认类型，默认 stock
 }
 
+// ImportTransactionItem 标准化交易行，供 OpenClaw/券商只读接入使用
+type ImportTransactionItem struct {
+	TradeDate  string  `json:"trade_date"`
+	TradeType  string  `json:"trade_type"`
+	Code       string  `json:"code"`
+	Market     string  `json:"market"`
+	Name       string  `json:"name"`
+	AssetType  string  `json:"asset_type"`
+	Shares     float64 `json:"shares"`
+	Price      float64 `json:"price"`
+	Fee        float64 `json:"fee"`
+	Tax        float64 `json:"tax"`
+	Amount     float64 `json:"amount"`
+	SettleDate string  `json:"settle_date"`
+	Remark     string  `json:"remark"`
+}
+
+// ImportTxJSONReq JSON 对账单导入请求
+type ImportTxJSONReq struct {
+	AccountID    string                  `json:"account_id" binding:"required"`
+	Transactions []ImportTransactionItem `json:"transactions" binding:"required"`
+	AutoCreate   bool                    `json:"auto_create"`
+	DefaultType  string                  `json:"default_type"`
+}
+
 // ImportResult 导入结果统计
 type ImportResult struct {
 	TotalRows   int      `json:"total_rows"`             // 数据行数（不含表头）

@@ -424,7 +424,10 @@ func (s *Service) ImportTransactions(ctx context.Context, req *ImportTxReq) (*Im
 	if perr != nil {
 		return nil, perr
 	}
+	return s.importRows(ctx, req, rows)
+}
 
+func (s *Service) importRows(ctx context.Context, req *ImportTxReq, rows []csvRow) (*ImportResult, error) {
 	res := &ImportResult{TotalRows: len(rows), Errors: []string{}, AssetsAdded: []string{}}
 	type pair struct{ acct, asset string }
 	replaySet := make(map[pair]bool)
