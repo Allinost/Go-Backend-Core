@@ -2,6 +2,7 @@ package asset
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -52,6 +53,29 @@ func TestInsuranceAndReminderPostgres(t *testing.T) {
 	require.InDelta(t, -100, gotBank.Balance, 1e-9)
 	_, err = svc.PayPremium(ctx, premiums[0].ID, &PayPremiumReq{AccountID: bank.ID}, "tester")
 	require.Error(t, err)
+
+	// USD 保费：从 USD 账户支付，按当日汇率折算 CNY。
+	usdBank, err := svc.CreateAccount(ctx, &CreateAccountReq{Name: "美元保费账户", AccountType: AccountBankCard, Currency: "USD", Balance: floatPtr(1000)}, "tester")
+	require.NoError(t, err)
+	require.NoError(t, svc.UpsertFxRate(ctx, &UpsertFxRateReq{Currency: "USD", RateToCNY: 7.2, RateDate: today}))
+	usdPolicy, err := svc.CreateInsurancePolicy(ctx, &CreateInsurancePolicyReq{
+		Name: "美元保险", PremiumAmount: "100", Currency: "USD", PaymentFrequency: "yearly",
+		StartDate: today, NextPaymentDate: today,
+	}, "tester")
+	require.NoError(t, err)
+	usdPremiums, err := svc.GeneratePremiums(ctx, usdPolicy.ID, &GeneratePremiumsReq{Count: 1, StartDate: today})
+	require.NoError(t, err)
+	usdJournal, err := svc.PayPremium(ctx, usdPremiums[0].ID, &PayPremiumReq{AccountID: usdBank.ID, PaidDate: today}, "tester")
+	require.NoError(t, err)
+	require.Equal(t, "-100.0000", usdJournal.Postings[0].Amount)
+	require.Equal(t, "-720.0000", usdJournal.Postings[0].AmountCNY)
+	require.Equal(t, "720.0000", usdJournal.Postings[1].AmountCNY)
+
+	// 清空附件。
+	emptyAttachments := json.RawMessage("[]")
+	cleared, err := svc.UpdateInsurancePolicy(ctx, policy.ID, &UpdateInsurancePolicyReq{Attachments: emptyAttachments}, "tester")
+	require.NoError(t, err)
+	require.JSONEq(t, "[]", string(cleared.Attachments))
 
 	require.NoError(t, svc.RemoveInsured(ctx, policy.ID, insured.ID))
 	require.NoError(t, svc.DeleteInsurancePolicy(ctx, policy.ID))

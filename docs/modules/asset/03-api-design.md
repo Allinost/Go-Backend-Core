@@ -144,7 +144,7 @@
 | GET | `/insurance/premiums` | `asset.insurance:read` | 缴费期次 |
 | POST | `/insurance/premiums/:id/pay` | `asset.insurance:update` | 缴费并入账 |
 
-缴费生成 `source=insurance`、`external_id=premium-<id>` 的复式凭证；当前仅支持 CNY 保费和 CNY 付款账户。保单附件以 `attachments` JSON 保存 fileref。
+缴费生成 `source=insurance`、`external_id=premium-<id>` 的复式凭证。支持 CNY/USD 保费：付款账户币种需与保费一致或为 CNY，跨币种按缴费日汇率折算 `amount_cny`。保单附件以 `attachments` JSON 保存 fileref，前端通过 RustFS 上传。
 
 ## 4.6 M4 年度报表与税务
 

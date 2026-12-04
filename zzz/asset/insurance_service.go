@@ -181,7 +181,7 @@ func (s *Service) UpdateInsurancePolicy(ctx context.Context, id int64, req *Upda
 	if req.Note != nil {
 		p.Note = *req.Note
 	}
-	if len(req.Attachments) > 0 {
+	if req.Attachments != nil {
 		p.Attachments = req.Attachments
 	}
 	if err := s.repo.UpdateInsurancePolicy(ctx, p); err != nil {
@@ -314,15 +314,14 @@ func (s *Service) PayPremium(ctx context.Context, premiumID int64, req *PayPremi
 	if err != nil {
 		return nil, err
 	}
-	if strings.ToUpper(premium.Currency) != "CNY" {
-		return nil, newErrDetail(ErrParam, "当前仅支持 CNY 保费入账")
-	}
+	premiumCurrency := strings.ToUpper(premium.Currency)
 	account, err := s.GetAccount(ctx, req.AccountID)
 	if err != nil {
 		return nil, err
 	}
-	if strings.ToUpper(account.Currency) != "CNY" {
-		return nil, newErrDetail(ErrParam, "付款账户必须是 CNY 账户")
+	accountCurrency := strings.ToUpper(account.Currency)
+	if accountCurrency != premiumCurrency && accountCurrency != "CNY" {
+		return nil, newErrDetail(ErrParam, "付款账户币种必须与保费币种一致或为 CNY")
 	}
 	expenseAccountID := req.ExpenseAccountID
 	if expenseAccountID <= 0 {
@@ -342,6 +341,23 @@ func (s *Service) PayPremium(ctx context.Context, premiumID int64, req *PayPremi
 		}
 		paidDate = t
 	}
+	amountCNY := premium.Amount
+	if premiumCurrency != "CNY" {
+		rate, ok, err := s.repo.LatestFxRate(ctx, premiumCurrency, paidDate)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, newErrDetail(ErrMissingFxRate, "缺少 "+premiumCurrency+" 汇率")
+		}
+		amountCNY = normalizeMoney(new(big.Rat).Mul(mustMoney(premium.Amount), mustMoney(rate)))
+	}
+	payAmount := moneyNeg(premium.Amount)
+	payCurrency := premiumCurrency
+	if accountCurrency != premiumCurrency {
+		payAmount = moneyNeg(amountCNY)
+		payCurrency = accountCurrency
+	}
 	note := req.Note
 	if note == "" {
 		note = fmt.Sprintf("保险缴费 %s 第 %d 期", policy.Name, premium.PeriodNo)
@@ -351,8 +367,8 @@ func (s *Service) PayPremium(ctx context.Context, premiumID int64, req *PayPremi
 		Vendor: policy.Insurer, Note: note, Source: "insurance",
 		ExternalID: fmt.Sprintf("premium-%d", premium.ID),
 		Postings: []PostingReq{
-			{AccountID: req.AccountID, Amount: moneyNeg(premium.Amount), Currency: "CNY"},
-			{AccountID: expenseAccountID, Amount: premium.Amount, Currency: "CNY"},
+			{AccountID: req.AccountID, Amount: payAmount, Currency: payCurrency, AmountCNY: moneyNeg(amountCNY)},
+			{AccountID: expenseAccountID, Amount: amountCNY, Currency: "CNY", AmountCNY: amountCNY},
 		},
 	}, actor)
 	if err != nil {

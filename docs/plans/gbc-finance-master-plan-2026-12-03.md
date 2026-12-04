@@ -37,7 +37,7 @@
 | M1 预算 | **done（后端）** | `zzz_fin_budget`，预算 CRUD、月度/年度执行进度 |
 | M1 分类规则 | **done（后端）** | `zzz_fin_category_rule`，dry_run、auto、创建凭证自动归类 |
 | M2 提醒 | **done（后端）** | `zzz_fin_reminder`，信用卡账单/还款、预算超支、保险保费；每日 00:50 扫描；`asset.reminder.created` 写入集成外盒 |
-| M3 保险 | **done（后端）** | 保单、被保人、缴费计划、缴费生成复式凭证、附件引用字段 |
+| M3 保险 | **done（后端+前端）** | 保单、被保人、缴费计划、复式缴费凭证、附件上传、CNY/USD 保费 |
 | M1-M3 前端 | **done** | 预算规则、提醒、保险 Tab 已接入 |
 | M4 税务与报表 | **done（后端+前端）** | 年度报表、税务 CSV、年度归档；报表 Tab 已接入 |
 | M5 投资分析 | **partial（后端+前端主体）** | `zzz_ia_accounts.subject_id`、对账主体过滤、IA 账户主体表单；券商只读接入待做 |
