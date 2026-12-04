@@ -5,6 +5,7 @@
 > 规划：[zzz-food-asset-v3-plan-2026-11-29.md](../../plans/zzz-food-asset-v3-plan-2026-11-29.md) · [财务域主规划](../../plans/gbc-finance-master-plan-2026-12-03.md)
 > 数据字典：[data-dictionary.md](data-dictionary.md)
 > 汇率同步：[05-fx-sync.md](05-fx-sync.md)
+> 券商导入：[07-broker-import.md](07-broker-import.md)
 > 定位：资产总账 + 储值/续费 + 收支账单 + 资产统计；投资交易/持仓真值仍在 `zzz/ia`。
 
 ---

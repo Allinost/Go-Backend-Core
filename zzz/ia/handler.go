@@ -1308,12 +1308,17 @@ func (h *Handler) ImportTransactions(c *gin.Context) {
 			return
 		}
 		defer f.Close()
-		buf := new(strings.Builder)
-		if _, cerr := io.Copy(buf, f); cerr != nil {
-			response.ParamErr(c, "读取文件内容失败: "+cerr.Error())
+		data, rerr := io.ReadAll(f)
+		if rerr != nil {
+			response.ParamErr(c, "读取文件内容失败: "+rerr.Error())
 			return
 		}
-		req.CSV = buf.String()
+		csvText, cerr := StatementToCSV(file.Filename, data)
+		if cerr != nil {
+			response.ParamErr(c, cerr.Error())
+			return
+		}
+		req.CSV = csvText
 		req.AccountID = c.PostForm("account_id")
 		req.AutoCreate = c.PostForm("auto_create") == "true"
 		req.DefaultType = c.PostForm("default_type")

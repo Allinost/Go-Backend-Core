@@ -191,6 +191,8 @@ POST /zzz-ia/import/transactions/json
 - 重复导入按账户+标的+类型+日期+份额+价格元组跳过
 - 只读接入：OpenClaw 或券商适配器只推送已成交数据，不自动交易
 
+对账单文件导入支持 CSV、TSV、GBK 文本、XLSX；表头别名覆盖同花顺/渤海/中金常见字段，银证转账等非成交流水自动跳过。详见 [07-broker-import.md](07-broker-import.md)。
+
 ## 5. 错误码
 
 | 码 | 含义 |

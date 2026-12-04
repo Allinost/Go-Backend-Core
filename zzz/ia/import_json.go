@@ -33,6 +33,9 @@ func (s *Service) ImportTransactionsJSON(ctx context.Context, req *ImportTxJSONR
 		if !ok {
 			return nil, wrapRowErr(line, NewIAError(ErrImportFormat, "未知交易类型: %q", item.TradeType))
 		}
+		if tt == "" {
+			continue
+		}
 		code := strings.TrimSpace(item.Code)
 		if code == "" {
 			return nil, wrapRowErr(line, NewIAError(ErrImportFormat, "code 不能为空"))

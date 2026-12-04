@@ -217,30 +217,38 @@ func categoryName(c string) string {
 
 // csvHeaderAlias 表头别名 → 标准字段名
 var csvHeaderAlias = map[string]string{
-	"trade_date": "date", "日期": "date", "成交日期": "date",
-	"trade_type": "type", "类型": "type", "业务类型": "type", "操作": "type",
-	"code": "code", "代码": "code", "标的代码": "code",
-	"market": "market", "市场": "market",
-	"name": "name", "名称": "name", "标的名称": "name",
+	"trade_date": "date", "日期": "date", "成交日期": "date", "成交时间": "date", "发生日期": "date",
+	"trade_type": "type", "类型": "type", "业务类型": "type", "操作": "type", "操作类型": "type",
+	"买卖标志": "type", "买卖方向": "type", "业务名称": "type",
+	"code": "code", "代码": "code", "标的代码": "code", "证券代码": "code", "股票代码": "code",
+	"market": "market", "市场": "market", "交易市场": "market",
+	"name": "name", "名称": "name", "标的名称": "name", "证券名称": "name", "股票名称": "name",
 	"asset_type": "asset_type", "资产类型": "asset_type",
-	"shares": "shares", "份额": "shares", "数量": "shares", "成交数量": "shares",
-	"price": "price", "价格": "price", "成交价": "price", "成交价格": "price",
-	"fee": "fee", "费用": "fee", "手续费": "fee", "佣金": "fee",
+	"shares": "shares", "份额": "shares", "数量": "shares", "成交数量": "shares", "发生数量": "shares",
+	"price": "price", "价格": "price", "成交价": "price", "成交价格": "price", "成交均价": "price",
+	"fee": "fee", "费用": "fee", "手续费": "fee", "佣金": "fee", "净佣金": "fee",
+	"other_fee": "other_fee", "过户费": "other_fee", "其他费用": "other_fee", "规费": "other_fee",
 	"tax": "tax", "税": "tax", "印花税": "tax", "红利税": "tax",
-	"amount": "amount", "金额": "amount", "成交金额": "amount",
-	"settle_date": "settle_date", "确认日期": "settle_date",
+	"amount": "amount", "金额": "amount", "成交金额": "amount", "发生金额": "amount", "清算金额": "amount",
+	"settle_date": "settle_date", "确认日期": "settle_date", "交收日期": "settle_date",
 	"remark": "remark", "备注": "remark",
 }
 
 // tradeTypeAlias 交易类型别名 → 标准 TradeType
 var tradeTypeAlias = map[string]string{
 	"buy": string(TradeBuy), "b": string(TradeBuy), "买入": string(TradeBuy), "申购": string(TradeBuy),
+	"证券买入": string(TradeBuy), "买入成交": string(TradeBuy),
 	"sell": string(TradeSell), "s": string(TradeSell), "卖出": string(TradeSell), "赎回": string(TradeSell),
+	"证券卖出": string(TradeSell), "卖出成交": string(TradeSell),
 	"dividend_cash": string(TradeDividendCash), "分红": string(TradeDividendCash), "现金分红": string(TradeDividendCash), "派息": string(TradeDividendCash),
+	"红利入账": string(TradeDividendCash), "股息入账": string(TradeDividendCash),
 	"dividend_reinvest": string(TradeDividendReinv), "红利再投": string(TradeDividendReinv), "再投": string(TradeDividendReinv),
-	"interest": string(TradeInterest), "利息": string(TradeInterest), "结息": string(TradeInterest),
+	"interest": string(TradeInterest), "利息": string(TradeInterest), "结息": string(TradeInterest), "利息归本": string(TradeInterest),
 	"bonus_shares": string(TradeBonusShares), "送股": string(TradeBonusShares), "转增": string(TradeBonusShares), "送转": string(TradeBonusShares),
 	"rights_issue": string(TradeRightsIssue), "配股": string(TradeRightsIssue),
+	// 非成交流水：导入时跳过
+	"银证转账": "", "银行转证券": "", "证券转银行": "", "转账": "", "资金转入": "", "资金转出": "",
+	"托管转入": "", "托管转出": "", "新股入账": "", "红股入账": "",
 }
 
 var validAlertTypes = map[string]bool{
@@ -271,7 +279,8 @@ func inferMarket(code, assetType string) string {
 // parseCSVDate 解析多种常见日期格式
 func parseCSVDate(s string) (time.Time, error) {
 	s = strings.TrimSpace(s)
-	for _, layout := range []string{dateLayout, "2006/01/02", "20060102", "2006-1-2"} {
+	for _, layout := range []string{dateLayout, "2006/01/02", "20060102", "2006-1-2",
+		"2006-01-02 15:04:05", "2006/01/02 15:04:05", "2006-01-02 15:04", "2006/01/02 15:04"} {
 		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
 			return t, nil
 		}
@@ -358,6 +367,9 @@ func ParseStatementCSV(text string) ([]csvRow, error) {
 		if !ok {
 			return nil, wrapRowErr(fileLine, NewIAError(ErrImportFormat, "未知交易类型: %q", get(rec, "type")))
 		}
+		if tt == "" {
+			continue // 银证转账等非成交流水
+		}
 		code := get(rec, "code")
 		if code == "" {
 			return nil, wrapRowErr(fileLine, NewIAError(ErrImportFormat, "代码为空"))
@@ -382,7 +394,7 @@ func ParseStatementCSV(text string) ([]csvRow, error) {
 			Date: date, Type: tt, Code: code, Market: market,
 			Name: get(rec, "name"), AssetType: assetType,
 			Shares: num(rec, "shares"), Price: num(rec, "price"),
-			Fee: num(rec, "fee"), Tax: num(rec, "tax"), Amount: num(rec, "amount"),
+			Fee: num(rec, "fee") + num(rec, "other_fee"), Tax: num(rec, "tax"), Amount: num(rec, "amount"),
 			SettleDate: settle, Remark: get(rec, "remark"),
 			Line: fileLine,
 		})
