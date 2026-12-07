@@ -193,6 +193,285 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				return svc.SimulateRetirement(ctx, &params)
 			},
 		},
+		// ---------- 复式记账 ----------
+		{
+			Name:        "asset.journal.list",
+			Description: "复式凭证列表，支持主体/类型/时间过滤",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListJournalsReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				items, hasMore, total, err := svc.ListJournals(ctx, &params)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"items": items, "has_more": hasMore, "total": total}, nil
+			},
+		},
+		{
+			Name:        "asset.journal.create",
+			Description: "创建复式凭证（OpenClaw 记账），默认 source=openclaw",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params CreateJournalReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				if params.Source == "" {
+					params.Source = "openclaw"
+				}
+				return svc.CreateJournal(ctx, &params, "openclaw")
+			},
+		},
+		{
+			Name:        "asset.journal.transfer",
+			Description: "账户互转，支持跨币种",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params CreateTransferReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				if params.Source == "" {
+					params.Source = "openclaw"
+				}
+				return svc.CreateTransfer(ctx, &params, "openclaw")
+			},
+		},
+		{
+			Name:        "asset.journal.refund",
+			Description: "按原凭证生成退款冲销凭证",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					JournalID  int64  `json:"journal_id"`
+					OccurredAt string `json:"occurred_at"`
+					Note       string `json:"note"`
+					ExternalID string `json:"external_id"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.CreateRefund(ctx, params.JournalID, &RefundReq{
+					OccurredAt: params.OccurredAt, Note: params.Note, Source: "openclaw", ExternalID: params.ExternalID,
+				}, "openclaw")
+			},
+		},
+		{
+			Name:        "asset.journal.trash",
+			Description: "将凭证移入回收站，保留 30 天",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					JournalID int64  `json:"journal_id"`
+					Reason    string `json:"reason"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				if err := svc.TrashJournal(ctx, params.JournalID, "openclaw", params.Reason); err != nil {
+					return nil, err
+				}
+				return map[string]any{"ok": true}, nil
+			},
+		},
+		// ---------- 预算 / 规则 ----------
+		{
+			Name:        "asset.budget.list",
+			Description: "预算列表",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListBudgetsReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListBudgets(ctx, &params)
+			},
+		},
+		{
+			Name:        "asset.budget.create",
+			Description: "创建预算",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params CreateBudgetReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.CreateBudget(ctx, &params, "openclaw")
+			},
+		},
+		{
+			Name:        "asset.budget.progress",
+			Description: "预算执行进度",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params BudgetProgressReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.BudgetProgress(ctx, &params)
+			},
+		},
+		{
+			Name:        "asset.rule.list",
+			Description: "分类规则列表",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListCategoryRulesReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListCategoryRules(ctx, &params)
+			},
+		},
+		{
+			Name:        "asset.rule.create",
+			Description: "创建分类规则（dry_run/auto）",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params CreateCategoryRuleReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.CreateCategoryRule(ctx, &params)
+			},
+		},
+		{
+			Name:        "asset.rule.dry_run",
+			Description: "试跑分类规则，返回命中规则",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params RuleMatchInput
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.DryRunCategoryRules(ctx, &params)
+			},
+		},
+		// ---------- 提醒 / 保险 ----------
+		{
+			Name:        "asset.reminder.list",
+			Description: "财务提醒列表（信用卡/预算/保费）",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListRemindersReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListReminders(ctx, &params)
+			},
+		},
+		{
+			Name:        "asset.reminder.scan",
+			Description: "扫描并生成财务提醒",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, _ action.Request) (any, error) {
+				return svc.ScanReminders(ctx)
+			},
+		},
+		{
+			Name:        "asset.insurance.policy.list",
+			Description: "保险保单列表",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListInsurancePoliciesReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListInsurancePolicies(ctx, &params)
+			},
+		},
+		{
+			Name:        "asset.insurance.policy.create",
+			Description: "创建保险保单",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params CreateInsurancePolicyReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.CreateInsurancePolicy(ctx, &params, "openclaw")
+			},
+		},
+		{
+			Name:        "asset.insurance.premium.generate",
+			Description: "生成保单缴费计划",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					PolicyID  int64  `json:"policy_id"`
+					Count     int    `json:"count"`
+					StartDate string `json:"start_date"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.GeneratePremiums(ctx, params.PolicyID, &GeneratePremiumsReq{
+					Count: params.Count, StartDate: params.StartDate,
+				})
+			},
+		},
+		{
+			Name:        "asset.insurance.premium.pay",
+			Description: "缴纳保费并生成复式凭证",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					PremiumID        int64  `json:"premium_id"`
+					AccountID        int64  `json:"account_id"`
+					ExpenseAccountID int64  `json:"expense_account_id"`
+					PaidDate         string `json:"paid_date"`
+					Note             string `json:"note"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.PayPremium(ctx, params.PremiumID, &PayPremiumReq{
+					AccountID: params.AccountID, ExpenseAccountID: params.ExpenseAccountID,
+					PaidDate: params.PaidDate, Note: params.Note,
+				}, "openclaw")
+			},
+		},
+		// ---------- 报表 ----------
+		{
+			Name:        "asset.report.annual",
+			Description: "年度报表：收入/支出/净额/月度/分类",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params AnnualReportReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.AnnualReport(ctx, params.Year, params.SubjectID)
+			},
+		},
+		{
+			Name:        "asset.report.archives",
+			Description: "年度报表归档列表",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					Year      int    `json:"year"`
+					SubjectID *int64 `json:"subject_id"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListArchives(ctx, params.Year, params.SubjectID)
+			},
+		},
 	}
 	for _, def := range definitions {
 		if err := registry.Register(def); err != nil {

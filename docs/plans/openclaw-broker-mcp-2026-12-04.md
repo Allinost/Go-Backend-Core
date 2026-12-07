@@ -43,6 +43,8 @@ POST /api/v1/integration/mcp
 
 资产模块原有 `asset.*` 工具继续可用。
 
+完整财务 MCP 工具目录见 [openclaw-finance-mcp-2026-12-07.md](openclaw-finance-mcp-2026-12-07.md)。
+
 ## 推荐 OpenClaw 流程
 
 1. OpenClaw 用券商 MCP/skill 登录渤海/中金/同花顺，拉取成交或交割单。
