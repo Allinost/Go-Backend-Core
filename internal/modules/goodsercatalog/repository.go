@@ -220,6 +220,18 @@ func (r *Repository) GetImage(ctx context.Context, id string) (*CatalogImage, er
 	return item, nil
 }
 
+func (r *Repository) DeleteImage(ctx context.Context, id string) error {
+	res, err := r.exec(ctx, `DELETE FROM `+tableCatalogImage+` WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (r *Repository) SetImageStatus(ctx context.Context, id, status, errText string) error {
 	_, err := r.exec(ctx,
 		`UPDATE `+tableCatalogImage+` SET crop_status = ?, crop_error = ?, updated_at = now() WHERE id = ?`,

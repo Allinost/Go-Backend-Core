@@ -65,6 +65,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/catalogs/:id/images", write, m.h.AddImage)
 	r.POST("/catalogs/:id/items", write, m.h.CreateItem)
 	r.POST("/catalog-images/:id/segment", write, m.h.SegmentImage)
+	r.DELETE("/catalog-images/:id", write, m.h.DeleteImage)
 	r.PUT("/catalog-items/:id", write, m.h.UpdateItem)
 	r.DELETE("/catalog-items/:id", write, m.h.DeleteItem)
 }

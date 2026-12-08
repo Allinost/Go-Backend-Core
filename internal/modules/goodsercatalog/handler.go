@@ -184,3 +184,12 @@ func (h *Handler) DeleteItem(c *gin.Context) {
 	}
 	response.Success(c, gin.H{"deleted": true})
 }
+
+// DeleteImage DELETE /catalog-images/:id
+func (h *Handler) DeleteImage(c *gin.Context) {
+	if err := h.svc.DeleteImage(c.Request.Context(), c.Param("id")); err != nil {
+		h.handleError(c, err)
+		return
+	}
+	response.Success(c, gin.H{"deleted": true})
+}

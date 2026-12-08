@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"strings"
@@ -94,6 +95,36 @@ func (s *Service) UpdateItem(ctx context.Context, id string, req *UpdateItemReq)
 
 func (s *Service) DeleteItem(ctx context.Context, id string) error {
 	return s.repo.DeleteItem(ctx, id)
+}
+
+// DeleteImage 删除单张原图，同时删除对象存储中的原图文件。
+// 该原图关联的柄图由数据库外键 ON DELETE CASCADE 一并删除。
+func (s *Service) DeleteImage(ctx context.Context, id string) error {
+	image, err := s.repo.GetImage(ctx, id)
+	if err != nil {
+		return err
+	}
+	if s.store != nil {
+		if key := catalogObjectKey(image.ImageURL); key != "" {
+			_ = s.store.Delete(ctx, key)
+		}
+	}
+	return s.repo.DeleteImage(ctx, id)
+}
+
+// catalogObjectKey 从签名 URL 中还原出对象存储 key。
+func catalogObjectKey(rawURL string) string {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return ""
+	}
+	pathValue := strings.TrimPrefix(u.Path, "/")
+	const marker = "goodser/catalogs/"
+	idx := strings.Index(pathValue, marker)
+	if idx < 0 {
+		return ""
+	}
+	return pathValue[idx:]
 }
 
 type visionSegmentResponse struct {
