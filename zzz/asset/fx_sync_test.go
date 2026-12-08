@@ -63,6 +63,17 @@ func TestParseFrankfurterQuotes(t *testing.T) {
 	}
 }
 
+func TestParseSinaQuotes(t *testing.T) {
+	text := `var hq_str_fx_susdcny="14:18:01,6.6722,6.6724,6.6662,104.0,6.6670,6.6759,6.6655,6.6725,美元人民币,0.0945,0.0063,0.0104,新浪财经,0.0,0.0,,2026-12-08";`
+	quotes, err := parseSinaQuotes(text, []string{"USD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(quotes) != 1 || quotes[0].RateToCNY != 6.6722 || quotes[0].RateDate != "2026-12-08" {
+		t.Fatalf("quotes=%+v", quotes)
+	}
+}
+
 func TestSyncFxRatesPostgres(t *testing.T) {
 	payload := openERResponse{
 		Result:             "success",

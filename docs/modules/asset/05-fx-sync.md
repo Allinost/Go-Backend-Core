@@ -8,18 +8,20 @@
 | 源 | 地址 | 费用/Key | 更新频率 | CNY | 备注 |
 |---|---|---|---|---|---|
 | ExchangeRate-API Open | `https://open.er-api.com/v6/latest/USD` | 免费、无需 Key | 每天约 00:00 UTC | 支持 | **主源**，一次返回全币种 |
-| Frankfurter | `https://api.frankfurter.app/latest?from=USD&to=CNY` | 免费、无需 Key | 工作日 ECB 收盘后 | 支持 | **备用**，ECB 参考汇率 |
-| currency-api (jsDelivr) | `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json` | 免费、无需 Key | 每天 | 支持 | 可作第三备用，当前未接入 |
+| 新浪外汇 | `https://hq.sinajs.cn/list=fx_susdcny,...` | 免费、无需 Key | 实时/交易日 | 支持 | **国内备用**，需 Referer |
+| Frankfurter | `https://api.frankfurter.app/latest?from=USD&to=CNY` | 免费、无需 Key | 工作日 ECB 收盘后 | 支持 | **第三备用**，ECB 参考汇率 |
 
-选择理由：前两个都不需要注册和 API Key，支持 CNY，返回结构简单；`open.er-api.com` 每天全量更新，适合作为主源。
+选择理由：`open.er-api.com` 每天全量更新，适合作为主源；新浪外汇在国内网络更易访问，作为第二备用；Frankfurter 作为最后兜底。三者都不需要注册和 API Key。
 
 ## 2. 同步逻辑
 
 ```text
 open.er-api.com 主源
   └─ 失败或无可用币种
-       └─ frankfurter.app 备用
-            └─ 仍失败：任务报错，保留数据库旧汇率
+       └─ hq.sinajs.cn 国内备用（GBK）
+            └─ 仍失败
+                 └─ frankfurter.app 最后兜底
+                      └─ 仍失败：任务报错，保留数据库旧汇率
 ```
 
 - 基准币种 USD，CNY 汇率 = `rates.CNY`。

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"net"
 	"net/http"
@@ -12,13 +13,28 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/encoding/simplifiedchinese"
+
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 )
 
 var (
 	openERAPIURL   = "https://open.er-api.com/v6/latest/USD"
 	frankfurterURL = "https://api.frankfurter.app/latest"
+	sinaFXURL      = "https://hq.sinajs.cn/list="
 )
+
+var sinaFXSymbols = map[string]string{
+	"USD": "fx_susdcny",
+	"EUR": "fx_seurcny",
+	"HKD": "fx_shkdcny",
+	"JPY": "fx_sjpycny",
+	"GBP": "fx_sgbpcny",
+	"AUD": "fx_saudcny",
+	"CAD": "fx_scadcny",
+	"SGD": "fx_ssgdcny",
+	"CHF": "fx_schfcny",
+}
 
 // 默认同步币种；实际还会合并账户表和已有汇率中的币种。
 var defaultFxCurrencies = []string{"USD", "EUR", "HKD", "JPY", "GBP", "AUD", "CAD", "SGD"}
@@ -35,7 +51,7 @@ func newFxHTTPClient() *http.Client {
 		}
 		return dialer.DialContext(ctx, network, addr)
 	}
-	return &http.Client{Timeout: 30 * time.Second, Transport: transport}
+	return &http.Client{Timeout: 15 * time.Second, Transport: transport}
 }
 
 type fxQuote struct {
@@ -127,16 +143,18 @@ func (s *Service) SyncFxRates(ctx context.Context, currencies []string) ([]FxSyn
 	quotes, err := fetchOpenERQuotes(ctx, targets)
 	if err != nil || len(quotes) == 0 {
 		if err != nil {
-			logger.Warn().Err(err).Msg("asset: 主汇率源失败，切换 Frankfurter")
+			logger.Warn().Err(err).Msg("asset: 主汇率源失败，切换新浪外汇")
 		}
-		fallback, fallbackErr := fetchFrankfurterQuotes(ctx, targets)
-		if fallbackErr != nil {
-			if err == nil {
-				err = fallbackErr
+		quotes, err = fetchSinaQuotes(ctx, targets)
+		if err != nil || len(quotes) == 0 {
+			if err != nil {
+				logger.Warn().Err(err).Msg("asset: 新浪外汇失败，切换 Frankfurter")
 			}
-			return nil, newErrDetail(ErrFxSyncFailed, err.Error())
+			quotes, err = fetchFrankfurterQuotes(ctx, targets)
+			if err != nil {
+				return nil, newErrDetail(ErrFxSyncFailed, err.Error())
+			}
 		}
-		quotes = fallback
 	}
 	results := make([]FxSyncResult, 0, len(quotes))
 	for _, q := range quotes {
@@ -317,6 +335,92 @@ func parseFrankfurterQuotes(payload frankfurterResponse, targets []string) ([]fx
 	}
 	if len(quotes) == 0 {
 		return nil, fmt.Errorf("frankfurter 无可用币种")
+	}
+	return quotes, nil
+}
+
+// fetchSinaQuotes 使用新浪外汇行情作为国内可访问的备用源。
+func fetchSinaQuotes(ctx context.Context, targets []string) ([]fxQuote, error) {
+	symbols := make([]string, 0, len(targets))
+	for _, cur := range targets {
+		if symbol, ok := sinaFXSymbols[cur]; ok {
+			symbols = append(symbols, symbol)
+		}
+	}
+	if len(symbols) == 0 {
+		return nil, fmt.Errorf("新浪外汇不支持目标币种")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sinaFXURL+strings.Join(symbols, ","), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 go-backend-core/asset-fx-sync")
+	req.Header.Set("Referer", "https://finance.sina.com.cn/")
+	resp, err := fxHTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("新浪外汇 HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	decoded, err := simplifiedchinese.GBK.NewDecoder().Bytes(body)
+	if err != nil {
+		return nil, fmt.Errorf("新浪外汇编码解析失败")
+	}
+	return parseSinaQuotes(string(decoded), targets)
+}
+
+func parseSinaQuotes(text string, targets []string) ([]fxQuote, error) {
+	bySymbol := make(map[string][2]string, len(targets))
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "var hq_str_") {
+			continue
+		}
+		eq := strings.Index(line, "=\"")
+		if eq < 0 {
+			continue
+		}
+		name := strings.TrimPrefix(line[:eq], "var hq_str_")
+		payload := line[eq+2:]
+		if end := strings.Index(payload, "\""); end >= 0 {
+			payload = payload[:end]
+		}
+		parts := strings.Split(payload, ",")
+		if len(parts) < 18 {
+			continue
+		}
+		date := strings.TrimSpace(parts[len(parts)-1])
+		if _, err := time.ParseInLocation("2006-01-02", date, time.Local); err != nil {
+			date = time.Now().Format("2006-01-02")
+		}
+		bySymbol[name] = [2]string{strings.TrimSpace(parts[1]), date}
+	}
+	quotes := make([]fxQuote, 0, len(targets))
+	for _, cur := range targets {
+		symbol, ok := sinaFXSymbols[cur]
+		if !ok {
+			continue
+		}
+		pair, ok := bySymbol[symbol]
+		if !ok {
+			continue
+		}
+		var rate float64
+		if _, err := fmt.Sscanf(pair[0], "%f", &rate); err != nil || rate <= 0 {
+			continue
+		}
+		quotes = append(quotes, fxQuote{
+			Currency: cur, RateToCNY: roundN(rate, 8), RateDate: pair[1], Source: "hq.sinajs.cn",
+		})
+	}
+	if len(quotes) == 0 {
+		return nil, fmt.Errorf("新浪外汇无可用币种")
 	}
 	return quotes, nil
 }
