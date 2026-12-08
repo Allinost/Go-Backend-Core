@@ -9,6 +9,21 @@ type SyncFxRatesReqBody struct {
 	Currencies []string `json:"currencies"`
 }
 
+// FxRateStatus 汇率新鲜度。
+// @Summary      汇率状态
+// @Tags         zzz-asset
+// @Produce      json
+// @Success      200  {object}  response.Response{data=[]FxRateStatus}
+// @Router       /zzz-asset/fx-rates/status [get]
+func (h *Handler) FxRateStatus(c *gin.Context) {
+	items, err := h.svc.FxRateStatuses(c.Request.Context())
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, items)
+}
+
 // SyncFxRates 手动触发汇率同步。
 // @Summary      同步汇率
 // @Tags         zzz-asset

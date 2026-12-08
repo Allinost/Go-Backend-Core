@@ -3,7 +3,9 @@
 package asset
 
 import (
+	"context"
 	"fmt"
+	"time"
 
 	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/database"
@@ -71,6 +73,13 @@ func (m *Module) Init(cfg *config.Config) error {
 		}
 	}
 	m.registerSchedulerTask()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		if err := m.svc.EnsureFxRatesFresh(ctx); err != nil {
+			logger.Warn().Err(err).Msg("asset: 启动时检查汇率失败")
+		}
+	}()
 	logger.Info().Msg("asset: 资产管理模块初始化完成")
 	return nil
 }
@@ -193,6 +202,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/snapshots", need("asset.report", "read"), m.h.ListSnapshots)
 	r.POST("/snapshots", need("asset.report", "update"), m.h.GenerateSnapshot)
 	r.GET("/fx-rates", need("asset.fx", "read"), m.h.ListFxRates)
+	r.GET("/fx-rates/status", need("asset.fx", "read"), m.h.FxRateStatus)
 	r.PUT("/fx-rates", need("asset.fx", "update"), m.h.UpsertFxRate)
 	r.POST("/fx-rates/sync", need("asset.fx", "update"), m.h.SyncFxRates)
 

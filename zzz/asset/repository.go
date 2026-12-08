@@ -661,6 +661,26 @@ func (r *Repository) LatestFxRates(ctx context.Context) (map[string]float64, err
 	return result, rows.Err()
 }
 
+// LatestFxRateRecords 返回每个币种最新汇率记录。
+func (r *Repository) LatestFxRateRecords(ctx context.Context) ([]FxRate, error) {
+	rows, err := r.query(ctx, `SELECT DISTINCT ON (currency) id, currency, rate_to_cny, rate_date,
+		COALESCE(note, ''), created_at FROM `+tableFxRate+`
+		ORDER BY currency, rate_date DESC, id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FxRate
+	for rows.Next() {
+		var item FxRate
+		if err := rows.Scan(&item.ID, &item.Currency, &item.RateToCNY, &item.RateDate, &item.Note, &item.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
 // AccountCurrencies 返回账户表中实际使用的非 CNY 币种。
 func (r *Repository) AccountCurrencies(ctx context.Context) ([]string, error) {
 	rows, err := r.query(ctx, `SELECT DISTINCT UPPER(currency) FROM `+tableAccount+`

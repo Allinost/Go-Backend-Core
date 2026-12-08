@@ -58,6 +58,63 @@ type SyncFxRatesReq struct {
 	Currencies []string `json:"currencies"`
 }
 
+// FxRateStatus 汇率新鲜度。
+type FxRateStatus struct {
+	Currency  string    `json:"currency"`
+	RateToCNY float64   `json:"rate_to_cny"`
+	RateDate  time.Time `json:"rate_date"`
+	AgeHours  float64   `json:"age_hours"`
+	Stale     bool      `json:"stale"`
+	Note      string    `json:"note"`
+}
+
+// FxRateStatuses 返回各币种最新汇率及是否过期（超过 36 小时视为过期）。
+func (s *Service) FxRateStatuses(ctx context.Context) ([]FxRateStatus, error) {
+	records, err := s.repo.LatestFxRateRecords(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	out := make([]FxRateStatus, 0, len(records))
+	for _, r := range records {
+		age := now.Sub(r.RateDate).Hours()
+		out = append(out, FxRateStatus{
+			Currency: r.Currency, RateToCNY: r.RateToCNY, RateDate: r.RateDate,
+			AgeHours: math.Round(age*10) / 10, Stale: age > 36, Note: r.Note,
+		})
+	}
+	return out, nil
+}
+
+// EnsureFxRatesFresh 启动时兜底：常用币种缺失或超过 36 小时未更新则同步。
+func (s *Service) EnsureFxRatesFresh(ctx context.Context) error {
+	statuses, err := s.FxRateStatuses(ctx)
+	if err != nil {
+		return err
+	}
+	byCurrency := make(map[string]FxRateStatus, len(statuses))
+	for _, status := range statuses {
+		byCurrency[status.Currency] = status
+	}
+	need := false
+	for _, cur := range defaultFxCurrencies {
+		status, ok := byCurrency[cur]
+		if !ok || status.Stale {
+			need = true
+			break
+		}
+	}
+	if !need {
+		return nil
+	}
+	results, err := s.SyncFxRates(ctx, nil)
+	if err != nil {
+		return err
+	}
+	logger.Info().Int("count", len(results)).Msg("asset: 启动时补同步汇率")
+	return nil
+}
+
 // SyncFxRates 从免费公开源同步汇率：open.er-api.com 主源，Frankfurter 备用。
 func (s *Service) SyncFxRates(ctx context.Context, currencies []string) ([]FxSyncResult, error) {
 	targets, err := s.fxTargets(ctx, currencies)

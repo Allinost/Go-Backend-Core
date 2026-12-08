@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestParseOpenERQuotes(t *testing.T) {
@@ -65,7 +66,7 @@ func TestParseFrankfurterQuotes(t *testing.T) {
 func TestSyncFxRatesPostgres(t *testing.T) {
 	payload := openERResponse{
 		Result:             "success",
-		TimeLastUpdateUnix: 1796256151,
+		TimeLastUpdateUnix: time.Now().Unix(),
 		Rates: map[string]float64{
 			"USD": 1, "CNY": 6.674984, "EUR": 0.921906, "HKD": 7.836662,
 		},
@@ -96,5 +97,21 @@ func TestSyncFxRatesPostgres(t *testing.T) {
 	}
 	if got := roundN(rates["USD"], 4); got != 6.675 {
 		t.Fatalf("USD rate=%v", rates["USD"])
+	}
+	statuses, err := svc.FxRateStatuses(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, status := range statuses {
+		if status.Currency == "USD" {
+			found = true
+			if status.Stale {
+				t.Fatalf("USD should be fresh: %+v", status)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("USD status missing")
 	}
 }

@@ -182,6 +182,23 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 			},
 		},
 		{
+			Name:        "asset.fx.status",
+			Description: "汇率新鲜度：最新日期、年龄、是否超过 36 小时",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, _ action.Request) (any, error) {
+				return svc.FxRateStatuses(ctx)
+			},
+		},
+		{
+			Name:        "asset.fx.sync",
+			Description: "立即同步公开汇率源",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, _ action.Request) (any, error) {
+				return svc.SyncFxRates(ctx, nil)
+			},
+		},
+		{
 			Name:        "asset.retirement.simulate",
 			Description: "按参数模拟提前退休曲线",
 			Scopes:      []string{authz.ScopeOwnerRead},

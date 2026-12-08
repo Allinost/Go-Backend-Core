@@ -52,12 +52,18 @@ USD EUR HKD JPY GBP AUD CAD SGD
 
 汇率任务在 UTC 00:20 执行，给数据源留出更新时间；失败不会清空旧汇率。
 
-## 5. 手动接口
+## 5. 手动接口与新鲜度
 
 ```text
+GET  /api/v1/zzz-asset/fx-rates/status
 POST /api/v1/zzz-asset/fx-rates/sync
-权限：asset.fx:update
+权限：读取 asset.fx:read，同步 asset.fx:update
 ```
+
+- `/status` 返回每个币种最新汇率、日期、年龄小时数、是否超过 36 小时未更新。
+- 后端启动时会异步执行一次 `EnsureFxRatesFresh`：常用币种缺失或超过 36 小时未更新时自动补同步。
+- 因此即使集中调度器没有运行，只要后端重启也会自动更新汇率。
+- MCP 工具：`asset.fx.status`、`asset.fx.sync`。
 
 请求体可省略：
 
