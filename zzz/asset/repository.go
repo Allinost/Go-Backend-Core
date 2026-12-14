@@ -148,12 +148,17 @@ func (r *Repository) DeleteCategory(ctx context.Context, id int64) error {
 	return nil
 }
 
-// CountCategoryRefs 统计分类被账户/条目/流水引用次数。
+// CountCategoryRefs 统计分类被条目/流水/凭证/预算/规则引用次数。
 func (r *Repository) CountCategoryRefs(ctx context.Context, id int64) (int, error) {
 	var count int
 	err := r.queryRow(ctx, `SELECT
 		(SELECT COUNT(*) FROM `+tableItem+` WHERE category_id = ? AND deleted = false) +
-		(SELECT COUNT(*) FROM `+tableLedger+` WHERE category_id = ?)`, id, id).Scan(&count)
+		(SELECT COUNT(*) FROM `+tableLedger+` WHERE category_id = ?) +
+		(SELECT COUNT(*) FROM `+tableJournal+` WHERE category_id = ?) +
+		(SELECT COUNT(*) FROM `+tablePosting+` WHERE category_id = ?) +
+		(SELECT COUNT(*) FROM `+tableBudget+` WHERE category_id = ? AND deleted = false) +
+		(SELECT COUNT(*) FROM `+tableRule+` WHERE category_id = ? AND deleted = false)`,
+		id, id, id, id, id, id).Scan(&count)
 	return count, err
 }
 

@@ -115,21 +115,41 @@ func ensureRole(rbac *auth.RBACService, existing map[string]auth.Permission, rol
 	if err != nil {
 		return err
 	}
+	found := false
 	for _, r := range roles {
 		if r.Name == role {
-			return nil
+			found = true
+			break
 		}
 	}
-	if err := rbac.CreateRole(role); err != nil {
+	if !found {
+		if err := rbac.CreateRole(role); err != nil {
+			return err
+		}
+	}
+	current, err := rbac.GetRolePermissions(role)
+	if err != nil {
 		return err
 	}
-	var ids []uint
+	ids := make([]uint, 0, len(current))
+	have := make(map[uint]bool, len(current))
+	for _, p := range current {
+		ids = append(ids, p.ID)
+		have[p.ID] = true
+	}
+	changed := false
 	for _, spec := range PermissionSpecs {
-		if filter(spec) {
-			if p, ok := existing[spec.Name]; ok {
-				ids = append(ids, p.ID)
-			}
+		if !filter(spec) {
+			continue
+		}
+		if p, ok := existing[spec.Name]; ok && !have[p.ID] {
+			ids = append(ids, p.ID)
+			changed = true
 		}
 	}
+	if !changed {
+		return nil
+	}
+	// 只补充缺失权限，保留其他模块给同名角色授予的权限。
 	return rbac.SetRolePermissions(role, ids)
 }
