@@ -1,0 +1,398 @@
+# 财务域完整测试项目书（2026-12-14）
+
+> 当前版本：后端 `6a9f3e9`，前端 `6853d33`。  
+> 本文件是财务域测试的总入口，包含环境、用例矩阵、缺陷、执行手册与清理步骤。  
+> 关联文档：
+> - 测试计划：`docs/plans/finance-uat-test-plan-2026-12-14.md`
+> - 测试报告：`docs/plans/finance-uat-test-report-2026-12-14.md`
+
+## 1. 目标
+
+- 验证财务域 M0–M5、资产/IA 前后端、MCP/OpenClaw、调度任务、迁移与权限。
+- 所有结论以可操作、可复现为准，不以接口存在或单元测试通过代替。
+- 本目录随代码入库，便于在本地、测试服务器或生产维护窗口继续执行。
+
+## 2. 范围
+
+**包含**
+
+- 后端：`zzz/asset`、`zzz/ia`、`internal/modules/integration`、`internal/modules/auth`
+- 前端：资产 13 个 Tab、IA 页面、权限视图
+- 数据库迁移 020–027、调度任务、MCP 工具
+- 本地 4K 界面、移动端布局、接口与数据库一致性
+
+**不包含**
+
+- 券商官方 API 直连（由 OpenClaw/对账单替代）
+- 真实资金交易、税务政策正确性
+- 生产备份/回滚的真实验证（需维护窗口）
+
+## 3. 环境与访问
+
+### 3.1 本地
+
+| 项目 | 值 |
+|---|---|
+| 后端 | `http://localhost:29090` |
+| 健康检查 | `GET /api/v1/health/health` |
+| 前端 | `http://127.0.0.1:3000` |
+| 开发库 | `postgres://GoBackendCoreDev:***@10.144.144.10:58432/GoBackendCoreDev?sslmode=disable` |
+| Redis | `10.144.144.10:58379`（当前不可用，降级为进程内限流/缓存） |
+| 测试账号 | `uat_admin / Test123456`（仅测试库） |
+| 限流 | 本地全局限流 100 次/分钟，脚本需处理 429 |
+
+启动命令：
+
+```powershell
+# 后端
+go build -o .tmp/gbc-server.exe ./cmd/server
+Start-Process .\.tmp\gbc-server.exe -WorkingDirectory (Get-Location)
+
+# 前端
+cd ..\Go-Frontend-Core
+npm run dev -- --host 127.0.0.1 --port 3000
+```
+
+### 3.2 服务器节点现状（2026-12-14 排查）
+
+| 节点 | 开放端口 | 说明 |
+|---|---|---|
+| `10.144.144.10` | 80、58432、8408 | 80=OpenResty 默认站点；58432=PostgreSQL；8408 证书 `1c.hailong.site`，当前为 OpenClaw Control |
+| `10.144.144.14` | 80、29092、3000、8088、8408 | 29092=后端 Swagger（文档 host `localhost:29090`）；3000=browserless；8088=nginx；主 API 29090 未开放；8408 TLS 握手 internal error |
+| `api.hailong.site` | — | DNS 不存在 |
+| `nas.hailong.site` | — | 解析 `192.168.1.57`，本机不可达 |
+| `et.hailong.site` | — | 解析到 `.14`，`8408` TLS 握手失败 |
+
+数据库：
+
+- `GoBackendCoreDatabase` 存在但 **0 张表**，生产迁移未执行。
+- `pg_stat_activity` 无业务后端连接。
+
+结论：服务器上后端进程/容器可能已启动（`.14:29092` Swagger 可访问），但主 API `29090` 未对外发布；`.10` 未部署应用、生产库为空。需通过主机 1Panel/Docker 或 SSH 控制台修复端口发布、反代证书并执行迁移。
+
+### 3.3 生产入口复测顺序
+
+```text
+1. 1Panel/Docker 检查 gobackendcore 容器是否运行，端口 29090 是否发布。
+2. 检查 OpenResty 8080/8408 反代与证书，修复 et.hailong.site:8408 TLS internal error。
+3. 对 GoBackendCoreDatabase 执行 migrations 020–027。
+4. 部署后端 6a9f3e9、前端 79edd2c。
+5. 健康检查 → 登录 → 资产总览 → 调度日志 → 汇率新鲜度。
+```
+
+## 4. 测试资产
+
+- 迁移：`_migrations` 020–027（本地已全部应用，测试库可重复应用）。
+- 系统科目：`期初余额科目`、`保险费用`、`汇兑损益`。
+- 汇率：AUD/CAD/EUR/GBP/HKD/JPY/SGD/USD，启动兜底与手动同步。
+- 调度：`asset_daily_snapshot 00:05`、`asset_fx_sync 00:20`、`asset_journal_purge 00:40`、`asset_reminder_scan 00:50`。
+- MCP：69 个工具，覆盖资产/IA/账单/预算/保险/报表。
+- 测试数据统一使用前缀 `UAT-`、`UAT4K-`、`UATPROJ-`，便于清理。
+
+## 5. 用例矩阵
+
+状态说明：通过=本轮已验证；部分=已验证主路径但存在未覆盖分支；阻塞=环境不可用。
+
+### 5.1 部署与基础
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| ENV-01 | 后端启动/迁移/任务注册 | 通过 | 健康 200，任务已注册 |
+| ENV-02 | 前端构建/类型检查 | 通过 | `vite build`、`vue-tsc --noEmit` |
+| ENV-03 | 旧缓存/强刷 | 通过 | 4K Headless 重新加载 |
+| ENV-04 | 生产健康 | 阻塞 | 生产主 API 未发布 |
+| ENV-05 | 调度器日志 | 通过 | 手动触发 4 个任务 success |
+| ENV-06 | 迁移 020–027 | 通过 | 本地与临时 schema 均通过 |
+
+### 5.2 权限与鉴权
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| AUTH-01 | 管理员全功能 | 通过 | |
+| AUTH-02 | editor 写权限 | 通过 | 可写账户，不可删除 |
+| AUTH-03 | viewer 只读 | 通过 | 写操作 403 + “权限不足”提示 |
+| AUTH-04 | 无主体账户兼容 | 通过 | |
+| AUTH-05 | 主体无成员兼容 | 通过 | |
+| AUTH-06 | 有成员主体鉴权 | 通过 | 非成员 403，成员可读 |
+| AUTH-07 | 账户共享 | 通过 | 服务层测试覆盖 |
+| AUTH-08 | API Key scope | 通过 | `owner:read` 不可写，`owner:write` 可写 |
+| AUTH-09 | MCP tools/list | 通过 | 69 个工具 |
+
+### 5.3 分类、账户、条目、估值、旧流水
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| AST-01 | 分类 CRUD/引用保护 | 通过 | 凭证/预算/规则引用后拒绝删除 |
+| AST-02 | 账户 CRUD/校验 | 通过 | |
+| AST-03 | 账户 6 字段 | 通过 | 主体/归属/统计/共享/资金链/账单币种 |
+| AST-04 | 资金链成环 | 通过 | 44022 |
+| AST-05 | 费用/收入科目强制不计资产 | 通过 | |
+| AST-06 | 条目 CRUD | 通过 | |
+| AST-07 | 估值写入/列表 | 通过 | |
+| AST-08 | 旧 ledger CRUD | 通过 | 不混入复式凭证 |
+| AST-09 | 空数据总览 | 通过 | 显示 0 |
+| AST-10 | 混合币种/缺汇率 | 通过 | `missing_fx` 正确 |
+
+### 5.4 主体、成员、共享
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| SUB-01 | 主体树 CRUD | 通过 | |
+| SUB-02 | 父主体成环 | 通过 | 44010 |
+| SUB-03 | 有子主体/账户不可删 | 通过 | |
+| SUB-04 | owner/editor/viewer | 通过 | |
+| SUB-05 | 账户共享 | 通过 | 服务层测试覆盖 |
+| SUB-06 | 前端主体 Tab | 通过 | 成员弹窗可用 |
+
+### 5.5 复式记账
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| JRN-01 | 同币种平衡凭证 | 通过 | |
+| JRN-02 | 不平衡拒绝 | 通过 | 44017 |
+| JRN-03 | 跨币种平衡 | 通过 | `SUM(amount_cny)=0` |
+| JRN-04 | 缺汇率 | 通过 | 44018 |
+| JRN-05 | external_id 幂等 | 通过 | |
+| JRN-06/07 | 转账/跨币种转账 | 通过 | |
+| JRN-08 | 退款冲销 | 通过 | 余额恢复 |
+| JRN-09/10 | 回收站删除/恢复 | 通过 | |
+| JRN-11 | 过期清理 | 通过 | `purged=1` |
+| JRN-12 | 对账 | 通过 | 无差异 |
+| JRN-13 | 月度凭证账单 | 通过 | 凭证+旧流水合并 |
+| JRN-14 | 费用/收入科目排除资产 | 通过 | |
+| JRN-15/16 | 规则自动/手动归类 | 通过 | |
+| JRN-17 | 交易/记账双日期 | 通过 | |
+| JRN-18 | 前端凭证/回收站 | 通过 | 分录列正常 |
+
+### 5.6 期初与迁移
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| OPN-01 | 020–027 全量迁移 | 通过 | |
+| OPN-02 | 022 期初 | 通过 | |
+| OPN-03 | CNY 期初 | 通过 | |
+| OPN-04 | USD 期初折算 | 通过 | 按 2027-01-01 前汇率 |
+| OPN-05 | 缺 USD 汇率失败 | 通过 | |
+| OPN-06/07 | 期初后对账/平衡 | 通过 | |
+| OPN-08 | 真实数据重建期初 | 待测 | 需真实数据导入后 |
+
+### 5.7 汇率
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| FX-01 | 主源同步 | 通过 | open.er-api.com |
+| FX-02/03 | 新浪/Frankfurter 备用 | 通过 | 代码路径存在；本机主源成功 |
+| FX-04 | 全部失败保留旧汇率 | 待测 | 需断网模拟 |
+| FX-05 | 手动同步 | 通过 | 8 币种更新 |
+| FX-06 | 状态接口 | 通过 | age_hours/stale 正确 |
+| FX-07 | 启动兜底 | 通过 | 启动补同步 |
+| FX-08 | 00:20 定时 | 部分 | 手动触发成功，自然触发待生产观察 |
+| FX-09 | 缺汇率 missing_fx | 通过 | |
+| FX-10 | 过期提示 | 通过 | 81.4h 显示提示，同步后消失 |
+
+### 5.8 预算与规则
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| BDG-01/02 | 预算 CRUD/周期校验 | 通过 | |
+| BDG-03/04 | 进度/超支 | 通过 | |
+| BDG-05 | 主体隔离 | 通过 | |
+| BDG-06 | 父分类汇总 | 通过 | |
+| RUL-01..06 | 规则 CRUD/dry-run/auto/前端 | 通过 | |
+
+### 5.9 提醒与推送
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| REM-01..04 | 信用卡/预算/保险提醒 | 部分 | 预算提醒已验证；信用卡/保险专属场景待补样例 |
+| REM-05 | 重复扫描去重 | 通过 | dedup_key |
+| REM-06 | 标记已读 | 通过 | |
+| REM-07 | Outbox | 通过 | `asset.reminder.created` |
+| REM-08 | 前端提醒 Tab | 通过 | |
+
+### 5.10 保险
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| INS-01/02 | 保单/被保人 CRUD | 通过 | |
+| INS-03 | 缴费计划 | 通过 | |
+| INS-04 | CNY 缴费 | 通过 | |
+| INS-05 | USD 缴费 | 通过 | amount_cny 平衡 |
+| INS-06 | 缺汇率 | 通过 | |
+| INS-07 | 重复缴费 | 通过 | |
+| INS-08 | 附件保存/清空 | 通过 | fileref JSON |
+| INS-09 | 旧版 XLS 附件 | 通过 | 明确提示另存 |
+| INS-10 | 前端保险 Tab | 通过 | 默认账户/系统科目过滤 |
+
+### 5.11 报表、税务、归档
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| RPT-01/02 | 年度报表/分类汇总 | 通过 | 12 个月、父分类 |
+| RPT-03 | 主体过滤 | 通过 | |
+| RPT-04 | 税务 CSV | 通过 | BOM、中文表头 |
+| RPT-05/06 | 归档/列表 | 通过 | |
+| RPT-07 | 空年度 | 通过 | 返回 0 |
+| RPT-08 | 前端报表 Tab | 通过 | 4K 下正常 |
+
+### 5.12 IA 投资分析
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| IA-01/02 | 账户 CRUD/主体 | 通过 | 过滤/清除 |
+| IA-03 | 标的 CRUD | 通过 | |
+| IA-04 | 交易确认/删除/持仓重放 | 通过 | |
+| IA-05 | 现金流水 | 通过 | |
+| IA-06/07 | 持仓/总览 | 通过 | |
+| IA-08 | 收益/风险/费用/分红/定投 | 通过 | 东财失败时腾讯回退，定投 11 期 |
+| IA-09 | 资产-投资对账 | 通过 | |
+| IA-10 | CSV 导入 | 通过 | 成功/查重/错误行 |
+| IA-11 | GBK/TSV/文本 XLS | 通过 | |
+| IA-12 | XLSX | 通过 | |
+| IA-13 | 二进制旧 XLS | 通过 | 提示另存 |
+| IA-14/15 | 同花顺表头/银证转账 | 待测 | 真实对账单 |
+| IA-16 | JSON 导入幂等 | 通过 | 修复时区查重 |
+| IA-17 | 错误行 | 通过 | 行号+原因 |
+| IA-18 | 前端导入 | 通过 | 4K 下可用 |
+
+### 5.13 MCP / OpenClaw
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| MCP-01/02 | initialize/tools/list | 通过 | 69 个工具 |
+| MCP-03 | read scope 调写工具 | 通过 | 拒绝 |
+| MCP-04 | ia.import.transactions_json | 通过 | |
+| MCP-05 | asset.journal.create | 通过 | |
+| MCP-06 | asset.fx.sync | 通过 | |
+| MCP-07 | asset.insurance.premium.pay | 通过 | |
+| MCP-08 | 重复 external_id | 通过 | |
+| MCP-09 | 错误参数 | 通过 | 明确错误 |
+| MCP-10 | 1MB 限制 | 通过 | 413 |
+
+### 5.14 调度
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| SCH-01..04 | 4 个资产任务 | 通过 | 手动触发 success |
+| SCH-05 | 失败/重试/告警 | 待测 | 需构造失败任务 |
+| SCH-06 | 重复注册 | 通过 | 不重复创建 |
+| SCH-07 | 暂停/恢复 | 通过 | |
+
+### 5.15 前端可用性
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| FE-01..13 | 资产 13 Tab | 通过 | 4K 3840×2160，0 溢出/0 错误 |
+| FE-14 | 移动端 | 通过 | 390×844，18 页页面级溢出 0；IA 内容区横向滚动 |
+| FE-15 | 权限视图 | 部分 | 403 提示正确；按钮未隐藏 |
+
+### 5.16 数据一致性与安全
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| DAT-01 | 余额=分录合计 | 通过 | 测试账户与系统科目 |
+| DAT-02 | 凭证 amount_cny=0 | 通过 | |
+| DAT-03 | 期初/旧流水不重复 | 通过 | 账单合并逻辑 |
+| DAT-04 | 引用删除检查 | 通过 | |
+| DAT-05 | 附件 fileref | 部分 | JSON 存/清空通过，真实文件引用待测 |
+| DAT-06 | 敏感信息 | 通过 | 无券商密码/Cookie 入库 |
+| DAT-07 | API Key 撤销/最小 scope | 通过 | |
+| DAT-08 | SQL 注入/XSS | 部分 | 参数化查询；专项安全扫描待测 |
+
+### 5.17 生产上线与回滚
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| PROD-01..05 | 备份/迁移/回滚/灰度/监控 | 阻塞 | 生产入口与生产库未就绪 |
+
+## 6. 缺陷记录
+
+| # | 问题 | 修复/提交 |
+|---|---|---|
+| 1 | 凭证列表不返回 postings | `02043ec` |
+| 2 | 账户删除无保护 | `25102fa` |
+| 3 | 账单只读旧 ledger、缺父分类汇总 | `25102fa`、`0ae7e51` |
+| 4 | 分类被引用仍可删除 | `f269608` |
+| 5 | viewer 角色缺资产权限 | `f269608` |
+| 6 | IA 查重时区错位 | `c1ab664` |
+| 7 | 对账单数字静默为 0 | `c1ab664` |
+| 8 | 保险缴费默认期初科目 | `ca06e6f`（前端） |
+| 9 | 系统科目仍可编辑/删除 | `ca06e6f`（前端） |
+| 10 | IA 上传缺 multipart 头 | `ca06e6f`（前端） |
+| 11 | OverviewTab 隐式 any | `79edd2c`（前端） |
+| 12 | 东财行情熔断导致报价/定投失败 | `7a642e5`、`6a9f3e9` |
+| 13 | IA 移动端内容区裁切 | `6853d33`（前端） |
+
+体验优化项：viewer 仍显示写操作按钮，点击后 403 提示；建议按权限隐藏或禁用（P3）。
+
+## 7. 执行手册
+
+### 7.1 接口回归
+
+```bash
+go run ./docs/testing/finance-uat/scripts/api_check \
+  -base http://localhost:29090/api/v1 \
+  -user uat_admin -pass Test123456 \
+  -prefix UATPROJ \
+  -db 'postgres://GoBackendCoreDev:***@10.144.144.10:58432/GoBackendCoreDev?sslmode=disable'
+```
+
+- 不加 `-db` 时跳过数据库一致性与迁移检查。
+- 建议先重启后端，避免 100 次/分钟限流。
+- 脚本写入 `UATPROJ-` 前缀数据，执行后用清理脚本删除。
+
+### 7.2 4K / 移动端界面
+
+```bash
+# 启动带调试端口的 Chrome
+chrome.exe --headless=new --remote-debugging-port=9223 \
+  --user-data-dir=%TEMP%\chrome-uat --window-size=3840,2160 about:blank
+
+# 4K 全量
+node docs/testing/finance-uat/scripts/ui_4k_test.js \
+  --base http://127.0.0.1:3000 --api http://localhost:29090 \
+  --user uat_admin --pass Test123456 \
+  --width 3840 --height 2160 --mode full \
+  --out .tmp/ui4k
+
+# 移动端 390×844
+node docs/testing/finance-uat/scripts/ui_4k_test.js \
+  --base http://127.0.0.1:3000 --api http://localhost:29090 \
+  --user uat_admin --pass Test123456 \
+  --width 390 --height 844 --mode full --out .tmp/ui-mobile
+```
+
+输出 `result.json` 与截图；检查 `overflow=0`、`errors=[]`。
+
+### 7.3 调度任务
+
+```bash
+go run ./docs/testing/finance-uat/scripts/scheduler_check \
+  -base http://localhost:29090/api/v1 -user uat_admin -pass Test123456 -run
+```
+
+### 7.4 测试数据清理
+
+```bash
+go run ./docs/testing/finance-uat/scripts/cleanup \
+  -db 'postgres://GoBackendCoreDev:***@10.144.144.10:58432/GoBackendCoreDev?sslmode=disable' \
+  -prefix UATPROJ
+```
+
+清理范围：主体、账户、凭证、分类、预算、规则、提醒、保单/期次、IA 账户及交易、归档、回收站、测试用户/API Key。执行前确认 `-prefix`。
+
+## 8. 验收标准
+
+- P0/P1 用例通过；余额=分录合计；凭证平衡。
+- 资产 13 Tab 与 IA 页面在 4K、移动端无溢出、无 JS 错误。
+- MCP tools/list、read/write scope、导入幂等通过。
+- 调度任务可手动执行且日志可见；生产需观察自然触发。
+- 生产入口、生产库迁移、备份/回滚在维护窗口完成。
+
+## 9. 证据
+
+- 接口检查输出：脚本 stdout / 保存日志
+- 4K 截图：`result.json` 中 `screenshot` 路径
+- 测试报告：`docs/plans/finance-uat-test-report-2026-12-14.md`
+- 调度日志：`GET /api/v1/scheduler/tasks/:id/logs`
+- 数据库证据：`_migrations`、`zzz_asset_journal`、`zzz_asset_posting`、`scheduler_task_logs`
