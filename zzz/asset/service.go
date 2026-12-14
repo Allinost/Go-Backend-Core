@@ -799,88 +799,61 @@ func (s *Service) YearlyBill(ctx context.Context, year int) (*BillSummary, error
 }
 
 func (s *Service) billSummary(ctx context.Context, from, to time.Time, period string) (*BillSummary, error) {
-	// 有复式凭证时优先按 journal 汇总，避免新账已记账但账单仍显示 0。
+	// 复式凭证与旧版 ledger 互不重复写入，账单同时汇总两者，兼容迁移期数据。
+	result := &BillSummary{Period: period}
+	byCategory := map[string]*BillCategory{}
+	bySource := map[string]*BillCategory{}
+	add := func(entryType string, categoryID int64, categoryName, source string, amount float64) {
+		switch entryType {
+		case EntryIncome:
+			result.Income += amount
+		case EntryExpense:
+			result.Expense += amount
+		default:
+			return
+		}
+		catKey := entryType + "|" + categoryName
+		if _, ok := byCategory[catKey]; !ok {
+			byCategory[catKey] = &BillCategory{CategoryID: categoryID, Name: categoryName, EntryType: entryType}
+		}
+		byCategory[catKey].Amount += amount
+		srcKey := entryType + "|" + source
+		if _, ok := bySource[srcKey]; !ok {
+			bySource[srcKey] = &BillCategory{Name: source, EntryType: entryType}
+		}
+		bySource[srcKey].Amount += amount
+	}
+
 	journalRows, err := s.repo.JournalBillRows(ctx, from, to)
 	if err != nil {
 		return nil, err
 	}
-	if len(journalRows) > 0 {
-		result := &BillSummary{Period: period}
-		byCategory := map[string]*BillCategory{}
-		bySource := map[string]*BillCategory{}
-		for _, row := range journalRows {
-			amountRat, err := parseMoney(row.Amount)
-			if err != nil {
-				continue
-			}
-			amount, _ := amountRat.Float64()
-			switch row.EntryType {
-			case EntryIncome:
-				result.Income += amount
-			case EntryExpense:
-				result.Expense += amount
-			}
-			catKey := row.EntryType + "|" + row.CategoryName
-			if _, ok := byCategory[catKey]; !ok {
-				byCategory[catKey] = &BillCategory{CategoryID: row.CategoryID, Name: row.CategoryName, EntryType: row.EntryType}
-			}
-			byCategory[catKey].Amount += amount
-			srcKey := row.EntryType + "|" + row.Source
-			if _, ok := bySource[srcKey]; !ok {
-				bySource[srcKey] = &BillCategory{Name: row.Source, EntryType: row.EntryType}
-			}
-			bySource[srcKey].Amount += amount
+	for _, row := range journalRows {
+		amountRat, err := parseMoney(row.Amount)
+		if err != nil {
+			continue
 		}
-		result.Balance = round4(result.Income - result.Expense)
-		for _, item := range byCategory {
-			item.Amount = round4(item.Amount)
-			result.ByCategory = append(result.ByCategory, *item)
-			result.CategoryRollup = append(result.CategoryRollup, *item)
-		}
-		for _, item := range bySource {
-			item.Amount = round4(item.Amount)
-			result.BySource = append(result.BySource, *item)
-		}
-		sort.Slice(result.ByCategory, func(i, j int) bool { return result.ByCategory[i].Amount > result.ByCategory[j].Amount })
-		sort.Slice(result.CategoryRollup, func(i, j int) bool { return result.CategoryRollup[i].Amount > result.CategoryRollup[j].Amount })
-		sort.Slice(result.BySource, func(i, j int) bool { return result.BySource[i].Amount > result.BySource[j].Amount })
-		return result, nil
+		amount, _ := amountRat.Float64()
+		add(row.EntryType, row.CategoryID, row.CategoryName, row.Source, amount)
 	}
 	rows, err := s.repo.BillRows(ctx, from, to)
 	if err != nil {
 		return nil, err
 	}
-	result := &BillSummary{Period: period}
-	byCategory := map[string]*BillCategory{}
-	bySource := map[string]*BillCategory{}
 	for _, row := range rows {
-		switch row.EntryType {
-		case EntryIncome:
-			result.Income += row.Amount
-		case EntryExpense:
-			result.Expense += row.Amount
-		}
-		catKey := row.EntryType + "|" + row.CategoryName
-		if _, ok := byCategory[catKey]; !ok {
-			byCategory[catKey] = &BillCategory{CategoryID: row.CategoryID, Name: row.CategoryName, EntryType: row.EntryType}
-		}
-		byCategory[catKey].Amount += row.Amount
-		srcKey := row.EntryType + "|" + row.Source
-		if _, ok := bySource[srcKey]; !ok {
-			bySource[srcKey] = &BillCategory{Name: row.Source, EntryType: row.EntryType}
-		}
-		bySource[srcKey].Amount += row.Amount
+		add(row.EntryType, row.CategoryID, row.CategoryName, row.Source, row.Amount)
 	}
+
 	result.Income = round4(result.Income)
 	result.Expense = round4(result.Expense)
 	result.Balance = round4(result.Income - result.Expense)
-	for _, v := range byCategory {
-		v.Amount = round4(v.Amount)
-		result.ByCategory = append(result.ByCategory, *v)
+	for _, item := range byCategory {
+		item.Amount = round4(item.Amount)
+		result.ByCategory = append(result.ByCategory, *item)
 	}
-	for _, v := range bySource {
-		v.Amount = round4(v.Amount)
-		result.BySource = append(result.BySource, *v)
+	for _, item := range bySource {
+		item.Amount = round4(item.Amount)
+		result.BySource = append(result.BySource, *item)
 	}
 	sort.Slice(result.ByCategory, func(i, j int) bool { return result.ByCategory[i].Amount > result.ByCategory[j].Amount })
 	sort.Slice(result.BySource, func(i, j int) bool { return result.BySource[i].Amount > result.BySource[j].Amount })
