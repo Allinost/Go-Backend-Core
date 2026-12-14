@@ -65,14 +65,34 @@ func FetchKline(ctx context.Context, client *pkgNet.HTTPClient, secid, beg strin
 	return ParseKline(resp.Body, secid)
 }
 
-// Kline 通过注册表的 HTTP 客户端拉取日K线
+// Kline 通过注册表的 HTTP 客户端拉取日K线，东财失败时回退腾讯。
 func (r *Registry) Kline(ctx context.Context, secid, beg string) ([]KLinePoint, error) {
-	return FetchKline(ctx, r.httpClient, secid, beg)
+	return r.klineWithFallback(ctx, r.httpClient, secid, beg)
 }
 
-// KlineWithClient 使用指定 HTTP 客户端拉取日K线（筛选用，绕过主断路器）
+// KlineWithClient 使用指定 HTTP 客户端拉取日K线（筛选用，绕过主断路器）。
 func (r *Registry) KlineWithClient(ctx context.Context, client *pkgNet.HTTPClient, secid, beg string) ([]KLinePoint, error) {
-	return FetchKline(ctx, client, secid, beg)
+	return r.klineWithFallback(ctx, client, secid, beg)
+}
+
+func (r *Registry) klineWithFallback(ctx context.Context, client *pkgNet.HTTPClient, secid, beg string) ([]KLinePoint, error) {
+	points, err := FetchKline(ctx, client, secid, beg)
+	if err == nil && len(points) > 0 {
+		return points, nil
+	}
+	fallbackClient := r.fallbackClient
+	if fallbackClient == nil {
+		fallbackClient = client
+	}
+	if code, ok := tencentCodeFromSecid(secid); ok {
+		if fallback, ferr := FetchTencentKline(ctx, fallbackClient, code, beg); ferr == nil && len(fallback) > 0 {
+			return fallback, nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("quote: 无可用 K 线数据 (%s)", secid)
 }
 
 // ParseKline 解析 kline 接口响应体

@@ -52,10 +52,11 @@ type Provider interface {
 // 内部持有独立的 HTTP 客户端：主客户端用于实时行情/净值，筛选客户端用于全市场快照，
 // 两者拥有独立的断路器，避免筛选拉取失败影响持仓行情刷新。
 type Registry struct {
-	mu           sync.RWMutex
-	httpClient   *pkgNet.HTTPClient // 主客户端：实时行情、K线、基金净值、汇率
-	screenClient *pkgNet.HTTPClient // 筛选专用：全市场快照（clist）
-	providers    []Provider
+	mu             sync.RWMutex
+	httpClient     *pkgNet.HTTPClient // 主客户端：实时行情、K线、基金净值、汇率
+	screenClient   *pkgNet.HTTPClient // 筛选专用：全市场快照（clist）
+	fallbackClient *pkgNet.HTTPClient // 备用源专用：独立断路器，东财熔断时仍可请求腾讯
+	providers      []Provider
 }
 
 // NewRegistry 创建注册表并内置默认数据源。
@@ -81,11 +82,22 @@ func NewRegistry(httpClient *pkgNet.HTTPClient) *Registry {
 	})
 	screenCfg.DefaultHeaders = defaultHeaders
 
+	// 备用客户端：独立断路器，东财熔断时腾讯仍可请求。
+	fallbackCfg := pkgNet.DefaultHTTPConfig()
+	fallbackCfg.Timeout = 15 * time.Second
+	fallbackCfg.DefaultHeaders = map[string]string{
+		"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+		"Referer":    "https://gu.qq.com/",
+	}
+	fallbackClient := pkgNet.NewHTTPClient(fallbackCfg)
+
 	r := &Registry{
-		httpClient:   httpClient,
-		screenClient: pkgNet.NewHTTPClient(screenCfg),
+		httpClient:     httpClient,
+		screenClient:   pkgNet.NewHTTPClient(screenCfg),
+		fallbackClient: fallbackClient,
 	}
 	r.Register(NewEastmoneyProvider(httpClient))
+	r.Register(NewTencentProvider(fallbackClient))
 	r.Register(NewFundProvider(httpClient))
 	return r
 }
@@ -120,11 +132,22 @@ func NewRegistryWithConfig(httpClient *pkgNet.HTTPClient, cfg *config.Config) *R
 		Timeout:          sbrk.Timeout,
 	})
 
+	// 备用客户端：独立断路器，东财熔断时腾讯仍可请求。
+	fallbackCfg := pkgNet.DefaultHTTPConfig()
+	fallbackCfg.Timeout = 15 * time.Second
+	fallbackCfg.DefaultHeaders = map[string]string{
+		"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+		"Referer":    "https://gu.qq.com/",
+	}
+	fallbackClient := pkgNet.NewHTTPClient(fallbackCfg)
+
 	r := &Registry{
-		httpClient:   httpClient,
-		screenClient: pkgNet.NewHTTPClient(screenCfg),
+		httpClient:     httpClient,
+		screenClient:   pkgNet.NewHTTPClient(screenCfg),
+		fallbackClient: fallbackClient,
 	}
 	r.Register(NewEastmoneyProvider(httpClient))
+	r.Register(NewTencentProvider(fallbackClient))
 	r.Register(NewFundProvider(httpClient))
 	return r
 }
@@ -153,6 +176,7 @@ func (r *Registry) Fetch(ctx context.Context, asset AssetInfo) (*Quote, error) {
 	copy(providers, r.providers)
 	r.mu.RUnlock()
 
+	var lastErr error
 	for _, p := range providers {
 		if !p.Support(asset) {
 			continue
@@ -162,9 +186,12 @@ func (r *Registry) Fetch(ctx context.Context, asset AssetInfo) (*Quote, error) {
 			return q, nil
 		}
 		if err != nil {
-			// 单一数据源失败不尝试跨源兜底（不同源代码体系不一致），直接返回错误
-			return nil, fmt.Errorf("quote: %s 拉取 %s.%s 失败: %w", p.Name(), asset.Market, asset.Code, err)
+			// 单一数据源失败时继续尝试下一个来源，腾讯作为东财备用源。
+			lastErr = fmt.Errorf("quote: %s 拉取 %s.%s 失败: %w", p.Name(), asset.Market, asset.Code, err)
 		}
+	}
+	if lastErr != nil {
+		return nil, lastErr
 	}
 	return nil, fmt.Errorf("quote: 无可用数据源支持 %s.%s", asset.Market, asset.Code)
 }
