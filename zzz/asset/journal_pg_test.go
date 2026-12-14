@@ -51,6 +51,10 @@ func TestJournalPostgres(t *testing.T) {
 	}, "tester")
 	require.NoError(t, err)
 	require.Equal(t, journal.ID, again.ID)
+	listed, _, _, err := svc.ListJournals(ctx, &ListJournalsReq{Page: 1, PageSize: 20})
+	require.NoError(t, err)
+	require.NotEmpty(t, listed)
+	require.NotEmpty(t, listed[0].Postings, "凭证列表必须包含分录")
 
 	gotBank, err := svc.GetAccount(ctx, bank.ID)
 	require.NoError(t, err)

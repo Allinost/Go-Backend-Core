@@ -197,11 +197,22 @@ func (r *Repository) ListJournals(ctx context.Context, req *ListJournalsReq) ([]
 		}
 		items = append(items, *j)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, false, 0, err
+	}
+	rows.Close()
+	for i := range items {
+		postings, err := r.ListPostings(ctx, items[i].ID)
+		if err != nil {
+			return nil, false, 0, err
+		}
+		items[i].Postings = postings
+	}
 	hasMore := len(items) > req.PageSize
 	if hasMore {
 		items = items[:req.PageSize]
 	}
-	return items, hasMore, total, rows.Err()
+	return items, hasMore, total, nil
 }
 
 // DerivedBalances 返回账户余额 = SUM(已过账 posting.amount)。
