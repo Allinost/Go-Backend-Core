@@ -33,7 +33,7 @@ func NewTencentProvider(client *pkgNet.HTTPClient) *TencentProvider {
 // Name 数据源名称。
 func (p *TencentProvider) Name() string { return "tencent" }
 
-// Support 支持沪深股票/ETF 与港股。
+// Support 支持沪深股票/ETF、港股与美股。
 func (p *TencentProvider) Support(asset AssetInfo) bool {
 	if asset.AssetType != "stock" && asset.AssetType != "etf" {
 		return false
@@ -78,6 +78,8 @@ func tencentCode(market, code string) (string, bool) {
 			code = "0" + code
 		}
 		return "hk" + code, true
+	case "US":
+		return "us" + strings.ToUpper(code), true
 	}
 	return "", false
 }
@@ -98,6 +100,8 @@ func tencentCodeFromSecid(secid string) (string, bool) {
 			code = "0" + code
 		}
 		return "hk" + code, true
+	case "105", "106", "107":
+		return "us" + strings.ToUpper(parts[1]), true
 	}
 	return "", false
 }

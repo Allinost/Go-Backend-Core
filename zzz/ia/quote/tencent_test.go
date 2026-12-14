@@ -81,7 +81,7 @@ func TestTencentCode(t *testing.T) {
 		{"CN-SH", "600000", "sh600000", true},
 		{"CN-SZ", "000001", "sz000001", true},
 		{"HK", "700", "hk00700", true},
-		{"US", "AAPL", "", false},
+		{"US", "aapl", "usAAPL", true},
 	}
 	for _, c := range cases {
 		got, ok := tencentCode(c.market, c.code)
@@ -92,6 +92,7 @@ func TestTencentCode(t *testing.T) {
 	require.Equal(t, "sh000300", mustTencentSecid(t, "1.000300"))
 	require.Equal(t, "sz399001", mustTencentSecid(t, "0.399001"))
 	require.Equal(t, "hk00700", mustTencentSecid(t, "116.00700"))
+	require.Equal(t, "usAAPL", mustTencentSecid(t, "105.AAPL"))
 }
 
 func mustTencentSecid(t *testing.T, secid string) string {
