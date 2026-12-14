@@ -8,6 +8,8 @@ import (
 	"sort"
 	"time"
 
+	pkgNet "github.com/Allinost/go-backend-core/pkg/net"
+
 	"github.com/Allinost/go-backend-core/zzz/ia/quote"
 )
 
@@ -495,6 +497,9 @@ func (s *Service) DCASimulate(ctx context.Context, req *DCASimulateReq) (*DCASim
 	}
 	points, err := s.fetchHistoryPoints(ctx, asset.Code, asset.Market, req.Start)
 	if err != nil {
+		if errors.Is(err, pkgNet.ErrCircuitOpen) {
+			return nil, NewIAError(ErrCircuitOpen)
+		}
 		return nil, NewIAError(ErrInsufficientData, "%v", err)
 	}
 	st, _ := time.ParseInLocation(dateLayout, req.Start, time.Local)

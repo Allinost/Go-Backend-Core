@@ -344,9 +344,16 @@ func ParseStatementCSV(text string) ([]csvRow, error) {
 		}
 		return strings.TrimSpace(record[i])
 	}
-	num := func(record []string, field string) float64 {
-		v, _ := strconv.ParseFloat(strings.ReplaceAll(get(record, field), ",", ""), 64)
-		return v
+	num := func(record []string, field string) (float64, error) {
+		raw := strings.TrimSpace(strings.ReplaceAll(get(record, field), ",", ""))
+		if raw == "" || raw == "-" || raw == "--" || raw == "—" {
+			return 0, nil
+		}
+		v, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return 0, NewIAError(ErrImportFormat, "%s 不是有效数字: %q", field, raw)
+		}
+		return v, nil
 	}
 
 	rows := make([]csvRow, 0, len(records)-1)
@@ -390,11 +397,35 @@ func ParseStatementCSV(text string) ([]csvRow, error) {
 				settle = ""
 			}
 		}
+		shares, nerr := num(rec, "shares")
+		if nerr != nil {
+			return nil, wrapRowErr(fileLine, nerr)
+		}
+		price, nerr := num(rec, "price")
+		if nerr != nil {
+			return nil, wrapRowErr(fileLine, nerr)
+		}
+		fee, nerr := num(rec, "fee")
+		if nerr != nil {
+			return nil, wrapRowErr(fileLine, nerr)
+		}
+		otherFee, nerr := num(rec, "other_fee")
+		if nerr != nil {
+			return nil, wrapRowErr(fileLine, nerr)
+		}
+		tax, nerr := num(rec, "tax")
+		if nerr != nil {
+			return nil, wrapRowErr(fileLine, nerr)
+		}
+		amount, nerr := num(rec, "amount")
+		if nerr != nil {
+			return nil, wrapRowErr(fileLine, nerr)
+		}
 		rows = append(rows, csvRow{
 			Date: date, Type: tt, Code: code, Market: market,
 			Name: get(rec, "name"), AssetType: assetType,
-			Shares: num(rec, "shares"), Price: num(rec, "price"),
-			Fee: num(rec, "fee") + num(rec, "other_fee"), Tax: num(rec, "tax"), Amount: num(rec, "amount"),
+			Shares: shares, Price: price,
+			Fee: fee + otherFee, Tax: tax, Amount: amount,
 			SettleDate: settle, Remark: get(rec, "remark"),
 			Line: fileLine,
 		})

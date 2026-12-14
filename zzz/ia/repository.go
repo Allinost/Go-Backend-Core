@@ -2150,9 +2150,9 @@ func (r *Repository) TxTupleExists(ctx context.Context, accountID, assetID, trad
 	var n int
 	err := r.queryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s
 		WHERE account_id = ? AND asset_id = ? AND trade_type = ? AND shares = ? AND price = ?
-		AND trade_at >= ?::timestamptz AND trade_at < (?::timestamptz + INTERVAL '1 day')`,
-		tableTxs), accountID, assetID, tradeType, shares, price,
-		tradeAt.Format("2006-01-02 15:04:05"), tradeAt.Format("2006-01-02 15:04:05")).Scan(&n)
+		AND trade_at >= date_trunc('day', ?::timestamptz)
+		AND trade_at < date_trunc('day', ?::timestamptz) + INTERVAL '1 day'`,
+		tableTxs), accountID, assetID, tradeType, shares, price, tradeAt, tradeAt).Scan(&n)
 	return n > 0, err
 }
 
