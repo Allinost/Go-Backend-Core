@@ -279,6 +279,20 @@ func (r *Repository) UpdateAccount(ctx context.Context, a *Account) error {
 	return nil
 }
 
+// CountPostingsByAccount 返回账户分录数。
+func (r *Repository) CountPostingsByAccount(ctx context.Context, id int64) (int, error) {
+	var count int
+	err := r.queryRow(ctx, "SELECT COUNT(*) FROM "+tablePosting+" WHERE account_id = ?", id).Scan(&count)
+	return count, err
+}
+
+// CountLinkedAccounts 返回引用该账户为资金链主账户的数量。
+func (r *Repository) CountLinkedAccounts(ctx context.Context, id int64) (int, error) {
+	var count int
+	err := r.queryRow(ctx, "SELECT COUNT(*) FROM "+tableAccount+" WHERE linked_account_id = ? AND deleted = false", id).Scan(&count)
+	return count, err
+}
+
 func (r *Repository) DeleteAccount(ctx context.Context, id int64) error {
 	res, err := r.exec(ctx, `UPDATE `+tableAccount+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE id = ? AND deleted = false`, id)
 	if err != nil {

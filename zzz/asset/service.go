@@ -333,6 +333,27 @@ func (s *Service) UpdateAccount(ctx context.Context, id int64, req *UpdateAccoun
 }
 
 func (s *Service) DeleteAccount(ctx context.Context, id int64) error {
+	account, err := s.GetAccount(ctx, id)
+	if err != nil {
+		return err
+	}
+	if account.AccountType == AccountExpense || account.AccountType == AccountRevenue || account.Name == "期初余额科目" {
+		return newErrDetail(ErrSystemAccount, account.Name)
+	}
+	postings, err := s.repo.CountPostingsByAccount(ctx, id)
+	if err != nil {
+		return err
+	}
+	if postings > 0 {
+		return newErrDetail(ErrAccountHasPostings, account.Name)
+	}
+	linked, err := s.repo.CountLinkedAccounts(ctx, id)
+	if err != nil {
+		return err
+	}
+	if linked > 0 {
+		return newErrDetail(ErrAccountLinked, account.Name)
+	}
 	if err := s.repo.DeleteAccount(ctx, id); err != nil {
 		if isNotFound(err) {
 			return newErr(ErrAccountNotFound)
@@ -778,6 +799,53 @@ func (s *Service) YearlyBill(ctx context.Context, year int) (*BillSummary, error
 }
 
 func (s *Service) billSummary(ctx context.Context, from, to time.Time, period string) (*BillSummary, error) {
+	// 有复式凭证时优先按 journal 汇总，避免新账已记账但账单仍显示 0。
+	journalRows, err := s.repo.JournalBillRows(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	if len(journalRows) > 0 {
+		result := &BillSummary{Period: period}
+		byCategory := map[string]*BillCategory{}
+		bySource := map[string]*BillCategory{}
+		for _, row := range journalRows {
+			amountRat, err := parseMoney(row.Amount)
+			if err != nil {
+				continue
+			}
+			amount, _ := amountRat.Float64()
+			switch row.EntryType {
+			case EntryIncome:
+				result.Income += amount
+			case EntryExpense:
+				result.Expense += amount
+			}
+			catKey := row.EntryType + "|" + row.CategoryName
+			if _, ok := byCategory[catKey]; !ok {
+				byCategory[catKey] = &BillCategory{CategoryID: row.CategoryID, Name: row.CategoryName, EntryType: row.EntryType}
+			}
+			byCategory[catKey].Amount += amount
+			srcKey := row.EntryType + "|" + row.Source
+			if _, ok := bySource[srcKey]; !ok {
+				bySource[srcKey] = &BillCategory{Name: row.Source, EntryType: row.EntryType}
+			}
+			bySource[srcKey].Amount += amount
+		}
+		result.Balance = round4(result.Income - result.Expense)
+		for _, item := range byCategory {
+			item.Amount = round4(item.Amount)
+			result.ByCategory = append(result.ByCategory, *item)
+			result.CategoryRollup = append(result.CategoryRollup, *item)
+		}
+		for _, item := range bySource {
+			item.Amount = round4(item.Amount)
+			result.BySource = append(result.BySource, *item)
+		}
+		sort.Slice(result.ByCategory, func(i, j int) bool { return result.ByCategory[i].Amount > result.ByCategory[j].Amount })
+		sort.Slice(result.CategoryRollup, func(i, j int) bool { return result.CategoryRollup[i].Amount > result.CategoryRollup[j].Amount })
+		sort.Slice(result.BySource, func(i, j int) bool { return result.BySource[i].Amount > result.BySource[j].Amount })
+		return result, nil
+	}
 	rows, err := s.repo.BillRows(ctx, from, to)
 	if err != nil {
 		return nil, err

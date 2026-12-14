@@ -640,7 +640,8 @@ func (h *Handler) fail(c *gin.Context, err error) {
 			ErrPolicyNotFound, ErrPremiumNotFound, ErrReminderNotFound:
 			code = appErr.CodeNotFound
 		case ErrSubjectCycle, ErrSubjectHasChildren, ErrSubjectHasAccounts, ErrInvalidParentSubject,
-			ErrJournalUnbalanced, ErrMissingFxRate, ErrJournalVoided:
+			ErrJournalUnbalanced, ErrMissingFxRate, ErrJournalVoided,
+			ErrAccountHasPostings, ErrAccountLinked, ErrSystemAccount:
 			code = appErr.CodeParamErr
 		}
 		response.Fail(c, appErr.New(code, ae.Message()).WithDetail(ae.Detail))

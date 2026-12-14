@@ -30,6 +30,9 @@ const (
 	ErrPolicyNotFound        = 44025
 	ErrPremiumNotFound       = 44026
 	ErrReminderNotFound      = 44027
+	ErrAccountHasPostings    = 44028
+	ErrAccountLinked         = 44029
+	ErrSystemAccount         = 44030
 )
 
 var errMessages = map[int]string{
@@ -60,6 +63,9 @@ var errMessages = map[int]string{
 	ErrPolicyNotFound:        "保单不存在",
 	ErrPremiumNotFound:       "缴费期次不存在",
 	ErrReminderNotFound:      "提醒不存在",
+	ErrAccountHasPostings:    "账户已有分录，不能删除",
+	ErrAccountLinked:         "账户被资金链引用，不能删除",
+	ErrSystemAccount:         "系统科目不能删除",
 }
 
 type AssetError struct {
