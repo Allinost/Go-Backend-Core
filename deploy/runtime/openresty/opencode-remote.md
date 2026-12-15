@@ -39,14 +39,18 @@ curl -u opencode:'密码' http://127.0.0.1:58496/api/info
 
 ## 2. DNS 与证书
 
-- 新增 `opencode.hailong.site` 的 A/AAAA 记录，指向 OpenResty 节点（与 `go.hailong.site` 同一入口即可）。
+- 新增 `oc.hailong.site` 的 A/AAAA 记录，指向 OpenResty 节点（与 `go.hailong.site` 同一入口即可）。
 - 在 1Panel 申请 Let's Encrypt 证书，或在现有证书中加入该域名。
 - 不要复用 `et.hailong.site:8408`；该入口证书/反代当前异常。
 
 ## 3. OpenResty 配置
 
-1Panel：网站 → 新建站点 → 域名 `opencode.hailong.site` → 反向代理 `http://10.144.144.10:58496`。  
-再按 `opencode.hailong.site.conf` 补齐 WebSocket/SSE、超时和大请求配置。
+> 当前实测：`https://oc.hailong.site:8408` 证书和反代正常；`443` 未监听。  
+> 如果 HTTP `8808` 跳转到 `https://oc.hailong.site/`，会指向不可用的 443。  
+> 两种修复：开放 443 并转发到 58496；或把 8808 跳转改为 `https://oc.hailong.site:8408$request_uri` 并去掉 HSTS。
+
+1Panel：网站 → 新建站点 → 域名 `oc.hailong.site` → 反向代理 `http://10.144.144.10:58496`。  
+再按 `oc.hailong.site.conf` 补齐 WebSocket/SSE、超时和大请求配置。
 
 关键点：
 
@@ -62,17 +66,17 @@ curl -u opencode:'密码' http://127.0.0.1:58496/api/info
 浏览器：
 
 ```text
-https://opencode.hailong.site/
+https://oc.hailong.site:8408/
 ```
 
 - 页面加载后按提示登录/配对。
-- 或在服务器执行 `opencode pair`，把链接中的 `http://127.0.0.1:58496` 替换为 `https://opencode.hailong.site` 后打开。
+- 或在服务器执行 `opencode pair`，把链接中的 `http://127.0.0.1:58496` 替换为 `https://oc.hailong.site:8408` 后打开。
 - 配对链接 5 分钟有效，失效后重新生成。
 
 OpenCode 客户端：
 
 ```text
-服务器地址：https://opencode.hailong.site
+服务器地址：https://oc.hailong.site:8408
 密码：第 1 步设置的密码
 ```
 
@@ -80,13 +84,13 @@ OpenCode 客户端：
 
 ```bash
 # 前端
-curl -I https://opencode.hailong.site/
+curl -I https://oc.hailong.site:8408/
 
 # API 鉴权
-curl -u opencode:'密码' https://opencode.hailong.site/api/info
+curl -u opencode:'密码' https://oc.hailong.site:8408/api/info
 
 # 未带密码应为 401
-curl -i https://opencode.hailong.site/api/info
+curl -i https://oc.hailong.site:8408/api/info
 ```
 
 客户端连接后确认：
