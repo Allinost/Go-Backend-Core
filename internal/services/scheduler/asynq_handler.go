@@ -35,16 +35,25 @@ func newAsynqServer(rdb *redis.Client, concurrency, timeout int) *asynq.Server {
 			Password: rdb.Options().Password,
 			DB:       rdb.Options().DB,
 		},
-		asynq.Config{
-			Concurrency: concurrency,
-			IsFailure: func(err error) bool {
-				return true
-			},
-			RetryDelayFunc: func(n int, err error, t *asynq.Task) time.Duration {
-				return time.Duration(1<<uint(n)) * 100 * time.Millisecond
-			},
-		},
+		asynqConfig(concurrency),
 	)
+}
+
+func asynqConfig(concurrency int) asynq.Config {
+	return asynq.Config{
+		Concurrency: concurrency,
+		// 任务统一入队到 scheduler:tasks；未声明 Queues 时 asynq 只消费 default 队列，
+		// 导致定时任务与手动触发都停留在队列中不执行。
+		Queues: map[string]int{
+			taskQueue: 1,
+		},
+		IsFailure: func(err error) bool {
+			return true
+		},
+		RetryDelayFunc: func(n int, err error, t *asynq.Task) time.Duration {
+			return time.Duration(1<<uint(n)) * 100 * time.Millisecond
+		},
+	}
 }
 
 func enqueueTask(client *asynq.Client, t *Task, timeout int) error {
