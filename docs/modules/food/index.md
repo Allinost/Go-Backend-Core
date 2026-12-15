@@ -4,7 +4,7 @@
 > 路由：`/api/v1/zzz-food`
 > 规划：[zzz-food-asset-v3-plan-2026-11-29.md](../../plans/zzz-food-asset-v3-plan-2026-11-29.md)
 > 数据字典：[data-dictionary.md](data-dictionary.md)
-> 当前范围：团购外卖 + 储值 API + 私人厨房/菜谱构建器后端（主数据、图保存、DAG/关键路径）。
+> 当前范围：团购外卖 + 美食历史（已吃记录/评分/评价回顾）+ 储值 API + 私人厨房/菜谱构建器后端（主数据、图保存、DAG/关键路径）。
 
 ---
 
@@ -47,6 +47,29 @@ GET    /api/v1/zzz-food/offers/calendar/low-price
 - 今日推荐：按评分降序、价格升序；返回未来 7 天可用日期。
 - 低价日历：按天返回最低可用价；无可用优惠返回 `available=false`。
 - 规则语义：规则之间 OR；单规则内周几/餐段/工作日周末/有效期 AND；`holiday` 暂未接节假日日历。
+
+### 1.2.1 美食历史（已吃记录）
+
+```text
+GET    /api/v1/zzz-food/history?page=&page_size=&keyword=&kind=&merchant_id=&offer_id=&recipe_id=&min_rating=&max_rating=&from=&to=
+GET    /api/v1/zzz-food/history/stats?keyword=&kind=&min_rating=&max_rating=&from=&to=
+POST   /api/v1/zzz-food/history
+POST   /api/v1/zzz-food/history/import
+GET    /api/v1/zzz-food/history/:id
+PUT    /api/v1/zzz-food/history/:id
+DELETE /api/v1/zzz-food/history/:id
+```
+
+- 类型：`groupbuy` 团购、`delivery` 外卖、`homemade` 自制菜、`dinein` 到店。
+- 字段：标题、店铺/分店、日期 `eaten_at`、花费 `amount`、5 分制 `rating`、评价 `review`、标签 `tags`。
+- 导入关联：
+  - 传 `offer_id` 时可自动带入团购/外卖的标题、店铺、分店、金额，并按优惠渠道推断类型。
+  - 传 `recipe_id` 时自动识别为自制菜，带入菜谱名与成本。
+  - 也可手动填写类型与标题，不关联任何优惠/菜谱。
+- 批量导入 `POST /history/import`：`{"items":[CreateFoodHistoryReq...]}`，单次最多 200 条；整批先校验再写入，任一条非法则整批不落库，并返回第 N 条错误原因。
+- 回顾统计 `GET /history/stats`：总数、平均评分、累计花费、按类型分布；支持与列表相同的筛选条件。
+- 列表支持关键词（标题/评价/店铺/优惠/菜谱）、类型、店铺/分店/优惠/菜谱、评分区间、日期区间筛选。
+- 删除为软删除；不存在或已删除的记录返回 404。
 
 ### 1.3 储值
 
@@ -147,6 +170,12 @@ GET/POST      /api/v1/zzz-food/items/:id/prices
 | `zzz_food_item` | 食材/调料主数据 |
 | `zzz_food_item_price` | 价格快照（manual/shopchecker） |
 
+`migrations/postgres/031_food_history.sql`
+
+| 表 | 用途 |
+|---|---|
+| `zzz_food_history` | 已吃记录：类型、标题、店铺/分店/优惠/菜谱关联、日期、金额、评分、评价、标签 |
+
 ---
 
 ## 3. 前端
@@ -156,9 +185,10 @@ Go-Frontend-Core 已接入：
 - 路由：`/modules/zzz/food`
 - API：`src/api/food.ts`
 - 类型：`src/types/food.ts`
-- 页面：`src/views/modules/zzz/food/index.vue`
-- Tab：今日推荐 / 低价日历 / 店铺 / 优惠 / 储值 / 菜谱 / 地图
-- 支持：今日推荐、未来 30 天低价日历、店铺/分店、优惠规则、储值卡与流水抽屉、菜谱列表
+- 页面：`src/views/modules/zzz/food/index.vue`、`HistoryView.vue`
+- Tab：今日推荐 / 低价日历 / 店铺 / 优惠 / 历史 / 储值 / 菜谱 / 厨具 / 食材调料 / 地图
+- 支持：今日推荐、未来 30 天低价日历、店铺/分店、优惠规则、美食历史、储值卡与流水抽屉、菜谱列表
+- 美食历史：统计卡片（总数/平均评分/累计花费/来源分布）、关键词/类型/评分/日期筛选、卡片列表（星级、金额、评价、标签）、记录/导入弹窗（可选已有优惠或菜谱自动带入）、编辑/删除
 - 菜谱列表：关键词搜索（菜名/食材/厨具）、分类筛选、模板筛选、复制、存为模板、从模板创建
 - 菜谱构建器：`/modules/zzz/food/recipes/:id/builder`
   - AntV X6 画布
@@ -183,8 +213,9 @@ Go-Frontend-Core 已接入：
 - `food.offer` read/create/update/delete
 - `food.stored_value` read/create/update/delete
 - `food.recipe` read/create/update/delete
+- `food.history` read/create/update/delete
 
-默认角色：`editor`（除 delete）、`viewer`（只读）。初始化时幂等播种。
+默认角色：`editor`（除 delete）、`viewer`（只读）。初始化时幂等播种；已存在的 editor/viewer 角色只补齐缺失的默认权限，不覆盖管理员自定义授权。
 
 ---
 

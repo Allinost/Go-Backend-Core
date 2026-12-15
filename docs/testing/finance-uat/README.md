@@ -1,6 +1,6 @@
 # 财务域完整测试项目书（2026-12-14）
 
-> 当前版本：后端 `04f1df5`，前端 `da41417`，NKUI `f5ecf4c`。
+> 当前版本：后端 `f42fc4d`，前端 `8b1483f`，NKUI `f5ecf4c`（含 2026-12-15 晚新增：API Key 过期策略/OpenClaw 专用 Key、美团监控、美食历史）。
 > 本文件是财务域测试的总入口，包含环境、用例矩阵、缺陷、执行手册与清理步骤。  
 > 关联文档：
 > - 测试计划：`docs/plans/finance-uat-test-plan-2026-12-14.md`
@@ -113,7 +113,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | ENV-03 | 旧缓存/强刷 | 通过 | 4K Headless 重新加载 |
 | ENV-04 | 生产健康 | 通过 | `go.hailong.site:8408` 入口与 `/api/v1/health/health` 200；PostgreSQL/Redis/RustFS up |
 | ENV-05 | 调度器日志 | 通过 | 4 个资产任务生产手动触发 success；`asset_fx_sync` 18:05:29 新增 success 日志 |
-| ENV-06 | 迁移 020–027 | 通过 | 本地与临时 schema 均通过 |
+| ENV-06 | 迁移 020–031 | 通过 | 本地 dev 库已应用到 031；临时 schema 全量迁移通过（028–031 含资产储值/IA 佣金/美食历史） |
 
 ### 5.2 权限与鉴权
 
@@ -338,6 +338,19 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | FE-18 | 资产 15 Tab | 通过 | 储值/续费/固定资产拆分；4K/移动端无溢出、无控制台错误 |
 | FE-19 | 新条目/储值操作弹窗 | 通过 | 标签、取消/提交、loading、付款来源过滤验证通过 |
 
+### 5.19 2026-12-15 晚新增需求（MCP 永久 Key / 美团 / 美食历史）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| AUTH-10 | API Key `expires_in` 过期策略 | 通过 | `never` 返回 `expires_at=null`；正时长正常过期；空串/非法/非正时长返回 400，不再静默永久；单测 + 本地接口验证 |
+| AUTH-11 | OpenClaw 专用 Key | 通过 | `POST /auth/api-keys/openclaw` 默认 `owner:read,owner:write` + 永久；支持 `access=read` 与自定义 scopes；拒绝 `*:*`/`integration:manage`；本地接口验证 |
+| MCP-11 | OpenClaw Key MCP 权限 | 通过 | 读写 Key 可见 69 工具；只读 Key 可见 39 工具且调用写工具返回 `isError=true`；`food_history_list` 通过 MCP 调用成功 |
+| SCH-08 | ShopChecker 美团（团购/酒店） | 通过 | 新增 `meituan`/`meituan_hotel`（兼容 `meituan_groupbuy`）采集器：URL/ID、价格、标题、库存、登录跳转解析单测；平台校验；login3rd 美团登录态/共享 Profile；前端平台下拉含美团团购/美团酒店 |
+| FOOD-02 | 美食历史后端 | 通过 | 031 迁移；手动记录、从优惠/菜谱导入自动带入、批量导入（失败整批回滚）、关键词/类型/评分/日期筛选、统计、更新、软删除；PG 集成测试通过 |
+| FOOD-03 | 美食历史前端真实页面 | 通过 | 历史 Tab、统计卡片、记录/导入弹窗、创建/编辑/删除全流程在真实页面操作通过；390/1440/3840 页面级溢出 0、控制台错误 0 |
+| FE-20 | ShopChecker 美团与移动端 | 通过 | 创建页平台下拉可选美团团购/酒店并回显；修复 390 宽度下半宽字段横向溢出 |
+| FE-21 | OpenClaw Key 前端 | 通过 | Goodser 设置 → API 密钥 → 创建 OpenClaw Key：默认读写勾选、永久有效提示、创建后展示明文、列表权限/永久显示、删除确认均通过 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |
@@ -374,6 +387,8 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | 30 | 独立费用列表分页对象被当作数组 | P1 子页签脚本错误 | 兼容 `items` 分页结构（`4832d39`） |
 | 31 | 美食优惠今日推荐/低价日历在 UTC+8 下为空 | P1 推荐/日历不可用 | PostgreSQL DATE 比较改为年月日序数，忽略时区（`04f1df5`） |
 | 32 | 储值操作弹窗缺少字段标签/取消按钮/loading，付款来源含费用科目 | P2 展示与易用性 | 统一 NkDialog footer、补 label、过滤费用/收入/期初科目（`da41417`） |
+| 33 | `POST /auth/api-keys` 的 `expires_in` 非法值被静默忽略，创建出永久 Key | P1 安全风险 | 显式解析 `never`/正时长，空串与非法值返回 400；新增回归测试（`ef4a9ac`） |
+| 34 | ShopChecker 创建页在 390px 移动端半宽字段超出视口 | P2 移动端溢出 | 640px 以下行纵向排列、半宽字段占满（`8b1483f`） |
 
 体验优化项：viewer 仍显示写操作按钮，点击后 403 提示；建议按权限隐藏或禁用（P3）。
 

@@ -9,10 +9,10 @@
 
 包含：
 
-- 后端 `zzz/asset`、`zzz/ia`
-- 前端资产页 13 个 Tab、IA 页面
+- 后端 `zzz/asset`、`zzz/ia`、`zzz/food`（含美食历史）、`zzz/shopchecker`（含美团）
+- 前端资产页 15 个 Tab、IA 页面、美食历史、ShopChecker 美团入口、API Key 管理
 - NKUI 相关组件
-- 集成 MCP / OpenClaw 工具
+- 集成 MCP / OpenClaw 工具与 API Key 过期策略
 - 集中调度器任务
 - PostgreSQL 迁移 020–027
 - 生产/开发部署与权限
@@ -49,8 +49,8 @@
 
 ### 3.2 基线检查
 
-- [x] 后端版本/commit 与前端匹配（本地后端 `04f1df5`、前端 `da41417`、NKUI `f5ecf4c`）
-- [x] 迁移 `_migrations` 最新为 027
+- [x] 后端版本/commit 与前端匹配（本地后端 `f42fc4d`、前端 `8b1483f`、NKUI `f5ecf4c`）
+- [x] 迁移 `_migrations` 最新为 031（含 028–030 资产/IA 增强与 031 美食历史）
 - [ ] 调度器运行中，日志时间持续更新（生产手动触发已 success；自然触发 00:05/00:20/00:40/00:50 待观察）
 - [x] 汇率最新日期不超过 36 小时（2026-12-15 生产汇率日期为当日）
 - [ ] 前端资源版本与后端接口匹配（本地匹配；生产前端待部署 `4832d39`）
@@ -100,7 +100,7 @@
 | ENV-03 | 旧版本缓存 | 强刷前端 | 加载新资源，接口不 404 |
 | ENV-04 | 生产健康 | `/health` | 200，版本/时间正确 |
 | ENV-05 | 调度器 | 查看 `scheduler_task_logs` | asset 任务有持续日志 |
-| ENV-06 | 数据库 | 查询 `_migrations` | 020–027 全部 applied |
+| ENV-06 | 数据库 | 查询 `_migrations` | 020–031 全部 applied |
 
 ### 5.2 权限与鉴权
 
@@ -115,6 +115,8 @@
 | AUTH-07 | 账户共享 read | 只读主体可读不可写 |
 | AUTH-08 | API Key scopes | read 不能写，write 可写 |
 | AUTH-09 | MCP tools/list | 工具按 scope 可见/可调用 |
+| AUTH-10 | API Key `expires_in` | `never` 返回 `expires_at=null`；非法/空串 400；正时长计算过期 |
+| AUTH-11 | OpenClaw 专用 Key | 默认读写+永久；支持只读/自定义；拒绝 `*:*`/`integration:manage` |
 
 ### 5.3 分类、账户、条目、估值、旧流水
 

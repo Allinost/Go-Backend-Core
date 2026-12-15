@@ -1,6 +1,6 @@
 # 美食管理数据字典
 
-> 迁移：`migrations/postgres/010_food.sql`、`011_food_recipe.sql`
+> 迁移：`migrations/postgres/010_food.sql`、`011_food_recipe.sql`、`031_food_history.sql`
 > 所有表均带 `created_at` / `updated_at`，业务表含软删除 `deleted` / `deleted_at`（如适用）。
 
 ## 1. 团购外卖
@@ -88,6 +88,23 @@
 | balance_after | numeric | 交易后余额 |
 | occurred_at | timestamptz | 发生时间 |
 | note | text | 备注 |
+
+### zzz_food_history 美食历史（已吃记录）
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | bigint | 主键 |
+| kind | varchar | groupbuy/delivery/homemade/dinein |
+| title | varchar | 菜名/优惠标题 |
+| merchant_id / branch_id | bigint | 关联店铺/分店（可空） |
+| offer_id | bigint | 关联吃过的团购/外卖优惠（可空） |
+| recipe_id | bigint | 关联自制菜菜谱（可空） |
+| eaten_at | date | 吃过的日期 |
+| amount | numeric(12,2) | 花费 |
+| rating | numeric(3,2) | 评分 0–5 |
+| review | text | 评价 |
+| tags | jsonb | 标签数组 |
+| created_by / updated_by | varchar | 操作人 |
 
 ## 2. 私人厨房 / 菜谱
 

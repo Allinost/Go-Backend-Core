@@ -205,11 +205,23 @@ curl -s -X POST "$BACKEND_URL/api/v1/auth/login" \
 再用 JWT 创建三个独立 Key（`raw_key` 只在创建时返回一次）：
 
 ```bash
-# n8n / OpenClaw：店主工具
+# n8n：店主工具（一年有效）
 curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys" \
   -H "Authorization: Bearer $JWT" \
   -H 'Content-Type: application/json' \
   -d '{"name":"n8n-owner","scopes":"owner:read,owner:write","expires_in":"8760h"}'
+
+# OpenClaw：专用 MCP Key（永久有效，默认读写；只读传 access=read）
+curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys/openclaw" \
+  -H "Authorization: Bearer $JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"OpenClaw 集成","access":"readwrite"}'
+
+# 通用永久 Key：必须显式 expires_in=never；非法值返回 400
+curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys" \
+  -H "Authorization: Bearer $JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"mcp-never","scopes":"owner:read","expires_in":"never"}'
 
 # LangBot：客服
 curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys" \
@@ -235,7 +247,8 @@ curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys" \
 
 注意：
 
-- 默认创建的 Key 如果不传 `scopes` 会是 `*:*`，生产不要这样。
+- 默认创建的 Key 如果不传 `scopes` 会是 `*:*`，生产不要这样；OpenClaw 请使用 `/auth/api-keys/openclaw`（默认 `owner:read,owner:write` 且永久有效）。
+- `expires_in` 必须显式传 `never` 或正时长；空串、负数、无法解析的值都会报错，不再静默变成永久 Key。
 - LangBot Key 调 owner 动作会返回 `403`，这是预期行为。
 - 轮换时先建新 Key、切换配置、确认流量正常，再用 `PUT /api/v1/auth/api-keys/:id` 把旧 Key 置为禁用，最后删除。
 - 不要把 Key 写进前端代码、n8n 普通节点文本或 Git；放在各平台的凭据/环境变量中。

@@ -8,8 +8,8 @@
 
 | 项目 | 结果 |
 |---|---|
-| 后端代码 | `feature-V3` @ `04f1df5`（含本轮修复） |
-| 前端代码 | `feature-V3` @ `da41417` |
+| 后端代码 | `feature-V3` @ `f42fc4d`（含本轮修复与新增需求） |
+| 前端代码 | `feature-V3` @ `8b1483f` |
 | NKUI 代码 | `main` @ `f5ecf4c` |
 | 接口自动化检查 | 全量 160 项通过、0 失败、1 项按环境跳过（在 `c1ab664` 执行）；账单与行情改动另做专项测试 |
 | 前端类型检查 | `vue-tsc --noEmit` 通过 |
@@ -20,7 +20,7 @@
 | 调度任务 | 4 个资产任务手动触发均 success；暂停/恢复生效 |
 | 资产页 13 个 Tab | 均可打开，无控制台错误 |
 | 数据库一致性 | 测试账户余额=分录合计；已过账凭证 `SUM(amount_cny)=0` |
-| 迁移 | `_migrations` 020–027 全部应用；测试库全量迁移可重复执行 |
+| 迁移 | `_migrations` 020–031 全部应用；测试库全量迁移可重复执行（031=美食历史） |
 | 测试数据清理 | 已清理 `UAT*`、`UAT4K*` 测试主体/账户/凭证/IA/保单/预算/规则/用户/API Key |
 
 原跳过项 `GET /zzz-ia/analytics/dca-simulate` 已通过新增腾讯备用源恢复：贵州茅台 2026-01 起按月定投返回 11 期、投入 11000、期末 12615.50。
@@ -61,6 +61,8 @@
 | 30 | 独立费用列表分页对象被当作数组 | P1 子页签脚本错误 | 兼容 `items` 分页结构（`4832d39`） |
 | 31 | 美食优惠今日推荐/低价日历在 UTC+8 下为空 | P1 推荐/日历不可用 | PostgreSQL DATE 比较改为年月日序数，忽略时区（`04f1df5`） |
 | 32 | 储值操作弹窗缺少字段标签/取消按钮/loading，付款来源含费用科目 | P2 展示与易用性 | 统一 NkDialog footer、补 label、过滤费用/收入/期初科目（`da41417`） |
+| 33 | API Key `expires_in` 非法值静默变成永久 Key | P1 安全风险 | 显式解析 `never`/正时长，空串和非法值 400；新增回归测试（`ef4a9ac`） |
+| 34 | ShopChecker 创建页移动端半宽字段超出视口 | P2 移动端溢出 | 640px 以下单列布局（`8b1483f`） |
 
 ## 3. 重点验证项
 
@@ -319,6 +321,50 @@
   - `TestRepositoryIAMutationsPostgres`（60s）
   - 美食时区单测通过
 - 测试清单已补充 AST-11..14、IA-26、FOOD-01、FE-18/19；基线版本更新为后端 `04f1df5`、前端 `da41417`。
+
+### 3.7 新增需求实现与验证（2026-12-15 晚：MCP 永久 Key / 美团 / 美食历史）
+
+#### 1. API Key 过期策略与 OpenClaw 专用 Key
+
+- 后端提交 `ef4a9ac`：
+  - `POST /api/v1/auth/api-keys`：`expires_in` 显式支持 `never`，响应固定包含 `expires_at`，`never` 时为 `null`；正时长按当前时间计算；空串、`abc`、`0s`、`-1h` 等返回 400，不再静默创建永久 Key；未传字段保持历史兼容。
+  - `POST /api/v1/auth/api-keys/openclaw`：创建 OpenClaw 专用永久 Key，默认名称「OpenClaw 集成」、默认读写 `owner:read,owner:write`；支持 `access=read` 只读预设与自定义 `scopes`；拒绝 `*:*`、`integration:manage` 等越权范围；返回 `client=openclaw` 与 `expires_at=null`。
+  - 单测新增 `TestCreateAPIKeyExpiresNever`、`TestCreateAPIKeyExpiresDuration`、`TestCreateAPIKeyInvalidExpiresIn`、`TestCreateOpenClawAPIKey`。
+- 本地接口实测（`localhost:29091`，开发库迁移 031 后）：
+  - `never` → 200 且 `expires_at: null`；`720h` → 200 且有过期时间；`not-a-duration`/空串 → 400。
+  - OpenClaw 默认 Key scopes=`owner:read,owner:write`、`expires_at=null`；只读 Key scopes=`owner:read`；`*:*` 创建返回 400。
+  - MCP 实测：读写 Key `tools/list` 69 个工具；只读 Key 39 个工具且不含写工具；只读 Key 调 `food_history_create` 返回 `isError=true`；读写 Key 调 `food_history_list` 返回测试数据。
+- 前端提交 `8b1483f`：设置 → API 密钥新增「创建 OpenClaw Key」入口与读写/只读预设；通用密钥永久有效改为显式提交 `never`。
+
+#### 2. ShopChecker 美团（团购、酒店）
+
+- 后端提交 `f42fc4d`：
+  - 新增平台 `meituan`（美团团购）、`meituan_hotel`（美团酒店），兼容 `meituan_groupbuy`；注册采集器并纳入平台校验。
+  - `collector/meituan.go` 支持美团 URL/分享文本解析、团购 deal/meishi ID 与酒店 ID 规范化、HTTP 快路径（JSON/meta/文案价格、标题、库存、登录跳转识别）、浏览器降级（注入 login3rd 会话、DOM/meta/HTML 解析）。
+  - login3rd 新增美团 Provider、平台 seed、`meituan*` 登录态别名与共享浏览器 Profile。
+  - 单测覆盖 `TestExtractMeituanURL`、`TestParseMeituanTarget`、团购/酒店价格解析、标题、库存、登录跳转、共享 Profile、平台支持校验、登录态别名。
+- 前端 `8b1483f`：ShopChecker 列表/创建/编辑/详情/仪表盘补美团平台筛选与中文标签；修复 640px 以下创建/编辑表单字段横向溢出。
+
+#### 3. 美食历史
+
+- 后端提交 `1c24fe5`：
+  - 迁移 `031_food_history.sql` 新增 `zzz_food_history`（类型/标题/店铺/分店/优惠/菜谱关联/日期/金额/评分/评价/标签，软删除）。
+  - API：`GET/POST /zzz-food/history`、`GET /history/stats`、`POST /history/import`、`GET/PUT/DELETE /history/:id`。
+  - 支持团购/外卖/自制菜/到店；传 `offer_id` 自动带入标题/店铺/金额并推断类型，传 `recipe_id` 识别自制菜并带入菜谱名/成本；批量导入最多 200 条，先整批校验再事务写入，任一条非法整批不落库；列表支持关键词/类型/店铺/评分/日期筛选；统计返回总数/平均评分/累计花费/来源分布。
+  - 新增权限 `food.history` read/create/update/delete，已有 editor/viewer 角色按缺失权限补齐；注册 MCP 动作 `food.history.list/create/import`。
+  - PG 集成测试 `TestRepositoryFoodHistoryPostgres` 覆盖手动记录、优惠/菜谱导入、批量导入、筛选、统计、更新、非法参数、批量失败不落库与软删除；测试中修正软删除详情未过滤 `deleted=false` 的问题。
+- 前端 `8b1483f`：美食管理新增「历史」Tab 与 `HistoryView.vue`：统计卡片、筛选工具栏、卡片列表（评分/金额/评价/标签）、记录/导入弹窗（可关联优惠或菜谱自动带入）、编辑/删除、分页。
+
+#### 4. 真实页面与测试结果
+
+- 后端 `go build ./...`、Auth/MCP/ShopChecker/Login3rd/Food 单元与定向测试通过；`TestRepositoryFoodHistoryPostgres`（`-p 1`，约 49s）通过；临时 schema 迁移 001–031 通过。
+- 前端 `npm run typecheck`、`npm run build` 通过。
+- 真实页面操作（本地前端代理 `localhost:29091`，Chrome CDP）：
+  - 美食历史：切到「历史」→ 记录/导入弹窗填写标题/花费/评分/标签/评价 → 保存后卡片出现 → 编辑评价并保存 → 删除并确认；全部通过。
+  - ShopChecker：创建页打开平台下拉，选项含「美团团购」「美团酒店」，选择「美团团购」正确回显。
+  - Goodser 设置 → API 密钥：创建 OpenClaw Key 弹窗默认勾选 owner:read + owner:write、显示永久有效（expires_at=null），创建后展示 `gbk_` 明文及列表永久/权限信息，删除确认后列表移除。
+  - 视口覆盖 390×844、1440×1000、3840×2160：页面级横向溢出 0、控制台错误 0；移动端修复 ShopChecker 半宽字段溢出。
+- 数据清理：所有 `UAT-HIST-*`、`UAT-UI-*` 记录/Key/店铺/优惠/菜谱通过 API 删除或软删除；复查活动列表残留 0。
 
 ## 4. 环境限制与未完成项
 

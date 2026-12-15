@@ -20,6 +20,53 @@
 
 MCP 客户端推荐用 Header 传 Key；不支持自定义 Header 的客户端可用 Bearer 形式。控制台 JWT 也能通过认证，但不建议给外部工具使用。
 
+### 1.1 生成 MCP / OpenClaw API Key
+
+`POST /api/v1/auth/api-keys` 支持显式传递 `expires_in`：
+
+- `"never"`：永久有效，响应中 `expires_at` 为 `null`。
+- 正时长（如 `"720h"`、`"2160h"`）：按当前时间计算过期时间。
+- 空字符串、非正时长或无法解析的值：返回 400，不会静默创建永久 Key。
+- 未传 `expires_in` 字段时为兼容历史行为保持永久有效。
+
+```bash
+# 通用 MCP Key：只读，永久有效
+curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys" \
+  -H "Authorization: Bearer $JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"mcp-readonly","scopes":"owner:read","expires_in":"never"}'
+
+# 通用 MCP Key：读写，永久有效
+curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys" \
+  -H "Authorization: Bearer $JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"mcp-readwrite","scopes":"owner:read,owner:write","expires_in":"never"}'
+```
+
+OpenClaw 专用 Key（永久有效，默认读写，可按需设置权限）：
+
+```bash
+# 默认读写（owner:read,owner:write）
+curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys/openclaw" \
+  -H "Authorization: Bearer $JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"OpenClaw 集成"}'
+
+# 只读
+curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys/openclaw" \
+  -H "Authorization: Bearer $JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"OpenClaw 只读","access":"read"}'
+
+# 自定义权限（仅允许业务读写/客服/owner:* / customer:*，不允许 *:* 或 integration:manage）
+curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys/openclaw" \
+  -H "Authorization: Bearer $JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"OpenClaw 自定义","scopes":"owner:read,customer:read"}'
+```
+
+前端「Goodser → 设置 → API 密钥」提供「创建 OpenClaw Key」入口，默认勾选读写且永久有效，可切换只读预设或逐项调整权限。
+
 ## 2. 客户端配置
 
 ### 2.1 OpenClaw
@@ -287,7 +334,7 @@ LangBot 必须使用 customer Key；即使它拿到 owner 工具名，服务端�
 | Content-Type 不是 application/json | HTTP 415 |
 | 请求体超过 1MB | HTTP 413 |
 
-## 6. 冒烟测试
+## 6. 接口测试
 
 在 n8n / OpenClaw / LangBot 所在容器内：
 
@@ -322,9 +369,9 @@ docker exec n8n sh -lc "wget -qO- \
 ## 8. 安全建议
 
 1. 只允许 1panel-network / EasyTier 访问，不要公网暴露。
-2. OpenClaw / LangBot 各用独立 Key，LangBot 只给 customer 作用域。
+2. OpenClaw / LangBot 各用独立 Key；OpenClaw 使用专用 Key（默认读写，只查数据时切换只读），LangBot 只给 customer 作用域。
 3. 写操作工具在 Agent 侧要求二次确认，尤其是 `goodser_order_create`、`goodser_order_cancel`、`goodser_return_confirm`。
-4. 不要把 `*:*` Key 配给任何外部工具。
+4. 不要把 `*:*` Key 配给任何外部工具；OpenClaw 专用接口会拒绝 `*:*` 与 `integration:manage`。
 5. 写操作重试必须复用同一个 `request_id`；不要每次重试生成新值。
 6. 关注 `HTTP 429`，按 API Key 的每分钟配额调整 `integration.rate_limit.requests_per_minute`。
 7. 定期轮换 Key，并检查 `zzz_integration_action_logs` 的异常调用与 `replayed` 记录。
