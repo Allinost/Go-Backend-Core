@@ -39,17 +39,18 @@ curl -u opencode:'密码' http://127.0.0.1:58496/api/info
 
 ## 2. DNS 与证书
 
-- 新增 `oc.hailong.site` 的 A/AAAA 记录，指向 OpenResty 节点（与 `go.hailong.site` 同一入口即可）。
-- 在 1Panel 申请 Let's Encrypt 证书，或在现有证书中加入该域名。
+- 实际环境：家宽没有 443，只保留 `8408`；`oc.hailong.site` 只有 IPv6 AAAA（CNAME 到 `allinist.hailong.site`）。
+- 证书为 `CN=oc.hailong.site`（Let's Encrypt），TLS 1.3 正常。
+- 纯 IPv4 客户端无法解析该域名；IPv4-only 设备请走 EasyTier VPN 的 `http://10.144.144.10:58496`。
 - 不要复用 `et.hailong.site:8408`；该入口证书/反代当前异常。
 
 ## 3. OpenResty 配置
 
-> 当前实测：`https://oc.hailong.site:8408` 证书和反代正常；`443` 未监听。  
-> 如果 HTTP `8808` 跳转到 `https://oc.hailong.site/`，会指向不可用的 443。  
-> 两种修复：开放 443 并转发到 58496；或把 8808 跳转改为 `https://oc.hailong.site:8408$request_uri` 并去掉 HSTS。
+> 当前实测：`https://oc.hailong.site:8408` 正常；`443` 未监听（家宽无 443，属预期）。  
+> 实测 `http://oc.hailong.site:8808` 仍返回 301 到不可用的 443 并带 HSTS；虽然计划关闭，但 OpenResty 配置仍存在，需删除 8808 server 或改为跳转到 `:8408` 且去掉 HSTS。  
+> 不要配置 443，也不要发送 HSTS。
 
-1Panel：网站 → 新建站点 → 域名 `oc.hailong.site` → 反向代理 `http://10.144.144.10:58496`。  
+1Panel：网站 → 新建站点 → 域名 `oc.hailong.site` → 反向代理 `http://10.144.144.10:58496`，监听 `8408`。  
 再按 `oc.hailong.site.conf` 补齐 WebSocket/SSE、超时和大请求配置。
 
 关键点：
