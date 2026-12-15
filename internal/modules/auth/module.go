@@ -191,6 +191,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	admin.GET("/users/:id/permissions", m.getUserPermissions)
 
 	protected.POST("/api-keys", m.createAPIKey)
+	protected.POST("/api-keys/openclaw", m.createOpenClawAPIKey)
 	protected.GET("/api-keys", m.listAPIKeys)
 	protected.PUT("/api-keys/:id", m.updateAPIKey)
 	protected.DELETE("/api-keys/:id", m.deleteAPIKey)
@@ -808,6 +809,94 @@ func parseUint(s string) (uint, error) {
 	return v, nil
 }
 
+// parseAPIKeyExpiresIn 解析 API Key 有效期。
+// 未传字段保持历史兼容（永久有效）；显式永久必须传 never；
+// 空字符串、非正时长、非法格式一律报错，避免静默变成永久 Key。
+func parseAPIKeyExpiresIn(raw *string) (*time.Time, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	value := strings.TrimSpace(*raw)
+	if value == "" {
+		return nil, fmt.Errorf("expires_in 不能为空；永久有效请显式传 never")
+	}
+	if strings.EqualFold(value, "never") {
+		return nil, nil
+	}
+	d, err := time.ParseDuration(value)
+	if err != nil || d <= 0 {
+		return nil, fmt.Errorf("expires_in 格式错误；请传 never 或正时长（如 720h）")
+	}
+	t := time.Now().Add(d)
+	return &t, nil
+}
+
+func normalizeAPIKeyScopes(raw string) string {
+	seen := map[string]bool{}
+	var scopes []string
+	for _, item := range strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ' ' || r == ';'
+	}) {
+		item = strings.TrimSpace(item)
+		if item == "" || seen[item] {
+			continue
+		}
+		seen[item] = true
+		scopes = append(scopes, item)
+	}
+	if len(scopes) == 0 {
+		return "*:*"
+	}
+	return strings.Join(scopes, ",")
+}
+
+var allowedOpenClawScopes = map[string]bool{
+	"owner:read":             true,
+	"owner:write":            true,
+	"customer:read":          true,
+	"customer:order_request": true,
+	"integration:manage":     true,
+	"*":                      true,
+	"*:*":                    true,
+}
+
+func normalizeOpenClawScopes(raw string) (string, error) {
+	seen := map[string]bool{}
+	var scopes []string
+	for _, item := range strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ' ' || r == ';'
+	}) {
+		item = strings.TrimSpace(item)
+		if item == "" || seen[item] {
+			continue
+		}
+		if !allowedOpenClawScopes[item] && item != "owner:*" && item != "customer:*" {
+			return "", fmt.Errorf("不支持的权限范围: %s", item)
+		}
+		if item == "*:*" || item == "*" || item == "integration:manage" {
+			return "", fmt.Errorf("OpenClaw 集成 Key 不允许使用权限 %s，请按最小权限选择", item)
+		}
+		seen[item] = true
+		scopes = append(scopes, item)
+	}
+	if len(scopes) == 0 {
+		return "", fmt.Errorf("至少选择一个权限范围")
+	}
+	return strings.Join(scopes, ","), nil
+}
+
+func openClawKeyResponse(key *auth.GeneratedKey) gin.H {
+	return gin.H{
+		"id":         key.ID,
+		"name":       key.Name,
+		"key_prefix": key.KeyPrefix,
+		"raw_key":    key.RawKey,
+		"scopes":     key.Scopes,
+		"expires_at": key.ExpiresAt,
+		"client":     "openclaw",
+	}
+}
+
 // createAPIKey 创建 API 密钥
 // @Summary      创建 API 密钥
 // @Description  为当前用户创建一个新的 API 访问密钥
@@ -823,30 +912,27 @@ func (m *Module) createAPIKey(c *gin.Context) {
 	userID := c.GetUint("user_id")
 
 	var req struct {
-		Name      string `json:"name" binding:"required"`
-		Scopes    string `json:"scopes"`
-		ExpiresIn string `json:"expires_in"`
+		Name      string  `json:"name" binding:"required"`
+		Scopes    string  `json:"scopes"`
+		ExpiresIn *string `json:"expires_in"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.ParamErr(c, "请求格式错误: "+err.Error())
 		return
 	}
-
-	scopes := req.Scopes
-	if scopes == "" {
-		scopes = "*:*"
+	if strings.TrimSpace(req.Name) == "" {
+		response.ParamErr(c, "密钥名称不能为空")
+		return
 	}
 
-	var expiresAt *time.Time
-	if req.ExpiresIn != "" {
-		d, err := time.ParseDuration(req.ExpiresIn)
-		if err == nil && d > 0 {
-			t := time.Now().Add(d)
-			expiresAt = &t
-		}
+	scopes := normalizeAPIKeyScopes(req.Scopes)
+	expiresAt, err := parseAPIKeyExpiresIn(req.ExpiresIn)
+	if err != nil {
+		response.ParamErr(c, err.Error())
+		return
 	}
 
-	key, err := m.apiKeys.GenerateKey(req.Name, userID, scopes, expiresAt)
+	key, err := m.apiKeys.GenerateKey(strings.TrimSpace(req.Name), userID, scopes, expiresAt)
 	if err != nil {
 		response.Fail(c, appErrors.New(appErrors.CodeSystemErr, err.Error()))
 		return
@@ -860,6 +946,53 @@ func (m *Module) createAPIKey(c *gin.Context) {
 		"scopes":     key.Scopes,
 		"expires_at": key.ExpiresAt,
 	})
+}
+
+// createOpenClawAPIKey 创建 OpenClaw 专用永久集成 Key。
+// 默认读写（owner:read,owner:write），允许通过 scopes 或 access(read/readwrite) 调整权限。
+func (m *Module) createOpenClawAPIKey(c *gin.Context) {
+	userID := c.GetUint("user_id")
+
+	var req struct {
+		Name   string `json:"name"`
+		Scopes string `json:"scopes"`
+		Access string `json:"access"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "请求格式错误: "+err.Error())
+		return
+	}
+
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = "OpenClaw 集成"
+	}
+
+	rawScopes := strings.TrimSpace(req.Scopes)
+	if rawScopes == "" {
+		switch strings.ToLower(strings.TrimSpace(req.Access)) {
+		case "", "write", "readwrite", "read_write", "rw":
+			rawScopes = "owner:read,owner:write"
+		case "read", "readonly", "read_only", "ro":
+			rawScopes = "owner:read"
+		default:
+			response.ParamErr(c, "access 仅支持 read 或 readwrite")
+			return
+		}
+	}
+
+	scopes, err := normalizeOpenClawScopes(rawScopes)
+	if err != nil {
+		response.ParamErr(c, err.Error())
+		return
+	}
+
+	key, err := m.apiKeys.GenerateKey(name, userID, scopes, nil)
+	if err != nil {
+		response.Fail(c, appErrors.New(appErrors.CodeSystemErr, err.Error()))
+		return
+	}
+	response.Success(c, openClawKeyResponse(key))
 }
 
 // listAPIKeys 获取 API 密钥列表

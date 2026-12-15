@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/services/auth"
@@ -508,6 +509,147 @@ func TestCreateAPIKey(t *testing.T) {
 	assert.NotEmpty(t, resp.Data.RawKey)
 	assert.Equal(t, "my-key", resp.Data.Name)
 	assert.Equal(t, "task:read", resp.Data.Scopes)
+}
+
+func TestCreateAPIKeyExpiresNever(t *testing.T) {
+	m := testModule(t)
+	r := setupRouter(m)
+	token := loginAndGetToken(t, m, r, "keynever", "pass123")
+
+	body := `{"name":"mcp-never","scopes":"owner:read,owner:write","expires_in":"never"}`
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/api/v1/auth/api-keys", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var resp struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "mcp-never", resp.Data["name"])
+	assert.Equal(t, "owner:read,owner:write", resp.Data["scopes"])
+	expiresAt, exists := resp.Data["expires_at"]
+	assert.True(t, exists, "响应必须包含 expires_at 字段")
+	assert.Nil(t, expiresAt, "never 应返回 expires_at=null")
+
+	rawKey, _ := resp.Data["raw_key"].(string)
+	require.NotEmpty(t, rawKey)
+	key, err := m.apiKeys.ValidateKey(rawKey)
+	require.NoError(t, err)
+	assert.Nil(t, key.ExpiresAt)
+}
+
+func TestCreateAPIKeyExpiresDuration(t *testing.T) {
+	m := testModule(t)
+	r := setupRouter(m)
+	token := loginAndGetToken(t, m, r, "keyduration", "pass123")
+
+	body := `{"name":"mcp-30d","scopes":"owner:read","expires_in":"720h"}`
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/api/v1/auth/api-keys", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var resp struct {
+		Data struct {
+			RawKey    string     `json:"raw_key"`
+			ExpiresAt *time.Time `json:"expires_at"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.NotNil(t, resp.Data.ExpiresAt)
+	assert.WithinDuration(t, time.Now().Add(720*time.Hour), *resp.Data.ExpiresAt, 2*time.Minute)
+}
+
+func TestCreateAPIKeyInvalidExpiresIn(t *testing.T) {
+	m := testModule(t)
+	r := setupRouter(m)
+	token := loginAndGetToken(t, m, r, "keyinvalid", "pass123")
+
+	for _, expires := range []string{"", "  ", "abc", "0s", "-1h", "30"} {
+		body := fmt.Sprintf(`{"name":"bad-key","scopes":"owner:read","expires_in":%q}`, expires)
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", "/api/v1/auth/api-keys", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		r.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusBadRequest, w.Code, "expires_in=%q 应报错", expires)
+	}
+
+	keys, err := m.apiKeys.ListByUser(1)
+	require.NoError(t, err)
+	assert.Empty(t, keys, "非法 expires_in 不应创建任何密钥")
+}
+
+func TestCreateOpenClawAPIKey(t *testing.T) {
+	m := testModule(t)
+	r := setupRouter(m)
+	token := loginAndGetToken(t, m, r, "openclawuser", "pass123")
+
+	// 默认读写 + 永久
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/api/v1/auth/api-keys/openclaw", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	var resp struct {
+		Data struct {
+			Name      string  `json:"name"`
+			RawKey    string  `json:"raw_key"`
+			Scopes    string  `json:"scopes"`
+			ExpiresAt *string `json:"expires_at"`
+			Client    string  `json:"client"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "OpenClaw 集成", resp.Data.Name)
+	assert.Equal(t, "owner:read,owner:write", resp.Data.Scopes)
+	assert.Nil(t, resp.Data.ExpiresAt)
+	assert.Equal(t, "openclaw", resp.Data.Client)
+	require.NotEmpty(t, resp.Data.RawKey)
+
+	// 只读预设
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest("POST", "/api/v1/auth/api-keys/openclaw", strings.NewReader(`{"name":"OpenClaw 只读","access":"read"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "owner:read", resp.Data.Scopes)
+	assert.Equal(t, "OpenClaw 只读", resp.Data.Name)
+
+	// 自定义权限
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest("POST", "/api/v1/auth/api-keys/openclaw", strings.NewReader(`{"scopes":"owner:read customer:read"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "owner:read,customer:read", resp.Data.Scopes)
+
+	// 越权范围拒绝
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest("POST", "/api/v1/auth/api-keys/openclaw", strings.NewReader(`{"scopes":"*:*"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	// 非法 access 拒绝
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest("POST", "/api/v1/auth/api-keys/openclaw", strings.NewReader(`{"access":"admin"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 func TestListAPIKeys_Own(t *testing.T) {
