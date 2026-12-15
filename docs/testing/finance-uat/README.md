@@ -1,6 +1,6 @@
 # 财务域完整测试项目书（2026-12-14）
 
-> 当前版本：后端 `a432083`，前端 `7dcb0e5`，NKUI `f5ecf4c`。
+> 当前版本：后端 `a432083`，前端 `56fe19c`，NKUI `f5ecf4c`。
 > 本文件是财务域测试的总入口，包含环境、用例矩阵、缺陷、执行手册与清理步骤。  
 > 关联文档：
 > - 测试计划：`docs/plans/finance-uat-test-plan-2026-12-14.md`
@@ -17,7 +17,7 @@
 **包含**
 
 - 后端：`zzz/asset`、`zzz/ia`、`internal/modules/integration`、`internal/modules/auth`
-- 前端：资产 13 个 Tab、IA 页面、权限视图
+- 前端：资产 13 个 Tab、IA 15 个页面（含合并后的收益风险、交易费用、资金费用、选股指数、数据任务）、权限视图
 - 数据库迁移 020–027、调度任务、MCP 工具
 - 本地 4K 界面、移动端布局、接口与数据库一致性
 
@@ -406,7 +406,7 @@ go run ./docs/testing/finance-uat/scripts/cleanup \
 ## 8. 验收标准
 
 - P0/P1 用例通过；余额=分录合计；凭证平衡。
-- 资产 13 Tab 与 IA 页面在 4K、移动端无溢出、无 JS 错误。
+- 资产 13 Tab 与 IA 15 个页面在 4K、移动端无页面级溢出、无 JS 错误。
 - MCP tools/list、read/write scope、导入幂等通过。
 - 调度任务可手动执行且日志可见；生产需观察自然触发。
 - 生产入口、生产库迁移、备份/回滚在维护窗口完成。

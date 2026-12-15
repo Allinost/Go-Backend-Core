@@ -183,7 +183,24 @@ async function main() {
         screenshot: file,
       })
     }
-    for (const [name, tab] of [['账户', 'accounts'], ['持仓', 'positions'], ['导入', 'import'], ['总览', 'overview']]) {
+    const iaTabs = [
+      ['总览', 'overview'],
+      ['持仓', 'positions'],
+      ['买卖建议', 'advice'],
+      ['账户', 'accounts'],
+      ['标的', 'assets'],
+      ['资产配置', 'allocations'],
+      ['交易记录', 'transactions'],
+      ['资金与费用', 'cash-fees'],
+      ['定投计划', 'dca'],
+      ['收益与风险', 'performance'],
+      ['交易与费用', 'trade-reports'],
+      ['汇率', 'fx-rates'],
+      ['价格告警', 'alerts'],
+      ['选股与指数', 'market-tools'],
+      ['数据与任务', 'data-tools'],
+    ]
+    for (const [name, tab] of iaTabs) {
       await inspect('ia-' + name, BASE + '/modules/zzz/ia?tab=' + tab)
     }
   }
