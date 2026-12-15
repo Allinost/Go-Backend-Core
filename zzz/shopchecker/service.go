@@ -494,7 +494,8 @@ func (s *Service) Dashboard(ctx context.Context) (*DashboardResp, error) {
 // isSupportedPlatform 判断平台是否受支持
 func isSupportedPlatform(platform string) bool {
 	switch Platform(platform) {
-	case PlatformJD, PlatformTaobao, PlatformTmall, PlatformPDD, PlatformQixian, PlatformJDMobile:
+	case PlatformJD, PlatformTaobao, PlatformTmall, PlatformPDD, PlatformQixian, PlatformJDMobile,
+		PlatformMeituan, PlatformMeituanHotel, PlatformMeituanGroup:
 		return true
 	default:
 		return false

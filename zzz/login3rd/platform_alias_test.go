@@ -16,6 +16,9 @@ func TestSessionPlatformCandidates(t *testing.T) {
 		{"taobao", []string{"taobao", "tmall"}},
 		{"tmall", []string{"tmall", "taobao"}},
 		{"pdd", []string{"pdd"}},
+		{"meituan", []string{"meituan", "meituan_hotel", "meituan_groupbuy"}},
+		{"meituan_hotel", []string{"meituan_hotel", "meituan", "meituan_groupbuy"}},
+		{"meituan_groupbuy", []string{"meituan_groupbuy", "meituan", "meituan_hotel"}},
 		{"", nil},
 	}
 	for _, c := range cases {

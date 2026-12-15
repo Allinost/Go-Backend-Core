@@ -22,6 +22,8 @@ func SessionPlatformCandidates(platformID string) []string {
 		candidates = []string{id, "jd", "qixian", "jdm"}
 	case "taobao", "tmall":
 		candidates = []string{id, "taobao", "tmall"}
+	case "meituan", "meituan_hotel", "meituan_groupbuy":
+		candidates = []string{id, "meituan", "meituan_hotel", "meituan_groupbuy"}
 	default:
 		candidates = []string{id}
 	}

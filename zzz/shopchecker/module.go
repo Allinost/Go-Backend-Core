@@ -51,6 +51,9 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.colRegistry.Register(string(PlatformPDD), collector.NewPDDCollector())
 	m.colRegistry.Register(string(PlatformQixian), collector.NewQixianCollector())
 	m.colRegistry.Register(string(PlatformJDMobile), collector.NewJDMobileCollector())
+	m.colRegistry.Register(string(PlatformMeituan), collector.NewMeituanCollector())
+	m.colRegistry.Register(string(PlatformMeituanHotel), collector.NewMeituanHotelCollector())
+	m.colRegistry.Register(string(PlatformMeituanGroup), collector.NewMeituanGroupBuyCollector())
 
 	whMod := modules.Get("webhook")
 	if whMod == nil {

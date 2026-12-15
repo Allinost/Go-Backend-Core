@@ -77,6 +77,11 @@ func (m *Module) Init(cfg *config.Config) error {
 
 	m.svc.RegisterProvider(provider.NewPDDProvider())
 
+	mtProv := provider.NewMeituanProvider()
+	m.svc.RegisterProvider(mtProv)
+	m.svc.RegisterProviderAs("meituan_hotel", mtProv)
+	m.svc.RegisterProviderAs("meituan_groupbuy", mtProv)
+
 	// 平台 seed（表由 migrations 管理，未应用迁移时仅告警，不阻断启动）
 	if err := m.repo.SeedPlatforms(context.Background()); err != nil {
 		logger.Warn().Err(err).Msg("login3rd: 平台 seed 未就绪（请先应用 migrations）")

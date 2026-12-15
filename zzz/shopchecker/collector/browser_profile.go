@@ -25,6 +25,8 @@ func browserProfileName(platform string) string {
 		name = "jd"
 	case "tmall", "taobao":
 		name = "taobao"
+	case "meituan", "meituan_hotel", "meituan_groupbuy":
+		name = "meituan"
 	}
 	if name == "" {
 		name = "default"

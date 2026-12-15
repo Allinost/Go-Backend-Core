@@ -89,6 +89,19 @@ func TestIsLoginFailure(t *testing.T) {
 	}
 }
 
+func TestIsSupportedPlatformMeituan(t *testing.T) {
+	for _, platform := range []string{"meituan", "meituan_hotel", "meituan_groupbuy"} {
+		if !isSupportedPlatform(platform) {
+			t.Errorf("平台 %s 应受支持", platform)
+		}
+	}
+	for _, platform := range []string{"", "meituan_unknown", "unknown"} {
+		if isSupportedPlatform(platform) {
+			t.Errorf("平台 %s 不应受支持", platform)
+		}
+	}
+}
+
 func TestListProductsReqNormalize(t *testing.T) {
 	r := &ListProductsReq{Page: 0, PageSize: 1000}
 	r.Normalize()

@@ -14,6 +14,11 @@ const (
 	PlatformPDD      Platform = "pdd"
 	PlatformQixian   Platform = "qixian"
 	PlatformJDMobile Platform = "jdm"
+
+	// 美团：团购、酒店分别建监控平台，便于前端筛选与登录态复用。
+	PlatformMeituan       Platform = "meituan"
+	PlatformMeituanHotel  Platform = "meituan_hotel"
+	PlatformMeituanGroup  Platform = "meituan_groupbuy"
 )
 
 type ResultSummary string

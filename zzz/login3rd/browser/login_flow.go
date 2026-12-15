@@ -136,6 +136,7 @@ var knownAuthCookies = []string{
 	"pt_key", "pt_pin", "thor", // 京东系（新版登录可能只有 thor，没有 pt_key/pt_pin）
 	"unb",                                                      // 淘宝/天猫用户数字 ID（匿名态不会出现）
 	"pdd_user_id", "pdd_user_uin", "PDDAccessToken", "pdd_vds", // 拼多多
+	"token2", // 美团（团购/酒店共用）
 }
 
 // waitLogin 轮询检测登录是否成功。

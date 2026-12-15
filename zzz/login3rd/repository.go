@@ -141,6 +141,37 @@ var seedPlatforms = []struct {
 		},
 	},
 	{
+		ID: "meituan", Name: "美团", Category: "life", LoginType: "browser", HasAuto: false,
+		// 团购与酒店共用美团账号登录态；采集走消费者端页面。
+		LoginURL: "https://passport.meituan.com/account/unitivelogin",
+		HomeURL:  "https://www.meituan.com",
+		FormCfg: &FormConfig{
+			SuccessCookies:   []string{"token2"},
+			SuccessURLPrefix: "https://www.meituan.com",
+			MaxAutoRetry:     1,
+		},
+	},
+	{
+		ID: "meituan_hotel", Name: "美团酒店", Category: "life", LoginType: "browser", HasAuto: false,
+		LoginURL: "https://passport.meituan.com/account/unitivelogin",
+		HomeURL:  "https://hotel.meituan.com",
+		FormCfg: &FormConfig{
+			SuccessCookies:   []string{"token2"},
+			SuccessURLPrefix: "https://hotel.meituan.com",
+			MaxAutoRetry:     1,
+		},
+	},
+	{
+		ID: "meituan_groupbuy", Name: "美团团购", Category: "life", LoginType: "browser", HasAuto: false,
+		LoginURL: "https://passport.meituan.com/account/unitivelogin",
+		HomeURL:  "https://www.meituan.com",
+		FormCfg: &FormConfig{
+			SuccessCookies:   []string{"token2"},
+			SuccessURLPrefix: "https://www.meituan.com",
+			MaxAutoRetry:     1,
+		},
+	},
+	{
 		ID: "_1688", Name: "1688", Category: "shopping", LoginType: "browser", HasAuto: true,
 		LoginURL: "https://login.1688.com",
 		HomeURL:  "https://www.1688.com",
