@@ -6,6 +6,7 @@ import (
 
 	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/database"
+	"github.com/Allinost/go-backend-core/internal/modules"
 	"github.com/Allinost/go-backend-core/internal/pkg/errors"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	"github.com/Allinost/go-backend-core/internal/services/monitor"
@@ -87,6 +88,19 @@ func (m *Module) Close() error {
 }
 
 func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
+	authMW := func(c *gin.Context) {
+		response.Fail(c, errors.New(errors.CodeUnauth, "请先登录"))
+		c.Abort()
+	}
+	if authMod := modules.Get("auth"); authMod != nil {
+		if provider, ok := authMod.(interface{ AuthMiddleware() gin.HandlerFunc }); ok {
+			if mw := provider.AuthMiddleware(); mw != nil {
+				authMW = mw
+			}
+		}
+	}
+	r.Use(authMW)
+
 	r.GET("/tasks", m.listTasks)
 	r.POST("/tasks", m.createTask)
 	r.GET("/tasks/:id", m.getTask)

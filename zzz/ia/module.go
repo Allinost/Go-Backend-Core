@@ -34,6 +34,7 @@ type Module struct {
 	sched  *JobScheduler
 	quotes *iaquote.Registry
 	whSvc  *webhook.Service
+	authMW gin.HandlerFunc
 }
 
 // Name 返回模块名称，用于路由前缀 /api/v1/zzz-ia/*
@@ -44,6 +45,16 @@ func (m *Module) Name() string {
 // Init 初始化模块：获取 PostgreSQL 连接，初始化仓库/行情源/Service/调度器
 func (m *Module) Init(cfg *config.Config) error {
 	m.cfg = cfg
+
+	authMod := modules.Get("auth")
+	if authMod == nil {
+		return fmt.Errorf("zzz-ia: auth 模块未注册")
+	}
+	provider, ok := authMod.(interface{ AuthMiddleware() gin.HandlerFunc })
+	if !ok || provider.AuthMiddleware() == nil {
+		return fmt.Errorf("zzz-ia: auth 中间件不可用")
+	}
+	m.authMW = provider.AuthMiddleware()
 
 	pool := database.DB.Postgres["main"]
 	if pool == nil || pool.SQLDB == nil {
@@ -134,6 +145,9 @@ func (m *Module) GetService() *Service {
 
 // RegisterRoutes 注册 zzz-ia 模块路由到 /api/v1/zzz-ia/* 下
 func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
+	if m.authMW != nil {
+		r.Use(m.authMW)
+	}
 	// 账户
 	r.GET("/accounts", m.h.ListAccounts)
 	r.POST("/accounts", m.h.CreateAccount)
