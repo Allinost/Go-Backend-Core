@@ -22,7 +22,7 @@ func newPGFoodService(t *testing.T) (*Service, *Repository) {
 // 店铺/优缺点、分店、优惠规则、推荐/低价日历、储值流水、菜谱图/发布/复制/份量换算/搜索。
 func TestRepositoryFoodPostgres(t *testing.T) {
 	ctx := context.Background()
-	svc, _ := newPGFoodService(t)
+	svc, repo := newPGFoodService(t)
 	today := time.Now().Format("2006-01-02")
 
 	rating := 4.6
@@ -80,11 +80,18 @@ func TestRepositoryFoodPostgres(t *testing.T) {
 		Balance: floatPtr(100), Principal: floatPtr(100), Bonus: floatPtr(0), Currency: "CNY",
 	}, "tester")
 	require.NoError(t, err)
+	var linkedAssetItemID int64
+	err = repo.queryRow(ctx, `INSERT INTO zzz_asset_item (name, item_type, balance, food_card_id) VALUES ('关联资产储值', 'stored_value', 100, ?) RETURNING id`, card.ID).Scan(&linkedAssetItemID)
+	require.NoError(t, err)
 	_, err = svc.AddStoredValueTxn(ctx, card.ID, &CreateStoredValueTxnReq{TxnType: StoredTxnRecharge, Amount: 50, Note: "充值"})
 	require.NoError(t, err)
 	txn, err := svc.AddStoredValueTxn(ctx, card.ID, &CreateStoredValueTxnReq{TxnType: StoredTxnConsume, Amount: 30, Note: "吃面"})
 	require.NoError(t, err)
 	require.InDelta(t, 120, txn.BalanceAfter, 1e-6)
+	var syncedBalance float64
+	err = repo.queryRow(ctx, `SELECT balance FROM zzz_asset_item WHERE id = ?`, linkedAssetItemID).Scan(&syncedBalance)
+	require.NoError(t, err)
+	require.InDelta(t, 120, syncedBalance, 1e-6)
 
 	// 食材
 	item, err := svc.CreateItem(ctx, &CreateItemReq{Kind: "ingredient", Name: "鸡蛋", Unit: "个", DefaultPrice: 1})

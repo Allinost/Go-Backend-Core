@@ -35,10 +35,12 @@ func OfferAvailableOn(offer *Offer, date time.Time, dayPart string) bool {
 	if offer.Status != "" && offer.Status != "active" {
 		return false
 	}
-	if offer.ValidFrom != nil && date.Before(startOfDay(*offer.ValidFrom)) {
+	// 日期字段来自 PostgreSQL DATE，可能被驱动解析为 UTC 零点；这里只比较年月日，
+	// 避免服务器本地时区（如 UTC+8）把合法区间误判为未开始。
+	if offer.ValidFrom != nil && dateOrdinal(date) < dateOrdinal(*offer.ValidFrom) {
 		return false
 	}
-	if offer.ValidTo != nil && date.After(endOfDay(*offer.ValidTo)) {
+	if offer.ValidTo != nil && dateOrdinal(date) > dateOrdinal(*offer.ValidTo) {
 		return false
 	}
 	if len(offer.Rules) == 0 {
@@ -55,13 +57,13 @@ func OfferAvailableOn(offer *Offer, date time.Time, dayPart string) bool {
 func offerRuleMatches(rule OfferRule, date time.Time, dayPart string) bool {
 	if rule.ValidFrom != nil && *rule.ValidFrom != "" {
 		from, err := parseDate(*rule.ValidFrom)
-		if err != nil || date.Before(startOfDay(from)) {
+		if err != nil || dateOrdinal(date) < dateOrdinal(from) {
 			return false
 		}
 	}
 	if rule.ValidTo != nil && *rule.ValidTo != "" {
 		to, err := parseDate(*rule.ValidTo)
-		if err != nil || date.After(endOfDay(to)) {
+		if err != nil || dateOrdinal(date) > dateOrdinal(to) {
 			return false
 		}
 	}
@@ -111,12 +113,10 @@ func isWorkday(t time.Time) bool {
 	return w >= 1 && w <= 5
 }
 
-func startOfDay(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
-}
-
-func endOfDay(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 59, int(time.Second-time.Nanosecond), t.Location())
+// dateOrdinal 将年月日编码为可比较整数，忽略时区与时分秒。
+func dateOrdinal(t time.Time) int {
+	y, m, d := t.Date()
+	return y*10000 + int(m)*100 + d
 }
 
 // FilterAvailableOffers 过滤指定日期/餐段可用的优惠。

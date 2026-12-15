@@ -35,6 +35,22 @@ func TestRepositoryIAMutationsPostgres(t *testing.T) {
 	require.Equal(t, newName, updatedAcct.Name)
 	require.NoError(t, svc.DeleteAccount(ctx, emptyAcct.ID))
 
+	// 佣金费率：创建、回读、更新与范围校验（0-1%）
+	rate := 0.0005
+	commissionAcct, err := svc.CreateAccount(ctx, &CreateAccountReq{Name: "佣金账户", Type: "broker", Currency: "CNY", CommissionRate: &rate})
+	require.NoError(t, err)
+	require.InDelta(t, 0.0005, commissionAcct.CommissionRate, 1e-9)
+	newRate := 0.00025
+	updatedCommission, err := svc.UpdateAccount(ctx, commissionAcct.ID, &UpdateAccountReq{CommissionRate: &newRate})
+	require.NoError(t, err)
+	require.InDelta(t, 0.00025, updatedCommission.CommissionRate, 1e-9)
+	badRate := 0.02
+	_, err = svc.CreateAccount(ctx, &CreateAccountReq{Name: "非法佣金账户", Type: "broker", Currency: "CNY", CommissionRate: &badRate})
+	require.Error(t, err)
+	_, err = svc.UpdateAccount(ctx, commissionAcct.ID, &UpdateAccountReq{CommissionRate: &badRate})
+	require.Error(t, err)
+	require.NoError(t, svc.DeleteAccount(ctx, commissionAcct.ID))
+
 	// 标的更新 / 删除（无持仓）
 	emptyAsset, err := svc.CreateAsset(ctx, &CreateAssetReq{
 		Code: "TEST-001", Name: "待删除标的", AssetType: "fund", Market: "OTC", Currency: "CNY",

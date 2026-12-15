@@ -60,6 +60,22 @@ func TestOfferValidRange(t *testing.T) {
 	}
 }
 
+func TestOfferValidRangeIgnoresTimezone(t *testing.T) {
+	// PostgreSQL DATE 常被解析为 UTC 零点；查询日期在本机 UTC+8 时不应被误判为区间外。
+	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	offer := Offer{Status: "active", ValidFrom: &from, ValidTo: &to}
+	if !OfferAvailableOn(&offer, mustDate(t, "2026-12-02"), "") {
+		t.Fatal("same local date inside UTC date range should be available")
+	}
+	if OfferAvailableOn(&offer, mustDate(t, "2026-11-30"), "") {
+		t.Fatal("before UTC date range should be unavailable")
+	}
+	if OfferAvailableOn(&offer, mustDate(t, "2026-12-04"), "") {
+		t.Fatal("after UTC date range should be unavailable")
+	}
+}
+
 func TestLowPriceCalendarPicksMinimum(t *testing.T) {
 	from := mustDate(t, "2026-12-01")
 	to := mustDate(t, "2026-12-02")
