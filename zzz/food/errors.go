@@ -21,6 +21,7 @@ const (
 	ErrUtensilFuncNotFound = 43015
 	ErrItemNotFound        = 43016
 	ErrCategoryNotFound    = 43017
+	ErrHistoryNotFound     = 43018
 )
 
 var foodErrMessages = map[int]string{
@@ -41,6 +42,7 @@ var foodErrMessages = map[int]string{
 	ErrUtensilFuncNotFound: "厨具功能不存在",
 	ErrItemNotFound:        "食材/调料不存在",
 	ErrCategoryNotFound:    "分类不存在",
+	ErrHistoryNotFound:     "美食历史记录不存在",
 }
 
 // FoodError 美食模块业务错误。

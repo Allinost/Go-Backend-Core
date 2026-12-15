@@ -32,6 +32,10 @@ var PermissionSpecs = []PermSpec{
 	{Resource: "food.recipe", Action: "create", Desc: "新建菜谱/复制/模板"},
 	{Resource: "food.recipe", Action: "update", Desc: "修改菜谱/图/用量"},
 	{Resource: "food.recipe", Action: "delete", Desc: "删除菜谱"},
+	{Resource: "food.history", Action: "read", Desc: "查看美食历史与回顾统计"},
+	{Resource: "food.history", Action: "create", Desc: "记录/导入吃过的团购、外卖或自制菜"},
+	{Resource: "food.history", Action: "update", Desc: "修改美食历史评分与评价"},
+	{Resource: "food.history", Action: "delete", Desc: "删除美食历史"},
 }
 
 func init() {
@@ -84,20 +88,39 @@ func ensureRole(rbac *auth.RBACService, existing map[string]auth.Permission, rol
 	if err != nil {
 		return fmt.Errorf("food: 读取角色失败: %w", err)
 	}
+	roleExists := false
 	for _, r := range roles {
 		if r.Name == role {
-			return nil
+			roleExists = true
+			break
 		}
 	}
-	if err := rbac.CreateRole(role); err != nil {
-		return fmt.Errorf("food: 创建角色 %s 失败: %w", role, err)
+	if !roleExists {
+		if err := rbac.CreateRole(role); err != nil {
+			return fmt.Errorf("food: 创建角色 %s 失败: %w", role, err)
+		}
 	}
-	var ids []uint
+	ids := []uint{}
+	seen := map[uint]bool{}
+	if roleExists {
+		// 保留管理员对默认角色的自定义授权，只补齐新增的默认权限点。
+		current, err := rbac.GetRolePermissions(role)
+		if err != nil {
+			return fmt.Errorf("food: 读取角色 %s 权限失败: %w", role, err)
+		}
+		for _, p := range current {
+			if !seen[p.ID] {
+				seen[p.ID] = true
+				ids = append(ids, p.ID)
+			}
+		}
+	}
 	for _, spec := range PermissionSpecs {
 		if !filter(spec) {
 			continue
 		}
-		if p, ok := existing[spec.Name]; ok {
+		if p, ok := existing[spec.Name]; ok && !seen[p.ID] {
+			seen[p.ID] = true
 			ids = append(ids, p.ID)
 		}
 	}

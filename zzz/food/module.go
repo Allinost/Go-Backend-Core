@@ -107,6 +107,15 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.PUT("/offers/:id", need("food.offer", "update"), m.h.UpdateOffer)
 	r.DELETE("/offers/:id", need("food.offer", "delete"), m.h.DeleteOffer)
 
+	// 美食历史（静态路径必须在 :id 之前）
+	r.GET("/history/stats", need("food.history", "read"), m.h.FoodHistoryStats)
+	r.POST("/history/import", need("food.history", "create"), m.h.ImportFoodHistory)
+	r.GET("/history", need("food.history", "read"), m.h.ListFoodHistory)
+	r.POST("/history", need("food.history", "create"), m.h.CreateFoodHistory)
+	r.GET("/history/:id", need("food.history", "read"), m.h.GetFoodHistory)
+	r.PUT("/history/:id", need("food.history", "update"), m.h.UpdateFoodHistory)
+	r.DELETE("/history/:id", need("food.history", "delete"), m.h.DeleteFoodHistory)
+
 	// 储值
 	r.GET("/stored-values", need("food.stored_value", "read"), m.h.ListStoredValues)
 	r.POST("/stored-values", need("food.stored_value", "create"), m.h.CreateStoredValue)

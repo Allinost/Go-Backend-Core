@@ -947,13 +947,114 @@ func (h *Handler) CreateItemPrice(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// ---------- 美食历史 ----------
+
+func (h *Handler) ListFoodHistory(c *gin.Context) {
+	var req ListFoodHistoryReq
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ParamErr(c, err.Error())
+		return
+	}
+	items, hasMore, total, err := h.svc.ListFoodHistory(c.Request.Context(), &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, PaginatedResp[FoodHistory]{Items: items, HasMore: hasMore, Total: total})
+}
+
+func (h *Handler) FoodHistoryStats(c *gin.Context) {
+	var req ListFoodHistoryReq
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ParamErr(c, err.Error())
+		return
+	}
+	stats, err := h.svc.FoodHistoryStats(c.Request.Context(), &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, stats)
+}
+
+func (h *Handler) GetFoodHistory(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	item, err := h.svc.GetFoodHistory(c.Request.Context(), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *Handler) CreateFoodHistory(c *gin.Context) {
+	var req CreateFoodHistoryReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.CreateFoodHistory(c.Request.Context(), &req, actorName(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *Handler) ImportFoodHistory(c *gin.Context) {
+	var req ImportFoodHistoryReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	resp, err := h.svc.ImportFoodHistory(c.Request.Context(), &req, actorName(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, resp)
+}
+
+func (h *Handler) UpdateFoodHistory(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var req UpdateFoodHistoryReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.UpdateFoodHistory(c.Request.Context(), id, &req, actorName(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *Handler) DeleteFoodHistory(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteFoodHistory(c.Request.Context(), id); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, gin.H{})
+}
+
 func (h *Handler) fail(c *gin.Context, err error) {
 	var fe *FoodError
 	if errors.As(err, &fe) {
 		code := appErr.CodeParamErr
 		switch fe.Code {
 		case ErrMerchantNotFound, ErrBranchNotFound, ErrOfferNotFound, ErrStoredValueNotFound,
-			ErrUtensilNotFound, ErrUtensilFuncNotFound, ErrItemNotFound, ErrCategoryNotFound:
+			ErrUtensilNotFound, ErrUtensilFuncNotFound, ErrItemNotFound, ErrCategoryNotFound, ErrHistoryNotFound:
 			code = appErr.CodeNotFound
 		}
 		response.Fail(c, appErr.New(code, fe.Message()).WithDetail(fe.Detail))

@@ -118,6 +118,48 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				return map[string]any{"items": items, "has_more": hasMore, "total": total}, nil
 			},
 		},
+		{
+			Name:        "food.history.list",
+			Description: "查询吃过的美食历史（团购/外卖/自制菜），支持类型、评分、日期、关键词筛选",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListFoodHistoryReq
+				if err := decodeFoodParams(req, &params); err != nil {
+					return nil, err
+				}
+				items, hasMore, total, err := svc.ListFoodHistory(ctx, &params)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"items": items, "has_more": hasMore, "total": total}, nil
+			},
+		},
+		{
+			Name:        "food.history.create",
+			Description: "记录一顿美食历史：团购/外卖/自制菜、评分、评价、花费，可关联 offer_id 或 recipe_id",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params CreateFoodHistoryReq
+				if err := decodeFoodParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.CreateFoodHistory(ctx, &params, req.Actor)
+			},
+		},
+		{
+			Name:        "food.history.import",
+			Description: "批量导入美食历史，items 为历史记录数组",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ImportFoodHistoryReq
+				if err := decodeFoodParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ImportFoodHistory(ctx, &params, req.Actor)
+			},
+		},
 	}
 	for _, def := range definitions {
 		if err := registry.Register(def); err != nil {
