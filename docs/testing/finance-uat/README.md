@@ -1,6 +1,6 @@
 # 财务域完整测试项目书（2026-12-14）
 
-> 当前版本：后端 `6a9f3e9`，前端 `6853d33`。  
+> 当前版本：后端 `15fe0f1`，前端 `6853d33`。  
 > 本文件是财务域测试的总入口，包含环境、用例矩阵、缺陷、执行手册与清理步骤。  
 > 关联文档：
 > - 测试计划：`docs/plans/finance-uat-test-plan-2026-12-14.md`
@@ -68,16 +68,27 @@ npm run dev -- --host 127.0.0.1 --port 3000
 - `GoBackendCoreDatabase` 存在但 **0 张表**，生产迁移未执行。
 - `pg_stat_activity` 无业务后端连接。
 
-结论：服务器上后端进程/容器可能已启动（`.14:29092` Swagger 可访问），但主 API `29090` 未对外发布；`.10` 未部署应用、生产库为空。需通过主机 1Panel/Docker 或 SSH 控制台修复端口发布、反代证书并执行迁移。
+结论：生产入口 `https://go.hailong.site:8408` 正常，OpenResty 将 `/api` 反代到后端；裸 IP 只开放 80/8408/58432，`29090` 不直接对外。当前生产版本 `release-v0.1.0`，`zzz-ia/*` 与 `/scheduler/*` 鉴权缺失已修复，待部署。
+
+### 3.2.1 生产入口（2026-12-15 复测）
+
+- 前端：`https://go.hailong.site:8408/` → 200，Go Admin 页面。
+- API：`https://go.hailong.site:8408/api/v1/health/health` → 200。
+- `/api`、`/api/` 返回 404 属正常：`/api` 是 OpenResty 前缀，实际接口在 `/api/v1/...`。
+- 健康：PostgreSQL / Redis / RustFS 均 `up`；`release-v0.1.0`，模块包含 `zzz-asset`、`zzz-ia`。
+- 证书：`CN=go.hailong.site`，Let's Encrypt，浏览器访问正常。
+- 鉴权：资产接口未登录返回 401；本地测试账号 `uat_admin` 在生产不存在，需生产账号。
+- **安全缺陷**：本轮发现 `zzz-ia/*` 与 `/scheduler/*` 在生产未鉴权即可访问；已修复为强制登录，待部署。
+- Swagger 未在生产暴露；`/swagger/*` 会落到前端 SPA。
 
 ### 3.3 生产入口复测顺序
 
 ```text
-1. 1Panel/Docker 检查 gobackendcore 容器是否运行，端口 29090 是否发布。
-2. 检查 OpenResty 8080/8408 反代与证书，修复 et.hailong.site:8408 TLS internal error。
-3. 对 GoBackendCoreDatabase 执行 migrations 020–027。
-4. 部署后端 6a9f3e9、前端 79edd2c。
-5. 健康检查 → 登录 → 资产总览 → 调度日志 → 汇率新鲜度。
+1. 使用生产账号验证登录、资产总览、IA、调度日志、汇率新鲜度。
+2. 部署最新后端（IA/调度鉴权修复）与前端 6853d33。
+3. 验证未登录访问 IA/调度返回 401，登录后返回 200。
+4. 对生产库执行待补迁移（如需），并确认备份。
+5. 跑 api_check / scheduler_check / ui_4k_test（base 改为生产地址并携带生产账号）。
 ```
 
 ## 4. 测试资产
@@ -322,6 +333,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | 11 | OverviewTab 隐式 any | `79edd2c`（前端） |
 | 12 | 东财行情熔断导致报价/定投失败 | `7a642e5`、`6a9f3e9` |
 | 13 | IA 移动端内容区裁切 | `6853d33`（前端） |
+| 14 | 生产 `zzz-ia/*` 与 `/scheduler/*` 未鉴权可访问 | P0 安全，暴露券商账户与任务配置 | IA 与调度路由强制登录鉴权；本地 401/登录 200 通过 |
 
 体验优化项：viewer 仍显示写操作按钮，点击后 403 提示；建议按权限隐藏或禁用（P3）。
 
