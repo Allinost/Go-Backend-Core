@@ -159,7 +159,7 @@ async function main() {
   await inspect('00-asset', BASE + '/modules/zzz/asset')
 
   if (MODE === 'full') {
-    const assetTabs = ['总览', '主体', '账户', '条目', '流水', '凭证', '预算规则', '报表', '提醒', '保险', '账单', '退休', '回收站']
+    const assetTabs = await evaluate(`[...document.querySelectorAll('[role=tab]')].map((x) => x.textContent.trim()).filter(Boolean)`)
     for (const tab of assetTabs) {
       errors = []
       const clicked = await evaluate(`(() => {
