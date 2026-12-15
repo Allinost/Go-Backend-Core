@@ -43,14 +43,18 @@ func (s *Service) CreateSubject(ctx context.Context, req *CreateSubjectReq, acto
 	if status == "" {
 		status = "active"
 	}
-	if req.ParentID != nil {
-		if err := s.validateSubjectParent(ctx, 0, *req.ParentID); err != nil {
+	parentID := req.ParentID
+	if parentID != nil && *parentID <= 0 {
+		parentID = nil
+	}
+	if parentID != nil {
+		if err := s.validateSubjectParent(ctx, 0, *parentID); err != nil {
 			return nil, err
 		}
 	}
 	_ = actor
 	sbj, err := s.repo.CreateSubject(ctx, &Subject{
-		Name: req.Name, SubjectType: typ, ParentID: req.ParentID, OwnerUserID: req.OwnerUserID,
+		Name: req.Name, SubjectType: typ, ParentID: parentID, OwnerUserID: req.OwnerUserID,
 		Currency: currency, IncludeInStats: include, SortOrder: req.SortOrder, Status: status, Note: req.Note,
 	})
 	if err != nil {
@@ -77,10 +81,14 @@ func (s *Service) UpdateSubject(ctx context.Context, id int64, req *UpdateSubjec
 		sbj.SubjectType = *req.SubjectType
 	}
 	if req.ParentID != nil {
-		if err := s.validateSubjectParent(ctx, id, *req.ParentID); err != nil {
-			return nil, err
+		if *req.ParentID <= 0 {
+			sbj.ParentID = nil
+		} else {
+			if err := s.validateSubjectParent(ctx, id, *req.ParentID); err != nil {
+				return nil, err
+			}
+			sbj.ParentID = req.ParentID
 		}
-		sbj.ParentID = req.ParentID
 	}
 	if req.OwnerUserID != nil {
 		sbj.OwnerUserID = req.OwnerUserID
