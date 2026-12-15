@@ -172,7 +172,7 @@ func (s *Service) AddStoredValueTxn(ctx context.Context, cardID int64, req *Crea
 	}
 	txnType := strings.ToLower(strings.TrimSpace(req.TxnType))
 	if !validStoredTxnTypes[txnType] {
-		return nil, newFoodErrorDetail(ErrParam, "txn_type 应为 recharge/consume/refund/withdraw/adjust")
+		return nil, newFoodErrorDetail(ErrParam, "txn_type 应为 recharge/bonus/consume/refund/withdraw/adjust")
 	}
 	if txnType != StoredTxnAdjust && req.Amount <= 0 {
 		return nil, newFoodErrorDetail(ErrParam, "金额必须大于 0")
@@ -191,51 +191,61 @@ func (s *Service) AddStoredValueTxn(ctx context.Context, cardID int64, req *Crea
 	return s.repo.AddStoredValueTxn(ctx, cardID, txnType, round2(req.Amount), occurredAt, req.Note)
 }
 
-// applyStoredValueTxn 纯函数：计算交易后的余额/本金。
-func applyStoredValueTxn(balance, principal float64, txnType string, amount float64) (float64, float64, error) {
+// applyStoredValueTxn 纯函数：计算交易后的余额/本金/赠金。
+func applyStoredValueTxn(balance, principal, bonus float64, txnType string, amount float64) (float64, float64, float64, error) {
 	balance = round2(balance)
 	principal = round2(principal)
+	bonus = round2(bonus)
 	amount = round2(amount)
 	switch txnType {
 	case StoredTxnRecharge:
 		if amount <= 0 {
-			return 0, 0, newFoodErrorDetail(ErrParam, "充值金额必须大于 0")
+			return 0, 0, 0, newFoodErrorDetail(ErrParam, "充值金额必须大于 0")
 		}
 		balance += amount
 		principal += amount
+	case StoredTxnBonus:
+		if amount <= 0 {
+			return 0, 0, 0, newFoodErrorDetail(ErrParam, "赠金金额必须大于 0")
+		}
+		balance += amount
+		bonus += amount
 	case StoredTxnConsume:
 		if amount <= 0 {
-			return 0, 0, newFoodErrorDetail(ErrParam, "消费金额必须大于 0")
+			return 0, 0, 0, newFoodErrorDetail(ErrParam, "消费金额必须大于 0")
 		}
 		if balance < amount {
-			return 0, 0, newFoodErrorDetail(ErrParam, "余额不足")
+			return 0, 0, 0, newFoodErrorDetail(ErrParam, "余额不足")
 		}
 		balance -= amount
 	case StoredTxnRefund:
 		if amount <= 0 {
-			return 0, 0, newFoodErrorDetail(ErrParam, "退款金额必须大于 0")
+			return 0, 0, 0, newFoodErrorDetail(ErrParam, "退款金额必须大于 0")
 		}
 		balance += amount
 	case StoredTxnWithdraw:
 		if amount <= 0 {
-			return 0, 0, newFoodErrorDetail(ErrParam, "退卡金额必须大于 0")
+			return 0, 0, 0, newFoodErrorDetail(ErrParam, "退卡金额必须大于 0")
 		}
 		if balance < amount {
-			return 0, 0, newFoodErrorDetail(ErrParam, "余额不足")
+			return 0, 0, 0, newFoodErrorDetail(ErrParam, "余额不足")
 		}
 		balance -= amount
 	case StoredTxnAdjust:
 		if amount == 0 {
-			return 0, 0, newFoodErrorDetail(ErrParam, "调整金额不能为 0")
+			return 0, 0, 0, newFoodErrorDetail(ErrParam, "调整金额不能为 0")
 		}
 		balance += amount
 	default:
-		return 0, 0, newFoodErrorDetail(ErrParam, "未知储值流水类型")
+		return 0, 0, 0, newFoodErrorDetail(ErrParam, "未知储值流水类型")
 	}
 	if balance < 0 {
-		return 0, 0, newFoodErrorDetail(ErrParam, "余额不能为负数")
+		return 0, 0, 0, newFoodErrorDetail(ErrParam, "余额不能为负数")
 	}
-	return round2(balance), round2(principal), nil
+	if bonus < 0 {
+		return 0, 0, 0, newFoodErrorDetail(ErrParam, "赠金不能为负数")
+	}
+	return round2(balance), round2(principal), round2(bonus), nil
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }

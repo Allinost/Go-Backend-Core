@@ -14,7 +14,7 @@ const (
 
 	subjectColumns = `id, name, subject_type, parent_id, owner_user_id, currency, include_in_stats, sort_order,
 		status, COALESCE(note, ''), deleted, deleted_at, created_at, updated_at`
-	subjectMemberColumns = `id, subject_id, user_id, role, created_at`
+	subjectMemberColumns = `m.id, m.subject_id, m.user_id, m.role, m.created_at, COALESCE(u.username, ''), COALESCE(u.nickname, '')`
 	accountShareColumns  = `id, account_id, subject_id, permission, granted_by, expire_at, created_at`
 )
 
@@ -41,7 +41,7 @@ func scanSubject(row rowScanner) (*Subject, error) {
 
 func scanSubjectMember(row rowScanner) (*SubjectMember, error) {
 	var m SubjectMember
-	if err := row.Scan(&m.ID, &m.SubjectID, &m.UserID, &m.Role, &m.CreatedAt); err != nil {
+	if err := row.Scan(&m.ID, &m.SubjectID, &m.UserID, &m.Role, &m.CreatedAt, &m.Username, &m.Nickname); err != nil {
 		return nil, err
 	}
 	return &m, nil
@@ -151,7 +151,7 @@ func (r *Repository) CountAccountsBySubject(ctx context.Context, id int64) (int,
 
 func (r *Repository) ListSubjectMembers(ctx context.Context, subjectID int64) ([]SubjectMember, error) {
 	rows, err := r.query(ctx, "SELECT "+subjectMemberColumns+" FROM "+tableSubjectMember+
-		" WHERE subject_id = ? ORDER BY id", subjectID)
+		" m LEFT JOIN users u ON u.id = m.user_id WHERE m.subject_id = ? ORDER BY m.id", subjectID)
 	if err != nil {
 		return nil, err
 	}

@@ -17,6 +17,10 @@ const (
 	ErrMerchantRequired    = 43011
 	ErrBranchMismatch      = 43012
 	ErrStoredValueNotFound = 43013
+	ErrUtensilNotFound     = 43014
+	ErrUtensilFuncNotFound = 43015
+	ErrItemNotFound        = 43016
+	ErrCategoryNotFound    = 43017
 )
 
 var foodErrMessages = map[int]string{
@@ -33,6 +37,10 @@ var foodErrMessages = map[int]string{
 	ErrMerchantRequired:    "店铺不能为空",
 	ErrBranchMismatch:      "分店不属于该店铺",
 	ErrStoredValueNotFound: "储值卡不存在",
+	ErrUtensilNotFound:     "厨具不存在",
+	ErrUtensilFuncNotFound: "厨具功能不存在",
+	ErrItemNotFound:        "食材/调料不存在",
+	ErrCategoryNotFound:    "分类不存在",
 }
 
 // FoodError 美食模块业务错误。

@@ -12,12 +12,19 @@ import (
 
 const dateLayout = "2006-01-02"
 
+type foodStoredValueBridge interface {
+	AddStoredValueTxnByID(ctx context.Context, cardID int64, txnType string, amount float64, note string) error
+}
+
 type Service struct {
-	repo   *Repository
-	events outbox.Emitter
+	repo       *Repository
+	events     outbox.Emitter
+	foodBridge foodStoredValueBridge
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
+
+func (s *Service) SetFoodBridge(bridge foodStoredValueBridge) { s.foodBridge = bridge }
 
 // ---------- 分类 ----------
 
@@ -388,6 +395,23 @@ func (s *Service) CreateItem(ctx context.Context, req *CreateItemReq, actor stri
 	if !validItemTypes[itemType] {
 		return nil, newErr(ErrInvalidType)
 	}
+	currency := strings.ToUpper(strings.TrimSpace(req.Currency))
+	if currency == "" {
+		currency = "CNY"
+	}
+	var foodCard *FoodCardSnapshot
+	if req.FoodCardID != nil && *req.FoodCardID > 0 {
+		card, err := s.repo.GetFoodCardSnapshot(ctx, *req.FoodCardID)
+		if err != nil {
+			return nil, newErrDetail(ErrParam, "关联的美食储值卡不存在")
+		}
+		foodCard = card
+		itemType = ItemStoredValue
+		currency = card.Currency
+	}
+	if err := s.validateFunding(ctx, req.FundingType, req.FundingID); err != nil {
+		return nil, err
+	}
 	amount, balance := 0.0, 0.0
 	if req.Amount != nil {
 		amount = *req.Amount
@@ -398,11 +422,11 @@ func (s *Service) CreateItem(ctx context.Context, req *CreateItemReq, actor stri
 	if amount < 0 || balance < 0 {
 		return nil, newErr(ErrInvalidAmount)
 	}
-	cycle := req.Cycle
-	if cycle == "" {
+	cycle := strings.TrimSpace(req.Cycle)
+	if itemType == ItemRenewal && cycle == "" {
 		cycle = "monthly"
 	}
-	if !validCycles[cycle] {
+	if cycle != "" && !validCycles[cycle] {
 		return nil, newErr(ErrInvalidType)
 	}
 	liquidity := req.LiquidityClass
@@ -424,6 +448,9 @@ func (s *Service) CreateItem(ctx context.Context, req *CreateItemReq, actor stri
 	if req.IncludeInAssets != nil {
 		include = *req.IncludeInAssets
 	}
+	if itemType == ItemRenewal {
+		include = false
+	}
 	auto := false
 	if req.AutoRenew != nil {
 		auto = *req.AutoRenew
@@ -432,9 +459,19 @@ func (s *Service) CreateItem(ctx context.Context, req *CreateItemReq, actor stri
 	if source == "" {
 		source = "manual"
 	}
+	itemName := req.Name
+	vendor := req.Vendor
+	if foodCard != nil {
+		itemName = foodCard.CardName
+		vendor = foodCard.MerchantName
+		amount = foodCard.Principal
+		balance = foodCard.Balance
+		cycle = ""
+	}
 	return s.repo.CreateItem(ctx, &Item{
-		CategoryID: req.CategoryID, Name: req.Name, ItemType: itemType, AccountID: req.AccountID,
-		Vendor: req.Vendor, Amount: round4(amount), Balance: round4(balance), Cycle: cycle,
+		CategoryID: req.CategoryID, Name: itemName, ItemType: itemType, Currency: currency, AccountID: req.AccountID,
+		FoodCardID: req.FoodCardID, FundingType: req.FundingType, FundingID: req.FundingID,
+		Vendor: vendor, Amount: round4(amount), Balance: round4(balance), Cycle: cycle,
 		NextRenewAt: nextRenew, ExpireAt: expire, AutoRenew: auto, IncludeInAssets: include,
 		LiquidityClass: liquidity, SourceType: source, SourceRef: req.SourceRef, Note: req.Note,
 		CreatedBy: actor, UpdatedBy: actor,
@@ -461,6 +498,47 @@ func (s *Service) UpdateItem(ctx context.Context, id int64, req *UpdateItemReq, 
 		}
 		it.ItemType = *req.ItemType
 	}
+	if req.Currency != nil {
+		currency := strings.ToUpper(strings.TrimSpace(*req.Currency))
+		if currency == "" {
+			currency = "CNY"
+		}
+		it.Currency = currency
+	}
+	if req.FoodCardID != nil {
+		if *req.FoodCardID > 0 {
+			card, err := s.repo.GetFoodCardSnapshot(ctx, *req.FoodCardID)
+			if err != nil {
+				return nil, newErrDetail(ErrParam, "关联的美食储值卡不存在")
+			}
+			it.FoodCardID = req.FoodCardID
+			it.ItemType = ItemStoredValue
+			it.Name = card.CardName
+			it.Vendor = card.MerchantName
+			it.Currency = card.Currency
+			it.Amount = round4(card.Principal)
+			it.Balance = round4(card.Balance)
+		} else {
+			it.FoodCardID = nil
+		}
+	}
+	fundingType := it.FundingType
+	fundingID := it.FundingID
+	if req.FundingType != nil {
+		fundingType = strings.TrimSpace(*req.FundingType)
+	}
+	if req.FundingID != nil {
+		if *req.FundingID > 0 {
+			fundingID = req.FundingID
+		} else {
+			fundingID = nil
+		}
+	}
+	if err := s.validateFunding(ctx, fundingType, fundingID); err != nil {
+		return nil, err
+	}
+	it.FundingType = fundingType
+	it.FundingID = fundingID
 	if req.AccountID != nil {
 		it.AccountID = req.AccountID
 	}
@@ -477,13 +555,19 @@ func (s *Service) UpdateItem(ctx context.Context, id int64, req *UpdateItemReq, 
 		if *req.Balance < 0 {
 			return nil, newErr(ErrInvalidAmount)
 		}
-		it.Balance = round4(*req.Balance)
+		if it.FoodCardID == nil {
+			it.Balance = round4(*req.Balance)
+		}
 	}
 	if req.Cycle != nil {
-		if !validCycles[*req.Cycle] {
+		cycle := strings.TrimSpace(*req.Cycle)
+		if cycle != "" && !validCycles[cycle] {
 			return nil, newErr(ErrInvalidType)
 		}
-		it.Cycle = *req.Cycle
+		it.Cycle = cycle
+	}
+	if it.ItemType == ItemRenewal && it.Cycle == "" {
+		it.Cycle = "monthly"
 	}
 	if req.NextRenewAt != nil {
 		d, err := parseOptionalDate(req.NextRenewAt)
@@ -504,6 +588,9 @@ func (s *Service) UpdateItem(ctx context.Context, id int64, req *UpdateItemReq, 
 	}
 	if req.IncludeInAssets != nil {
 		it.IncludeInAssets = *req.IncludeInAssets
+	}
+	if it.ItemType == ItemRenewal {
+		it.IncludeInAssets = false
 	}
 	if req.LiquidityClass != nil {
 		if !validLiquidity[*req.LiquidityClass] {
@@ -535,6 +622,98 @@ func (s *Service) DeleteItem(ctx context.Context, id int64) error {
 		return err
 	}
 	return nil
+}
+
+func (s *Service) validateFunding(ctx context.Context, fundingType string, fundingID *int64) error {
+	fundingType = strings.TrimSpace(fundingType)
+	if fundingType == "" {
+		return nil
+	}
+	if fundingID == nil || *fundingID <= 0 {
+		return newErrDetail(ErrParam, "开销来源 ID 不能为空")
+	}
+	switch fundingType {
+	case "account":
+		if _, err := s.GetAccount(ctx, *fundingID); err != nil {
+			return newErrDetail(ErrParam, "开销来源账户不存在")
+		}
+	case "asset_item":
+		it, err := s.GetItem(ctx, *fundingID)
+		if err != nil {
+			return newErrDetail(ErrParam, "开销来源储值条目不存在")
+		}
+		if it.ItemType != ItemStoredValue {
+			return newErrDetail(ErrParam, "开销来源必须是储值条目")
+		}
+	case "food_card":
+		if _, err := s.repo.GetFoodCardSnapshot(ctx, *fundingID); err != nil {
+			return newErrDetail(ErrParam, "开销来源美食储值卡不存在")
+		}
+	default:
+		return newErrDetail(ErrParam, "funding_type 应为 account/asset_item/food_card")
+	}
+	return nil
+}
+
+// AddItemStoredValueTxn 对资产储值条目充值/消费；关联美食卡时走美食储值流水。
+func (s *Service) AddItemStoredValueTxn(ctx context.Context, id int64, req *AssetStoredValueTxnReq, actor string) (*Item, error) {
+	it, err := s.GetItem(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if it.ItemType != ItemStoredValue {
+		return nil, newErrDetail(ErrParam, "只有储值类型条目支持充值/消费")
+	}
+	if it.FoodCardID != nil {
+		if s.foodBridge == nil {
+			return nil, newErrDetail(ErrParam, "美食储值服务未就绪")
+		}
+		if err := s.foodBridge.AddStoredValueTxnByID(ctx, *it.FoodCardID, req.TxnType, req.Amount, req.Note); err != nil {
+			return nil, err
+		}
+		return s.GetItem(ctx, id)
+	}
+	newBalance, err := applyAssetStoredValueTxn(it.Balance, req.TxnType, req.Amount)
+	if err != nil {
+		return nil, err
+	}
+	it.Balance = round4(newBalance)
+	it.UpdatedBy = actor
+	if err := s.repo.UpdateItem(ctx, it); err != nil {
+		return nil, err
+	}
+	return s.repo.GetItem(ctx, id)
+}
+
+func applyAssetStoredValueTxn(balance float64, txnType string, amount float64) (float64, error) {
+	balance = round4(balance)
+	amount = round4(amount)
+	switch strings.ToLower(strings.TrimSpace(txnType)) {
+	case "recharge", "refund", "bonus":
+		if amount <= 0 {
+			return 0, newErrDetail(ErrParam, "金额必须大于 0")
+		}
+		balance += amount
+	case "consume", "withdraw":
+		if amount <= 0 {
+			return 0, newErrDetail(ErrParam, "金额必须大于 0")
+		}
+		if balance < amount {
+			return 0, newErrDetail(ErrParam, "余额不足")
+		}
+		balance -= amount
+	case "adjust":
+		if amount == 0 {
+			return 0, newErrDetail(ErrParam, "调整金额不能为 0")
+		}
+		balance += amount
+	default:
+		return 0, newErrDetail(ErrParam, "txn_type 应为 recharge/bonus/consume/refund/withdraw/adjust")
+	}
+	if balance < 0 {
+		return 0, newErrDetail(ErrParam, "余额不能为负数")
+	}
+	return round4(balance), nil
 }
 
 // ---------- 估值 ----------
@@ -741,18 +920,26 @@ func buildOverview(accounts []Account, items []Item, fx map[string]float64) *Ove
 		if !it.IncludeInAssets || it.AccountID != nil {
 			continue
 		}
+		// 续费是消费，不属于资产。
+		if it.ItemType == ItemRenewal {
+			continue
+		}
 		amount := it.Balance
 		if amount == 0 {
 			amount = it.Amount
 		}
-		cny, ok := toCNY(amount, "CNY", fx)
+		currency := it.Currency
+		if currency == "" {
+			currency = "CNY"
+		}
+		cny, ok := toCNY(amount, currency, fx)
 		if !ok {
-			missing["CNY"] = true
+			missing[currency] = true
 		}
 		result.TotalAssets += cny
 		liquidity[it.LiquidityClass] += cny
 		accountTypes[it.ItemType] += cny
-		currencies["CNY"] += amount
+		currencies[currency] += amount
 	}
 	result.NetWorth = round4(result.TotalAssets - result.TotalLiabilities)
 	for class, amount := range liquidity {

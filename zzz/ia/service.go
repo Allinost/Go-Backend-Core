@@ -55,6 +55,9 @@ func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq) (*Ac
 	if req.CostMethod != "" && !validCostMethods[req.CostMethod] {
 		return nil, NewIAError(ErrInvalidCostMethod)
 	}
+	if req.CommissionRate != nil && (*req.CommissionRate < 0 || *req.CommissionRate > 0.01) {
+		return nil, NewIAError(ErrInvalidParams, "佣金费率应在 0-1% 之间")
+	}
 	if req.SubjectID != nil && *req.SubjectID <= 0 {
 		req.SubjectID = nil
 	}
@@ -80,6 +83,9 @@ func (s *Service) UpdateAccount(ctx context.Context, id string, req *UpdateAccou
 	}
 	if req.CostMethod != nil && !validCostMethods[*req.CostMethod] {
 		return nil, NewIAError(ErrInvalidCostMethod)
+	}
+	if req.CommissionRate != nil && (*req.CommissionRate < 0 || *req.CommissionRate > 0.01) {
+		return nil, NewIAError(ErrInvalidParams, "佣金费率应在 0-1% 之间")
 	}
 	if req.SubjectID != nil {
 		if *req.SubjectID <= 0 {

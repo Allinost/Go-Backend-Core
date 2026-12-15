@@ -12,17 +12,19 @@ func TestBuildOverview(t *testing.T) {
 	items := []Item{
 		{ID: 1, ItemType: ItemStoredValue, Balance: 50, IncludeInAssets: true, LiquidityClass: LiquidityLiquid},
 		{ID: 2, ItemType: ItemRenewal, Balance: 999, IncludeInAssets: true, LiquidityClass: LiquidityLiquid, AccountID: int64Ptr(1)},
+		{ID: 3, ItemType: ItemRenewal, Balance: 888, IncludeInAssets: true, LiquidityClass: LiquidityLiquid},
+		{ID: 4, ItemType: ItemStoredValue, Currency: "USD", Balance: 10, IncludeInAssets: true, LiquidityClass: LiquidityLiquid},
 	}
 	fx := map[string]float64{"CNY": 1, "USD": 7}
 	result := buildOverview(accounts, items, fx)
-	if result.TotalAssets != 1750 {
-		t.Fatalf("total assets=%v, want 1750", result.TotalAssets)
+	if result.TotalAssets != 1820 {
+		t.Fatalf("total assets=%v, want 1820", result.TotalAssets)
 	}
 	if result.TotalLiabilities != 200 {
 		t.Fatalf("liabilities=%v, want 200", result.TotalLiabilities)
 	}
-	if result.NetWorth != 1550 {
-		t.Fatalf("net worth=%v, want 1550", result.NetWorth)
+	if result.NetWorth != 1620 {
+		t.Fatalf("net worth=%v, want 1620", result.NetWorth)
 	}
 	if len(result.MissingFx) != 0 {
 		t.Fatalf("unexpected missing fx: %v", result.MissingFx)

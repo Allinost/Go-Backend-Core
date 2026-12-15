@@ -249,6 +249,24 @@ func (h *Handler) DeleteItem(c *gin.Context) {
 	response.Success(c, gin.H{})
 }
 
+func (h *Handler) AddItemStoredValueTxn(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var req AssetStoredValueTxnReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.AddItemStoredValueTxn(c.Request.Context(), id, &req, actorName(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
 // ---------- 估值 ----------
 
 func (h *Handler) ListValuations(c *gin.Context) {

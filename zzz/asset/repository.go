@@ -30,7 +30,8 @@ const (
 		COALESCE(share_scope, 'private'), linked_account_id, COALESCE(bill_currency, 'CNY'),
 		status, COALESCE(note, ''), deleted, deleted_at,
 		COALESCE(created_by, ''), COALESCE(updated_by, ''), created_at, updated_at`
-	itemColumns = `id, category_id, name, item_type, account_id, COALESCE(vendor, ''), amount, balance, cycle,
+	itemColumns = `id, category_id, name, item_type, COALESCE(currency, 'CNY'), account_id, food_card_id,
+		COALESCE(funding_type, ''), funding_id, COALESCE(vendor, ''), amount, balance, cycle,
 		next_renew_at, expire_at, auto_renew, include_in_assets, liquidity_class, source_type, COALESCE(source_ref, ''),
 		COALESCE(note, ''), deleted, deleted_at, COALESCE(created_by, ''), COALESCE(updated_by, ''), created_at, updated_at`
 	ledgerColumns = `id, account_id, item_id, entry_type, category_id, amount, currency, occurred_at,
@@ -352,9 +353,10 @@ func (r *Repository) ListItems(ctx context.Context, req *ListItemsReq) ([]Item, 
 
 func scanItem(row rowScanner) (*Item, error) {
 	var it Item
-	var categoryID, accountID sql.NullInt64
+	var categoryID, accountID, foodCardID, fundingID sql.NullInt64
 	var nextRenew, expire, deletedAt sql.NullTime
-	if err := row.Scan(&it.ID, &categoryID, &it.Name, &it.ItemType, &accountID, &it.Vendor, &it.Amount, &it.Balance,
+	if err := row.Scan(&it.ID, &categoryID, &it.Name, &it.ItemType, &it.Currency, &accountID, &foodCardID,
+		&it.FundingType, &fundingID, &it.Vendor, &it.Amount, &it.Balance,
 		&it.Cycle, &nextRenew, &expire, &it.AutoRenew, &it.IncludeInAssets, &it.LiquidityClass, &it.SourceType,
 		&it.SourceRef, &it.Note, &it.Deleted, &deletedAt, &it.CreatedBy, &it.UpdatedBy, &it.CreatedAt, &it.UpdatedAt); err != nil {
 		return nil, err
@@ -364,6 +366,12 @@ func scanItem(row rowScanner) (*Item, error) {
 	}
 	if accountID.Valid {
 		it.AccountID = &accountID.Int64
+	}
+	if foodCardID.Valid {
+		it.FoodCardID = &foodCardID.Int64
+	}
+	if fundingID.Valid {
+		it.FundingID = &fundingID.Int64
 	}
 	if nextRenew.Valid {
 		it.NextRenewAt = &nextRenew.Time
@@ -381,15 +389,32 @@ func (r *Repository) GetItem(ctx context.Context, id int64) (*Item, error) {
 	return scanItem(r.queryRow(ctx, "SELECT "+itemColumns+" FROM "+tableItem+" WHERE id = ?", id))
 }
 
+// GetFoodCardSnapshot 查询美食储值卡快照，用于资产条目关联。
+func (r *Repository) GetFoodCardSnapshot(ctx context.Context, id int64) (*FoodCardSnapshot, error) {
+	var s FoodCardSnapshot
+	err := r.queryRow(ctx, `SELECT s.id, s.card_name, COALESCE(m.name, ''), s.balance, s.principal, s.bonus, s.currency
+		FROM zzz_food_stored_value s
+		LEFT JOIN zzz_food_merchant m ON m.id = s.merchant_id
+		WHERE s.id = ? AND s.deleted = false`, id).Scan(&s.ID, &s.CardName, &s.MerchantName, &s.Balance, &s.Principal, &s.Bonus, &s.Currency)
+	if err != nil {
+		return nil, err
+	}
+	if s.Currency == "" {
+		s.Currency = "CNY"
+	}
+	return &s, nil
+}
+
 func (r *Repository) CreateItem(ctx context.Context, it *Item) (*Item, error) {
 	var id int64
 	err := r.queryRow(ctx, `INSERT INTO `+tableItem+`
-		(category_id, name, item_type, account_id, vendor, amount, balance, cycle, next_renew_at, expire_at,
-		 auto_renew, include_in_assets, liquidity_class, source_type, source_ref, note, created_by, updated_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		it.CategoryID, it.Name, it.ItemType, it.AccountID, it.Vendor, it.Amount, it.Balance, it.Cycle,
-		it.NextRenewAt, it.ExpireAt, it.AutoRenew, it.IncludeInAssets, it.LiquidityClass, it.SourceType,
-		it.SourceRef, it.Note, it.CreatedBy, it.UpdatedBy).Scan(&id)
+		(category_id, name, item_type, currency, account_id, food_card_id, funding_type, funding_id,
+		 vendor, amount, balance, cycle, next_renew_at, expire_at, auto_renew, include_in_assets,
+		 liquidity_class, source_type, source_ref, note, created_by, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		it.CategoryID, it.Name, it.ItemType, it.Currency, it.AccountID, it.FoodCardID, it.FundingType, it.FundingID,
+		it.Vendor, it.Amount, it.Balance, it.Cycle, it.NextRenewAt, it.ExpireAt, it.AutoRenew, it.IncludeInAssets,
+		it.LiquidityClass, it.SourceType, it.SourceRef, it.Note, it.CreatedBy, it.UpdatedBy).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -398,11 +423,13 @@ func (r *Repository) CreateItem(ctx context.Context, it *Item) (*Item, error) {
 
 func (r *Repository) UpdateItem(ctx context.Context, it *Item) error {
 	res, err := r.exec(ctx, `UPDATE `+tableItem+`
-		SET category_id = ?, name = ?, item_type = ?, account_id = ?, vendor = ?, amount = ?, balance = ?, cycle = ?,
+		SET category_id = ?, name = ?, item_type = ?, currency = ?, account_id = ?, food_card_id = ?,
+		    funding_type = ?, funding_id = ?, vendor = ?, amount = ?, balance = ?, cycle = ?,
 		    next_renew_at = ?, expire_at = ?, auto_renew = ?, include_in_assets = ?, liquidity_class = ?,
 		    source_type = ?, source_ref = ?, note = ?, updated_by = ?, updated_at = now()
 		WHERE id = ? AND deleted = false`,
-		it.CategoryID, it.Name, it.ItemType, it.AccountID, it.Vendor, it.Amount, it.Balance, it.Cycle,
+		it.CategoryID, it.Name, it.ItemType, it.Currency, it.AccountID, it.FoodCardID,
+		it.FundingType, it.FundingID, it.Vendor, it.Amount, it.Balance, it.Cycle,
 		it.NextRenewAt, it.ExpireAt, it.AutoRenew, it.IncludeInAssets, it.LiquidityClass, it.SourceType,
 		it.SourceRef, it.Note, it.UpdatedBy, it.ID)
 	if err != nil {

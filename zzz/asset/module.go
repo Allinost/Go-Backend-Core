@@ -50,6 +50,13 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.authMW = am.AuthMiddleware()
 	m.rbac = am.RBAC()
 	m.h.rbac = m.rbac
+	if foodMod := modules.Get("zzz-food"); foodMod != nil {
+		if bridge, ok := foodMod.(interface {
+			AddStoredValueTxnByID(ctx context.Context, cardID int64, txnType string, amount float64, note string) error
+		}); ok {
+			m.svc.SetFoodBridge(bridge)
+		}
+	}
 	if err := SeedPermissions(m.rbac); err != nil {
 		return err
 	}
@@ -124,6 +131,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/items", need("asset.item", "create"), m.h.CreateItem)
 	r.GET("/items/:id", need("asset.item", "read"), m.h.GetItem)
 	r.PUT("/items/:id", need("asset.item", "update"), m.h.UpdateItem)
+	r.POST("/items/:id/stored-value-txn", need("asset.item", "update"), m.h.AddItemStoredValueTxn)
 	r.DELETE("/items/:id", need("asset.item", "delete"), m.h.DeleteItem)
 
 	// 估值

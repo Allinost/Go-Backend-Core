@@ -745,15 +745,19 @@ func (r *Repository) AddStoredValueTxn(ctx context.Context, cardID int64, txnTyp
 	}
 	defer tx.Rollback()
 
-	var balance, principal float64
-	if err := tx.QueryRowContext(ctx, dbutil.Rebind(`SELECT balance, principal FROM `+tableStoredValue+` WHERE id = ? AND deleted = false FOR UPDATE`), cardID).Scan(&balance, &principal); err != nil {
+	var balance, principal, bonus float64
+	if err := tx.QueryRowContext(ctx, dbutil.Rebind(`SELECT balance, principal, bonus FROM `+tableStoredValue+` WHERE id = ? AND deleted = false FOR UPDATE`), cardID).Scan(&balance, &principal, &bonus); err != nil {
 		return nil, err
 	}
-	newBalance, newPrincipal, err := applyStoredValueTxn(balance, principal, txnType, amount)
+	newBalance, newPrincipal, newBonus, err := applyStoredValueTxn(balance, principal, bonus, txnType, amount)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, dbutil.Rebind(`UPDATE `+tableStoredValue+` SET balance = ?, principal = ?, updated_at = now() WHERE id = ?`), newBalance, newPrincipal, cardID); err != nil {
+	if _, err := tx.ExecContext(ctx, dbutil.Rebind(`UPDATE `+tableStoredValue+` SET balance = ?, principal = ?, bonus = ?, updated_at = now() WHERE id = ?`), newBalance, newPrincipal, newBonus, cardID); err != nil {
+		return nil, err
+	}
+	// 如果资产条目关联了该美食储值卡，同步余额，保证两边一致。
+	if _, err := tx.ExecContext(ctx, dbutil.Rebind(`UPDATE zzz_asset_item SET balance = ?, updated_at = now() WHERE food_card_id = ? AND deleted = false`), newBalance, cardID); err != nil {
 		return nil, err
 	}
 	var id int64

@@ -74,7 +74,7 @@ func (r *Repository) queryRow(ctx context.Context, q string, args ...any) *sql.R
 // 账户
 // ============================================================================
 
-const accountCols = `id, name, type, broker, currency, cost_method, status, remark, subject_id, created_at, updated_at`
+const accountCols = `id, name, type, broker, currency, cost_method, commission_rate, status, remark, subject_id, created_at, updated_at`
 
 // CreateAccount 创建账户
 func (r *Repository) CreateAccount(ctx context.Context, req *CreateAccountReq) (*Account, error) {
@@ -87,9 +87,13 @@ func (r *Repository) CreateAccount(ctx context.Context, req *CreateAccountReq) (
 	if method == "" {
 		method = string(CostMethodWA)
 	}
+	commissionRate := 0.0
+	if req.CommissionRate != nil {
+		commissionRate = *req.CommissionRate
+	}
 	_, err := r.exec(ctx,
-		fmt.Sprintf(`INSERT INTO %s (id, name, type, broker, currency, cost_method, status, remark, subject_id) VALUES (?,?,?,?,?,?, 'active', ?, ?)`, tableAccounts),
-		id, req.Name, req.Type, req.Broker, currency, method, req.Remark, req.SubjectID)
+		fmt.Sprintf(`INSERT INTO %s (id, name, type, broker, currency, cost_method, commission_rate, status, remark, subject_id) VALUES (?,?,?,?,?,?,?, 'active', ?, ?)`, tableAccounts),
+		id, req.Name, req.Type, req.Broker, currency, method, commissionRate, req.Remark, req.SubjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -122,6 +126,9 @@ func (r *Repository) UpdateAccount(ctx context.Context, id string, req *UpdateAc
 	}
 	if req.CostMethod != nil {
 		appendSet("cost_method", *req.CostMethod)
+	}
+	if req.CommissionRate != nil {
+		appendSet("commission_rate", *req.CommissionRate)
 	}
 	if req.Status != nil {
 		appendSet("status", *req.Status)
@@ -210,7 +217,7 @@ func (r *Repository) ListAccounts(ctx context.Context, req *ListAccountsReq) ([]
 func scanAccount(row *sql.Row) (*Account, error) {
 	var a Account
 	var subjectID sql.NullInt64
-	err := row.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt)
+	err := row.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.CommissionRate, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +233,7 @@ func scanAccounts(rows *sql.Rows) ([]Account, error) {
 	for rows.Next() {
 		var a Account
 		var subjectID sql.NullInt64
-		if err := rows.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.CommissionRate, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if subjectID.Valid {

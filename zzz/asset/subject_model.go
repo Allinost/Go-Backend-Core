@@ -83,6 +83,8 @@ type SubjectMember struct {
 	ID        int64     `json:"id"`
 	SubjectID int64     `json:"subject_id"`
 	UserID    int64     `json:"user_id"`
+	Username  string    `json:"username"`
+	Nickname  string    `json:"nickname"`
 	Role      string    `json:"role"`
 	CreatedAt time.Time `json:"created_at"`
 }

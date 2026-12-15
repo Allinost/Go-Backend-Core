@@ -125,6 +125,7 @@ type Offer struct {
 // 储值流水类型。
 const (
 	StoredTxnRecharge = "recharge"
+	StoredTxnBonus    = "bonus"
 	StoredTxnConsume  = "consume"
 	StoredTxnRefund   = "refund"
 	StoredTxnWithdraw = "withdraw"
@@ -132,7 +133,7 @@ const (
 )
 
 var validStoredTxnTypes = map[string]bool{
-	StoredTxnRecharge: true, StoredTxnConsume: true, StoredTxnRefund: true,
+	StoredTxnRecharge: true, StoredTxnBonus: true, StoredTxnConsume: true, StoredTxnRefund: true,
 	StoredTxnWithdraw: true, StoredTxnAdjust: true,
 }
 

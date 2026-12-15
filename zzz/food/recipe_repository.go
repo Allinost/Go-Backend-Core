@@ -432,6 +432,29 @@ func (r *Repository) CreateUtensilCategory(ctx context.Context, c *UtensilCatego
 	return c, nil
 }
 
+func (r *Repository) UpdateUtensilCategory(ctx context.Context, id int64, c *UtensilCategory) error {
+	res, err := r.exec(ctx, `UPDATE `+tableUtensilCategory+` SET parent_id = ?, name = ?, sort_order = ?, updated_at = now() WHERE id = ? AND deleted = false`,
+		c.ParentID, c.Name, c.SortOrder, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteUtensilCategory(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `UPDATE `+tableUtensilCategory+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE id = ? AND deleted = false`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 func (r *Repository) ListUtensils(ctx context.Context, categoryID int64, keyword string) ([]Utensil, error) {
 	conditions := []string{"deleted = false"}
 	args := []any{}
@@ -482,6 +505,37 @@ func (r *Repository) CreateUtensil(ctx context.Context, u *Utensil) (*Utensil, e
 	u.CreatedAt = time.Now()
 	u.UpdatedAt = u.CreatedAt
 	return u, nil
+}
+
+func (r *Repository) UpdateUtensil(ctx context.Context, id int64, u *Utensil) error {
+	res, err := r.exec(ctx, `UPDATE `+tableUtensil+` SET category_id = ?, name = ?, capacity = ?, unit = ?, note = ?, updated_at = now() WHERE id = ? AND deleted = false`,
+		u.CategoryID, u.Name, u.Capacity, u.Unit, u.Note, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteUtensil(ctx context.Context, id int64) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, dbutil.Rebind(`UPDATE `+tableUtensil+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE id = ? AND deleted = false`), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	if _, err := tx.ExecContext(ctx, dbutil.Rebind(`UPDATE `+tableUtensilFunction+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE utensil_id = ? AND deleted = false`), id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (r *Repository) ListUtensilFunctions(ctx context.Context, utensilID int64) ([]UtensilFunction, error) {
@@ -538,6 +592,31 @@ func (r *Repository) GetUtensilFunction(ctx context.Context, id int64) (*Utensil
 	return &f, nil
 }
 
+func (r *Repository) UpdateUtensilFunction(ctx context.Context, id int64, f *UtensilFunction) error {
+	res, err := r.exec(ctx, `UPDATE `+tableUtensilFunction+`
+		SET name = ?, duration_mode = ?, duration_min_seconds = ?, duration_max_seconds = ?, note = ?, updated_at = now()
+		WHERE id = ? AND deleted = false`,
+		f.Name, f.DurationMode, f.DurationMinSeconds, f.DurationMaxSeconds, f.Note, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteUtensilFunction(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `UPDATE `+tableUtensilFunction+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE id = ? AND deleted = false`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 // ---------- 食材/调料 ----------
 
 func (r *Repository) ListItemCategories(ctx context.Context, kind string) ([]ItemCategory, error) {
@@ -582,6 +661,29 @@ func (r *Repository) CreateItemCategory(ctx context.Context, c *ItemCategory) (*
 	c.CreatedAt = time.Now()
 	c.UpdatedAt = c.CreatedAt
 	return c, nil
+}
+
+func (r *Repository) UpdateItemCategory(ctx context.Context, id int64, c *ItemCategory) error {
+	res, err := r.exec(ctx, `UPDATE `+tableItemCategory+` SET parent_id = ?, kind = ?, name = ?, sort_order = ?, updated_at = now() WHERE id = ? AND deleted = false`,
+		c.ParentID, c.Kind, c.Name, c.SortOrder, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteItemCategory(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `UPDATE `+tableItemCategory+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE id = ? AND deleted = false`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (r *Repository) ListItems(ctx context.Context, kind string, categoryID int64, keyword string) ([]Item, error) {
@@ -659,6 +761,31 @@ func (r *Repository) GetItem(ctx context.Context, id int64) (*Item, error) {
 		return nil, sql.ErrNoRows
 	}
 	return &items[0], nil
+}
+
+func (r *Repository) UpdateItem(ctx context.Context, id int64, it *Item) error {
+	res, err := r.exec(ctx, `UPDATE `+tableFoodItem+`
+		SET category_id = ?, kind = ?, name = ?, unit = ?, default_price = ?, shopchecker_product_id = ?, note = ?, updated_at = now()
+		WHERE id = ? AND deleted = false`,
+		it.CategoryID, it.Kind, it.Name, it.Unit, it.DefaultPrice, it.ShopcheckerProductID, it.Note, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteItem(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `UPDATE `+tableFoodItem+` SET deleted = true, deleted_at = now(), updated_at = now() WHERE id = ? AND deleted = false`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func scanFoodItems(rows *sql.Rows) ([]Item, error) {

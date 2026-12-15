@@ -2,6 +2,7 @@
 package food
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/Allinost/go-backend-core/internal/config"
@@ -29,6 +30,12 @@ func NewModule() *Module { return &Module{} }
 
 // Name 返回模块名称，路由前缀 /api/v1/zzz-food。
 func (m *Module) Name() string { return "zzz-food" }
+
+// AddStoredValueTxnByID 供其他模块（如资产管理）发起储值充值/消费。
+func (m *Module) AddStoredValueTxnByID(ctx context.Context, cardID int64, txnType string, amount float64, note string) error {
+	_, err := m.svc.AddStoredValueTxn(ctx, cardID, &CreateStoredValueTxnReq{TxnType: txnType, Amount: amount, Note: note})
+	return err
+}
 
 // Init 初始化 PG 仓库、服务、权限与路由。
 func (m *Module) Init(cfg *config.Config) error {
@@ -132,16 +139,26 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	// 厨具
 	r.GET("/utensil-categories", need("food.recipe", "read"), m.h.ListUtensilCategories)
 	r.POST("/utensil-categories", need("food.recipe", "create"), m.h.CreateUtensilCategory)
+	r.PUT("/utensil-categories/:id", need("food.recipe", "update"), m.h.UpdateUtensilCategory)
+	r.DELETE("/utensil-categories/:id", need("food.recipe", "delete"), m.h.DeleteUtensilCategory)
 	r.GET("/utensils", need("food.recipe", "read"), m.h.ListUtensils)
 	r.POST("/utensils", need("food.recipe", "create"), m.h.CreateUtensil)
+	r.PUT("/utensils/:id", need("food.recipe", "update"), m.h.UpdateUtensil)
+	r.DELETE("/utensils/:id", need("food.recipe", "delete"), m.h.DeleteUtensil)
 	r.GET("/utensils/:id/functions", need("food.recipe", "read"), m.h.ListUtensilFunctions)
 	r.POST("/utensils/:id/functions", need("food.recipe", "create"), m.h.CreateUtensilFunction)
+	r.PUT("/utensil-functions/:id", need("food.recipe", "update"), m.h.UpdateUtensilFunction)
+	r.DELETE("/utensil-functions/:id", need("food.recipe", "delete"), m.h.DeleteUtensilFunction)
 
 	// 食材/调料
 	r.GET("/item-categories", need("food.recipe", "read"), m.h.ListItemCategories)
 	r.POST("/item-categories", need("food.recipe", "create"), m.h.CreateItemCategory)
+	r.PUT("/item-categories/:id", need("food.recipe", "update"), m.h.UpdateItemCategory)
+	r.DELETE("/item-categories/:id", need("food.recipe", "delete"), m.h.DeleteItemCategory)
 	r.GET("/items", need("food.recipe", "read"), m.h.ListItems)
 	r.POST("/items", need("food.recipe", "create"), m.h.CreateItem)
+	r.PUT("/items/:id", need("food.recipe", "update"), m.h.UpdateItem)
+	r.DELETE("/items/:id", need("food.recipe", "delete"), m.h.DeleteItem)
 	r.GET("/items/:id/prices", need("food.recipe", "read"), m.h.ListItemPrices)
 	r.POST("/items/:id/prices", need("food.recipe", "create"), m.h.CreateItemPrice)
 }

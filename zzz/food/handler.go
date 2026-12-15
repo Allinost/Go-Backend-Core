@@ -663,6 +663,36 @@ func (h *Handler) CreateUtensilCategory(c *gin.Context) {
 	response.Success(c, item)
 }
 
+func (h *Handler) UpdateUtensilCategory(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var req CategoryReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.UpdateUtensilCategory(c.Request.Context(), id, &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *Handler) DeleteUtensilCategory(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteUtensilCategory(c.Request.Context(), id); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, nil)
+}
+
 func (h *Handler) ListUtensils(c *gin.Context) {
 	items, err := h.svc.ListUtensils(c.Request.Context(), queryID(c, "category_id"), c.Query("keyword"))
 	if err != nil {
@@ -684,6 +714,36 @@ func (h *Handler) CreateUtensil(c *gin.Context) {
 		return
 	}
 	response.Success(c, item)
+}
+
+func (h *Handler) UpdateUtensil(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var req CreateUtensilReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.UpdateUtensil(c.Request.Context(), id, &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *Handler) DeleteUtensil(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteUtensil(c.Request.Context(), id); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, nil)
 }
 
 func (h *Handler) ListUtensilFunctions(c *gin.Context) {
@@ -717,6 +777,36 @@ func (h *Handler) CreateUtensilFunction(c *gin.Context) {
 	response.Success(c, item)
 }
 
+func (h *Handler) UpdateUtensilFunction(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var req CreateUtensilFunctionReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.UpdateUtensilFunction(c.Request.Context(), id, &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *Handler) DeleteUtensilFunction(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteUtensilFunction(c.Request.Context(), id); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, nil)
+}
+
 // ---------- 食材/调料 ----------
 
 func (h *Handler) ListItemCategories(c *gin.Context) {
@@ -742,6 +832,36 @@ func (h *Handler) CreateItemCategory(c *gin.Context) {
 	response.Success(c, item)
 }
 
+func (h *Handler) UpdateItemCategory(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var req CategoryReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.UpdateItemCategory(c.Request.Context(), id, &req, c.Query("kind"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *Handler) DeleteItemCategory(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteItemCategory(c.Request.Context(), id); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, nil)
+}
+
 func (h *Handler) ListItems(c *gin.Context) {
 	items, err := h.svc.ListItems(c.Request.Context(), c.Query("kind"), queryID(c, "category_id"), c.Query("keyword"))
 	if err != nil {
@@ -763,6 +883,36 @@ func (h *Handler) CreateItem(c *gin.Context) {
 		return
 	}
 	response.Success(c, item)
+}
+
+func (h *Handler) UpdateItem(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var req CreateItemReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.UpdateItem(c.Request.Context(), id, &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+func (h *Handler) DeleteItem(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteItem(c.Request.Context(), id); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, nil)
 }
 
 func (h *Handler) ListItemPrices(c *gin.Context) {
@@ -802,7 +952,8 @@ func (h *Handler) fail(c *gin.Context, err error) {
 	if errors.As(err, &fe) {
 		code := appErr.CodeParamErr
 		switch fe.Code {
-		case ErrMerchantNotFound, ErrBranchNotFound, ErrOfferNotFound, ErrStoredValueNotFound:
+		case ErrMerchantNotFound, ErrBranchNotFound, ErrOfferNotFound, ErrStoredValueNotFound,
+			ErrUtensilNotFound, ErrUtensilFuncNotFound, ErrItemNotFound, ErrCategoryNotFound:
 			code = appErr.CodeNotFound
 		}
 		response.Fail(c, appErr.New(code, fe.Message()).WithDetail(fe.Detail))

@@ -122,7 +122,11 @@ type Item struct {
 	CategoryID      *int64     `json:"category_id,omitempty"`
 	Name            string     `json:"name"`
 	ItemType        string     `json:"item_type"`
+	Currency        string     `json:"currency"`
 	AccountID       *int64     `json:"account_id,omitempty"`
+	FoodCardID      *int64     `json:"food_card_id,omitempty"`
+	FundingType     string     `json:"funding_type"`
+	FundingID       *int64     `json:"funding_id,omitempty"`
 	Vendor          string     `json:"vendor"`
 	Amount          float64    `json:"amount"`
 	Balance         float64    `json:"balance"`
@@ -409,7 +413,11 @@ type CreateItemReq struct {
 	CategoryID      *int64   `json:"category_id"`
 	Name            string   `json:"name" binding:"required"`
 	ItemType        string   `json:"item_type"`
+	Currency        string   `json:"currency"`
 	AccountID       *int64   `json:"account_id"`
+	FoodCardID      *int64   `json:"food_card_id"`
+	FundingType     string   `json:"funding_type"`
+	FundingID       *int64   `json:"funding_id"`
 	Vendor          string   `json:"vendor"`
 	Amount          *float64 `json:"amount"`
 	Balance         *float64 `json:"balance"`
@@ -428,7 +436,11 @@ type UpdateItemReq struct {
 	CategoryID      *int64   `json:"category_id"`
 	Name            *string  `json:"name"`
 	ItemType        *string  `json:"item_type"`
+	Currency        *string  `json:"currency"`
 	AccountID       *int64   `json:"account_id"`
+	FoodCardID      *int64   `json:"food_card_id"`
+	FundingType     *string  `json:"funding_type"`
+	FundingID       *int64   `json:"funding_id"`
 	Vendor          *string  `json:"vendor"`
 	Amount          *float64 `json:"amount"`
 	Balance         *float64 `json:"balance"`
@@ -448,6 +460,24 @@ type ListValuationsReq struct {
 	ItemID    int64  `form:"item_id"`
 	From      string `form:"from"`
 	To        string `form:"to"`
+}
+
+// FoodCardSnapshot 美食储值卡快照（用于资产条目关联）。
+type FoodCardSnapshot struct {
+	ID           int64   `json:"id"`
+	CardName     string  `json:"card_name"`
+	MerchantName string  `json:"merchant_name"`
+	Balance      float64 `json:"balance"`
+	Principal    float64 `json:"principal"`
+	Bonus        float64 `json:"bonus"`
+	Currency     string  `json:"currency"`
+}
+
+// AssetStoredValueTxnReq 资产条目储值充值/消费请求。
+type AssetStoredValueTxnReq struct {
+	TxnType string  `json:"txn_type" binding:"required"`
+	Amount  float64 `json:"amount"`
+	Note    string  `json:"note"`
 }
 
 type CreateValuationReq struct {

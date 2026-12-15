@@ -191,7 +191,7 @@ func (s *Service) DynamicPotential(ctx context.Context, req *DynamicPotentialReq
 		if errors.Is(err, pkgNet.ErrCircuitOpen) {
 			return nil, NewIAError(ErrCircuitOpen)
 		}
-		return nil, fmt.Errorf("quote: 快照拉取失败: %w", err)
+		return nil, NewIAError(ErrUpstreamFailed)
 	}
 	resp := &DynamicPotentialResp{
 		GeneratedAt: time.Now().Format(time.RFC3339),
@@ -328,7 +328,7 @@ func (s *Service) QualityStockScreen(ctx context.Context, req *QualityStockReq) 
 		if errors.Is(err, pkgNet.ErrCircuitOpen) {
 			return nil, NewIAError(ErrCircuitOpen)
 		}
-		return nil, fmt.Errorf("quote: 快照拉取失败: %w", err)
+		return nil, NewIAError(ErrUpstreamFailed)
 	}
 	resp := &QualityStockResp{GeneratedAt: time.Now().Format(time.RFC3339), Universe: len(universe), Items: []QualityStock{}}
 

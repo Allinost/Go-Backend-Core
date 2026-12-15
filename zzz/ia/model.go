@@ -163,6 +163,7 @@ type Account struct {
 	Broker     string    `json:"broker,omitempty" db:"broker"`
 	Currency   string    `json:"currency" db:"currency"`
 	CostMethod string    `json:"cost_method" db:"cost_method"`
+	CommissionRate float64 `json:"commission_rate" db:"commission_rate"`
 	Status     string    `json:"status" db:"status"`
 	Remark     string    `json:"remark,omitempty" db:"remark"`
 	SubjectID  *int64    `json:"subject_id,omitempty" db:"subject_id"`
@@ -380,6 +381,7 @@ type CreateAccountReq struct {
 	Broker     string `json:"broker,omitempty"`
 	Currency   string `json:"currency,omitempty"`    // 默认 CNY
 	CostMethod string `json:"cost_method,omitempty"` // 默认 wa
+	CommissionRate *float64 `json:"commission_rate,omitempty"` // 默认 0，0.0005 = 万5
 	Remark     string `json:"remark,omitempty"`
 	SubjectID  *int64 `json:"subject_id,omitempty"`
 }
@@ -391,6 +393,7 @@ type UpdateAccountReq struct {
 	Broker     *string `json:"broker,omitempty"`
 	Currency   *string `json:"currency,omitempty"`
 	CostMethod *string `json:"cost_method,omitempty"`
+	CommissionRate *float64 `json:"commission_rate,omitempty"`
 	Status     *string `json:"status,omitempty"`
 	Remark     *string `json:"remark,omitempty"`
 	SubjectID  *int64  `json:"subject_id,omitempty"`

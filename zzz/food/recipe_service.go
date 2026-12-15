@@ -438,6 +438,31 @@ func (s *Service) CreateUtensilCategory(ctx context.Context, req *CategoryReq) (
 	return s.repo.CreateUtensilCategory(ctx, &UtensilCategory{ParentID: req.ParentID, Name: req.Name, SortOrder: req.SortOrder})
 }
 
+func (s *Service) UpdateUtensilCategory(ctx context.Context, id int64, req *CategoryReq) (*UtensilCategory, error) {
+	if strings.TrimSpace(req.Name) == "" {
+		return nil, newFoodErrorDetail(ErrParam, "分类名称不能为空")
+	}
+	c := &UtensilCategory{ParentID: req.ParentID, Name: req.Name, SortOrder: req.SortOrder}
+	if err := s.repo.UpdateUtensilCategory(ctx, id, c); err != nil {
+		if isNotFound(err) {
+			return nil, newFoodError(ErrCategoryNotFound)
+		}
+		return nil, err
+	}
+	c.ID = id
+	return c, nil
+}
+
+func (s *Service) DeleteUtensilCategory(ctx context.Context, id int64) error {
+	if err := s.repo.DeleteUtensilCategory(ctx, id); err != nil {
+		if isNotFound(err) {
+			return newFoodError(ErrCategoryNotFound)
+		}
+		return err
+	}
+	return nil
+}
+
 func (s *Service) ListUtensils(ctx context.Context, categoryID int64, keyword string) ([]Utensil, error) {
 	return s.repo.ListUtensils(ctx, categoryID, keyword)
 }
@@ -452,6 +477,34 @@ func (s *Service) CreateUtensil(ctx context.Context, req *CreateUtensilReq) (*Ut
 	return s.repo.CreateUtensil(ctx, &Utensil{
 		CategoryID: req.CategoryID, Name: req.Name, Capacity: req.Capacity, Unit: req.Unit, Note: req.Note,
 	})
+}
+
+func (s *Service) UpdateUtensil(ctx context.Context, id int64, req *CreateUtensilReq) (*Utensil, error) {
+	if strings.TrimSpace(req.Name) == "" {
+		return nil, newFoodErrorDetail(ErrParam, "厨具名称不能为空")
+	}
+	if req.Capacity != nil && *req.Capacity < 0 {
+		return nil, newFoodErrorDetail(ErrParam, "容量不能为负数")
+	}
+	u := &Utensil{CategoryID: req.CategoryID, Name: req.Name, Capacity: req.Capacity, Unit: req.Unit, Note: req.Note}
+	if err := s.repo.UpdateUtensil(ctx, id, u); err != nil {
+		if isNotFound(err) {
+			return nil, newFoodError(ErrUtensilNotFound)
+		}
+		return nil, err
+	}
+	u.ID = id
+	return u, nil
+}
+
+func (s *Service) DeleteUtensil(ctx context.Context, id int64) error {
+	if err := s.repo.DeleteUtensil(ctx, id); err != nil {
+		if isNotFound(err) {
+			return newFoodError(ErrUtensilNotFound)
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *Service) ListUtensilFunctions(ctx context.Context, utensilID int64) ([]UtensilFunction, error) {
@@ -489,6 +542,53 @@ func (s *Service) CreateUtensilFunction(ctx context.Context, utensilID int64, re
 	})
 }
 
+func (s *Service) UpdateUtensilFunction(ctx context.Context, id int64, req *CreateUtensilFunctionReq) (*UtensilFunction, error) {
+	if strings.TrimSpace(req.Name) == "" {
+		return nil, newFoodErrorDetail(ErrParam, "功能名称不能为空")
+	}
+	mode := req.DurationMode
+	if mode == "" {
+		mode = "exact"
+	}
+	if mode != "exact" && mode != "range" {
+		return nil, newFoodErrorDetail(ErrParam, "duration_mode 应为 exact/range")
+	}
+	if req.DurationMinSeconds < 0 || req.DurationMaxSeconds < 0 {
+		return nil, newFoodErrorDetail(ErrParam, "时间不能为负数")
+	}
+	if mode == "exact" && req.DurationMinSeconds <= 0 {
+		return nil, newFoodErrorDetail(ErrParam, "精确时间必须大于 0")
+	}
+	if mode == "range" {
+		if req.DurationMaxSeconds <= 0 {
+			return nil, newFoodErrorDetail(ErrParam, "范围时间最大值必须大于 0")
+		}
+		if req.DurationMaxSeconds < req.DurationMinSeconds {
+			return nil, newFoodErrorDetail(ErrParam, "范围最大值不能小于最小值")
+		}
+	}
+	f := &UtensilFunction{Name: req.Name, DurationMode: mode,
+		DurationMinSeconds: req.DurationMinSeconds, DurationMaxSeconds: req.DurationMaxSeconds, Note: req.Note}
+	if err := s.repo.UpdateUtensilFunction(ctx, id, f); err != nil {
+		if isNotFound(err) {
+			return nil, newFoodError(ErrUtensilFuncNotFound)
+		}
+		return nil, err
+	}
+	f.ID = id
+	return f, nil
+}
+
+func (s *Service) DeleteUtensilFunction(ctx context.Context, id int64) error {
+	if err := s.repo.DeleteUtensilFunction(ctx, id); err != nil {
+		if isNotFound(err) {
+			return newFoodError(ErrUtensilFuncNotFound)
+		}
+		return err
+	}
+	return nil
+}
+
 // ---------- 食材/调料 ----------
 
 func (s *Service) ListItemCategories(ctx context.Context, kind string) ([]ItemCategory, error) {
@@ -506,6 +606,37 @@ func (s *Service) CreateItemCategory(ctx context.Context, req *CategoryReq, kind
 		return nil, newFoodErrorDetail(ErrParam, "kind 应为 ingredient/seasoning")
 	}
 	return s.repo.CreateItemCategory(ctx, &ItemCategory{ParentID: req.ParentID, Kind: kind, Name: req.Name, SortOrder: req.SortOrder})
+}
+
+func (s *Service) UpdateItemCategory(ctx context.Context, id int64, req *CategoryReq, kind string) (*ItemCategory, error) {
+	if strings.TrimSpace(req.Name) == "" {
+		return nil, newFoodErrorDetail(ErrParam, "分类名称不能为空")
+	}
+	if kind == "" {
+		kind = "ingredient"
+	}
+	if kind != "ingredient" && kind != "seasoning" {
+		return nil, newFoodErrorDetail(ErrParam, "kind 应为 ingredient/seasoning")
+	}
+	c := &ItemCategory{ParentID: req.ParentID, Kind: kind, Name: req.Name, SortOrder: req.SortOrder}
+	if err := s.repo.UpdateItemCategory(ctx, id, c); err != nil {
+		if isNotFound(err) {
+			return nil, newFoodError(ErrCategoryNotFound)
+		}
+		return nil, err
+	}
+	c.ID = id
+	return c, nil
+}
+
+func (s *Service) DeleteItemCategory(ctx context.Context, id int64) error {
+	if err := s.repo.DeleteItemCategory(ctx, id); err != nil {
+		if isNotFound(err) {
+			return newFoodError(ErrCategoryNotFound)
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *Service) ListItems(ctx context.Context, kind string, categoryID int64, keyword string) ([]Item, error) {
@@ -530,6 +661,44 @@ func (s *Service) CreateItem(ctx context.Context, req *CreateItemReq) (*Item, er
 		CategoryID: req.CategoryID, Kind: kind, Name: req.Name, Unit: req.Unit,
 		DefaultPrice: req.DefaultPrice, ShopcheckerProductID: req.ShopcheckerProductID, Note: req.Note,
 	})
+}
+
+func (s *Service) UpdateItem(ctx context.Context, id int64, req *CreateItemReq) (*Item, error) {
+	if strings.TrimSpace(req.Name) == "" {
+		return nil, newFoodErrorDetail(ErrParam, "食材/调料名称不能为空")
+	}
+	kind := req.Kind
+	if kind == "" {
+		kind = "ingredient"
+	}
+	if kind != "ingredient" && kind != "seasoning" {
+		return nil, newFoodErrorDetail(ErrParam, "kind 应为 ingredient/seasoning")
+	}
+	if req.DefaultPrice < 0 {
+		return nil, newFoodErrorDetail(ErrParam, "默认价格不能为负数")
+	}
+	it := &Item{
+		CategoryID: req.CategoryID, Kind: kind, Name: req.Name, Unit: req.Unit,
+		DefaultPrice: req.DefaultPrice, ShopcheckerProductID: req.ShopcheckerProductID, Note: req.Note,
+	}
+	if err := s.repo.UpdateItem(ctx, id, it); err != nil {
+		if isNotFound(err) {
+			return nil, newFoodError(ErrItemNotFound)
+		}
+		return nil, err
+	}
+	it.ID = id
+	return it, nil
+}
+
+func (s *Service) DeleteItem(ctx context.Context, id int64) error {
+	if err := s.repo.DeleteItem(ctx, id); err != nil {
+		if isNotFound(err) {
+			return newFoodError(ErrItemNotFound)
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *Service) ListItemPrices(ctx context.Context, itemID int64, limit int) ([]ItemPrice, error) {
