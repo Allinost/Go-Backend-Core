@@ -6,6 +6,7 @@ import (
 
 	"github.com/Allinost/go-backend-core/internal/modules/ops"
 	"github.com/Allinost/go-backend-core/zzz/asset"
+	"github.com/Allinost/go-backend-core/zzz/financehealth"
 	"github.com/Allinost/go-backend-core/zzz/food"
 	"github.com/Allinost/go-backend-core/zzz/goodser"
 	"github.com/Allinost/go-backend-core/zzz/ia"
@@ -141,6 +142,9 @@ func main() {
 
 	// V3 PG 版投资分析（ia）已迁入 PostgreSQL，独立于 V2 MySQL 模块。
 	modules.Register(&ia.Module{})
+
+	// 财务健康中心：跨账务/投资/保险/调度/认证的可解释检查与安全修复。
+	modules.Register(financehealth.NewModule())
 
 	// ShopChecker 已迁到 V3 PostgreSQL，不再依赖 V2 MySQL。
 	modules.Register(&shopchecker.Module{})

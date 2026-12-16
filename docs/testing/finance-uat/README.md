@@ -367,6 +367,17 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | PROD-09 | 生产 viewer 权限验收 | 通过 | 2026-12-16 生产创建 `UATPROD-VIEWER-*` 临时用户：`/auth/me` 返回 29 项权限、写接口 403；生产前端 13 个资产 Tab 写按钮全部隐藏、控制台错误 0；管理员写按钮正常；API 删除用户后残留 0 |
 | PROD-10 | 生产调度告警配置检查 | 待配置 | 生产 Webhook 共 6 个、标签 `scheduler` 的活跃配置 0；告警代码随最新后端部署，需给接收渠道添加 `scheduler` 标签后才会投递 |
 
+### 5.21 2026-12-16 财务健康中心后端（Wealthfolio 优化 WF-OPT）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-01 | 检查器注册与 Finding 契约 | 通过 | `Checker` 接口、`Service.RegisterChecker` 唯一 Code 校验、`Finding` key/data_hash/ID 生成、数据变化 hash 变化；短测通过 |
+| WFO-BE-02 | 汇总口径与排序 | 通过 | severity 仅统计 open finding；`total=open+dismissed`；按严重级别/分类/Code/Key 稳定排序；短测通过 |
+| WFO-BE-03 | 健康权限播种 | 通过 | `finance.health.read/update` 幂等创建；viewer 仅 read、editor read+update，保留其他模块权限；短测通过 |
+| WFO-BE-04 | 内置检查项与 PG 集成 | 待重试 | 已编写 `TestFinanceHealthCheckersPostgres` 覆盖全部 12 个检查器、分类过滤、主体隔离、忽略失效、修复动作与日志；`10.144.144.10:58432` 连接超时未执行通过，需网络恢复后 `-p 1` 验证 |
+| WFO-BE-05 | 构建与包级短测 | 通过 | `go build ./...`、`go test -short ./zzz/financehealth ./zzz/asset ./cmd/server` 通过 |
+| WFO-BE-06 | 生产部署/接口验收 | 未开始 | 后端尚未部署；生产接口、`UATPROD-` 测试与页面验证完成前不标记完成 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

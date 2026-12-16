@@ -29,6 +29,15 @@ type Module struct {
 
 func NewModule() *Module { return &Module{} }
 
+// RefreshFxRates 供财务健康中心等模块触发公开汇率源同步。
+func (m *Module) RefreshFxRates(ctx context.Context, currencies []string) error {
+	if m.svc == nil {
+		return fmt.Errorf("asset: 服务未初始化")
+	}
+	_, err := m.svc.SyncFxRates(ctx, currencies)
+	return err
+}
+
 func (m *Module) Name() string { return "zzz-asset" }
 
 func (m *Module) Init(cfg *config.Config) error {

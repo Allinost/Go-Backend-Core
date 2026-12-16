@@ -444,6 +444,22 @@
 - 生产确认最新前端已部署（viewer 按钮隐藏生效，对应 `b3f0865`）。
 - 调度失败告警：生产 Webhook 配置共 6 个，其中标签 `scheduler` 的活跃配置 0；告警代码已随后端部署，需在 Webhook 中为接收渠道添加 `scheduler` 标签后才会实际投递。未在生产注入失败任务或向现有生产 Webhook 发送测试告警。
 
+### 3.11 2026-12-16 Wealthfolio 对标优化启动：财务健康中心后端
+
+- 生产项目管理：在 Go-Backend-Core 项目创建里程碑 `WF-OPT`「Wealthfolio 对标优化（健康中心/成本批次/规划）」并导入 34 个任务 `WFO-01..WFO-34`，覆盖 Phase 0–6（健康中心、备份恢复、指标质量、导入复核、统一行情/FX、LOT/归因、Goals/财富总览、配置再平衡、预算洞察、集成与上线）。
+- 后端新增模块 `zzz/financehealth`（路由前缀 `/api/v1/financehealth`）与迁移 `032_finance_health.sql`：
+  - `Checker` 接口与注册机制；`Finding` 含严重级别/分类/实体/修复动作/`data_hash`/忽略信息。
+  - API：`GET /findings`、`POST /run`、`GET /dismissals`、`POST /findings/dismiss`、`POST /findings/fix`。
+  - 权限 `finance.health.read/update` 幂等播种（viewer 仅 read、editor read+update，保留其他模块授权）。
+  - 内置 12 个检查器：凭证分录不足/不平衡、账户余额与分录不一致、流水外部幂等键重复、缺汇率/过期汇率、IA 负持仓/流水重放不一致、美食储值桥接不一致、保险逾期保费、调度最近一次失败、API Key 过期/即将过期。
+  - 忽略项按 `finding_key + data_hash` 绑定，数据变化自动失效；自动修复当前支持 `fetch_fx` 并写修复日志；非管理员按主体归属过滤且不返回管理员专属检查项。
+  - 文档：`docs/modules/financehealth/index.md`。
+- 本地校验：
+  - `go build ./...` 通过。
+  - `go test -short ./zzz/financehealth ./zzz/asset ./cmd/server` 通过（检查器注册、hash、汇总、权限播种单测）。
+  - `TestFinanceHealthCheckersPostgres` 已编写但未执行通过：连接 `10.144.144.10:58432` 超时；需网络恢复后使用 `-p 1` 顺序执行并补记结果。
+- 生产状态：未部署、未写入 `UATPROD-` 测试数据；生产项目管理中对应任务仅标记为 code review/待验证，不标记完成。
+
 ## 4. 环境限制与未完成项
 
 1. **生产状态**：`go.hailong.site:8408` 入口可用；生产已包含最新后端/前端功能（美食历史接口、美团入口、OpenClaw Key UI 均已实测），健康版本字段仍为 `release-v0.1.0`。裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。

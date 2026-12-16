@@ -1,0 +1,144 @@
+# 财务健康中心（financehealth）
+
+> 代码：`zzz/financehealth`
+> 路由：`/api/v1/financehealth`
+> 迁移：`migrations/postgres/032_finance_health.sql`
+> 权限：`finance.health.read`、`finance.health.update`
+> 定位：跨资产复式账、投资分析、保险、美食储值桥接、调度与认证的可扩展健康检查与安全修复中心。
+
+---
+
+## 1. 能力范围
+
+- 统一 `Finding` 模型：严重级别（`critical/error/warning/info`）、分类、实体类型/ID、消息、明细、可跳转路径、自动修复动作、`data_hash` 与忽略信息。
+- 可扩展检查器注册机制：实现 `Checker` 接口后通过 `Service.RegisterChecker` 注册，`Code` 必须唯一；内置检查器随模块初始化自动注册。
+- 忽略项持久化：按 `finding_key + data_hash` 绑定，数据变化后 `data_hash` 变化，旧忽略自动失效并让 finding 重新出现。
+- 安全自动修复：当前支持汇率类 finding 的 `fetch_fx`（调用 `zzz-asset` 的公开汇率同步，幂等），修复结果写入 `zzz_finance_health_fix_log`。
+- 权限与主体隔离：读取/写操作分别受 `finance.health.read`、`finance.health.update` 控制；非管理员仅能查看自己拥有或作为成员的主体下 finding，调度/API Key 等管理员专属检查项不会返回。
+- 前端契约：`GET /findings` 直接运行检查并返回当前 finding、汇总与分类列表，前端无需分步 "run → fetch"。
+
+---
+
+## 2. API
+
+前缀：`/api/v1/financehealth`
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/findings?category=` | `finance.health.read` | 运行全部或指定分类检查，返回 finding、汇总、分类、耗时 |
+| POST | `/run` | `finance.health.update` | 同上，主动触发；body 可选 `{ "category": "ledger" }` |
+| GET | `/dismissals` | `finance.health.read` | 列出忽略项；非管理员只返回当前可见 finding 对应的忽略项 |
+| POST | `/findings/dismiss` | `finance.health.update` | 忽略 finding；body `{ "key", "data_hash", "note" }` |
+| POST | `/findings/fix` | `finance.health.update` | 执行安全自动修复；body `{ "key", "data_hash", "action": "fetch_fx" }` |
+
+响应示例（`GET /findings`）：
+
+```json
+{
+  "checked_at": "2026-12-16T08:30:00Z",
+  "duration_ms": 18,
+  "categories": ["ledger", "accounts", "fx", "investments", "food", "insurance", "scheduler", "auth"],
+  "findings": [
+    {
+      "id": "0f2c...",
+      "key": "fx.missing_fx:currency:CHF",
+      "code": "fx.missing_fx",
+      "severity": "error",
+      "category": "fx",
+      "entity_type": "currency",
+      "entity_id": "CHF",
+      "message": "缺少 CHF 汇率",
+      "detail": "存在 CHF 币种账户或条目，但汇率表中没有该币种记录",
+      "fix_action": { "id": "fetch_fx", "label": "同步汇率", "params": { "currency": "CHF" } },
+      "navigate_to": "/asset",
+      "data_hash": "…64位sha256…",
+      "dismissed": false
+    }
+  ],
+  "summary": {
+    "critical": 0,
+    "error": 1,
+    "warning": 0,
+    "info": 0,
+    "total": 1,
+    "open": 1,
+    "dismissed": 0
+  }
+}
+```
+
+### 2.1 Summary 口径
+
+- `total = open + dismissed`。
+- `critical/error/warning/info` 仅统计**未忽略（open）** finding，忽略后对应严重级别计数下降。
+- `summary.dismissed` 为当前数据下仍匹配忽略记录的 finding 数；数据变化导致 hash 变更后不再计为 dismissed，finding 重新计入 open。
+
+### 2.2 忽略与修复校验
+
+- `dismiss` / `fix` 会先按当前数据重新检查；仅当 `key + data_hash` 与当前 finding 一致时才执行，数据已变化或伪造 hash 返回不存在语义错误。
+- 修复动作必须与 finding 自带的 `fix_action.id` 完全匹配，不支持的动作为参数错误；修复执行失败时仍写审计日志并返回 `status=failed` 与失败原因。
+
+---
+
+## 3. 内置检查项
+
+| 检查器 Code | 分类 | 严重级别 | 说明 |
+|---|---|---|---|
+| `ledger.journal_incomplete` | `ledger` | `error` | 已过账凭证分录少于 2 条 |
+| `ledger.journal_imbalance` | `ledger` | `critical` | 同币种 `SUM(amount)<>0` 或跨币种 `SUM(amount_cny)<>0` |
+| `accounts.balance_mismatch` | `accounts` | `error` | 账户 `balance` 与已过账分录 `SUM(amount)` 不一致（容差 0.0001） |
+| `accounts.duplicate_external_id` | `accounts` | `warning` | 非手工流水相同 `source + external_id` 重复 |
+| `fx.missing_fx` / `fx.stale_fx` | `fx` | `error` / `warning` | 非 CNY 账户/条目币种无汇率，或最新汇率超过 7 天；附带 `fetch_fx` 修复动作 |
+| `investments.ia_negative_position` | `investments` | `error` | IA 持仓 `shares/available_shares/locked_shares` 为负 |
+| `investments.ia_position_mismatch` | `investments` | `error` | IA 持仓份额与已确认流水重放合计不一致 |
+| `food.bridge_mismatch` | `food` | `warning` | 资产条目与关联美食储值卡余额不一致，或卡片已删除 |
+| `insurance.overdue_premium` | `insurance` | `warning` | 待缴保费 `due_date < CURRENT_DATE` |
+| `scheduler.last_run_failed` | `scheduler` | `error` | 活跃调度任务最近一次日志为 failed 且发生在 24 小时内（仅管理员） |
+| `auth.api_key_expired` | `auth` | `error` | 活跃 API Key 已过期（仅管理员） |
+| `auth.api_key_expiring` | `auth` | `warning` | 活跃 API Key 将在 7 天内过期（仅管理员） |
+
+说明：当前 `fx`、`accounts.duplicate_external_id`、`food.bridge_mismatch` 属于全局检查项；其余与账务/投资/保险相关的检查项按财务主体归属过滤。后续可继续为全局检查项补充主体归属字段。
+
+---
+
+## 4. 数据结构（迁移 032）
+
+`zzz_finance_health_dismissal`
+
+| 字段 | 说明 |
+|---|---|
+| `finding_key` + `data_hash` | 唯一索引；绑定具体 finding 与数据快照 |
+| `code` / `entity_type` / `entity_id` | 忽略时的 finding 定位信息 |
+| `note` | 忽略备注 |
+| `dismissed_by` | 操作人 |
+| `created_at` / `updated_at` | 创建/更新时间 |
+
+`zzz_finance_health_fix_log`
+
+| 字段 | 说明 |
+|---|---|
+| `finding_key` / `data_hash` | 修复对应的 finding |
+| `action` | 动作 ID，如 `fetch_fx` |
+| `status` | `success` / `failed` |
+| `message` | 修复结果或错误信息 |
+| `operator` | 操作人 |
+| `created_at` | 执行时间 |
+
+---
+
+## 5. 权限播种
+
+`SeedPermissions` 幂等创建：
+
+- `finance.health.read`：「查看财务健康检查与 finding」
+- `finance.health.update`：「执行检查、忽略 finding 与安全自动修复」
+
+并为既有角色补齐：`viewer` 仅获得 `read`，`editor` 获得 `read + update`，保留其他模块已授予的自定义权限。
+
+---
+
+## 6. 校验状态（2026-12-16）
+
+- 已完成并通过：`go build ./...`、`go test -short ./zzz/financehealth ./zzz/asset ./cmd/server`（含检查器注册、hash 变化、汇总口径、权限播种单测）。
+- 已编写但本轮未执行通过：`zzz/financehealth/financehealth_pg_test.go`（`TestFinanceHealthCheckersPostgres`，覆盖全部内置检查项、分类过滤、主体隔离、忽略失效、修复动作校验与日志）。执行时设置 `TEST_DATABASE_URL` 指向开发库，但 `10.144.144.10:58432` 连接超时，需网络恢复后使用 `-p 1` 顺序执行并更新测试记录。
+- 尚未部署生产、未在生产执行接口测试或页面测试；生产验证前不标记对应任务为已完成。
