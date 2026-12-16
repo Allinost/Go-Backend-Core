@@ -433,6 +433,17 @@
   - 管理员仍显示同步汇率/生成快照/新建账户等写按钮。
   - 前端 `npm run typecheck`、`npm run build` 通过；后端 `go test -short ./...` 57 个包通过。
 
+### 3.10 生产环境验收（2026-12-16：调度告警 / viewer 按钮隐藏）
+
+- 生产健康检查 200，uptime 约 12 分钟（已包含最新后端重启）；`GET /api/v1/auth/me` 返回 `permissions`，确认 `27da8ef` 已部署。
+- 生产创建临时用户 `UATPROD-VIEWER-<ts>` 并分配 `viewer` 角色：
+  - `/auth/me` 返回 29 项权限，包含 `asset.account.read`，不含 create/delete。
+  - `POST /zzz-asset/accounts` 使用 viewer token 返回 403。
+  - 生产前端资产管理 13 个 Tab 逐页真实操作：所有写按钮隐藏，只读按钮（刷新/搜索/导出 CSV/试跑/成员查看）保留，控制台错误 0；管理员仍显示同步汇率/生成快照/新建账户。
+  - 清理：API 删除临时用户返回 200，`UATPROD-VIEWER-` 搜索残留 0。
+- 生产确认最新前端已部署（viewer 按钮隐藏生效，对应 `b3f0865`）。
+- 调度失败告警：生产 Webhook 配置共 6 个，其中标签 `scheduler` 的活跃配置 0；告警代码已随后端部署，需在 Webhook 中为接收渠道添加 `scheduler` 标签后才会实际投递。未在生产注入失败任务或向现有生产 Webhook 发送测试告警。
+
 ## 4. 环境限制与未完成项
 
 1. **生产状态**：`go.hailong.site:8408` 入口可用；生产已包含最新后端/前端功能（美食历史接口、美团入口、OpenClaw Key UI 均已实测），健康版本字段仍为 `release-v0.1.0`。裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。
