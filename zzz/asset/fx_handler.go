@@ -1,6 +1,9 @@
 package asset
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	"github.com/gin-gonic/gin"
 )
@@ -41,4 +44,52 @@ func (h *Handler) SyncFxRates(c *gin.Context) {
 		return
 	}
 	response.Success(c, items)
+}
+
+// FxProviders FX Provider 健康状态（优先级/启用/熔断统计）。
+func (h *Handler) FxProviders(c *gin.Context) {
+	response.Success(c, h.svc.FxProviderHealth())
+}
+
+// UpdateFxProvider 调整 FX Provider 启用状态/优先级。
+func (h *Handler) UpdateFxProvider(c *gin.Context) {
+	var req struct {
+		Enabled  *bool `json:"enabled"`
+		Priority *int  `json:"priority"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	health, ok := h.svc.UpdateFxProvider(c.Param("name"), req.Enabled, req.Priority)
+	if !ok {
+		response.ParamErr(c, "未知 FX Provider: "+c.Param("name"))
+		return
+	}
+	response.Success(c, health)
+}
+
+// ResolveFxRate 历史/最新汇率解析（直接/反向/传递、最近可用日期、GBp/GBX 归一化、过期标记）。
+func (h *Handler) ResolveFxRate(c *gin.Context) {
+	base := strings.TrimSpace(c.Query("base"))
+	quote := strings.TrimSpace(c.Query("quote"))
+	if base == "" || quote == "" {
+		response.ParamErr(c, "base 与 quote 不能为空")
+		return
+	}
+	maxStaleDays := 7
+	if raw := strings.TrimSpace(c.Query("max_stale_days")); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v <= 0 {
+			response.ParamErr(c, "max_stale_days 必须是正整数")
+			return
+		}
+		maxStaleDays = v
+	}
+	resolved, err := h.svc.ResolveFxRate(c.Request.Context(), base, quote, c.Query("date"), maxStaleDays)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, resolved)
 }

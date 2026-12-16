@@ -185,6 +185,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/advice", m.h.TradeAdvice)
 
 	// 行情与净值历史
+	r.GET("/quotes/providers", m.h.QuoteProviders)
 	r.POST("/quotes/refresh", m.h.RefreshQuotes)
 	r.GET("/price-history", m.h.ListPriceHistory)
 

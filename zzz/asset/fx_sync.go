@@ -16,6 +16,7 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
+	"github.com/Allinost/go-backend-core/internal/services/marketdata"
 )
 
 var (
@@ -131,7 +132,8 @@ func (s *Service) EnsureFxRatesFresh(ctx context.Context) error {
 	return nil
 }
 
-// SyncFxRates 从免费公开源同步汇率：open.er-api.com 主源，Frankfurter 备用。
+// SyncFxRates 按共享 marketdata Provider 优先级同步汇率（open-er-api -> sina -> frankfurter），
+// 各 Provider 独立熔断与健康统计；前一来源缺少的币种继续由后续来源补齐。
 func (s *Service) SyncFxRates(ctx context.Context, currencies []string) ([]FxSyncResult, error) {
 	targets, err := s.fxTargets(ctx, currencies)
 	if err != nil {
@@ -140,22 +142,63 @@ func (s *Service) SyncFxRates(ctx context.Context, currencies []string) ([]FxSyn
 	if len(targets) == 0 {
 		return []FxSyncResult{}, nil
 	}
-	quotes, err := fetchOpenERQuotes(ctx, targets)
-	if err != nil || len(quotes) == 0 {
-		if err != nil {
-			logger.Warn().Err(err).Msg("asset: 主汇率源失败，切换新浪外汇")
+	if s.fxProviders == nil {
+		s.fxProviders = newFxProviderRegistry()
+	}
+	fetchers := fxProviderFetchers()
+	quotesByCcy := make(map[string]fxQuote)
+	failures := make([]string, 0)
+	for _, name := range s.fxProviders.Ordered(marketdata.KindFX) {
+		if len(quotesByCcy) >= len(targets) {
+			break
 		}
-		quotes, err = fetchSinaQuotes(ctx, targets)
-		if err != nil || len(quotes) == 0 {
-			if err != nil {
-				logger.Warn().Err(err).Msg("asset: 新浪外汇失败，切换 Frankfurter")
+		missing := make([]string, 0)
+		for _, target := range targets {
+			if _, ok := quotesByCcy[target]; !ok {
+				missing = append(missing, target)
 			}
-			quotes, err = fetchFrankfurterQuotes(ctx, targets)
-			if err != nil {
-				return nil, newErrDetail(ErrFxSyncFailed, err.Error())
+		}
+		if len(missing) == 0 {
+			break
+		}
+		fetch, ok := fetchers[name]
+		if !ok {
+			continue
+		}
+		var got []fxQuote
+		err := s.fxProviders.Execute(ctx, marketdata.KindFX, name, func(c context.Context) error {
+			result, ferr := fetch(c, missing)
+			if ferr != nil {
+				return ferr
+			}
+			if len(result) == 0 {
+				return fmt.Errorf("%s 无可用币种", name)
+			}
+			got = result
+			return nil
+		})
+		if err != nil {
+			failures = append(failures, name+": "+err.Error())
+			logger.Warn().Err(err).Str("provider", name).Msg("asset: 汇率源失败，尝试下一个来源")
+			continue
+		}
+		for _, q := range got {
+			if _, exists := quotesByCcy[q.Currency]; !exists {
+				quotesByCcy[q.Currency] = q
 			}
 		}
 	}
+	if len(quotesByCcy) == 0 {
+		if len(failures) > 0 {
+			return nil, newErrDetail(ErrFxSyncFailed, strings.Join(failures, "; "))
+		}
+		return []FxSyncResult{}, nil
+	}
+	quotes := make([]fxQuote, 0, len(quotesByCcy))
+	for _, q := range quotesByCcy {
+		quotes = append(quotes, q)
+	}
+	sort.Slice(quotes, func(i, j int) bool { return quotes[i].Currency < quotes[j].Currency })
 	results := make([]FxSyncResult, 0, len(quotes))
 	for _, q := range quotes {
 		if q.RateToCNY <= 0 || math.IsNaN(q.RateToCNY) || math.IsInf(q.RateToCNY, 0) {

@@ -421,6 +421,17 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-26 | 待复核 API | 通过 | 新增批次列表/详情、待复核行列表/详情、`confirm`/`ignore`/`reimport` API；状态校验、重复转 `duplicate`、确认后持仓重放与批次统计刷新；短测编译通过 |
 | WFO-BE-27 | 导入复核 PG/生产验证 | 待执行 | 已编写 `TestImportReviewQueuePostgres`；PG 网络不可达暂未执行通过，生产接口/前端页面验收待生产恢复后按更新手册执行 |
 
+### 5.26 2026-12-16 统一市场数据 Provider 与 FX 解析（WF-OPT WFO-14/16）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-28 | 共享 Provider 注册表/优先级/启用/健康 | 通过 | `internal/services/marketdata.Registry`：priority 排序、启用/禁用、`ProviderHealth` 快照；单测通过 |
+| WFO-BE-29 | 独立断路器与 fallback | 通过 | 每个 Provider 独立 FailureThreshold/Cooldown；达到阈值 open、冷却期拒绝调用、half_open 探测成功恢复 closed；FX 同步按 open-er-api→sina→frankfurter 顺序补齐缺失币种；quote Registry 接入同一注册表；单测通过 |
+| WFO-BE-30 | 手动 FX 优先与 Provider API | 通过 | 手动汇率 `manual` 标记；自动同步不覆盖同日 manual 记录；新增 `GET /fx-rates/providers`、`PUT /fx-rates/providers/:name`；短测编译通过 |
+| WFO-BE-31 | FX 历史/反向/传递/最近日期/过期 | 通过 | `FXResolver`：直接/反向/传递路径、多日期合成取最早日期与警告、过期阈值与 `stale/age_days/source/derivation/path`；单测通过 |
+| WFO-BE-32 | GBp/GBX 小币种归一化 | 通过 | GBp/GBX/GBP_PENCE/GBP_MINOR → GBP factor 0.01；记录边/查询/结果因子与交叉换算测试通过；账务/保险汇率解析接入 resolver |
+| WFO-BE-33 | marketdata PG/生产验证 | 待执行 | `TestSyncFxRatesPostgres` 等 PG 测试因数据库网络不可达本轮未执行通过；生产接口/Provider 页面验收待生产恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

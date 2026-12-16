@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Allinost/go-backend-core/internal/services/marketdata"
 	"github.com/Allinost/go-backend-core/internal/services/outbox"
 )
 
@@ -17,12 +18,20 @@ type foodStoredValueBridge interface {
 }
 
 type Service struct {
-	repo       *Repository
-	events     outbox.Emitter
-	foodBridge foodStoredValueBridge
+	repo        *Repository
+	events      outbox.Emitter
+	foodBridge  foodStoredValueBridge
+	fxProviders *marketdata.Registry
+	fxResolver  *marketdata.FXResolver
 }
 
-func NewService(repo *Repository) *Service { return &Service{repo: repo} }
+func NewService(repo *Repository) *Service {
+	return &Service{
+		repo:        repo,
+		fxProviders: newFxProviderRegistry(),
+		fxResolver:  newFxResolver(repo),
+	}
+}
 
 func (s *Service) SetFoodBridge(bridge foodStoredValueBridge) { s.foodBridge = bridge }
 
@@ -1115,6 +1124,13 @@ func (s *Service) UpsertFxRate(ctx context.Context, req *UpsertFxRateReq) error 
 		}
 	}
 	req.Currency = currency
+	note := strings.TrimSpace(req.Note)
+	if note == "" {
+		note = "manual"
+	} else if !strings.HasPrefix(strings.ToLower(note), "manual") {
+		note = "manual: " + note
+	}
+	req.Note = note
 	return s.repo.UpsertFxRate(ctx, req)
 }
 

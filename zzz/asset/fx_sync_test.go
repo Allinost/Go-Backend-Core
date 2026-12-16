@@ -81,6 +81,7 @@ func TestSyncFxRatesPostgres(t *testing.T) {
 		TimeLastUpdateUnix: time.Now().Unix(),
 		Rates: map[string]float64{
 			"USD": 1, "CNY": 6.674984, "EUR": 0.921906, "HKD": 7.836662,
+			"JPY": 150.0, "GBP": 0.8, "AUD": 1.5, "CAD": 1.4, "SGD": 1.3,
 		},
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

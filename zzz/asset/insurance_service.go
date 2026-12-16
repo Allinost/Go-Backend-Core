@@ -343,7 +343,7 @@ func (s *Service) PayPremium(ctx context.Context, premiumID int64, req *PayPremi
 	}
 	amountCNY := premium.Amount
 	if premiumCurrency != "CNY" {
-		rate, ok, err := s.repo.LatestFxRate(ctx, premiumCurrency, paidDate)
+		rate, ok, err := s.latestFxRateResolved(ctx, premiumCurrency, paidDate)
 		if err != nil {
 			return nil, err
 		}

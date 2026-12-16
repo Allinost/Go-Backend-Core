@@ -220,7 +220,10 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/snapshots", need("asset.report", "update"), m.h.GenerateSnapshot)
 	r.GET("/fx-rates", need("asset.fx", "read"), m.h.ListFxRates)
 	r.GET("/fx-rates/status", need("asset.fx", "read"), m.h.FxRateStatus)
+	r.GET("/fx-rates/providers", need("asset.fx", "read"), m.h.FxProviders)
+	r.GET("/fx-rates/resolve", need("asset.fx", "read"), m.h.ResolveFxRate)
 	r.PUT("/fx-rates", need("asset.fx", "update"), m.h.UpsertFxRate)
+	r.PUT("/fx-rates/providers/:name", need("asset.fx", "update"), m.h.UpdateFxProvider)
 	r.POST("/fx-rates/sync", need("asset.fx", "update"), m.h.SyncFxRates)
 
 	// 图表偏好

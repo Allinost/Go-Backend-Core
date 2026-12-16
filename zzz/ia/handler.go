@@ -1036,6 +1036,15 @@ func (h *Handler) AnalyticsReturns(c *gin.Context) {
 // @Param        end         query  string  false  "结束日期（默认今天）"
 // @Success      200  {object}  response.Response{data=AttributionResp}
 // @Router       /zzz-ia/analytics/attribution [get]
+// QuoteProviders 行情 Provider 健康状态（优先级/启用/熔断统计）。
+func (h *Handler) QuoteProviders(c *gin.Context) {
+	if h.svc == nil || h.svc.quotes == nil {
+		response.Success(c, []any{})
+		return
+	}
+	response.Success(c, h.svc.quotes.ProviderHealth())
+}
+
 func (h *Handler) AnalyticsAttribution(c *gin.Context) {
 	var req AnalyticsReq
 	if err := c.ShouldBindQuery(&req); err != nil {

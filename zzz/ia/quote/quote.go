@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Allinost/go-backend-core/internal/config"
+	"github.com/Allinost/go-backend-core/internal/services/marketdata"
 	pkgNet "github.com/Allinost/go-backend-core/pkg/net"
 )
 
@@ -57,6 +58,8 @@ type Registry struct {
 	screenClient   *pkgNet.HTTPClient // 筛选专用：全市场快照（clist）
 	fallbackClient *pkgNet.HTTPClient // 备用源专用：独立断路器，东财熔断时仍可请求腾讯
 	providers      []Provider
+	byName         map[string]Provider
+	health         *marketdata.Registry
 }
 
 // NewRegistry 创建注册表并内置默认数据源。
@@ -95,10 +98,12 @@ func NewRegistry(httpClient *pkgNet.HTTPClient) *Registry {
 		httpClient:     httpClient,
 		screenClient:   pkgNet.NewHTTPClient(screenCfg),
 		fallbackClient: fallbackClient,
+		byName:         make(map[string]Provider),
+		health:         marketdata.NewRegistry(),
 	}
-	r.Register(NewEastmoneyProvider(httpClient))
-	r.Register(NewTencentProvider(fallbackClient))
-	r.Register(NewFundProvider(httpClient))
+	r.RegisterProvider(NewEastmoneyProvider(httpClient), 10, true)
+	r.RegisterProvider(NewTencentProvider(fallbackClient), 20, true)
+	r.RegisterProvider(NewFundProvider(httpClient), 30, true)
 	return r
 }
 
@@ -145,18 +150,82 @@ func NewRegistryWithConfig(httpClient *pkgNet.HTTPClient, cfg *config.Config) *R
 		httpClient:     httpClient,
 		screenClient:   pkgNet.NewHTTPClient(screenCfg),
 		fallbackClient: fallbackClient,
+		byName:         make(map[string]Provider),
+		health:         marketdata.NewRegistry(),
 	}
-	r.Register(NewEastmoneyProvider(httpClient))
-	r.Register(NewTencentProvider(fallbackClient))
-	r.Register(NewFundProvider(httpClient))
+	r.RegisterProvider(NewEastmoneyProvider(httpClient), 10, true)
+	r.RegisterProvider(NewTencentProvider(fallbackClient), 20, true)
+	r.RegisterProvider(NewFundProvider(httpClient), 30, true)
 	return r
 }
 
-// Register 注册数据源
+// Register 注册数据源（默认优先级 100、启用）。
 func (r *Registry) Register(p Provider) {
+	r.RegisterProvider(p, 100, true)
+}
+
+// RegisterProvider 注册数据源及其优先级/启用状态，由共享 marketdata 注册表管理独立断路器与健康状态。
+func (r *Registry) RegisterProvider(p Provider, priority int, enabled bool) {
+	if p == nil {
+		return
+	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.providers = append(r.providers, p)
+	if r.byName == nil {
+		r.byName = make(map[string]Provider)
+	}
+	if _, exists := r.byName[p.Name()]; !exists {
+		r.providers = append(r.providers, p)
+	} else {
+		for i := range r.providers {
+			if r.providers[i].Name() == p.Name() {
+				r.providers[i] = p
+				break
+			}
+		}
+	}
+	r.byName[p.Name()] = p
+	if r.health == nil {
+		r.health = marketdata.NewRegistry()
+	}
+	health := r.health
+	r.mu.Unlock()
+	health.Register(marketdata.ProviderSpec{
+		Name: p.Name(), Kind: marketdata.KindQuote, Priority: priority, Enabled: enabled,
+		FailureThreshold: 3, Cooldown: 30 * time.Second,
+	})
+}
+
+// ProviderHealth 返回行情 Provider 优先级/启用状态/熔断与健康快照。
+func (r *Registry) ProviderHealth() []marketdata.ProviderHealth {
+	r.mu.RLock()
+	health := r.health
+	r.mu.RUnlock()
+	if health == nil {
+		return []marketdata.ProviderHealth{}
+	}
+	return health.List(marketdata.KindQuote)
+}
+
+// SetProviderEnabled 启用/禁用行情 Provider。
+func (r *Registry) SetProviderEnabled(name string, enabled bool) bool {
+	r.mu.RLock()
+	health := r.health
+	r.mu.RUnlock()
+	if health == nil {
+		return false
+	}
+	return health.SetEnabled(marketdata.KindQuote, name, enabled)
+}
+
+// SetProviderPriority 调整行情 Provider 优先级。
+func (r *Registry) SetProviderPriority(name string, priority int) bool {
+	r.mu.RLock()
+	health := r.health
+	r.mu.RUnlock()
+	if health == nil {
+		return false
+	}
+	return health.SetPriority(marketdata.KindQuote, name, priority)
 }
 
 // HTTP 暴露主 HTTP 客户端（实时行情、K线、基金净值、汇率复用）
@@ -169,24 +238,58 @@ func (r *Registry) ScreenHTTP() *pkgNet.HTTPClient {
 	return r.screenClient
 }
 
-// Fetch 按注册顺序匹配数据源并拉取行情
+// Fetch 按共享 marketdata 优先级/启用状态与独立断路器匹配数据源并拉取行情，失败自动 fallback。
 func (r *Registry) Fetch(ctx context.Context, asset AssetInfo) (*Quote, error) {
 	r.mu.RLock()
+	health := r.health
 	providers := make([]Provider, len(r.providers))
 	copy(providers, r.providers)
+	byName := make(map[string]Provider, len(r.byName))
+	for name, p := range r.byName {
+		byName[name] = p
+	}
 	r.mu.RUnlock()
 
+	ordered := providers
+	if health != nil {
+		names := health.Ordered(marketdata.KindQuote)
+		ordered = make([]Provider, 0, len(names))
+		for _, name := range names {
+			if p, ok := byName[name]; ok {
+				ordered = append(ordered, p)
+			}
+		}
+	}
+
 	var lastErr error
-	for _, p := range providers {
+	for _, p := range ordered {
 		if !p.Support(asset) {
 			continue
 		}
-		q, err := p.Fetch(ctx, asset)
-		if err == nil && q != nil && q.Price > 0 {
-			return q, nil
+		var quote *Quote
+		var err error
+		if health != nil {
+			err = health.Execute(ctx, marketdata.KindQuote, p.Name(), func(c context.Context) error {
+				got, ferr := p.Fetch(c, asset)
+				if ferr != nil {
+					return ferr
+				}
+				if got == nil || got.Price <= 0 {
+					return fmt.Errorf("quote: %s 返回空行情", p.Name())
+				}
+				quote = got
+				return nil
+			})
+		} else {
+			quote, err = p.Fetch(ctx, asset)
+			if err == nil && (quote == nil || quote.Price <= 0) {
+				err = fmt.Errorf("quote: %s 返回空行情", p.Name())
+			}
+		}
+		if err == nil && quote != nil && quote.Price > 0 {
+			return quote, nil
 		}
 		if err != nil {
-			// 单一数据源失败时继续尝试下一个来源，腾讯作为东财备用源。
 			lastErr = fmt.Errorf("quote: %s 拉取 %s.%s 失败: %w", p.Name(), asset.Market, asset.Code, err)
 		}
 	}

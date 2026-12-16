@@ -751,9 +751,11 @@ func (r *Repository) UpsertFxRate(ctx context.Context, req *UpsertFxRateReq) err
 	if date == "" {
 		date = time.Now().Format("2006-01-02")
 	}
+	// 手动汇率优先：已有 manual 记录时自动同步不得覆盖；手动写入允许覆盖任何来源。
 	_, err := r.exec(ctx, `INSERT INTO `+tableFxRate+` (currency, rate_to_cny, rate_date, note)
 		VALUES (?, ?, ?::date, ?)
-		ON CONFLICT (currency, rate_date) DO UPDATE SET rate_to_cny = EXCLUDED.rate_to_cny, note = EXCLUDED.note`,
+		ON CONFLICT (currency, rate_date) DO UPDATE SET rate_to_cny = EXCLUDED.rate_to_cny, note = EXCLUDED.note
+		WHERE `+tableFxRate+`.note NOT LIKE 'manual%' OR EXCLUDED.note LIKE 'manual%'`,
 		strings.ToUpper(req.Currency), req.RateToCNY, date, req.Note)
 	return err
 }

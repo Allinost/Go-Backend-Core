@@ -126,7 +126,7 @@ func (s *Service) preparePostings(ctx context.Context, subjectID *int64, inputs 
 		} else if currency == "CNY" {
 			cnyText = amountText
 		} else {
-			rate, ok, err := s.repo.LatestFxRate(ctx, currency, occurred)
+			rate, ok, err := s.latestFxRateResolved(ctx, currency, occurred)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -227,7 +227,7 @@ func (s *Service) CreateTransfer(ctx context.Context, req *CreateTransferReq, ac
 	if fromCurrency == "CNY" {
 		fromCNY = fromAmount
 	} else {
-		rate, ok, err := s.repo.LatestFxRate(ctx, fromCurrency, occurred)
+		rate, ok, err := s.latestFxRateResolved(ctx, fromCurrency, occurred)
 		if err != nil {
 			return nil, err
 		}
@@ -256,7 +256,7 @@ func (s *Service) CreateTransfer(ctx context.Context, req *CreateTransferReq, ac
 	} else if toCurrency == "CNY" {
 		toAmount = fromCNY
 	} else {
-		rate, ok, err := s.repo.LatestFxRate(ctx, toCurrency, occurred)
+		rate, ok, err := s.latestFxRateResolved(ctx, toCurrency, occurred)
 		if err != nil {
 			return nil, err
 		}

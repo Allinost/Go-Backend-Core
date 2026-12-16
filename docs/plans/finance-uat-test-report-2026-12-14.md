@@ -535,6 +535,25 @@
   - 已编写 `TestImportReviewQueuePostgres`，因 `TEST_DATABASE_URL=10.144.144.10:58432` 网络不可达尚未执行通过。
 - 生产状态：未部署；生产执行需新增应用迁移 034，接口验收命令待更新至生产更新手册。
 
+### 3.16 2026-12-16 统一市场数据 Provider 与 FX 解析（WFO-14/16）
+
+- 新增共享包 `internal/services/marketdata`：
+  - `Registry`：按 `kind/name` 注册 Provider，支持优先级、启用状态、稳定排序、独立断路器（FailureThreshold/Cooldown/open→half_open→closed）、健康统计与快照。
+  - `FXResolver`：基于 RateLoader 构建汇率图，支持历史日期查询、直接/反向/传递（最多 3 跳）推导、多日期合成取最早日期告警、过期阈值标记、来源与推导路径；支持 `GBp/GBX/GBP_PENCE/GBP_MINOR` 归一化为 GBP（factor 0.01）。
+- 资产模块接入：
+  - FX 同步改用 marketdata Provider 注册表按优先级 fallback（open-er-api→sina→frankfurter），各源独立熔断；缺失币种由后续源补齐；全失败仍返回 `ErrFxSyncFailed` 并保留旧汇率。
+  - 手动汇率标记 `manual`；自动同步 `auto:*` 不覆盖同日 manual 记录；手动写入可覆盖任意来源。
+  - 新增 `GET /api/v1/zzz-asset/fx-rates/providers`、`PUT /fx-rates/providers/:name`、`GET /fx-rates/resolve?base=&quote=&date=&max_stale_days=`。
+  - 记账凭证/跨币种转账/保险缴费的汇率查询改走 `latestFxRateResolved`（内部 FXResolver）。
+- IA 行情接入：
+  - `zzz/ia/quote.Registry` 使用共享 marketdata 注册表管理 eastmoney/tencent/fund 的优先级、启用、独立断路器与健康状态，失败自动 fallback；新增 `GET /api/v1/zzz-ia/quotes/providers`。
+- 新增文档：`docs/modules/asset/08-marketdata-providers.md`。
+- 本地校验：
+  - `go test -short ./internal/services/marketdata ./zzz/asset ./zzz/ia/quote ./zzz/ia` 通过。
+  - `go build ./...` 通过。
+  - `TestSyncFxRatesPostgres` 模拟主源已覆盖默认币种以避免触发真实外网 fallback；PG 测试因数据库网络不可达本轮未执行通过。
+- 尚未实现：WFO-15（canonical ticker/MIC、资产分类与 provider symbol override）；Provider 优先级/启用为进程内配置，重启恢复默认。
+
 ## 4. 环境限制与未完成项
 
 1. **生产状态**：`go.hailong.site:8408` 入口可用；生产已包含最新后端/前端功能（美食历史接口、美团入口、OpenClaw Key UI 均已实测），健康版本字段仍为 `release-v0.1.0`。裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。
