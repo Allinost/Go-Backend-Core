@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/Allinost/go-backend-core/internal/pkg/dataquality"
 	pkgNet "github.com/Allinost/go-backend-core/pkg/net"
 
 	"github.com/Allinost/go-backend-core/zzz/ia/quote"
@@ -84,8 +85,10 @@ func (s *Service) ReturnsAnalytics(ctx context.Context, req *AnalyticsReq) (*Ret
 	}
 
 	resp := &ReturnsResp{Scope: scopeName(req.AccountID), StartDate: start, EndDate: end}
+	startWarnings := make([]string, 0)
+	endWarnings := make([]string, 0)
 
-	// 起止资产值：取窗口前最近快照，无则记 0 并说明
+	// 起止资产值：取窗口前最近快照，无则回退首个快照或 0
 	startSnap, err := s.repo.LatestSnapshotBefore(ctx, req.AccountID, start)
 	if err != nil {
 		return nil, err
@@ -98,6 +101,9 @@ func (s *Service) ReturnsAnalytics(ctx context.Context, req *AnalyticsReq) (*Ret
 		if len(snapsFirst) > 0 {
 			resp.StartValue = round4(snapsFirst[0].TotalValue + snapsFirst[0].CashAmount)
 			resp.StartDate = snapsFirst[0].SnapDate
+			startWarnings = append(startWarnings, "起始日无快照，已使用区间首个可得快照 "+resp.StartDate+" 作为基期")
+		} else {
+			startWarnings = append(startWarnings, "起始日及区间内无快照，起始资产按 0 处理")
 		}
 	}
 	endSnap, err := s.repo.LatestSnapshotBefore(ctx, req.AccountID, addDays(end, 1))
@@ -112,6 +118,7 @@ func (s *Service) ReturnsAnalytics(ctx context.Context, req *AnalyticsReq) (*Ret
 			return nil, lerr
 		}
 		resp.EndValue = round4(live)
+		endWarnings = append(endWarnings, "结束日无快照，结束资产使用当前持仓与现金估值")
 	}
 
 	// 窗口内外部资金流（入金+/出金-，划转不计），统一折算 CNY
@@ -134,13 +141,39 @@ func (s *Service) ReturnsAnalytics(ctx context.Context, req *AnalyticsReq) (*Ret
 	resp.NetExternalFlow = round4(sumFlows(timedFlows))
 	resp.FlowCount = len(timedFlows)
 
-	if r := SimplePeriodReturn(resp.StartValue, resp.EndValue, resp.NetExternalFlow); r != nil {
-		resp.SimpleReturn = round6(*r)
+	metrics := make(map[string]dataquality.MetricResult)
+	ordered := make([]dataquality.MetricResult, 0, 6)
+	addMetric := func(key string, metric dataquality.MetricResult) {
+		metrics[key] = metric
+		ordered = append(ordered, metric)
 	}
+	startMetric := dataquality.Available(resp.StartValue, resp.EndDate, "snapshot_total_value_plus_cash").WithWarnings(startWarnings...)
+	endMetric := dataquality.Available(resp.EndValue, resp.EndDate, "snapshot_or_live_total_value_plus_cash").WithWarnings(endWarnings...)
+	addMetric("start_value", startMetric)
+	addMetric("end_value", endMetric)
+	addMetric("net_external_flow", dataquality.Available(resp.NetExternalFlow, resp.EndDate, "sum_deposit_minus_withdraw_cny").WithWarnings(startWarnings...))
+
 	st, _ := time.ParseInLocation(dateLayout, resp.StartDate, time.Local)
 	et, _ := time.ParseInLocation(dateLayout, resp.EndDate, time.Local)
+	if r := SimplePeriodReturn(resp.StartValue, resp.EndValue, resp.NetExternalFlow); r != nil {
+		resp.SimpleReturn = round6(*r)
+		simpleMetric := dataquality.Available(resp.SimpleReturn, resp.EndDate, "simple_period_return (V1 - V0 - F) / V0")
+		simpleMetric = simpleMetric.WithWarnings(startWarnings...).WithWarnings(endWarnings...)
+		addMetric("simple_return", simpleMetric)
+	} else {
+		simpleNA := dataquality.Unavailable(resp.EndDate, "simple_period_return (V1 - V0 - F) / V0", "起始资产价值为 0，无法计算简单区间收益率")
+		simpleNA = simpleNA.WithWarnings(startWarnings...).WithWarnings(endWarnings...)
+		addMetric("simple_return", simpleNA)
+	}
 	if r := ModifiedDietz(resp.StartValue, resp.EndValue, timedFlows, st, et); r != nil {
 		resp.MoneyWeighted = float64Ptr(round6(*r))
+		mwm := dataquality.Available(*resp.MoneyWeighted, resp.EndDate, "modified_dietz")
+		mwm = mwm.WithWarnings(startWarnings...).WithWarnings(endWarnings...)
+		addMetric("money_weighted", mwm)
+	} else {
+		mwmNA := dataquality.Unavailable(resp.EndDate, "modified_dietz", "区间天数无效、起始资产不足或资金加权分母不大于 0，无法计算 Modified Dietz")
+		mwmNA = mwmNA.WithWarnings(startWarnings...).WithWarnings(endWarnings...)
+		addMetric("money_weighted", mwmNA)
 	}
 
 	// XIRR：自最早一笔出资起的全生命周期口径
@@ -149,6 +182,8 @@ func (s *Service) ReturnsAnalytics(ctx context.Context, req *AnalyticsReq) (*Ret
 		return nil, err
 	}
 	var dated []DatedFlow
+	externalCount := 0
+	var earliestFlowDate time.Time
 	for _, f := range allFlows {
 		if f.FlowType != string(CashFlowDepositIn) && f.FlowType != string(CashFlowWithdrawOut) {
 			continue
@@ -161,15 +196,44 @@ func (s *Service) ReturnsAnalytics(ctx context.Context, req *AnalyticsReq) (*Ret
 		if perr != nil {
 			continue
 		}
+		if externalCount == 0 || d.Before(earliestFlowDate) {
+			earliestFlowDate = d
+		}
+		externalCount++
 		dated = append(dated, DatedFlow{Date: d, Amount: -sign * conv(f.Currency, f.Amount)})
+	}
+	windowStart := resp.EndDate
+	if externalCount > 0 && !earliestFlowDate.IsZero() {
+		windowStart = earliestFlowDate.Format(dateLayout)
+	}
+	resp.XIRRWindow = &XIRRWindow{
+		StartDate: windowStart, EndDate: resp.EndDate,
+		Days: dateDaysBetween(windowStart, resp.EndDate), CashFlowCount: externalCount,
 	}
 	// 终值：今日资产按回收计入（出资为负 → 回收为正）
 	dated = append(dated, DatedFlow{Date: et, Amount: resp.EndValue})
 	if x := SolveXIRR(dated); x != nil {
 		resp.XIRR = float64Ptr(round6(*x))
-	} else if len(dated) <= 2 {
-		resp.Note = joinNote(resp.Note, "现金流不足，无法计算 XIRR")
+		xirrMetric := dataquality.Available(*resp.XIRR, resp.EndDate, "xirr_newton_bisection_act365")
+		xirrMetric = xirrMetric.WithWarnings(startWarnings...).WithWarnings(endWarnings...)
+		addMetric("xirr", xirrMetric)
+	} else {
+		reason := "XIRR 迭代未收敛或无解"
+		if externalCount == 0 {
+			reason = "没有外部资金流，无法计算 XIRR"
+		} else if len(dated) <= 2 {
+			reason = "现金流不足，无法计算 XIRR"
+			resp.Note = joinNote(resp.Note, reason)
+		}
+		xirrNA := dataquality.Unavailable(resp.EndDate, "xirr_newton_bisection_act365", reason)
+		xirrNA = xirrNA.WithWarnings(startWarnings...).WithWarnings(endWarnings...)
+		addMetric("xirr", xirrNA)
 	}
+	resp.Metrics = metrics
+	resp.DataQuality = dataquality.Aggregate(ordered...)
+	resp.Warnings = dataquality.CollectWarnings(ordered...)
+	resp.AsOf = resp.EndDate
+	resp.Method = "returns_analytics"
 	return resp, nil
 }
 
@@ -395,6 +459,16 @@ func (s *Service) RiskMetrics(ctx context.Context, req *AnalyticsReq, threshold 
 		ConcentrationThreshold: threshold,
 		Concentration:          []ConcentrationItem{},
 	}
+	metrics := make(map[string]dataquality.MetricResult)
+	ordered := make([]dataquality.MetricResult, 0, 7)
+	addMetric := func(key string, metric dataquality.MetricResult) {
+		metrics[key] = metric
+		ordered = append(ordered, metric)
+	}
+	asOf := req.End
+	if asOf == "" {
+		asOf = todayStr()
+	}
 
 	// 快照序列风险指标
 	snaps, err := s.repo.ListSnapshotsRange(ctx, req.AccountID, req.Start, req.End)
@@ -416,8 +490,39 @@ func (s *Service) RiskMetrics(ctx context.Context, req *AnalyticsReq, threshold 
 		resp.SampleDays = len(values)
 		resp.StartDate = snaps[0].SnapDate
 		resp.EndDate = snaps[len(snaps)-1].SnapDate
+		asOf = resp.EndDate
+		resp.AnnualizedWindow = &AnnualizedWindow{
+			StartDate: resp.StartDate, EndDate: resp.EndDate,
+			Days: dateDaysBetween(resp.StartDate, resp.EndDate), SampleDays: len(values),
+		}
+		if dd.PeakIndex >= 0 && dd.TroughIndex >= 0 && dd.PeakIndex < len(snaps) && dd.TroughIndex < len(snaps) {
+			resp.DrawdownDetail = buildDrawdownDetail(snaps, dd)
+		}
+		staleWarning := ""
+		reference := todayStr()
+		if req.End != "" && req.End < reference {
+			reference = req.End
+		}
+		if resp.EndDate < addDays(reference, -7) {
+			staleWarning = "最新快照日期 " + resp.EndDate + " 超过 7 天未更新"
+		}
+		mddMetric := dataquality.Available(resp.MaxDrawdown, resp.EndDate, "max_drawdown_peak_to_trough_on_snapshot_values")
+		volMetric := dataquality.Available(resp.AnnualVolatility, resp.EndDate, "annualized_volatility_sample_stddev_sqrt252")
+		if staleWarning != "" {
+			mddMetric = mddMetric.WithStale(staleWarning)
+			volMetric = volMetric.WithStale(staleWarning)
+		}
+		addMetric("max_drawdown", mddMetric)
+		addMetric("annual_volatility", volMetric)
 	} else {
 		resp.Note = "快照不足 2 份，无法计算回撤与波动率"
+		if len(snaps) == 1 {
+			asOf = snaps[0].SnapDate
+		}
+		mddNA := dataquality.Unavailable(asOf, "max_drawdown_peak_to_trough_on_snapshot_values", "有效快照不足 2 份，无法计算最大回撤")
+		volNA := dataquality.Unavailable(asOf, "annualized_volatility_sample_stddev_sqrt252", "有效快照不足 2 份，无法计算年化波动率")
+		addMetric("max_drawdown", mddNA)
+		addMetric("annual_volatility", volNA)
 	}
 
 	// 集中度
@@ -431,10 +536,12 @@ func (s *Service) RiskMetrics(ctx context.Context, req *AnalyticsReq, threshold 
 	}
 	pvs := make([]posVal, 0, len(positions))
 	total := 0.0
+	priceFallbackCount := 0
 	for i := range positions {
 		p := &positions[i]
 		price := p.LastPrice
 		if price <= 0 {
+			priceFallbackCount++
 			price = p.AvgCost
 		}
 		v := conv(p.Currency, price*p.Shares)
@@ -459,6 +566,30 @@ func (s *Service) RiskMetrics(ctx context.Context, req *AnalyticsReq, threshold 
 	resp.Top5Weight = round6(stats.Top5)
 	resp.HHI = round6(stats.HHI)
 	resp.TotalValue = round4(total)
+	if len(positions) == 0 || total <= 0 {
+		reason := "无持仓，无法计算集中度"
+		if len(positions) > 0 {
+			reason = "持仓市值不大于 0，无法计算集中度"
+		}
+		addMetric("total_value", dataquality.Unavailable(asOf, "sum_holding_market_value_cny", reason))
+		addMetric("top1_weight", dataquality.Unavailable(asOf, "market_value_weight", reason))
+		addMetric("top5_weight", dataquality.Unavailable(asOf, "market_value_weight", reason))
+		addMetric("hhi", dataquality.Unavailable(asOf, "sum_squared_market_value_weight", reason))
+	} else {
+		concentrationWarnings := make([]string, 0)
+		if priceFallbackCount > 0 {
+			concentrationWarnings = append(concentrationWarnings, itoa(priceFallbackCount)+" 只持仓缺少最新价，已使用持仓成本估值")
+		}
+		addMetric("total_value", dataquality.Available(resp.TotalValue, asOf, "sum_holding_market_value_cny").WithWarnings(concentrationWarnings...))
+		addMetric("top1_weight", dataquality.Available(resp.Top1Weight, asOf, "market_value_weight").WithWarnings(concentrationWarnings...))
+		addMetric("top5_weight", dataquality.Available(resp.Top5Weight, asOf, "market_value_weight").WithWarnings(concentrationWarnings...))
+		addMetric("hhi", dataquality.Available(resp.HHI, asOf, "sum_squared_market_value_weight").WithWarnings(concentrationWarnings...))
+	}
+	resp.Metrics = metrics
+	resp.DataQuality = dataquality.Aggregate(ordered...)
+	resp.Warnings = dataquality.CollectWarnings(ordered...)
+	resp.AsOf = asOf
+	resp.Method = "risk_metrics_snapshot"
 	return resp, nil
 }
 

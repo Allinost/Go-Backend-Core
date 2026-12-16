@@ -477,6 +477,26 @@
   - `TestPostgresJobStoreCRUD` 已编写但因 `TEST_DATABASE_URL=10.144.144.10:58432` 连接超时未执行通过；`TestFinanceHealthCheckersPostgres` 同样待网络恢复后重试。
 - 生产状态：未部署、未执行生产导出/dry-run 与页面验收，未写入 `UATPROD-` 数据；不标记完成。
 
+### 3.13 2026-12-16 指标质量统一契约（WFO-10）
+
+- 新增统一包 `internal/pkg/dataquality`：`MetricResult` 包含 `value/data_quality/warnings/na_reason/as_of/method`；不可用值为 `null` 且必须给出 N/A 原因；支持 `good/partial/stale/unavailable`、警告去重与整体质量聚合。
+- IA 收益接口 `/api/v1/zzz-ia/analytics/returns`：
+  - 保留原字段兼容前端，新增 `metrics`（`start_value/end_value/net_external_flow/simple_return/money_weighted/xirr`）、顶层 `data_quality/warnings/as_of/method`。
+  - 新增 `xirr_window`（年化区间起止日期、天数、外部资金流笔数）。
+  - N/A 原因覆盖起始资产为 0、Modified Dietz 分母无效、无外部资金流/现金流不足/无解；快照回退与实时估值写入警告并标记 `partial`。
+- IA 风险接口 `/api/v1/zzz-ia/analytics/risk`：
+  - 新增 `metrics`（最大回撤、年化波动率、总市值、Top1/Top5/HHI）、顶层质量字段。
+  - 新增 `annualized_window`（年化区间与样本数）和 `drawdown_detail`（峰值/谷值日期与金额、回撤幅度、下跌天数、恢复日期/天数/是否恢复）。
+  - 快照超过 7 天未更新标记 `stale`；快照不足/无持仓给出 N/A 原因；缺最新价回退成本估值给出警告并标记 `partial`。
+- 资产 vs IA 对账接口 `/api/v1/zzz-asset/reconciliation`：
+  - 新增 `metrics`（关联/匹配/差异/缺失计数、资产合计、IA 合计、差额）与顶层质量字段。
+  - 无关联账户时合计/差额为 N/A 并说明原因；缺失 IA 估值、余额差异、未关联 IA 账户写入警告。
+- 新增文档：`docs/modules/ia/05-data-quality.md`。
+- 本地校验：
+  - `go test -short ./internal/pkg/dataquality ./zzz/ia ./zzz/asset` 通过（契约、警告/聚合、回撤恢复明细、对账质量等单测）。
+  - `go build ./...` 通过。
+- 生产状态：未部署；生产更新步骤与验收命令已写入 `docs/plans/prod-update-runbook-2026-12-16.md` 并推送 git，待生产恢复后执行。
+
 ## 4. 环境限制与未完成项
 
 1. **生产状态**：`go.hailong.site:8408` 入口可用；生产已包含最新后端/前端功能（美食历史接口、美团入口、OpenClaw Key UI 均已实测），健康版本字段仍为 `release-v0.1.0`。裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。

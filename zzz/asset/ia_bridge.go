@@ -3,10 +3,12 @@ package asset
 import (
 	"context"
 	"math"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/Allinost/go-backend-core/internal/modules"
+	"github.com/Allinost/go-backend-core/internal/pkg/dataquality"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	ia "github.com/Allinost/go-backend-core/zzz/ia"
 )
@@ -41,14 +43,19 @@ type ReconciliationItem struct {
 
 // ReconciliationResp 对账结果。
 type ReconciliationResp struct {
-	Items              []ReconciliationItem `json:"items"`
-	LinkedCount        int                  `json:"linked_count"`
-	MatchedCount       int                  `json:"matched_count"`
-	DiffCount          int                  `json:"diff_count"`
-	MissingCount       int                  `json:"missing_count"`
-	AssetTotal         float64              `json:"asset_total"`
-	IATotal            float64              `json:"ia_total"`
-	UnlinkedIAAccounts []string             `json:"unlinked_ia_accounts"`
+	Items              []ReconciliationItem                `json:"items"`
+	LinkedCount        int                                 `json:"linked_count"`
+	MatchedCount       int                                 `json:"matched_count"`
+	DiffCount          int                                 `json:"diff_count"`
+	MissingCount       int                                 `json:"missing_count"`
+	AssetTotal         float64                             `json:"asset_total"`
+	IATotal            float64                             `json:"ia_total"`
+	UnlinkedIAAccounts []string                            `json:"unlinked_ia_accounts"`
+	Metrics            map[string]dataquality.MetricResult `json:"metrics,omitempty"`
+	DataQuality        string                              `json:"data_quality,omitempty"`
+	Warnings           []string                            `json:"warnings,omitempty"`
+	AsOf               string                              `json:"as_of,omitempty"`
+	Method             string                              `json:"method,omitempty"`
 }
 
 func getIAService() (*ia.Service, bool) {
@@ -191,5 +198,8 @@ func (h *Handler) Reconciliation(c *gin.Context) {
 			resp.UnlinkedIAAccounts = append(resp.UnlinkedIAAccounts, a.Name)
 		}
 	}
+	resp.AsOf = time.Now().Format(dateLayout)
+	resp.Method = "asset_ia_account_balance_vs_ia_overview_value"
+	resp.Metrics, resp.DataQuality, resp.Warnings = reconciliationQuality(resp, resp.AsOf)
 	response.Success(c, resp)
 }

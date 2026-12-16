@@ -390,6 +390,17 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-12 | 构建与包级短测 | 通过 | `go build ./...`、`go test -short ./internal/modules/backup ./cmd/server` 通过 |
 | PROD-11 | 生产项目管理进度同步 | 待补写 | 生产网络连接超时，WFO-01/02/03/04/06/07/08/09 进度日志未写入；记录见 `docs/plans/wf-opt-progress-2026-12-16.md` |
 
+### 5.23 2026-12-16 指标质量统一契约（WF-OPT WFO-10）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-13 | MetricResult 统一契约 | 通过 | `value/data_quality/warnings/na_reason/as_of/method`；不可用 `value=null` 且必须 `na_reason`；警告去重；`good→partial`/`stale`；JSON 序列化单测通过 |
+| WFO-BE-14 | IA 收益指标质量 | 通过 | `/analytics/returns` 增加 `metrics`（start/end/net_external_flow/simple_return/money_weighted/xirr）、顶层 `data_quality/warnings/as_of/method` 与 `xirr_window`；N/A 原因与快照回退警告；短测编译通过（PG 端到端待重试） |
+| WFO-BE-15 | IA 风险指标质量与年化/回撤明细 | 通过 | `/analytics/risk` 增加 `metrics`、`annualized_window`、`drawdown_detail`（峰谷/恢复日期/天数/金额）、7 天过期标记与无持仓/缺价 N/A；纯函数单测通过 |
+| WFO-BE-16 | 资产 vs IA 对账质量 | 通过 | `/zzz-asset/reconciliation` 增加 `metrics` 与顶层质量字段；无关联账户 N/A、缺失估值/差异/未关联警告、正常差额单测通过 |
+| WFO-BE-17 | 构建与短测 | 通过 | `go test -short ./internal/pkg/dataquality ./zzz/ia ./zzz/asset` 与 `go build ./...` 通过 |
+| PROD-12 | 生产更新执行手册 | 待执行 | 代码与手册已推送 git，生产恢复后按 `docs/plans/prod-update-runbook-2026-12-16.md` 更新并验收；未执行前不标记完成 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

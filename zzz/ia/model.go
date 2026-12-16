@@ -7,6 +7,8 @@ package ia
 
 import (
 	"time"
+
+	"github.com/Allinost/go-backend-core/internal/pkg/dataquality"
 )
 
 // ============================================================================
@@ -157,18 +159,18 @@ const (
 
 // Account 投资账户，对应 zzz_ia_accounts 表
 type Account struct {
-	ID         string    `json:"id" db:"id"`
-	Name       string    `json:"name" db:"name"`
-	Type       string    `json:"type" db:"type"`
-	Broker     string    `json:"broker,omitempty" db:"broker"`
-	Currency   string    `json:"currency" db:"currency"`
-	CostMethod string    `json:"cost_method" db:"cost_method"`
-	CommissionRate float64 `json:"commission_rate" db:"commission_rate"`
-	Status     string    `json:"status" db:"status"`
-	Remark     string    `json:"remark,omitempty" db:"remark"`
-	SubjectID  *int64    `json:"subject_id,omitempty" db:"subject_id"`
-	CreatedAt  time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
+	ID             string    `json:"id" db:"id"`
+	Name           string    `json:"name" db:"name"`
+	Type           string    `json:"type" db:"type"`
+	Broker         string    `json:"broker,omitempty" db:"broker"`
+	Currency       string    `json:"currency" db:"currency"`
+	CostMethod     string    `json:"cost_method" db:"cost_method"`
+	CommissionRate float64   `json:"commission_rate" db:"commission_rate"`
+	Status         string    `json:"status" db:"status"`
+	Remark         string    `json:"remark,omitempty" db:"remark"`
+	SubjectID      *int64    `json:"subject_id,omitempty" db:"subject_id"`
+	CreatedAt      time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // Asset 标的主数据，对应 zzz_ia_assets 表
@@ -376,27 +378,27 @@ type AllocationItem struct {
 
 // CreateAccountReq 创建账户请求
 type CreateAccountReq struct {
-	Name       string `json:"name" binding:"required,max=100"`
-	Type       string `json:"type" binding:"required"`
-	Broker     string `json:"broker,omitempty"`
-	Currency   string `json:"currency,omitempty"`    // 默认 CNY
-	CostMethod string `json:"cost_method,omitempty"` // 默认 wa
+	Name           string   `json:"name" binding:"required,max=100"`
+	Type           string   `json:"type" binding:"required"`
+	Broker         string   `json:"broker,omitempty"`
+	Currency       string   `json:"currency,omitempty"`        // 默认 CNY
+	CostMethod     string   `json:"cost_method,omitempty"`     // 默认 wa
 	CommissionRate *float64 `json:"commission_rate,omitempty"` // 默认 0，0.0005 = 万5
-	Remark     string `json:"remark,omitempty"`
-	SubjectID  *int64 `json:"subject_id,omitempty"`
+	Remark         string   `json:"remark,omitempty"`
+	SubjectID      *int64   `json:"subject_id,omitempty"`
 }
 
 // UpdateAccountReq 更新账户请求
 type UpdateAccountReq struct {
-	Name       *string `json:"name,omitempty"`
-	Type       *string `json:"type,omitempty"`
-	Broker     *string `json:"broker,omitempty"`
-	Currency   *string `json:"currency,omitempty"`
-	CostMethod *string `json:"cost_method,omitempty"`
+	Name           *string  `json:"name,omitempty"`
+	Type           *string  `json:"type,omitempty"`
+	Broker         *string  `json:"broker,omitempty"`
+	Currency       *string  `json:"currency,omitempty"`
+	CostMethod     *string  `json:"cost_method,omitempty"`
 	CommissionRate *float64 `json:"commission_rate,omitempty"`
-	Status     *string `json:"status,omitempty"`
-	Remark     *string `json:"remark,omitempty"`
-	SubjectID  *int64  `json:"subject_id,omitempty"`
+	Status         *string  `json:"status,omitempty"`
+	Remark         *string  `json:"remark,omitempty"`
+	SubjectID      *int64   `json:"subject_id,omitempty"`
 }
 
 // ListAccountsReq 账户列表请求
@@ -855,19 +857,54 @@ type EquityCurveResp struct {
 	Benchmark     []BenchmarkPoint   `json:"benchmark,omitempty"` // 与组合曲线日期对齐
 }
 
+// XIRRWindow 年化资金加权收益率计算区间明细。
+type XIRRWindow struct {
+	StartDate     string `json:"start_date"`
+	EndDate       string `json:"end_date"`
+	Days          int    `json:"days"`
+	CashFlowCount int    `json:"cash_flow_count"`
+}
+
+// AnnualizedWindow 年化风险指标覆盖区间。
+type AnnualizedWindow struct {
+	StartDate  string `json:"start_date"`
+	EndDate    string `json:"end_date"`
+	Days       int    `json:"days"`
+	SampleDays int    `json:"sample_days"`
+}
+
+// DrawdownDetail 最大回撤峰谷与恢复日期明细。
+type DrawdownDetail struct {
+	PeakDate     string  `json:"peak_date"`
+	PeakValue    float64 `json:"peak_value"`
+	TroughDate   string  `json:"trough_date"`
+	TroughValue  float64 `json:"trough_value"`
+	RecoveryDate string  `json:"recovery_date,omitempty"`
+	MaxDrawdown  float64 `json:"max_drawdown"`
+	DeclineDays  int     `json:"decline_days"`
+	RecoveryDays int     `json:"recovery_days,omitempty"`
+	Recovered    bool    `json:"recovered"`
+}
+
 // ReturnsResp 区间收益指标响应
 type ReturnsResp struct {
-	Scope           string   `json:"scope"`
-	StartDate       string   `json:"start_date"`
-	EndDate         string   `json:"end_date"`
-	StartValue      float64  `json:"start_value"`
-	EndValue        float64  `json:"end_value"`                // 含现金
-	NetExternalFlow float64  `json:"net_external_flow"`        // 入金-出金（划转不计）
-	SimpleReturn    float64  `json:"simple_return"`            // 简单区间收益率
-	MoneyWeighted   *float64 `json:"money_weighted,omitempty"` // Modified Dietz
-	XIRR            *float64 `json:"xirr,omitempty"`           // 年化资金加权收益率
-	FlowCount       int      `json:"flow_count"`
-	Note            string   `json:"note,omitempty"` // 数据不足等说明
+	Scope           string                              `json:"scope"`
+	StartDate       string                              `json:"start_date"`
+	EndDate         string                              `json:"end_date"`
+	StartValue      float64                             `json:"start_value"`
+	EndValue        float64                             `json:"end_value"`                // 含现金
+	NetExternalFlow float64                             `json:"net_external_flow"`        // 入金-出金（划转不计）
+	SimpleReturn    float64                             `json:"simple_return"`            // 简单区间收益率
+	MoneyWeighted   *float64                            `json:"money_weighted,omitempty"` // Modified Dietz
+	XIRR            *float64                            `json:"xirr,omitempty"`           // 年化资金加权收益率
+	FlowCount       int                                 `json:"flow_count"`
+	Note            string                              `json:"note,omitempty"` // 数据不足等说明
+	Metrics         map[string]dataquality.MetricResult `json:"metrics,omitempty"`
+	DataQuality     string                              `json:"data_quality,omitempty"`
+	Warnings        []string                            `json:"warnings,omitempty"`
+	AsOf            string                              `json:"as_of,omitempty"`
+	Method          string                              `json:"method,omitempty"`
+	XIRRWindow      *XIRRWindow                         `json:"xirr_window,omitempty"`
 }
 
 // TradeReviewBuy 加仓批次复盘
@@ -947,21 +984,28 @@ type ConcentrationItem struct {
 
 // RiskMetricsResp 风险与集中度响应
 type RiskMetricsResp struct {
-	Scope                  string              `json:"scope"`
-	StartDate              string              `json:"start_date"`
-	EndDate                string              `json:"end_date"`
-	SampleDays             int                 `json:"sample_days"`
-	MaxDrawdown            float64             `json:"max_drawdown"`
-	MDDPeakDate            string              `json:"mdd_peak_date,omitempty"`
-	MDDTroughDate          string              `json:"mdd_trough_date,omitempty"`
-	AnnualVolatility       float64             `json:"annual_volatility"`
-	TotalValue             float64             `json:"total_value"`
-	ConcentrationThreshold float64             `json:"concentration_threshold"`
-	Concentration          []ConcentrationItem `json:"concentration"`
-	Top1Weight             float64             `json:"top1_weight"`
-	Top5Weight             float64             `json:"top5_weight"`
-	HHI                    float64             `json:"hhi"` // Herfindahl 指数，Σ权重²
-	Note                   string              `json:"note,omitempty"`
+	Scope                  string                              `json:"scope"`
+	StartDate              string                              `json:"start_date"`
+	EndDate                string                              `json:"end_date"`
+	SampleDays             int                                 `json:"sample_days"`
+	MaxDrawdown            float64                             `json:"max_drawdown"`
+	MDDPeakDate            string                              `json:"mdd_peak_date,omitempty"`
+	MDDTroughDate          string                              `json:"mdd_trough_date,omitempty"`
+	AnnualVolatility       float64                             `json:"annual_volatility"`
+	TotalValue             float64                             `json:"total_value"`
+	ConcentrationThreshold float64                             `json:"concentration_threshold"`
+	Concentration          []ConcentrationItem                 `json:"concentration"`
+	Top1Weight             float64                             `json:"top1_weight"`
+	Top5Weight             float64                             `json:"top5_weight"`
+	HHI                    float64                             `json:"hhi"` // Herfindahl 指数，Σ权重²
+	Note                   string                              `json:"note,omitempty"`
+	Metrics                map[string]dataquality.MetricResult `json:"metrics,omitempty"`
+	DataQuality            string                              `json:"data_quality,omitempty"`
+	Warnings               []string                            `json:"warnings,omitempty"`
+	AsOf                   string                              `json:"as_of,omitempty"`
+	Method                 string                              `json:"method,omitempty"`
+	AnnualizedWindow       *AnnualizedWindow                   `json:"annualized_window,omitempty"`
+	DrawdownDetail         *DrawdownDetail                     `json:"drawdown_detail,omitempty"`
 }
 
 // DCASimulateReq 定投模拟请求
