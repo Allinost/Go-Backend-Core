@@ -1,7 +1,7 @@
 # 生产更新执行手册（WF-OPT 第一阶段，2026-12-16）
 
 > 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
-> 代码提交基线：`0e0311d`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d` 及后续文档提交）
+> 代码提交基线：`8ac6157`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157` 及后续文档提交）
 > 前端：本次更新**不包含前端代码变更**，`Go-Frontend-Core` 仍为 `b3f0865`，`NKUI` 仍为 `f5ecf4c`；无需重新构建前端。
 > 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
 
@@ -13,6 +13,7 @@
 | 备份导出与恢复演练 `internal/modules/backup` | `033_backup_job.sql` | `GET/POST /api/v1/backup/modules`、`POST /exports`、`GET /jobs`、`GET /jobs/:id`、`GET /jobs/:id/artifact`、`POST /restore/dry-run`；`ops.backup.read/execute` 权限 |
 | 指标质量契约 `internal/pkg/dataquality` | 无 | IA `/analytics/returns`、`/analytics/risk` 与资产 `/reconciliation` 增加 `metrics`、`data_quality`、`warnings`、`as_of`、`method`、`na_reason`、`xirr_window`、`annualized_window`、`drawdown_detail` 等字段 |
 | 绩效归因 `zzz/ia/attribution` | 无 | 新增 `GET /api/v1/zzz-ia/analytics/attribution`：投入/取出/划转/净外部流、分红/已实现/未实现/FX/费用/税/残差、分币种敞口与汇率明细、统一 `metrics` 质量契约与残差超限 `partial` 警告 |
+| IA 导入待复核 `zzz/ia/import_review` | `034_ia_import_review.sql` | CSV/JSON 导入行级宽松解析，批次与逐行状态落库（原始行/解析告警/复核状态）；新增批次/行查询、确认、忽略、修正重导 API |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -57,8 +58,9 @@ cd /opt/allinost/Go-Backend-Core
 git fetch origin feature-V3
 git checkout feature-V3
 git pull --ff-only origin feature-V3
-git log --oneline -8
-# 应包含：0e0311d feat(ia): add performance attribution with multi-currency FX split
+git log --oneline -10
+# 应包含：8ac6157 feat(ia): add import batch review queue and reimport APIs
+#         0e0311d feat(ia): add performance attribution with multi-currency FX split
 #         03aa3cd feat(ia): add unified metric data quality contract
 #         8e6dae1 feat(backup): add modular export manifest and restore dry-run
 #         9d3eb8b feat(financehealth): add finance health center checkers and APIs
@@ -77,7 +79,7 @@ ls -lh /opt/allinost/Go-Backend-Core/bin/server /opt/allinost/Go-Backend-Core/bi
 
 ```bash
 curl -fsS -X POST http://127.0.0.1:29090/api/v1/migrate/schema/migrate
-# 期望 files 包含 032_finance_health.sql、033_backup_job.sql
+# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql
 curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations
 ```
 
@@ -99,6 +101,7 @@ docker compose logs --tail=120 backend | grep -E 'financehealth|backup:|资产|�
 - `financehealth: 财务健康中心模块初始化完成`
 - `backup: 使用 RustFS 存储导出产物`（若出现未初始化告警，先检查 RustFS 接线，再使用备份接口）
 - 健康检查返回 200，PostgreSQL/Redis/RustFS 均为 up。
+- 迁移校验：`_migrations` 最大版本不低于 34，且 032/033/034 均已应用。
 
 ## 5. 生产接口验收（先只读，不写业务数据）
 
@@ -131,6 +134,8 @@ curl -fsS -H "$AUTH" "$BASE/backup/modules"
 curl -fsS -H "$AUTH" "$BASE/zzz-ia/analytics/returns" -o /tmp/ia-returns.json
 curl -fsS -H "$AUTH" "$BASE/zzz-ia/analytics/risk" -o /tmp/ia-risk.json
 curl -fsS -H "$AUTH" "$BASE/zzz-ia/analytics/attribution" -o /tmp/ia-attribution.json
+curl -fsS -H "$AUTH" "$BASE/zzz-ia/import/review/batches?page=1&page_size=5" -o /tmp/ia-import-batches.json
+curl -fsS -H "$AUTH" "$BASE/zzz-ia/import/review/rows?status=needs_review&page=1&page_size=5" -o /tmp/ia-import-review-rows.json
 curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliation.json
 ```
 
@@ -139,6 +144,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - `/backup/modules` 返回 `modules`，包含 `asset`、`finance`、`ia`、`food`、`development`、`auth`、`system` 等。
 - `/analytics/returns` 与 `/analytics/risk` 响应新增 `metrics`、`data_quality`、`warnings`、`as_of`、`method`；收益含 `xirr_window`，风险含 `annualized_window`、`drawdown_detail`；N/A 指标为 `value:null` 且带 `na_reason`。
 - `/analytics/attribution` 响应包含 `deposits_cny/withdrawals_cny/transfers_net_cny/net_external_flow_cny/total_pnl_cny`、`components`（`dividends/realized/unrealized/fx/fees/taxes/residual`）、`currencies[]`、`metrics`、`residual_exceeded` 与 `data_quality`；核对分项+残差之和等于 `total_pnl_cny`。
+- `/import/review/batches` 与 `/import/review/rows` 返回 200 及分页 `{items,has_more,total,page,page_size}`；`rows` 默认返回 `needs_review` 行，支持 `batch_id/account_id/status`（`all` 查看全部）；确认/忽略/修正重导接口已上线（`POST /import/review/rows/:id/confirm|ignore|reimport`）。如需生产写入验证，仅使用 `UATPROD-` 前缀账户/标的并验证后经 API 清理交易/账户；导入批次与行作为审计记录保留，清理前与管理员确认。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）

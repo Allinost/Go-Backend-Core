@@ -47,6 +47,7 @@
   - `8e6dae1` feat(backup): add modular export manifest and restore dry-run
   - `03aa3cd` feat(ia): add unified metric data quality contract
   - `0e0311d` feat(ia): add performance attribution with multi-currency FX split
+  - `8ac6157` feat(ia): add import batch review queue and reimport APIs
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
