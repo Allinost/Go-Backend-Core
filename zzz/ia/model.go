@@ -1178,6 +1178,8 @@ type ImportTxReq struct {
 	CSV         string `json:"csv" form:"csv"`                   // 直接传 CSV 文本（与二选一）
 	AutoCreate  bool   `json:"auto_create" form:"auto_create"`   // 缺失标的时自动创建（默认资产类型 stock/CNY）
 	DefaultType string `json:"default_type" form:"default_type"` // 自动创建时的默认类型，默认 stock
+	Filename    string `json:"-" form:"-"`
+	Actor       string `json:"-" form:"-"`
 }
 
 // ImportTransactionItem 标准化交易行，供 OpenClaw/券商只读接入使用
@@ -1203,16 +1205,19 @@ type ImportTxJSONReq struct {
 	Transactions []ImportTransactionItem `json:"transactions" binding:"required"`
 	AutoCreate   bool                    `json:"auto_create"`
 	DefaultType  string                  `json:"default_type"`
+	Actor        string                  `json:"-"`
 }
 
 // ImportResult 导入结果统计
 type ImportResult struct {
-	TotalRows   int      `json:"total_rows"`             // 数据行数（不含表头）
-	Created     int      `json:"created"`                // 新建交易数
-	Duplicates  int      `json:"duplicates"`             // 查重跳过数
-	Failed      int      `json:"failed"`                 // 失败行数
-	AssetsAdded []string `json:"assets_added,omitempty"` // 自动创建的标的 code
-	Errors      []string `json:"errors,omitempty"`
+	BatchID       int64    `json:"batch_id,omitempty"`     // 导入批次 ID（可在待复核队列查询）
+	TotalRows     int      `json:"total_rows"`             // 数据行数（不含表头）
+	Created       int      `json:"created"`                // 新建交易数
+	Duplicates    int      `json:"duplicates"`             // 查重跳过数
+	Failed        int      `json:"failed"`                 // 失败/待复核行数
+	PendingReview int      `json:"pending_review"`         // 进入待复核队列的行数
+	AssetsAdded   []string `json:"assets_added,omitempty"` // 自动创建的标的 code
+	Errors        []string `json:"errors,omitempty"`
 }
 
 // ============================================================================

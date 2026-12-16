@@ -515,6 +515,26 @@
   - `go build ./...` 通过。
 - 生产状态：未部署；待生产恢复后按更新手册补验 `/zzz-ia/analytics/attribution`，前端解释面板后续接入。
 
+### 3.15 2026-12-16 IA 导入待复核队列（WFO-12）
+
+- 新增迁移 `034_ia_import_review.sql`：`zzz_ia_import_batch`（账户/来源/文件/状态/导入选项与各状态计数）与 `zzz_ia_import_row`（原始行、原始 CSV 行、规范化 `ImportTransactionItem`、warnings/errors、transaction_id/asset_id、复核人/时间/备注）。
+- 导入流程升级：
+  - 结构性问题（CSV 语法、缺表头、空数据）仍直接报错；行级问题（坏日期、非法数字、未知交易类型、缺标的、写入失败等）保存为 `needs_review` 行并进入批次，不再整批丢弃。
+  - 有效行 `imported`，重复行 `duplicate`，问题行 `needs_review`；批次统计按行状态聚合刷新，批次状态 `pending_review`/`completed`。
+  - `ImportResult` 新增 `batch_id`、`pending_review`，保留原有 `total_rows/created/duplicates/failed/assets_added/errors`。
+  - CSV 上传保留文件名与 actor；JSON 导入同样走批次与待复核。
+- 新增 API（`/api/v1/zzz-ia`）：
+  - `GET /import/review/batches`、`GET /import/review/batches/:id`
+  - `GET /import/review/rows`（默认 `status=needs_review`，可按 `batch_id/account_id/status` 过滤）、`GET /import/review/rows/:id`
+  - `POST /import/review/rows/:id/confirm`、`POST /import/review/rows/:id/ignore`、`POST /import/review/rows/:id/reimport`
+  - 确认/修正重导复用批次 `auto_create/default_type`，重复交易转 `duplicate` 不重复写入；写入成功记录交易/标的并持仓重放，失败保存错误保持 `needs_review`；忽略记录备注与复核人。
+- 新增文档：`docs/modules/ia/07-import-review.md`。
+- 本地校验：
+  - `go test -short ./zzz/ia` 通过（宽松解析、JSON 宽松解析、规范化、错误码单测）。
+  - `go build ./...` 通过。
+  - 已编写 `TestImportReviewQueuePostgres`，因 `TEST_DATABASE_URL=10.144.144.10:58432` 网络不可达尚未执行通过。
+- 生产状态：未部署；生产执行需新增应用迁移 034，接口验收命令待更新至生产更新手册。
+
 ## 4. 环境限制与未完成项
 
 1. **生产状态**：`go.hailong.site:8408` 入口可用；生产已包含最新后端/前端功能（美食历史接口、美团入口、OpenClaw Key UI 均已实测），健康版本字段仍为 `release-v0.1.0`。裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。

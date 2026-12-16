@@ -463,11 +463,15 @@ func (s *Service) ImportTransactions(ctx context.Context, req *ImportTxReq) (*Im
 		}
 		return nil, err
 	}
-	rows, perr := ParseStatementCSV(req.CSV)
+	entries, perr := parseStatementCSVReview(req.CSV)
 	if perr != nil {
 		return nil, perr
 	}
-	return s.importRows(ctx, req, rows)
+	source := "csv"
+	if req.Filename != "" && !strings.HasSuffix(strings.ToLower(req.Filename), ".csv") {
+		source = "statement"
+	}
+	return s.importRowsWithReview(ctx, req, entries, source, req.Filename)
 }
 
 func (s *Service) importRows(ctx context.Context, req *ImportTxReq, rows []csvRow) (*ImportResult, error) {

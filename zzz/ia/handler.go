@@ -1345,6 +1345,7 @@ func (h *Handler) ImportTransactions(c *gin.Context) {
 		req.AccountID = c.PostForm("account_id")
 		req.AutoCreate = c.PostForm("auto_create") == "true"
 		req.DefaultType = c.PostForm("default_type")
+		req.Filename = file.Filename
 	} else {
 		// multipart 表单文本模式
 		req.CSV = c.PostForm("csv")
@@ -1352,6 +1353,7 @@ func (h *Handler) ImportTransactions(c *gin.Context) {
 		req.AutoCreate = c.PostForm("auto_create") == "true"
 		req.DefaultType = c.PostForm("default_type")
 	}
+	req.Actor = iaActor(c)
 
 	if req.AccountID == "" {
 		response.ParamErr(c, "参数错误: 缺少 account_id")
@@ -1379,6 +1381,7 @@ func (h *Handler) ImportTransactionsJSON(c *gin.Context) {
 		response.ParamErr(c, "参数错误: "+err.Error())
 		return
 	}
+	req.Actor = iaActor(c)
 	res, ierr := h.svc.ImportTransactionsJSON(c.Request.Context(), &req)
 	if ierr != nil {
 		h.handleError(c, ierr)

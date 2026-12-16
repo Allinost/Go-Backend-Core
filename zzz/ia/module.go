@@ -241,6 +241,15 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/import/transactions", m.h.ImportTransactions)
 	r.POST("/import/transactions/json", m.h.ImportTransactionsJSON)
 
+	// 导入待复核队列
+	r.GET("/import/review/batches", m.h.ListImportBatches)
+	r.GET("/import/review/batches/:id", m.h.GetImportBatch)
+	r.GET("/import/review/rows", m.h.ListImportReviewRows)
+	r.GET("/import/review/rows/:id", m.h.GetImportReviewRow)
+	r.POST("/import/review/rows/:id/confirm", m.h.ConfirmImportRow)
+	r.POST("/import/review/rows/:id/ignore", m.h.IgnoreImportRow)
+	r.POST("/import/review/rows/:id/reimport", m.h.ReimportImportRow)
+
 	// 个股筛选与指数分析
 	r.GET("/screen/dynamic-potential", m.h.ScreenDynamicPotential)
 	r.GET("/screen/quality-stocks", m.h.ScreenQualityStocks)

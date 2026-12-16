@@ -24,6 +24,7 @@
 | WFO-09 | doing | 实现只读恢复 dry-run（manifest/大小/SHA256/逐表校验/迁移版本/表字段兼容性报告），新增演练报告模板；单测通过，真实生产演练未执行。 |
 | WFO-10 | doing | 新增 internal/pkg/dataquality 统一契约；IA 收益/风险与资产-IA 对账结果增加 metrics/data_quality/warnings/as_of/method/na_reason、xirr_window、annualized_window、drawdown_detail；短测与构建通过，生产验收待执行。 |
 | WFO-11 | doing | 新增 /zzz-ia/analytics/attribution：投入/取出/划转/净外部流、分红/已实现/未实现/FX/费用/税/残差分项、分币种敞口与汇率明细、统一 metrics 质量契约、残差容差超限 partial 警告；短测通过，PG/生产与前端解释面板待后续。 |
+| WFO-12 | doing | 新增 034 迁移与导入批次/逐行待复核表；CSV/JSON 行级宽松解析，问题行入待复核队列；新增批次/行列表、确认、忽略、修正重导 API；短测通过，PG/生产与前端待复核页签待后续。 |
 
 - 生产环境当前无法访问，也未执行任何 `UATPROD-` 写入；网络恢复后按上表补写并继续验证。
 - 生产更新执行步骤、构建/迁移/重启/验收/回滚命令已保存到 [`docs/plans/prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)；生产直接拉取 `feature-V3` 后按该手册执行即可。

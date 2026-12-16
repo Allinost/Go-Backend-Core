@@ -1,0 +1,99 @@
+# IA 导入待复核队列（CSV/券商导入）
+
+> 迁移：`migrations/postgres/034_ia_import_review.sql`
+> 代码：`zzz/ia/import_review.go`、`import_review_repository.go`、`import_review_handler.go`、`import_review_model.go`
+> 目标：CSV/券商 JSON 导入不再因单行错误整批丢失；保存批次、原始行、规范化解析结果、告警与复核状态，提供待复核列表、确认、忽略与修正重导。
+
+---
+
+## 1. 流程变化与兼容性
+
+- 结构性问题（CSV 语法错误、缺少必需表头、数据为空）仍直接返回参数错误。
+- 数据行问题（日期/数字/未知交易类型解析错误、缺标的且未开 `auto_create`、写入失败等）不再中断整个批次：
+  - 有效行继续导入并落账；
+  - 问题行保存到 `zzz_ia_import_row`，状态 `needs_review`，批次状态 `pending_review`；
+  - 导入响应新增 `batch_id` 与 `pending_review`，原有 `total_rows/created/duplicates/failed/assets_added/errors` 保留；
+  - `failed` 统计失败/待复核行数，`errors` 保留行级错误文本（含行号）。
+- 重复交易行仍计入 `duplicates`，并保存为 `duplicate` 行（附重复警告）便于追溯。
+- 自动创建标的（`auto_create=true`）的选项保存在批次，复核确认/修正重导沿用该批次选项。
+
+---
+
+## 2. 数据表
+
+`zzz_ia_import_batch`：一次导入的批次与统计。
+
+| 字段 | 说明 |
+|---|---|
+| `id` / `account_id` / `source` / `filename` | 批次、账户、来源（`csv`/`statement`/`json`）与文件名 |
+| `status` | `pending_review`（仍有待复核行）/ `completed` |
+| `auto_create` / `default_type` | 批次导入选项，供复核确认/重导复用 |
+| `total_rows` / `imported_rows` / `duplicate_rows` / `pending_review_rows` / `confirmed_rows` / `ignored_rows` | 统计（由行状态聚合刷新） |
+| `created_by` / `created_at` / `updated_at` | 审计信息 |
+
+`zzz_ia_import_row`：逐行原始数据、解析结果与复核状态。
+
+| 字段 | 说明 |
+|---|---|
+| `batch_id` / `line_no` | 批次与原始行号（CSV 含表头的文件行号；JSON 为数组序号） |
+| `status` | `needs_review` / `imported` / `duplicate` / `confirmed` / `ignored` |
+| `raw_row` / `raw_line` | 原始 CSV 列键值、原始 CSV 行文本或 JSON 原始对象 |
+| `parsed` | 规范化后的 `ImportTransactionItem`（可编辑后修正重导） |
+| `warnings` / `errors` | JSON 字符串数组：重复/重放警告、解析/确认错误 |
+| `transaction_id` / `asset_id` | 成功落账后的交易与标的 ID |
+| `reviewed_by` / `reviewed_at` / `review_note` | 复核操作人、时间与备注 |
+
+---
+
+## 3. API（模块前缀 `/api/v1/zzz-ia`）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/import/review/batches?status=&account_id=&page=&page_size=` | 批次列表（按 id 倒序） |
+| GET | `/import/review/batches/:id` | 批次详情与统计 |
+| GET | `/import/review/rows?batch_id=&status=&account_id=&page=&page_size=` | 待复核行列表；`status` 缺省为 `needs_review`，传 `all` 可查看全部状态 |
+| GET | `/import/review/rows/:id` | 单行详情（原始行/解析结果/告警/错误/关联交易） |
+| POST | `/import/review/rows/:id/confirm` | 确认导入待复核行；body 可选 `{ "note": "" }`；重复交易标记 `duplicate` 不重复写入 |
+| POST | `/import/review/rows/:id/ignore` | 忽略待复核行；body 可选 `{ "note": "" }` |
+| POST | `/import/review/rows/:id/reimport` | 提交修正后的 `ImportTransactionItem`，页面重新解析并尝试导入 |
+
+修正重导请求体字段（与既有 JSON 导入一致）：
+
+```json
+{
+  "trade_date": "2026-08-03",
+  "trade_type": "buy",
+  "code": "600519",
+  "market": "CN-SH",
+  "name": "贵州茅台",
+  "asset_type": "stock",
+  "shares": 10,
+  "price": 1500,
+  "fee": 2,
+  "tax": 0,
+  "amount": 0,
+  "settle_date": "2026-08-04",
+  "remark": ""
+}
+```
+
+行为细节：
+
+- `confirm` / `reimport` 成功创建交易后行状态为 `confirmed`，记录 `transaction_id`、`asset_id`、`reviewed_by/at`，并调用持仓重放；若重放失败仍保留交易并写入警告。
+- `confirm` 若发现同一交易元组已存在：行状态改为 `duplicate`，追加重复警告，不重复写入。
+- `reimport` 解析失败时保留提交的修正内容在 `parsed`、更新 `errors` 并返回参数错误；成功/重复/失败都会刷新批次统计。
+- `ignore` 仅允许 `needs_review` 行；`confirm` 仅允许 `needs_review`（已确认行幂等返回）；`reimport` 允许 `needs_review` 或 `ignored` 行；非法状态返回冲突。
+- 批次状态在每次行变更后按行状态重新聚合：仍有 `needs_review` → `pending_review`，否则 `completed`。
+- 复核接口错误映射：批次/行不存在 → 404；状态冲突 → 409；参数/解析/缺标的/写入失败等 → 400 或既有业务错误映射。
+
+---
+
+## 4. 测试状态（2026-12-16）
+
+- 已通过：`go test -short ./zzz/ia`、`go build ./...`。
+  - 宽松 CSV 解析：有效行、坏日期、未知类型、非法数字保留原始行并给出 `ParseErr`；非成交流水（银证转账）仍跳过；表头错误仍直接失败；
+  - JSON 行级宽松解析与非成交流水跳过；
+  - 规范化：中文交易类型别名、市场推断、日期/结算日归一化、金额补算；
+  - 复核错误码与消息。
+- 已编写但本轮未执行通过：`TestImportReviewQueuePostgres`（需 `TEST_DATABASE_URL=10.144.144.10:58432`，当前网络不可达）。覆盖导入批次/重复/坏日期/缺标的行、待复核列表、修正重导成功、缺标的确认失败、忽略与批次统计刷新。
+- 尚未部署生产，未执行生产接口与前端待复核页面验收；前端页面按后续任务推进。

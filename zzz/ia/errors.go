@@ -49,22 +49,28 @@ const (
 	ErrUpstreamFailed   = 42304 // 上游数据源请求失败
 
 	// 告警与导入 (42400-42499)
-	ErrAlertNotFound   = 42400 // 告警规则不存在
-	ErrInvalidAlert    = 42401 // 无效的告警类型或状态
-	ErrImportFormat    = 42402 // CSV 格式错误
-	ErrImportNoAccount = 42403 // 导入账户不存在
+	ErrAlertNotFound       = 42400 // 告警规则不存在
+	ErrInvalidAlert        = 42401 // 无效的告警类型或状态
+	ErrImportFormat        = 42402 // CSV 格式错误
+	ErrImportNoAccount     = 42403 // 导入账户不存在
+	ErrImportBatchNotFound = 42404 // 导入批次不存在
+	ErrImportRowNotFound   = 42405 // 导入行不存在
+	ErrImportRowState      = 42406 // 导入行状态不允许当前操作
 )
 
 var extraMsgs = map[int]string{
-	ErrQuoteUnavailable: "行情数据源未初始化",
-	ErrTaskFailed:       "任务执行失败",
-	ErrInsufficientData: "分析数据不足",
-	ErrCircuitOpen:      "上游数据源暂时不可用，请稍后重试",
-	ErrUpstreamFailed:   "上游数据源请求失败，请稍后重试",
-	ErrAlertNotFound:    "告警规则不存在",
-	ErrInvalidAlert:     "无效的告警配置",
-	ErrImportFormat:     "CSV 对账单格式错误（需含表头：trade_date,trade_type,code,market,...）",
-	ErrImportNoAccount:  "导入目标账户不存在",
+	ErrQuoteUnavailable:    "行情数据源未初始化",
+	ErrTaskFailed:          "任务执行失败",
+	ErrInsufficientData:    "分析数据不足",
+	ErrCircuitOpen:         "上游数据源暂时不可用，请稍后重试",
+	ErrUpstreamFailed:      "上游数据源请求失败，请稍后重试",
+	ErrAlertNotFound:       "告警规则不存在",
+	ErrInvalidAlert:        "无效的告警配置",
+	ErrImportFormat:        "CSV 对账单格式错误（需含表头：trade_date,trade_type,code,market,...）",
+	ErrImportNoAccount:     "导入目标账户不存在",
+	ErrImportBatchNotFound: "导入批次不存在",
+	ErrImportRowNotFound:   "导入行不存在",
+	ErrImportRowState:      "导入行当前状态不允许该操作",
 }
 
 // errMsgs 错误码 → 中文消息映射

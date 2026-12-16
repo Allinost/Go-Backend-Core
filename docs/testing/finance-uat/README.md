@@ -411,6 +411,16 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-21 | 归因 API 与解释字段 | 通过 | 新增 `GET /api/v1/zzz-ia/analytics/attribution`；响应含投入/取出/划转/净外部流、components、currencies 分币种明细、统一 `metrics` 质量契约与 `note`；短测与 `go build ./...` 通过 |
 | WFO-BE-22 | 归因 PG/生产验证 | 待执行 | PG 端到端与生产接口验收待生产网络恢复后按更新手册执行；未执行前不标记完成 |
 
+### 5.25 2026-12-16 IA 导入待复核队列（WF-OPT WFO-12）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-23 | 导入批次/行表迁移 | 通过 | 新增 `034_ia_import_review.sql`：`zzz_ia_import_batch` 与 `zzz_ia_import_row`，保存原始行/规范化解析/告警错误/复核状态/交易关联；短测编译通过 |
+| WFO-BE-24 | 行级宽松解析与规范化 | 通过 | CSV 宽松解析保留坏日期/非法数字/未知类型为 `ParseErr` 与原始行，银证转账继续跳过，表头错误仍失败；JSON 同样行级宽松；单测通过 |
+| WFO-BE-25 | 导入落库批次与统计 | 通过 | `ImportTransactions`/`ImportTransactionsJSON` 创建批次，响应增加 `batch_id`/`pending_review`，有效行 `imported`、重复行 `duplicate`、问题行 `needs_review`；短测编译通过 |
+| WFO-BE-26 | 待复核 API | 通过 | 新增批次列表/详情、待复核行列表/详情、`confirm`/`ignore`/`reimport` API；状态校验、重复转 `duplicate`、确认后持仓重放与批次统计刷新；短测编译通过 |
+| WFO-BE-27 | 导入复核 PG/生产验证 | 待执行 | 已编写 `TestImportReviewQueuePostgres`；PG 网络不可达暂未执行通过，生产接口/前端页面验收待生产恢复后按更新手册执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

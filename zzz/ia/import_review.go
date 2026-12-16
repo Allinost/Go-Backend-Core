@@ -1,0 +1,613 @@
+package ia
+
+import (
+	"context"
+	"database/sql"
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// importRowEntry 解析后的导入行（允许携带行级解析错误，用于进入待复核队列）。
+type importRowEntry struct {
+	Line     int
+	RawRow   map[string]any
+	RawLine  string
+	Item     ImportTransactionItem
+	Row      csvRow
+	ParseErr string
+}
+
+func lookupTradeType(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	tt, ok := tradeTypeAlias[strings.ToLower(trimmed)]
+	if !ok {
+		tt, ok = tradeTypeAlias[trimmed]
+	}
+	return tt, ok
+}
+
+func parseImportTransactionItem(item ImportTransactionItem, line int) (csvRow, ImportTransactionItem, bool, error) {
+	rawDate := strings.TrimSpace(item.TradeDate)
+	if rawDate == "" {
+		return csvRow{}, item, false, NewIAError(ErrImportFormat, "trade_date 不能为空")
+	}
+	date, err := parseCSVDate(rawDate)
+	if err != nil {
+		return csvRow{}, item, false, err
+	}
+	tt, ok := lookupTradeType(item.TradeType)
+	if !ok {
+		return csvRow{}, item, false, NewIAError(ErrImportFormat, "未知交易类型: %q", item.TradeType)
+	}
+	if tt == "" {
+		return csvRow{}, item, true, nil
+	}
+	code := strings.TrimSpace(item.Code)
+	if code == "" {
+		return csvRow{}, item, false, NewIAError(ErrImportFormat, "code 不能为空")
+	}
+	assetType := strings.TrimSpace(item.AssetType)
+	if assetType == "" {
+		assetType = inferDefaultAssetType(tt)
+	}
+	market := strings.TrimSpace(item.Market)
+	if market == "" {
+		market = inferMarket(code, assetType)
+	}
+	settle := strings.TrimSpace(item.SettleDate)
+	if settle != "" {
+		if t, e := parseCSVDate(settle); e == nil {
+			settle = t.Format(dateLayout)
+		} else {
+			settle = ""
+		}
+	}
+	amount := round4(item.Amount)
+	shares := round6(item.Shares)
+	price := round6(item.Price)
+	fee := round4(item.Fee)
+	tax := round4(item.Tax)
+	if amount == 0 && price > 0 {
+		amount = round4(shares * price)
+	}
+	normalized := ImportTransactionItem{
+		TradeDate: date.Format(dateLayout), TradeType: tt, Code: code, Market: market, Name: item.Name,
+		AssetType: assetType, Shares: shares, Price: price, Fee: fee, Tax: tax, Amount: amount,
+		SettleDate: settle, Remark: item.Remark,
+	}
+	row := csvRow{
+		Date: date, Type: tt, Code: code, Market: market, Name: item.Name, AssetType: assetType,
+		Shares: shares, Price: price, Fee: fee, Tax: tax, Amount: amount,
+		SettleDate: settle, Remark: item.Remark, Line: line,
+	}
+	return row, normalized, false, nil
+}
+
+func itemToRawMap(item ImportTransactionItem) map[string]any {
+	data, _ := json.Marshal(item)
+	out := map[string]any{}
+	_ = json.Unmarshal(data, &out)
+	return out
+}
+
+// parseStatementCSVReview 宽松解析：表头/CSV 语法错误仍直接失败，数据行错误保留为待复核行。
+func parseStatementCSVReview(text string) ([]importRowEntry, error) {
+	reader := csv.NewReader(strings.NewReader(text))
+	reader.FieldsPerRecord = -1
+	reader.TrimLeadingSpace = true
+	records, err := reader.ReadAll()
+	if err != nil {
+		return nil, NewIAError(ErrImportFormat, "%v", err)
+	}
+	if len(records) < 2 {
+		return nil, NewIAError(ErrImportFormat, "缺少表头或数据行为空")
+	}
+	header := records[0]
+	headerNames := make([]string, len(header))
+	colIdx := make(map[string]int)
+	for i, h := range header {
+		name := strings.TrimSpace(h)
+		headerNames[i] = name
+		if std, ok := csvHeaderAlias[strings.ToLower(name)]; ok {
+			colIdx[std] = i
+		}
+	}
+	if _, ok := colIdx["date"]; !ok {
+		return nil, NewIAError(ErrImportFormat, "表头缺少日期列（trade_date/日期）")
+	}
+	if _, ok := colIdx["type"]; !ok {
+		return nil, NewIAError(ErrImportFormat, "表头缺少类型列（trade_type/类型）")
+	}
+	if _, ok := colIdx["code"]; !ok {
+		return nil, NewIAError(ErrImportFormat, "表头缺少代码列（code/代码）")
+	}
+	get := func(record []string, field string) string {
+		i, ok := colIdx[field]
+		if !ok || i >= len(record) {
+			return ""
+		}
+		return strings.TrimSpace(record[i])
+	}
+	num := func(record []string, field string) (float64, error) {
+		raw := strings.TrimSpace(strings.ReplaceAll(get(record, field), ",", ""))
+		if raw == "" || raw == "-" || raw == "--" || raw == "—" {
+			return 0, nil
+		}
+		v, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return 0, fmt.Errorf("%s 不是有效数字: %q", field, raw)
+		}
+		return v, nil
+	}
+
+	entries := make([]importRowEntry, 0, len(records)-1)
+	for lineNo, rec := range records[1:] {
+		fileLine := lineNo + 2
+		if strings.TrimSpace(strings.Join(rec, "")) == "" {
+			continue
+		}
+		rawRow := make(map[string]any, len(headerNames))
+		for i, name := range headerNames {
+			if i < len(rec) {
+				rawRow[name] = rec[i]
+			} else {
+				rawRow[name] = ""
+			}
+		}
+		// 已知非成交流水（银证转账/托管划转等）保持跳过
+		if tt, ok := lookupTradeType(get(rec, "type")); ok && tt == "" {
+			continue
+		}
+		parseErrs := make([]string, 0)
+		parseNum := func(field string) float64 {
+			v, perr := num(rec, field)
+			if perr != nil {
+				parseErrs = append(parseErrs, perr.Error())
+			}
+			return v
+		}
+		shares := parseNum("shares")
+		price := parseNum("price")
+		fee := parseNum("fee")
+		otherFee := parseNum("other_fee")
+		tax := parseNum("tax")
+		amount := parseNum("amount")
+		item := ImportTransactionItem{
+			TradeDate: get(rec, "date"), TradeType: get(rec, "type"), Code: get(rec, "code"),
+			Market: get(rec, "market"), Name: get(rec, "name"), AssetType: get(rec, "asset_type"),
+			Shares: shares, Price: price, Fee: fee + otherFee, Tax: tax, Amount: amount,
+			SettleDate: get(rec, "settle_date"), Remark: get(rec, "remark"),
+		}
+		row, normalized, skipped, perr := parseImportTransactionItem(item, fileLine)
+		if skipped {
+			continue
+		}
+		entry := importRowEntry{
+			Line: fileLine, RawRow: rawRow, RawLine: strings.Join(rec, ","),
+			Item: normalized, Row: row,
+		}
+		if perr != nil {
+			entry.Item = item
+			entry.ParseErr = perr.Error()
+			if len(parseErrs) > 0 {
+				entry.ParseErr = strings.Join(parseErrs, "；") + "；" + entry.ParseErr
+			}
+		} else if len(parseErrs) > 0 {
+			entry.ParseErr = strings.Join(parseErrs, "；")
+		}
+		entries = append(entries, entry)
+	}
+	if len(entries) == 0 {
+		return nil, NewIAError(ErrImportFormat, "无有效数据行")
+	}
+	return entries, nil
+}
+
+func entriesFromJSONImport(items []ImportTransactionItem) []importRowEntry {
+	entries := make([]importRowEntry, 0, len(items))
+	for i, item := range items {
+		line := i + 1
+		row, normalized, skipped, perr := parseImportTransactionItem(item, line)
+		if skipped {
+			continue
+		}
+		entry := importRowEntry{Line: line, RawRow: itemToRawMap(item), Item: normalized, Row: row}
+		if perr != nil {
+			entry.Item = item
+			entry.ParseErr = perr.Error()
+		}
+		entries = append(entries, entry)
+	}
+	return entries
+}
+
+// importRowsWithReview 执行导入并落库批次/逐行状态：解析/写入失败行进入待复核队列。
+func (s *Service) importRowsWithReview(ctx context.Context, req *ImportTxReq, entries []importRowEntry, source, filename string) (*ImportResult, error) {
+	res := &ImportResult{TotalRows: len(entries), Errors: []string{}, AssetsAdded: []string{}}
+	batch, err := s.repo.CreateImportBatch(ctx, &ImportBatch{
+		AccountID: req.AccountID, Source: source, Filename: filename, Status: ImportBatchPendingReview,
+		AutoCreate: req.AutoCreate, DefaultType: req.DefaultType, CreatedBy: req.Actor,
+	})
+	if err != nil {
+		return nil, err
+	}
+	res.BatchID = batch.ID
+
+	type pair struct{ acct, asset string }
+	replaySet := make(map[pair]bool)
+	assetCache := make(map[string]*Asset)
+
+	for _, entry := range entries {
+		row := &ImportReviewRow{
+			BatchID: batch.ID, LineNo: entry.Line, RawRow: entry.RawRow, RawLine: entry.RawLine,
+			Parsed: entry.Item, Warnings: []string{}, Errors: []string{},
+		}
+		if entry.ParseErr != "" {
+			row.Status = ImportRowNeedsReview
+			row.Errors = []string{entry.ParseErr}
+			if _, err := s.repo.CreateImportRow(ctx, row); err != nil {
+				return nil, err
+			}
+			res.Failed++
+			res.Errors = append(res.Errors, fmt.Sprintf("第 %d 行: %s", entry.Line, entry.ParseErr))
+			continue
+		}
+		key := entry.Row.Code + "|" + entry.Row.Market
+		asset := assetCache[key]
+		if asset == nil {
+			a, created, gerr := s.findOrCreateAsset(ctx, req, entry.Row)
+			if gerr != nil {
+				row.Status = ImportRowNeedsReview
+				row.Errors = []string{gerr.Error()}
+				if _, err := s.repo.CreateImportRow(ctx, row); err != nil {
+					return nil, err
+				}
+				res.Failed++
+				res.Errors = append(res.Errors, fmt.Sprintf("第 %d 行: %v", entry.Line, gerr))
+				continue
+			}
+			if created {
+				res.AssetsAdded = append(res.AssetsAdded, a.Code+"."+a.Market)
+			}
+			asset = a
+			assetCache[key] = asset
+		}
+		tradeAt := entry.Row.Date.Add(15 * time.Hour)
+		exists, derr := s.repo.TxTupleExists(ctx, req.AccountID, asset.ID, entry.Row.Type, tradeAt, round6(entry.Row.Shares), round6(entry.Row.Price))
+		if derr != nil {
+			row.Status = ImportRowNeedsReview
+			row.Errors = []string{fmt.Sprintf("查重失败: %v", derr)}
+			if _, err := s.repo.CreateImportRow(ctx, row); err != nil {
+				return nil, err
+			}
+			res.Failed++
+			res.Errors = append(res.Errors, fmt.Sprintf("第 %d 行: 查重失败 %v", entry.Line, derr))
+			continue
+		}
+		if exists {
+			row.Status = ImportRowDuplicate
+			row.Warnings = []string{"重复交易：已存在相同记录（账户+标的+类型+日期+份额+价格）"}
+			if _, err := s.repo.CreateImportRow(ctx, row); err != nil {
+				return nil, err
+			}
+			res.Duplicates++
+			continue
+		}
+		amount := entry.Row.Amount
+		if amount == 0 && entry.Row.Price > 0 {
+			amount = round4(entry.Row.Shares * entry.Row.Price)
+		}
+		tx, cerr := s.repo.CreateTransaction(ctx, &Transaction{
+			AccountID: req.AccountID, AssetID: asset.ID, TradeType: entry.Row.Type,
+			Shares: round6(entry.Row.Shares), Price: round6(entry.Row.Price), Amount: amount,
+			Fee: round4(entry.Row.Fee), Tax: round4(entry.Row.Tax),
+			TradeAt: tradeAt, SettleDate: entry.Row.SettleDate,
+			Status: string(TxStatusConfirmed), Remark: orDefault(entry.Row.Remark, "import"),
+		})
+		if cerr != nil {
+			row.Status = ImportRowNeedsReview
+			row.Errors = []string{fmt.Sprintf("写入失败: %v", cerr)}
+			if _, err := s.repo.CreateImportRow(ctx, row); err != nil {
+				return nil, err
+			}
+			res.Failed++
+			res.Errors = append(res.Errors, fmt.Sprintf("第 %d 行: 写入失败 %v", entry.Line, cerr))
+			continue
+		}
+		row.Status = ImportRowImported
+		row.TransactionID = tx.ID
+		row.AssetID = asset.ID
+		if _, err := s.repo.CreateImportRow(ctx, row); err != nil {
+			return nil, err
+		}
+		res.Created++
+		replaySet[pair{req.AccountID, asset.ID}] = true
+	}
+	for p := range replaySet {
+		if err := s.replay(ctx, p.acct, p.asset); err != nil {
+			res.Errors = append(res.Errors, fmt.Sprintf("重放失败 %s: %v", p.asset, err))
+		}
+	}
+	refreshed, err := s.repo.RefreshImportBatchCounts(ctx, batch.ID)
+	if err != nil {
+		return nil, err
+	}
+	res.PendingReview = refreshed.PendingReviewRows
+	return res, nil
+}
+
+func importRowErrorMessage(err error) string {
+	var ie *IAError
+	if errors.As(err, &ie) {
+		return ie.Message
+	}
+	return err.Error()
+}
+
+func appendUniqueString(items []string, value string) []string {
+	if value == "" {
+		return items
+	}
+	for _, item := range items {
+		if item == value {
+			return items
+		}
+	}
+	return append(items, value)
+}
+
+// importReviewRowAttempt 尝试把一行解析数据落入交易表；重复则标记 duplicate，写入成功标记 confirmed。
+func (s *Service) importReviewRowAttempt(ctx context.Context, batch *ImportBatch, row *ImportReviewRow, r csvRow, actor, note string) error {
+	req := &ImportTxReq{
+		AccountID: batch.AccountID, AutoCreate: batch.AutoCreate, DefaultType: batch.DefaultType,
+	}
+	asset, _, err := s.findOrCreateAsset(ctx, req, r)
+	if err != nil {
+		return err
+	}
+	tradeAt := r.Date.Add(15 * time.Hour)
+	exists, err := s.repo.TxTupleExists(ctx, batch.AccountID, asset.ID, r.Type, tradeAt, round6(r.Shares), round6(r.Price))
+	if err != nil {
+		return fmt.Errorf("查重失败: %w", err)
+	}
+	now := time.Now()
+	row.ReviewedBy = actor
+	row.ReviewedAt = &now
+	if note != "" {
+		row.ReviewNote = note
+	}
+	if exists {
+		row.Status = ImportRowDuplicate
+		row.Errors = []string{}
+		row.Warnings = appendUniqueString(row.Warnings, "重复交易：已存在相同记录（账户+标的+类型+日期+份额+价格）")
+		return nil
+	}
+	amount := r.Amount
+	if amount == 0 && r.Price > 0 {
+		amount = round4(r.Shares * r.Price)
+	}
+	tx, err := s.repo.CreateTransaction(ctx, &Transaction{
+		AccountID: batch.AccountID, AssetID: asset.ID, TradeType: r.Type,
+		Shares: round6(r.Shares), Price: round6(r.Price), Amount: amount,
+		Fee: round4(r.Fee), Tax: round4(r.Tax), TradeAt: tradeAt, SettleDate: r.SettleDate,
+		Status: string(TxStatusConfirmed), Remark: orDefault(r.Remark, "import"),
+	})
+	if err != nil {
+		return fmt.Errorf("写入失败: %w", err)
+	}
+	if replayErr := s.replay(ctx, batch.AccountID, asset.ID); replayErr != nil {
+		row.Warnings = appendUniqueString(row.Warnings, "交易已写入，但持仓重放失败: "+replayErr.Error())
+	}
+	row.Status = ImportRowConfirmed
+	row.TransactionID = tx.ID
+	row.AssetID = asset.ID
+	row.Errors = []string{}
+	return nil
+}
+
+func (s *Service) ListImportBatches(ctx context.Context, req *ListImportBatchesReq) (*ImportBatchListResp, error) {
+	items, hasMore, total, err := s.repo.ListImportBatches(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil {
+		req = &ListImportBatchesReq{}
+	}
+	req.Normalize()
+	return &ImportBatchListResp{Items: items, HasMore: hasMore, Total: total, Page: req.Page, PageSize: req.PageSize}, nil
+}
+
+func (s *Service) GetImportBatch(ctx context.Context, id int64) (*ImportBatch, error) {
+	if id <= 0 {
+		return nil, NewIAError(ErrInvalidParams, "批次 ID 必须是正整数")
+	}
+	return s.repo.GetImportBatch(ctx, id)
+}
+
+func (s *Service) ListImportReviewRows(ctx context.Context, req *ListImportReviewRowsReq) (*ImportReviewRowListResp, error) {
+	if req == nil {
+		req = &ListImportReviewRowsReq{}
+	}
+	status := strings.ToLower(strings.TrimSpace(req.Status))
+	if status == "" {
+		req.Status = ImportRowNeedsReview
+	} else if status == "all" {
+		req.Status = ""
+	} else {
+		req.Status = status
+	}
+	items, hasMore, total, err := s.repo.ListImportReviewRows(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	req.Normalize()
+	return &ImportReviewRowListResp{Items: items, HasMore: hasMore, Total: total, Page: req.Page, PageSize: req.PageSize}, nil
+}
+
+func (s *Service) GetImportReviewRow(ctx context.Context, id int64) (*ImportReviewRow, error) {
+	if id <= 0 {
+		return nil, NewIAError(ErrInvalidParams, "行 ID 必须是正整数")
+	}
+	return s.repo.GetImportRow(ctx, id)
+}
+
+func (s *Service) ConfirmImportRow(ctx context.Context, id int64, note, actor string) (*ImportReviewActionResp, error) {
+	row, err := s.repo.GetImportRow(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	batch, err := s.repo.GetImportBatch(ctx, row.BatchID)
+	if err != nil {
+		return nil, err
+	}
+	if row.Status == ImportRowConfirmed {
+		return &ImportReviewActionResp{Row: *row, Batch: *batch}, nil
+	}
+	if row.Status != ImportRowNeedsReview {
+		return nil, NewIAError(ErrImportRowState, "当前行状态为 %s，仅待复核行可确认导入", row.Status)
+	}
+	csvRow, normalized, skipped, perr := parseImportTransactionItem(row.Parsed, row.LineNo)
+	if skipped {
+		perr = NewIAError(ErrImportFormat, "非成交流水类型不可导入")
+	}
+	if perr != nil {
+		now := time.Now()
+		row.Errors = []string{importRowErrorMessage(perr)}
+		row.ReviewedBy = actor
+		row.ReviewedAt = &now
+		row.ReviewNote = note
+		updated, uerr := s.repo.UpdateImportRow(ctx, row)
+		if uerr != nil {
+			return nil, uerr
+		}
+		refreshed, rerr := s.repo.RefreshImportBatchCounts(ctx, row.BatchID)
+		if rerr != nil {
+			return nil, rerr
+		}
+		return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, NewIAError(ErrInvalidParams, "待复核数据无效: %s", importRowErrorMessage(perr))
+	}
+	row.Parsed = normalized
+	if err := s.importReviewRowAttempt(ctx, batch, row, csvRow, actor, note); err != nil {
+		now := time.Now()
+		row.Status = ImportRowNeedsReview
+		row.Errors = []string{importRowErrorMessage(err)}
+		row.ReviewedBy = actor
+		row.ReviewedAt = &now
+		if note != "" {
+			row.ReviewNote = note
+		}
+		if _, uerr := s.repo.UpdateImportRow(ctx, row); uerr != nil {
+			return nil, uerr
+		}
+		if _, rerr := s.repo.RefreshImportBatchCounts(ctx, row.BatchID); rerr != nil {
+			return nil, rerr
+		}
+		return nil, err
+	}
+	updated, err := s.repo.UpdateImportRow(ctx, row)
+	if err != nil {
+		return nil, err
+	}
+	refreshed, err := s.repo.RefreshImportBatchCounts(ctx, row.BatchID)
+	if err != nil {
+		return nil, err
+	}
+	return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, nil
+}
+
+func (s *Service) IgnoreImportRow(ctx context.Context, id int64, note, actor string) (*ImportReviewActionResp, error) {
+	row, err := s.repo.GetImportRow(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	batch, err := s.repo.GetImportBatch(ctx, row.BatchID)
+	if err != nil {
+		return nil, err
+	}
+	if row.Status == ImportRowIgnored {
+		return &ImportReviewActionResp{Row: *row, Batch: *batch}, nil
+	}
+	if row.Status != ImportRowNeedsReview {
+		return nil, NewIAError(ErrImportRowState, "当前行状态为 %s，仅待复核行可忽略", row.Status)
+	}
+	now := time.Now()
+	row.Status = ImportRowIgnored
+	row.ReviewedBy = actor
+	row.ReviewedAt = &now
+	row.ReviewNote = note
+	updated, err := s.repo.UpdateImportRow(ctx, row)
+	if err != nil {
+		return nil, err
+	}
+	refreshed, err := s.repo.RefreshImportBatchCounts(ctx, row.BatchID)
+	if err != nil {
+		return nil, err
+	}
+	return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, nil
+}
+
+func (s *Service) ReimportImportRow(ctx context.Context, id int64, item *ImportTransactionItem, actor string) (*ImportReviewActionResp, error) {
+	if item == nil {
+		return nil, NewIAError(ErrInvalidParams, "缺少修正后的交易数据")
+	}
+	row, err := s.repo.GetImportRow(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	batch, err := s.repo.GetImportBatch(ctx, row.BatchID)
+	if err != nil {
+		return nil, err
+	}
+	if row.Status != ImportRowNeedsReview && row.Status != ImportRowIgnored {
+		return nil, NewIAError(ErrImportRowState, "当前行状态为 %s，仅待复核或已忽略行可修正重导", row.Status)
+	}
+	now := time.Now()
+	row.ReviewedBy = actor
+	row.ReviewedAt = &now
+	row.ReviewNote = "修正重导"
+	csvRow, normalized, skipped, perr := parseImportTransactionItem(*item, row.LineNo)
+	if skipped {
+		perr = NewIAError(ErrImportFormat, "非成交流水类型不可导入")
+	}
+	if perr != nil {
+		row.Status = ImportRowNeedsReview
+		row.Parsed = *item
+		row.Errors = []string{importRowErrorMessage(perr)}
+		row.Warnings = []string{}
+		if _, uerr := s.repo.UpdateImportRow(ctx, row); uerr != nil {
+			return nil, uerr
+		}
+		if _, rerr := s.repo.RefreshImportBatchCounts(ctx, row.BatchID); rerr != nil {
+			return nil, rerr
+		}
+		return nil, NewIAError(ErrInvalidParams, "修正数据无效: %s", importRowErrorMessage(perr))
+	}
+	row.Parsed = normalized
+	if err := s.importReviewRowAttempt(ctx, batch, row, csvRow, actor, "修正重导"); err != nil {
+		row.Status = ImportRowNeedsReview
+		row.Errors = []string{importRowErrorMessage(err)}
+		if _, uerr := s.repo.UpdateImportRow(ctx, row); uerr != nil {
+			return nil, uerr
+		}
+		if _, rerr := s.repo.RefreshImportBatchCounts(ctx, row.BatchID); rerr != nil {
+			return nil, rerr
+		}
+		return nil, err
+	}
+	updated, err := s.repo.UpdateImportRow(ctx, row)
+	if err != nil {
+		return nil, err
+	}
+	refreshed, err := s.repo.RefreshImportBatchCounts(ctx, row.BatchID)
+	if err != nil {
+		return nil, err
+	}
+	return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, nil
+}
+
+var _ = sql.ErrNoRows
