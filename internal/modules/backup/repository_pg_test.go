@@ -47,7 +47,9 @@ func TestPostgresJobStoreCRUD(t *testing.T) {
 	require.Equal(t, int64(3), got.TotalRows)
 	require.Equal(t, created.ManifestKey, got.ManifestKey)
 	require.NotNil(t, got.FinishedAt)
-	require.Contains(t, string(got.Report), `"ok":true`)
+	var report map[string]any
+	require.NoError(t, json.Unmarshal(got.Report, &report))
+	require.Equal(t, true, report["ok"])
 
 	items, hasMore, total, err := store.List(ctx, &JobFilter{Type: JobTypeExport, Status: StatusSuccess, Page: 1, PageSize: 10})
 	require.NoError(t, err)

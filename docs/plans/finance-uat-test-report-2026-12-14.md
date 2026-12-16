@@ -457,7 +457,7 @@
 - 本地校验：
   - `go build ./...` 通过。
   - `go test -short ./zzz/financehealth ./zzz/asset ./cmd/server` 通过（检查器注册、hash、汇总、权限播种单测）。
-  - `TestFinanceHealthCheckersPostgres` 已编写但未执行通过：连接 `10.144.144.10:58432` 超时；需网络恢复后使用 `-p 1` 顺序执行并补记结果。
+  - `TestFinanceHealthCheckersPostgres` 已编写；2026-12-16 网络恢复后使用 `-p 1` 执行 `./zzz/financehealth` 通过（59.5s）。
 - 生产状态：未部署、未写入 `UATPROD-` 测试数据；生产项目管理中对应任务仅标记为 code review/待验证，不标记完成。
 
 ### 3.12 2026-12-16 Wealthfolio 优化下一阶段：备份导出与只读恢复演练（WFO-08/09）
@@ -474,7 +474,7 @@
 - 本地校验：
   - `go build ./...` 通过。
   - `go test -short ./internal/modules/backup ./cmd/server` 通过（导出/dry-run/篡改检测/迁移与字段漂移/任务幂等/权限单测）。
-  - `TestPostgresJobStoreCRUD` 已编写但因 `TEST_DATABASE_URL=10.144.144.10:58432` 连接超时未执行通过；`TestFinanceHealthCheckersPostgres` 同样待网络恢复后重试。
+  - 2026-12-16 网络恢复后 PG 复测：`./zzz/financehealth` 通过（59.5s）；`TestPostgresJobStoreCRUD` 通过（约 50.6s，修正 JSONB 报告断言为反序列化校验）。
 - 生产状态：未部署、未执行生产导出/dry-run 与页面验收，未写入 `UATPROD-` 数据；不标记完成。
 
 ### 3.13 2026-12-16 指标质量统一契约（WFO-10）

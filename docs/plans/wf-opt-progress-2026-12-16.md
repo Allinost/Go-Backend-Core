@@ -19,7 +19,7 @@
 | WFO-03 | doing | 已实现账务/汇率/账户检查器：凭证分录不足、同币种或跨币种不平衡、账户余额与已过账分录不一致、流水外部幂等键重复、缺汇率与超过 7 天过期汇率；短测通过，PG 待重试。 |
 | WFO-04 | doing | 已实现扩展检查器：IA 负持仓与已确认流水重放不一致、美食储值桥接不一致、保险待缴保费逾期、调度最近一次失败、API Key 已过期/7 天内即将过期；短测通过，PG 待重试。 |
 | WFO-06 | doing | 已实现忽略项（finding_key + data_hash 绑定，数据变化自动失效）、fetch_fx 安全自动修复与修复日志表；dismiss/fix 重新校验当前 finding；短测通过，PG/真实修复待验证。 |
-| WFO-07 | doing | 已编写检查器注册/hash/汇总/权限播种单测与 TestFinanceHealthCheckersPostgres；短测和 go build 通过；PG 测试因 10.144.144.10:58432 连接超时未执行通过，真实页面待后续。 |
+| WFO-07 | doing | 已编写检查器注册/hash/汇总/权限播种单测与 TestFinanceHealthCheckersPostgres；短测和 go build 通过；2026-12-16 网络恢复后 PG 测试 `./zzz/financehealth`（-p 1）通过 59.5s；真实页面待后续。 |
 | WFO-08 | doing | 新增 internal/modules/backup、033_backup_job.sql、模块化导出 manifest/表与模块 checksum/RustFS(及 MinIO/内存降级)存储/异步任务 API；单测通过，PG/生产待验证。 |
 | WFO-09 | doing | 实现只读恢复 dry-run（manifest/大小/SHA256/逐表校验/迁移版本/表字段兼容性报告），新增演练报告模板；单测通过，真实生产演练未执行。 |
 | WFO-10 | doing | 新增 internal/pkg/dataquality 统一契约；IA 收益/风险与资产-IA 对账结果增加 metrics/data_quality/warnings/as_of/method/na_reason、xirr_window、annualized_window、drawdown_detail；短测与构建通过，生产验收待执行。 |

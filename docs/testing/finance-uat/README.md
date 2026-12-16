@@ -374,7 +374,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-01 | 检查器注册与 Finding 契约 | 通过 | `Checker` 接口、`Service.RegisterChecker` 唯一 Code 校验、`Finding` key/data_hash/ID 生成、数据变化 hash 变化；短测通过 |
 | WFO-BE-02 | 汇总口径与排序 | 通过 | severity 仅统计 open finding；`total=open+dismissed`；按严重级别/分类/Code/Key 稳定排序；短测通过 |
 | WFO-BE-03 | 健康权限播种 | 通过 | `finance.health.read/update` 幂等创建；viewer 仅 read、editor read+update，保留其他模块权限；短测通过 |
-| WFO-BE-04 | 内置检查项与 PG 集成 | 待重试 | 已编写 `TestFinanceHealthCheckersPostgres` 覆盖全部 12 个检查器、分类过滤、主体隔离、忽略失效、修复动作与日志；`10.144.144.10:58432` 连接超时未执行通过，需网络恢复后 `-p 1` 验证 |
+| WFO-BE-04 | 内置检查项与 PG 集成 | 通过 | 2026-12-16 网络恢复后 `-p 1` 执行 `./zzz/financehealth` 通过（59.5s）；`TestFinanceHealthCheckersPostgres` 覆盖全部 12 个检查器、分类过滤、主体隔离、忽略失效、修复动作与日志 |
 | WFO-BE-05 | 构建与包级短测 | 通过 | `go build ./...`、`go test -short ./zzz/financehealth ./zzz/asset ./cmd/server` 通过 |
 | WFO-BE-06 | 生产部署/接口验收 | 未开始 | 后端尚未部署；生产接口、`UATPROD-` 测试与页面验证完成前不标记完成 |
 
@@ -386,7 +386,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-08 | 异步任务状态与幂等 | 通过 | pending→running→success/failed 状态更新、已完成任务重复执行幂等、分页与 404；内存 JobStore 单测通过 |
 | WFO-BE-09 | 恢复 dry-run 只读校验 | 通过 | manifest 版本/大小/SHA256/逐表行数/校验和校验、目标库缺表/缺列/额外列/迁移版本落后与超前报告、不写业务表；单测通过 |
 | WFO-BE-10 | 备份权限播种 | 通过 | `ops.backup.read/execute` 幂等创建，默认仅管理员通配权限可用；单测通过 |
-| WFO-BE-11 | 备份 PG 仓储与生产验证 | 待重试 | `TestPostgresJobStoreCRUD` 与财务健康 PG 测试已编写，`10.144.144.10:58432` 连接超时未执行通过；模块未部署生产，未执行生产导出/dry-run 与页面验收 |
+| WFO-BE-11 | 备份 PG 仓储与生产验证 | 通过（PG） | 2026-12-16 网络恢复后 `TestPostgresJobStoreCRUD` PG 测试通过（约 50.6s，修正 JSONB 报告断言）；生产模块部署/导出 dry-run 与页面验收待执行 |
 | WFO-BE-12 | 构建与包级短测 | 通过 | `go build ./...`、`go test -short ./internal/modules/backup ./cmd/server` 通过 |
 | PROD-11 | 生产项目管理进度同步 | 待补写 | 生产网络连接超时，WFO-01/02/03/04/06/07/08/09 进度日志未写入；记录见 `docs/plans/wf-opt-progress-2026-12-16.md` |
 

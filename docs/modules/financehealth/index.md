@@ -140,5 +140,5 @@
 ## 6. 校验状态（2026-12-16）
 
 - 已完成并通过：`go build ./...`、`go test -short ./zzz/financehealth ./zzz/asset ./cmd/server`（含检查器注册、hash 变化、汇总口径、权限播种单测）。
-- 已编写但本轮未执行通过：`zzz/financehealth/financehealth_pg_test.go`（`TestFinanceHealthCheckersPostgres`，覆盖全部内置检查项、分类过滤、主体隔离、忽略失效、修复动作校验与日志）。执行时设置 `TEST_DATABASE_URL` 指向开发库，但 `10.144.144.10:58432` 连接超时，需网络恢复后使用 `-p 1` 顺序执行并更新测试记录。
+- 已通过（2026-12-16 网络恢复后复测）：`go test -count=1 -p 1 -timeout 900s ./zzz/financehealth`（59.5s），`TestFinanceHealthCheckersPostgres` 覆盖全部内置检查项、分类过滤、主体隔离、忽略失效、修复动作校验与日志。
 - 尚未部署生产、未在生产执行接口测试或页面测试；生产验证前不标记对应任务为已完成。
