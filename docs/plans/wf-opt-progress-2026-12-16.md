@@ -22,8 +22,10 @@
 | WFO-07 | doing | 已编写检查器注册/hash/汇总/权限播种单测与 TestFinanceHealthCheckersPostgres；短测和 go build 通过；PG 测试因 10.144.144.10:58432 连接超时未执行通过，真实页面待后续。 |
 | WFO-08 | doing | 新增 internal/modules/backup、033_backup_job.sql、模块化导出 manifest/表与模块 checksum/RustFS(及 MinIO/内存降级)存储/异步任务 API；单测通过，PG/生产待验证。 |
 | WFO-09 | doing | 实现只读恢复 dry-run（manifest/大小/SHA256/逐表校验/迁移版本/表字段兼容性报告），新增演练报告模板；单测通过，真实生产演练未执行。 |
+| WFO-10 | doing | 新增 internal/pkg/dataquality 统一契约；IA 收益/风险与资产-IA 对账结果增加 metrics/data_quality/warnings/as_of/method/na_reason、xirr_window、annualized_window、drawdown_detail；短测与构建通过，生产验收待执行。 |
 
 - 生产环境当前无法访问，也未执行任何 `UATPROD-` 写入；网络恢复后按上表补写并继续验证。
+- 生产更新执行步骤、构建/迁移/重启/验收/回滚命令已保存到 [`docs/plans/prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)；生产直接拉取 `feature-V3` 后按该手册执行即可。
 
 ## 2. 明确不吸收的 Wealthfolio 部分
 
@@ -36,7 +38,15 @@
 
 继续保留：Go 模块化单体、PostgreSQL/Redis/RustFS、复式凭证、RBAC 财务主体隔离、MCP/OpenClaw scopes 与审计。
 
-## 3. 本轮新增实现（WFO-08 / WFO-09 代码阶段）
+## 3. 当前 WF-OPT 代码阶段进展
+
+- 2026-12-16 提交：
+  - `9d3eb8b` feat(financehealth): add finance health center checkers and APIs
+  - `8e6dae1` feat(backup): add modular export manifest and restore dry-run
+  - `03aa3cd` feat(ia): add unified metric data quality contract
+- 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
+
+### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
 
 - 新增迁移 `033_backup_job.sql`：持久化导出与恢复 dry-run 任务。
 - 新增模块 `internal/modules/backup`（路由 `/api/v1/backup`）：

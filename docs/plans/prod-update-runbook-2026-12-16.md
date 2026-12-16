@@ -1,0 +1,191 @@
+# 生产更新执行手册（WF-OPT 第一阶段，2026-12-16）
+
+> 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
+> 代码提交基线：`03aa3cd`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd` 及后续文档提交）
+> 前端：本次更新**不包含前端代码变更**，`Go-Frontend-Core` 仍为 `b3f0865`，`NKUI` 仍为 `f5ecf4c`；无需重新构建前端。
+> 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
+
+## 0. 本次更新内容
+
+| 模块 | 迁移 | 变更 |
+|---|---|---|
+| 财务健康中心 `zzz/financehealth` | `032_finance_health.sql` | `GET /api/v1/financehealth/findings`、`POST /run`、`GET /dismissals`、`POST /findings/dismiss`、`POST /findings/fix`；12 个检查器；`finance.health.read/update` 权限 |
+| 备份导出与恢复演练 `internal/modules/backup` | `033_backup_job.sql` | `GET/POST /api/v1/backup/modules`、`POST /exports`、`GET /jobs`、`GET /jobs/:id`、`GET /jobs/:id/artifact`、`POST /restore/dry-run`；`ops.backup.read/execute` 权限 |
+| 指标质量契约 `internal/pkg/dataquality` | 无 | IA `/analytics/returns`、`/analytics/risk` 与资产 `/reconciliation` 增加 `metrics`、`data_quality`、`warnings`、`as_of`、`method`、`na_reason`、`xirr_window`、`annualized_window`、`drawdown_detail` 等字段 |
+
+> 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
+
+## 1. 生产执行前检查（维护窗口）
+
+```bash
+cd /opt/allinost/Go-Backend-Core
+git status --short
+# 应为干净工作区；确认当前分支与远端
+git branch --show-current
+git log --oneline -3
+```
+
+确认生产健康状态，并记录当前运行版本作为回滚基线：
+
+```bash
+curl -fsS http://127.0.0.1:29090/api/v1/health/ping
+curl -fsS http://127.0.0.1:29090/api/v1/health/health
+docker compose -f deploy/runtime/docker-compose.yml ps backend
+docker compose -f deploy/runtime/docker-compose.yml logs --tail=50 backend
+```
+
+### 1.1 迁移前冷备份（必须）
+
+在拉取代码前后、执行迁移前对生产库做一次完整冷备份并记录 SHA256；具体 PG 容器名以 `deploy/runtime/.env` 的 `PG_HOST` 和 `docker ps` 为准（若 `$PG_HOST` 是网络别名而非容器名，替换为实际容器名）。
+
+```bash
+cd /opt/allinost/Go-Backend-Core/deploy/runtime
+set -a; . ./.env; set +a
+BACKUP_DIR="/opt/allinost/Go-Backend-Core/backups/wfopt-$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$BACKUP_DIR"
+docker exec "$PG_HOST" pg_dump -U "$PG_USER" -d "$PG_DB" -Fc > "$BACKUP_DIR/pre-wfopt.dump"
+sha256sum "$BACKUP_DIR/pre-wfopt.dump" | tee "$BACKUP_DIR/pre-wfopt.dump.sha256"
+```
+
+> 备份文件不提交仓库；记录备份路径与 SHA256 到演练报告。确认备份文件非空后再继续。
+
+## 2. 拉取代码与编译后端
+
+```bash
+cd /opt/allinost/Go-Backend-Core
+git fetch origin feature-V3
+git checkout feature-V3
+git pull --ff-only origin feature-V3
+git log --oneline -6
+# 应包含：03aa3cd feat(ia): add unified metric data quality contract
+#         8e6dae1 feat(backup): add modular export manifest and restore dry-run
+#         9d3eb8b feat(financehealth): add finance health center checkers and APIs
+
+cd deploy/runtime
+docker compose config >/dev/null
+docker compose --profile build run --rm backend-build
+ls -lh /opt/allinost/Go-Backend-Core/bin/server /opt/allinost/Go-Backend-Core/bin/v3admin
+```
+
+> 前端未变更，不需要 `frontend-build`；如生产有独立前端仓库仍停留在旧版本，不影响本次后端接口兼容。
+
+## 3. 应用数据库迁移
+
+优先在**重启新二进制前**由现有后端调用迁移接口（现有进程按挂载目录读取新迁移文件，032/033 均为新增表/权限结构，低风险）：
+
+```bash
+curl -fsS -X POST http://127.0.0.1:29090/api/v1/migrate/schema/migrate
+# 期望 files 包含 032_finance_health.sql、033_backup_job.sql
+curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations
+```
+
+若现有迁移接口不可用，也可先执行第 4 节重启，再调用同一 `POST /migrate/schema/migrate` 并确认 032/033 已应用。迁移接口在生产仅绑定 `127.0.0.1`，不要直接暴露公网。
+
+## 4. 重启后端并检查模块日志
+
+```bash
+cd /opt/allinost/Go-Backend-Core/deploy/runtime
+docker compose up -d --force-recreate backend
+docker compose ps backend
+curl -fsS http://127.0.0.1:29090/api/v1/health/ping
+curl -fsS http://127.0.0.1:29090/api/v1/health/health
+docker compose logs --tail=120 backend | grep -E 'financehealth|backup:|资产|启动完成|error|ERROR' || true
+```
+
+期望日志包含：
+
+- `financehealth: 财务健康中心模块初始化完成`
+- `backup: 使用 RustFS 存储导出产物`（若出现未初始化告警，先检查 RustFS 接线，再使用备份接口）
+- 健康检查返回 200，PostgreSQL/Redis/RustFS 均为 up。
+
+## 5. 生产接口验收（先只读，不写业务数据）
+
+准备管理员 token（使用生产管理员账号登录，不在命令行历史或仓库中保存密码）：
+
+```bash
+BASE="https://go.hailong.site:8408/api/v1"
+# 登录并取得 token 后：
+TOKEN="<管理员 access_token>"
+AUTH="Authorization: Bearer $TOKEN"
+```
+
+### 5.1 权限与健康中心（只读）
+
+```bash
+curl -fsS -H "$AUTH" "$BASE/auth/me"
+curl -fsS -H "$AUTH" "$BASE/financehealth/findings" -o /tmp/financehealth.json
+```
+
+验收点：
+
+- `/auth/me` 返回 `permissions`；管理员含通配权限。
+- `/financehealth/findings` 返回 200，响应 `data` 包含 `categories`、`findings` 数组、`summary`（`critical/error/warning/info/total/open/dismissed`）。
+- 记录 `summary` 与首批 finding；只读检查不写业务数据。若发现真实账务/投资/保险等问题，按 finding 的 `navigate_to` 和业务流程处理，不直接改库。
+
+### 5.2 备份模块目录与指标质量（只读）
+
+```bash
+curl -fsS -H "$AUTH" "$BASE/backup/modules"
+curl -fsS -H "$AUTH" "$BASE/zzz-ia/analytics/returns" -o /tmp/ia-returns.json
+curl -fsS -H "$AUTH" "$BASE/zzz-ia/analytics/risk" -o /tmp/ia-risk.json
+curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliation.json
+```
+
+验收点：
+
+- `/backup/modules` 返回 `modules`，包含 `asset`、`finance`、`ia`、`food`、`development`、`auth`、`system` 等。
+- `/analytics/returns` 与 `/analytics/risk` 响应新增 `metrics`、`data_quality`、`warnings`、`as_of`、`method`；收益含 `xirr_window`，风险含 `annualized_window`、`drawdown_detail`；N/A 指标为 `value:null` 且带 `na_reason`。
+- `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
+
+### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）
+
+该步骤会写入运维任务记录 `zzz_backup_job` 并在 RustFS 生成导出产物，不属于业务测试数据；建议在维护窗口执行，并记录任务 ID 与报告。
+
+```bash
+# 先创建本次导出任务（示例为 auth；全量导出可传 {"modules":[]}）
+curl -fsS -X POST -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"modules":["auth"]}' "$BASE/backup/exports"
+# 假设返回 data.id 为 JOB_ID：
+curl -fsS -H "$AUTH" "$BASE/backup/jobs/$JOB_ID" -o /tmp/backup-job.json
+# 轮询直到 status=success；取 manifest_key 后执行只读恢复演练：
+curl -fsS -X POST -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"manifest_key":"backup/exports/<JOB_ID>/manifest.json"}' \
+  "$BASE/backup/restore/dry-run" -o /tmp/restore-dry-run.json
+```
+
+验收点：
+
+- `GET /backup/jobs/$JOB_ID` 状态从 `pending` → `running` → `success`，包含 `manifest_key/data_key/checksum/total_tables/total_rows/total_size`。
+- `POST /backup/restore/dry-run` 返回 `report.checksum_verified=true`、`report.migration_compatible=true`、`report.ok=true`（若目标库缺表/缺列/迁移版本落后，`report.ok=false` 并给出 issues，应先排查）。
+- 按 `docs/plans/production-backup-restore-drill-template.md` 记录导出任务、dry-run 报告与备份 SHA256。
+- 如需全量导出，建议在维护窗口以 `{"modules":[]}` 执行并关注内存/磁盘与 RustFS 产物大小；生成的任务/产物作为演练证据保留，清理前需确认不影响审计记录。
+
+### 5.4 若需写入测试数据
+
+- 生产业务数据测试只允许使用 `UATPROD-` 前缀的临时数据，验证后经 API 删除并复查残留为 0。
+- 不直连生产数据库改业务数据；本次接口验收默认不创建任何 `UATPROD-` 测试数据。
+
+## 6. 生产项目管理进度补写
+
+生产恢复后，按 `docs/plans/wf-opt-progress-2026-12-16.md` 补写此前未能写入的任务进度（WFO-01/02/03/04/06/07/08/09/10），并将已验证条目推进到 review/done；未验收的不得标记完成。
+
+## 7. 失败处理与回滚
+
+1. 查看后端日志：`docker compose -f deploy/runtime/docker-compose.yml logs --tail=200 backend`。
+2. 代码回滚（迁移 032/033 仅新增表/权限结构，可保留；不要无备份删除新表）：
+   ```bash
+   cd /opt/allinost/Go-Backend-Core
+   git checkout fe2b398   # 本次 WF-OPT 之前的基线提交
+   cd deploy/runtime
+   docker compose --profile build run --rm backend-build
+   docker compose up -d --force-recreate backend
+   ```
+   确认恢复后切回 `git checkout feature-V3`。
+3. 数据回滚仅在确认发生业务数据损坏时执行，按现有生产恢复流程使用第 1 节备份与 `scripts/pg-restore.sh`（`CONFIRM_RESTORE=YES`）；先停止写入或进入维护模式，并由操作人复核备份 SHA256。
+4. 迁移 032/033 若只应用部分，查看 `GET /api/v1/migrate/schema/migrations` 的 applied/pending 状态，不要重复手工执行已应用版本。
+
+## 8. 已知未完成项（不要误判为本次更新失败）
+
+- 生产 Webhook 配置仍无 `scheduler` 标签活跃配置，调度失败告警需在 Webhook 中给接收渠道添加 `scheduler` 标签后才会实际投递。
+- PG 集成测试（`TestFinanceHealthCheckersPostgres`、`TestPostgresJobStoreCRUD`）与真实生产演练需在生产网络恢复后补跑并记录结果；本手册中的接口验收与 dry-run 可作为生产证据。
+- 本轮未重新构建前端；健康中心/备份模块的前端页面与后续阶段（Goals、配置再平衡、导入待复核增强等）按后续任务推进。
