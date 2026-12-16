@@ -52,6 +52,7 @@
   - `0e0311d` feat(ia): add performance attribution with multi-currency FX split
   - `8ac6157` feat(ia): add import batch review queue and reimport APIs
   - `2328b46` feat(marketdata): add shared provider registry and FX resolver
+  - `8ba9a01` feat(ia): add canonical asset metadata and provider symbol overrides
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run

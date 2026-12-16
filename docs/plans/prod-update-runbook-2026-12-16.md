@@ -1,7 +1,7 @@
 # 生产更新执行手册（WF-OPT 第一阶段，2026-12-16）
 
 > 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
-> 代码提交基线：`2328b46`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46` 及后续文档提交）
+> 代码提交基线：`8ba9a01`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01` 及后续文档提交）
 > 前端：本次更新**不包含前端代码变更**，`Go-Frontend-Core` 仍为 `b3f0865`，`NKUI` 仍为 `f5ecf4c`；无需重新构建前端。
 > 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
 
@@ -15,6 +15,7 @@
 | 绩效归因 `zzz/ia/attribution` | 无 | 新增 `GET /api/v1/zzz-ia/analytics/attribution`：投入/取出/划转/净外部流、分红/已实现/未实现/FX/费用/税/残差、分币种敞口与汇率明细、统一 `metrics` 质量契约与残差超限 `partial` 警告 |
 | IA 导入待复核 `zzz/ia/import_review` | `034_ia_import_review.sql` | CSV/JSON 导入行级宽松解析，批次与逐行状态落库（原始行/解析告警/复核状态）；新增批次/行查询、确认、忽略、修正重导 API |
 | 统一市场数据 `marketdata` + FX 解析 | 无 | 共享 Provider 注册表（优先级/启用/独立断路器/健康状态）；FX 同步与 IA 行情接入 fallback；手动汇率优先；FX 历史/反向/传递/最近可用/GBp/GBX 归一化与过期标记；新增 Provider 健康/更新与汇率解析 API |
+| IA 资产主数据规范化 | `035_ia_asset_canonical.sql` | `zzz_ia_assets` 增加 canonical_ticker/MIC/asset_class/region/provider_symbols 并回填；创建/更新自动派生并保留自定义；行情 Provider 支持 symbol override |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -59,8 +60,9 @@ cd /opt/allinost/Go-Backend-Core
 git fetch origin feature-V3
 git checkout feature-V3
 git pull --ff-only origin feature-V3
-git log --oneline -12
-# 应包含：2328b46 feat(marketdata): add shared provider registry and FX resolver
+git log --oneline -14
+# 应包含：8ba9a01 feat(ia): add canonical asset metadata and provider symbol overrides
+#         2328b46 feat(marketdata): add shared provider registry and FX resolver
 #         8ac6157 feat(ia): add import batch review queue and reimport APIs
 #         0e0311d feat(ia): add performance attribution with multi-currency FX split
 #         03aa3cd feat(ia): add unified metric data quality contract
@@ -81,7 +83,7 @@ ls -lh /opt/allinost/Go-Backend-Core/bin/server /opt/allinost/Go-Backend-Core/bi
 
 ```bash
 curl -fsS -X POST http://127.0.0.1:29090/api/v1/migrate/schema/migrate
-# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql
+# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql、035_ia_asset_canonical.sql
 curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations
 ```
 
@@ -103,7 +105,7 @@ docker compose logs --tail=120 backend | grep -E 'financehealth|backup:|资产|�
 - `financehealth: 财务健康中心模块初始化完成`
 - `backup: 使用 RustFS 存储导出产物`（若出现未初始化告警，先检查 RustFS 接线，再使用备份接口）
 - 健康检查返回 200，PostgreSQL/Redis/RustFS 均为 up。
-- 迁移校验：`_migrations` 最大版本不低于 34，且 032/033/034 均已应用。
+- 迁移校验：`_migrations` 最大版本不低于 35，且 032/033/034/035 均已应用。
 
 ## 5. 生产接口验收（先只读，不写业务数据）
 
@@ -141,6 +143,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-ia/import/review/rows?status=needs_review&page=1
 curl -fsS -H "$AUTH" "$BASE/zzz-asset/fx-rates/providers" -o /tmp/asset-fx-providers.json
 curl -fsS -H "$AUTH" "$BASE/zzz-ia/quotes/providers" -o /tmp/ia-quote-providers.json
 curl -fsS -H "$AUTH" "$BASE/zzz-asset/fx-rates/resolve?base=USD&quote=CNY&date=$(date +%F)&max_stale_days=7" -o /tmp/asset-fx-resolve.json
+curl -fsS -H "$AUTH" "$BASE/zzz-ia/assets?page=1&page_size=5" -o /tmp/ia-assets.json
 curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliation.json
 ```
 
@@ -152,6 +155,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - `/import/review/batches` 与 `/import/review/rows` 返回 200 及分页 `{items,has_more,total,page,page_size}`；`rows` 默认返回 `needs_review` 行，支持 `batch_id/account_id/status`（`all` 查看全部）；确认/忽略/修正重导接口已上线（`POST /import/review/rows/:id/confirm|ignore|reimport`）。如需生产写入验证，仅使用 `UATPROD-` 前缀账户/标的并验证后经 API 清理交易/账户；导入批次与行作为审计记录保留，清理前与管理员确认。
 - `/zzz-asset/fx-rates/providers` 返回 3 个默认 FX Provider（`open-er-api/sina/frankfurter`）的优先级、启用、断路器状态与统计；`/zzz-ia/quotes/providers` 返回 `eastmoney/tencent/fund` 同上。
 - `/zzz-asset/fx-rates/resolve` 返回 `rate/rate_date/source/derivation/path/stale/age_days/max_stale_days/warnings`；可额外验证 `base=GBX&quote=CNY`（GBp/GBX 归一化）与 `base=CNY&quote=USD`（反向）。
+- `/zzz-ia/assets` 返回标的包含 `canonical_ticker/mic/asset_class/region/provider_symbols`；创建/更新接口同样支持这些字段并自动补齐默认值。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）
