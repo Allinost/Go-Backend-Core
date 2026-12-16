@@ -432,6 +432,16 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-32 | GBp/GBX 小币种归一化 | 通过 | GBp/GBX/GBP_PENCE/GBP_MINOR → GBP factor 0.01；记录边/查询/结果因子与交叉换算测试通过；账务/保险汇率解析接入 resolver |
 | WFO-BE-33 | marketdata PG/生产验证 | 待执行 | `TestSyncFxRatesPostgres` 等 PG 测试因数据库网络不可达本轮未执行通过；生产接口/Provider 页面验收待生产恢复后执行 |
 
+### 5.27 2026-12-16 资产主数据 canonical/MIC/分类与 Provider override（WF-OPT WFO-15）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-34 | 资产 canonical/MIC/分类迁移 | 通过 | 新增 `035_ia_asset_canonical.sql`：canonical_ticker/mic/asset_class/region/provider_symbols 字段、历史回填与索引；短测编译通过 |
+| WFO-BE-35 | 创建/更新自动派生与自定义保留 | 通过 | 按 market/code/asset_type 推断 ticker/MIC/分类/地区；创建自动补齐；更新时仅自动值重算、自定义值保留；单测通过 |
+| WFO-BE-36 | Provider symbol override | 通过 | eastmoney 覆盖 secid（支持多候选）、tencent/fund 覆盖 symbol；`AssetInfo`/刷新任务透传；单测通过 |
+| WFO-BE-37 | 手动 FX 优先与 resolver 集成 | 通过 | 手动汇率 `manual` 标记且自动同步不覆盖；账务/保险汇率走 FXResolver；短测与构建通过 |
+| WFO-BE-38 | WFO-15 PG/生产验证 | 待执行 | 相关 PG 测试与生产 035 迁移/接口验收待网络确认后执行；未执行前不标记完成 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

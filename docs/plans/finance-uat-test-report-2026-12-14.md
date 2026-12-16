@@ -554,6 +554,24 @@
   - `TestSyncFxRatesPostgres` 模拟主源已覆盖默认币种以避免触发真实外网 fallback；PG 测试因数据库网络不可达本轮未执行通过。
 - 尚未实现：WFO-15（canonical ticker/MIC、资产分类与 provider symbol override）；Provider 优先级/启用为进程内配置，重启恢复默认。
 
+### 3.17 2026-12-16 资产主数据规范化与 Provider override（WFO-15）
+
+- 新增迁移 `035_ia_asset_canonical.sql`：`zzz_ia_assets` 增加 `canonical_ticker`、`mic`、`asset_class`、`region`、`provider_symbols` JSONB，回填历史数据并建立索引。
+- 标的创建/更新/解析：
+  - 自动派生 canonical ticker（`CN-SH->.SH`、`CN-SZ->.SZ`、`HK->.HK`、`US->.US`）、MIC（XSHG/XSHE/XHKG）、asset_class（equity/etf/fund/cash/fixed_income）、region（CN/HK/US）；
+  - 更新时只重算自动派生值，保留用户自定义值；`provider_symbols` 规范化 key/value，传 `{}` 可清空；
+  - `/assets/resolve` 返回 canonical_ticker/mic/asset_class/region。
+- 行情覆盖：
+  - `quote.AssetInfo` 增加 CanonicalTicker/MIC/ProviderSymbols，刷新任务透传资产覆盖映射；
+  - eastmoney 支持覆盖 secid（逗号多候选）、tencent 支持覆盖代码、fund 支持覆盖基金代码并允许非 OTC 基金通过覆盖启用；
+  - 继续使用 WFO-14 的 Provider 优先级/启用/断路器/健康状态。
+- 手动 FX 优先（关联项）：手动汇率 `manual` 标记，自动同步不覆盖同日 manual 记录；账务/保险汇率查询接入 FXResolver。
+- 新增文档：`docs/modules/ia/08-asset-canonical.md`。
+- 本地校验：
+  - `go test -short ./zzz/ia ./zzz/ia/quote` 通过。
+  - `go build ./...` 通过。
+- 生产状态：未部署；迁移 035 与接口验收待生产网络确认后按更新手册执行。
+
 ## 4. 环境限制与未完成项
 
 1. **生产状态**：`go.hailong.site:8408` 入口可用；生产已包含最新后端/前端功能（美食历史接口、美团入口、OpenClaw Key UI 均已实测），健康版本字段仍为 `release-v0.1.0`。裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。

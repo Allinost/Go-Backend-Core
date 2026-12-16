@@ -249,7 +249,8 @@ func scanAccounts(rows *sql.Rows) ([]Account, error) {
 // ============================================================================
 
 const assetCols = `id, code, name, asset_type, sub_type, market, currency, tracking_index,
-	annual_rate, start_date, maturity_date, lock_days, risk_level, issuer, status, remark, created_at, updated_at`
+	annual_rate, start_date, maturity_date, lock_days, risk_level, issuer, status, remark,
+	canonical_ticker, mic, asset_class, region, COALESCE(provider_symbols::text, '{}'), created_at, updated_at`
 
 // CreateAsset 创建标的
 func (r *Repository) CreateAsset(ctx context.Context, req *CreateAssetReq) (*Asset, error) {
@@ -260,10 +261,12 @@ func (r *Repository) CreateAsset(ctx context.Context, req *CreateAssetReq) (*Ass
 	}
 	_, err := r.exec(ctx,
 		fmt.Sprintf(`INSERT INTO %s (id, code, name, asset_type, sub_type, market, currency, tracking_index,
-			annual_rate, start_date, maturity_date, lock_days, risk_level, issuer, status, remark)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?)`, tableAssets),
+			annual_rate, start_date, maturity_date, lock_days, risk_level, issuer, status, remark,
+			canonical_ticker, mic, asset_class, region, provider_symbols)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?,?,?,?,?,CAST(? AS jsonb))`, tableAssets),
 		id, req.Code, req.Name, req.AssetType, req.SubType, req.Market, currency, req.TrackingIndex,
-		req.AnnualRate, nullStr(req.StartDate), nullStr(req.MaturityDate), req.LockDays, req.RiskLevel, req.Issuer, req.Remark)
+		req.AnnualRate, nullStr(req.StartDate), nullStr(req.MaturityDate), req.LockDays, req.RiskLevel, req.Issuer, req.Remark,
+		req.CanonicalTicker, req.MIC, req.AssetClass, req.Region, providerSymbolsJSON(req.ProviderSymbols))
 	if err != nil {
 		if isDuplicateErr(err) {
 			return nil, NewIAError(ErrDuplicateAsset)
@@ -338,6 +341,22 @@ func (r *Repository) UpdateAsset(ctx context.Context, id string, req *UpdateAsse
 	if req.Remark != nil {
 		appendSet("remark", *req.Remark)
 	}
+	if req.CanonicalTicker != nil {
+		appendSet("canonical_ticker", *req.CanonicalTicker)
+	}
+	if req.MIC != nil {
+		appendSet("mic", *req.MIC)
+	}
+	if req.AssetClass != nil {
+		appendSet("asset_class", *req.AssetClass)
+	}
+	if req.Region != nil {
+		appendSet("region", *req.Region)
+	}
+	if req.ProviderSymbols != nil {
+		sets = append(sets, "provider_symbols = CAST(? AS jsonb)")
+		args = append(args, providerSymbolsJSON(*req.ProviderSymbols))
+	}
 	if len(sets) == 0 {
 		return r.GetAsset(ctx, id)
 	}
@@ -409,14 +428,16 @@ func nullStr(s string) any {
 	return s
 }
 
-func scanAsset(row *sql.Row) (*Asset, error) {
+func scanAssetFields(scanner interface{ Scan(dest ...any) error }) (*Asset, error) {
 	var a Asset
 	var subType, trackIdx, startDate, maturityDate, riskLevel, issuer, remark sql.NullString
 	var rate sql.NullFloat64
 	var lockDays sql.NullInt64
-	err := row.Scan(&a.ID, &a.Code, &a.Name, &a.AssetType, &subType, &a.Market, &a.Currency, &trackIdx,
-		&rate, &startDate, &maturityDate, &lockDays, &riskLevel, &issuer, &a.Status, &remark, &a.CreatedAt, &a.UpdatedAt)
-	if err != nil {
+	var providerSymbolsJSON string
+	if err := scanner.Scan(&a.ID, &a.Code, &a.Name, &a.AssetType, &subType, &a.Market, &a.Currency, &trackIdx,
+		&rate, &startDate, &maturityDate, &lockDays, &riskLevel, &issuer, &a.Status, &remark,
+		&a.CanonicalTicker, &a.MIC, &a.AssetClass, &a.Region, &providerSymbolsJSON,
+		&a.CreatedAt, &a.UpdatedAt); err != nil {
 		return nil, err
 	}
 	a.SubType = subType.String
@@ -428,31 +449,23 @@ func scanAsset(row *sql.Row) (*Asset, error) {
 	a.RiskLevel = riskLevel.String
 	a.Issuer = issuer.String
 	a.Remark = remark.String
+	a.ProviderSymbols = parseProviderSymbols(providerSymbolsJSON)
 	return &a, nil
+}
+
+func scanAsset(row *sql.Row) (*Asset, error) {
+	return scanAssetFields(row)
 }
 
 func scanAssets(rows *sql.Rows) ([]Asset, error) {
 	defer rows.Close()
 	var items []Asset
 	for rows.Next() {
-		var a Asset
-		var subType, trackIdx, startDate, maturityDate, riskLevel, issuer, remark sql.NullString
-		var rate sql.NullFloat64
-		var lockDays sql.NullInt64
-		if err := rows.Scan(&a.ID, &a.Code, &a.Name, &a.AssetType, &subType, &a.Market, &a.Currency, &trackIdx,
-			&rate, &startDate, &maturityDate, &lockDays, &riskLevel, &issuer, &a.Status, &remark, &a.CreatedAt, &a.UpdatedAt); err != nil {
+		a, err := scanAssetFields(rows)
+		if err != nil {
 			return nil, err
 		}
-		a.SubType = subType.String
-		a.TrackingIndex = trackIdx.String
-		a.AnnualRate = rate.Float64
-		a.StartDate = startDate.String
-		a.MaturityDate = maturityDate.String
-		a.LockDays = int(lockDays.Int64)
-		a.RiskLevel = riskLevel.String
-		a.Issuer = issuer.String
-		a.Remark = remark.String
-		items = append(items, a)
+		items = append(items, *a)
 	}
 	return items, rows.Err()
 }
@@ -1416,17 +1429,21 @@ type PriceHistoryRow struct {
 
 // QuotableAsset 需要拉取行情的标的摘要
 type QuotableAsset struct {
-	ID        string `db:"id"`
-	Code      string `db:"code"`
-	Market    string `db:"market"`
-	Currency  string `db:"currency"`
-	AssetType string `db:"asset_type"`
-	SubType   string `db:"sub_type"`
+	ID              string            `db:"id"`
+	Code            string            `db:"code"`
+	Market          string            `db:"market"`
+	Currency        string            `db:"currency"`
+	AssetType       string            `db:"asset_type"`
+	SubType         string            `db:"sub_type"`
+	CanonicalTicker string            `db:"canonical_ticker"`
+	MIC             string            `db:"mic"`
+	ProviderSymbols map[string]string `db:"provider_symbols"`
 }
 
 // ListQuotableAssets 查询有持仓的股票/ETF/基金标的（去重）
 func (r *Repository) ListQuotableAssets(ctx context.Context) ([]QuotableAsset, error) {
-	rows, err := r.query(ctx, fmt.Sprintf(`SELECT DISTINCT a.id, a.code, a.market, a.currency, a.asset_type, COALESCE(a.sub_type,'')
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT DISTINCT a.id, a.code, a.market, a.currency, a.asset_type,
+		COALESCE(a.sub_type,''), COALESCE(a.canonical_ticker,''), COALESCE(a.mic,''), COALESCE(a.provider_symbols::text,'{}')
 		FROM %s a JOIN %s p ON p.asset_id = a.id AND p.status = 'holding'
 		WHERE a.asset_type IN ('stock','etf','fund') AND a.status = 'active'`, tableAssets, tablePositions))
 	if err != nil {
@@ -1436,9 +1453,12 @@ func (r *Repository) ListQuotableAssets(ctx context.Context) ([]QuotableAsset, e
 	var items []QuotableAsset
 	for rows.Next() {
 		var it QuotableAsset
-		if err := rows.Scan(&it.ID, &it.Code, &it.Market, &it.Currency, &it.AssetType, &it.SubType); err != nil {
+		var providerSymbols string
+		if err := rows.Scan(&it.ID, &it.Code, &it.Market, &it.Currency, &it.AssetType, &it.SubType,
+			&it.CanonicalTicker, &it.MIC, &providerSymbols); err != nil {
 			return nil, err
 		}
+		it.ProviderSymbols = parseProviderSymbols(providerSymbols)
 		items = append(items, it)
 	}
 	return items, rows.Err()

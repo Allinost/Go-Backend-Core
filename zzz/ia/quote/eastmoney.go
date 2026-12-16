@@ -37,6 +37,9 @@ func (p *EastmoneyProvider) Support(asset AssetInfo) bool {
 	if asset.AssetType != "stock" && asset.AssetType != "etf" {
 		return false
 	}
+	if len(providerSymbolCandidates(asset, "eastmoney")) > 0 {
+		return true
+	}
 	switch asset.Market {
 	case "CN-SH", "CN-SZ", "HK", "US":
 		return true
@@ -65,7 +68,11 @@ func SecidCandidates(market, code string) []string { return emSecid(market, code
 // Fetch 拉取实时行情（美股交易所未知时逐个尝试）
 func (p *EastmoneyProvider) Fetch(ctx context.Context, asset AssetInfo) (*Quote, error) {
 	var lastErr error
-	for _, secid := range emSecid(asset.Market, asset.Code) {
+	candidates := emSecid(asset.Market, asset.Code)
+	if override := providerSymbolCandidates(asset, "eastmoney"); len(override) > 0 {
+		candidates = override
+	}
+	for _, secid := range candidates {
 		q, err := p.fetchOne(ctx, secid)
 		if err == nil && q.Price > 0 {
 			q.Code = asset.Code

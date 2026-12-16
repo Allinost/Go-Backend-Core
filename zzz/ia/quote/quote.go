@@ -10,6 +10,7 @@ package quote
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,11 +21,41 @@ import (
 
 // AssetInfo 行情获取所需的标的摘要信息
 type AssetInfo struct {
-	Code          string `json:"code"`
-	Market        string `json:"market"`         // CN-SH / CN-SZ / HK / US / OTC
-	Currency      string `json:"currency"`       // 交易币种
-	TrackingIndex string `json:"tracking_index"` // QDII 参考指数（预留）
-	AssetType     string `json:"asset_type"`     // stock / etf / fund
+	Code            string            `json:"code"`
+	Market          string            `json:"market"`                     // CN-SH / CN-SZ / HK / US / OTC
+	Currency        string            `json:"currency"`                   // 交易币种
+	TrackingIndex   string            `json:"tracking_index"`             // QDII 参考指数（预留）
+	AssetType       string            `json:"asset_type"`                 // stock / etf / fund
+	CanonicalTicker string            `json:"canonical_ticker,omitempty"` // 规范化标识
+	MIC             string            `json:"mic,omitempty"`              // ISO 10383 MIC
+	ProviderSymbols map[string]string `json:"provider_symbols,omitempty"` // provider -> symbol override
+}
+
+// providerSymbol 返回指定 Provider 的覆盖 symbol；为空表示使用默认市场映射。
+func providerSymbol(asset AssetInfo, provider string) string {
+	if len(asset.ProviderSymbols) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(asset.ProviderSymbols[strings.ToLower(strings.TrimSpace(provider))])
+}
+
+// providerSymbolCandidates 返回 Provider 覆盖 symbol 列表（支持逗号分隔多候选）。
+func providerSymbolCandidates(asset AssetInfo, provider string) []string {
+	raw := providerSymbol(asset, provider)
+	if raw == "" {
+		return nil
+	}
+	out := make([]string, 0, 2)
+	seen := make(map[string]bool)
+	for _, item := range strings.Split(raw, ",") {
+		v := strings.TrimSpace(item)
+		if v == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
 }
 
 // Quote 行情快照结果

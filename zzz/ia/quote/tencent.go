@@ -38,15 +38,22 @@ func (p *TencentProvider) Support(asset AssetInfo) bool {
 	if asset.AssetType != "stock" && asset.AssetType != "etf" {
 		return false
 	}
+	if providerSymbol(asset, "tencent") != "" {
+		return true
+	}
 	_, ok := tencentCode(asset.Market, asset.Code)
 	return ok
 }
 
 // Fetch 拉取实时行情。
 func (p *TencentProvider) Fetch(ctx context.Context, asset AssetInfo) (*Quote, error) {
-	code, ok := tencentCode(asset.Market, asset.Code)
-	if !ok {
-		return nil, fmt.Errorf("quote: tencent 不支持 %s.%s", asset.Market, asset.Code)
+	code := providerSymbol(asset, "tencent")
+	if code == "" {
+		var ok bool
+		code, ok = tencentCode(asset.Market, asset.Code)
+		if !ok {
+			return nil, fmt.Errorf("quote: tencent 不支持 %s.%s", asset.Market, asset.Code)
+		}
 	}
 	resp, err := p.client.Get(ctx, fmt.Sprintf(tencentQuoteURL, code))
 	if err != nil {

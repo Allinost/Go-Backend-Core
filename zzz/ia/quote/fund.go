@@ -37,12 +37,22 @@ func (p *FundProvider) Name() string { return "fund" }
 
 // Support 支持场外基金
 func (p *FundProvider) Support(asset AssetInfo) bool {
-	return asset.AssetType == "fund" && asset.Market == "OTC"
+	if asset.AssetType != "fund" {
+		return false
+	}
+	if providerSymbol(asset, "fund") != "" {
+		return true
+	}
+	return asset.Market == "OTC"
 }
 
 // Fetch 拉取净值与估值
 func (p *FundProvider) Fetch(ctx context.Context, asset AssetInfo) (*Quote, error) {
-	url := fmt.Sprintf(fundGzURL, asset.Code, p.now().Unix())
+	code := providerSymbol(asset, "fund")
+	if code == "" {
+		code = asset.Code
+	}
+	url := fmt.Sprintf(fundGzURL, code, p.now().Unix())
 	resp, err := p.client.Do(ctx, "GET", url, nil, map[string]string{"Referer": fundReferer})
 	if err != nil {
 		return nil, err

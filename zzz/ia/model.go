@@ -175,35 +175,44 @@ type Account struct {
 
 // Asset 标的主数据，对应 zzz_ia_assets 表
 type Asset struct {
-	ID            string    `json:"id" db:"id"`
-	Code          string    `json:"code" db:"code"`
-	Name          string    `json:"name" db:"name"`
-	AssetType     string    `json:"asset_type" db:"asset_type"`
-	SubType       string    `json:"sub_type,omitempty" db:"sub_type"`
-	Market        string    `json:"market" db:"market"`
-	Currency      string    `json:"currency" db:"currency"`
-	TrackingIndex string    `json:"tracking_index,omitempty" db:"tracking_index"` // QDII 参考指数代码
-	AnnualRate    float64   `json:"annual_rate,omitempty" db:"annual_rate"`       // 约定年化利率（存款/理财），如 0.025
-	StartDate     string    `json:"start_date,omitempty" db:"start_date"`         // 起息日 YYYY-MM-DD
-	MaturityDate  string    `json:"maturity_date,omitempty" db:"maturity_date"`   // 到期日 YYYY-MM-DD
-	LockDays      int       `json:"lock_days,omitempty" db:"lock_days"`           // 封闭期天数（理财）
-	RiskLevel     string    `json:"risk_level,omitempty" db:"risk_level"`         // R1-R5
-	Issuer        string    `json:"issuer,omitempty" db:"issuer"`                 // 发行方/管理人
-	Status        string    `json:"status" db:"status"`                           // active / delisted / matured
-	Remark        string    `json:"remark,omitempty" db:"remark"`
-	CreatedAt     time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at" db:"updated_at"`
+	ID              string            `json:"id" db:"id"`
+	Code            string            `json:"code" db:"code"`
+	Name            string            `json:"name" db:"name"`
+	AssetType       string            `json:"asset_type" db:"asset_type"`
+	SubType         string            `json:"sub_type,omitempty" db:"sub_type"`
+	Market          string            `json:"market" db:"market"`
+	Currency        string            `json:"currency" db:"currency"`
+	TrackingIndex   string            `json:"tracking_index,omitempty" db:"tracking_index"` // QDII 参考指数代码
+	AnnualRate      float64           `json:"annual_rate,omitempty" db:"annual_rate"`       // 约定年化利率（存款/理财），如 0.025
+	StartDate       string            `json:"start_date,omitempty" db:"start_date"`         // 起息日 YYYY-MM-DD
+	MaturityDate    string            `json:"maturity_date,omitempty" db:"maturity_date"`   // 到期日 YYYY-MM-DD
+	LockDays        int               `json:"lock_days,omitempty" db:"lock_days"`           // 封闭期天数（理财）
+	RiskLevel       string            `json:"risk_level,omitempty" db:"risk_level"`         // R1-R5
+	Issuer          string            `json:"issuer,omitempty" db:"issuer"`                 // 发行方/管理人
+	Status          string            `json:"status" db:"status"`                           // active / delisted / matured
+	Remark          string            `json:"remark,omitempty" db:"remark"`
+	CanonicalTicker string            `json:"canonical_ticker,omitempty" db:"canonical_ticker"`
+	MIC             string            `json:"mic,omitempty" db:"mic"`
+	AssetClass      string            `json:"asset_class,omitempty" db:"asset_class"`
+	Region          string            `json:"region,omitempty" db:"region"`
+	ProviderSymbols map[string]string `json:"provider_symbols,omitempty" db:"provider_symbols"`
+	CreatedAt       time.Time         `json:"created_at" db:"created_at"`
+	UpdatedAt       time.Time         `json:"updated_at" db:"updated_at"`
 }
 
 // AssetResolveResp 标的代码解析结果（自动补全用）
 type AssetResolveResp struct {
 	// 基础信息
-	Code      string `json:"code"`               // 证券代码
-	Name      string `json:"name"`               // 证券名称
-	Market    string `json:"market"`             // CN-SH / CN-SZ / HK / US
-	Currency  string `json:"currency"`           // CNY / HKD / USD
-	AssetType string `json:"asset_type"`         // stock / etf / fund
-	SubType   string `json:"sub_type,omitempty"` // equity / index / qdii 等
+	Code            string `json:"code"`                       // 证券代码
+	Name            string `json:"name"`                       // 证券名称
+	Market          string `json:"market"`                     // CN-SH / CN-SZ / HK / US
+	Currency        string `json:"currency"`                   // CNY / HKD / USD
+	AssetType       string `json:"asset_type"`                 // stock / etf / fund
+	SubType         string `json:"sub_type,omitempty"`         // equity / index / qdii 等
+	CanonicalTicker string `json:"canonical_ticker,omitempty"` // 规范化标识
+	MIC             string `json:"mic,omitempty"`              // ISO 10383 MIC
+	AssetClass      string `json:"asset_class,omitempty"`      // 统一资产分类
+	Region          string `json:"region,omitempty"`           // 资产地区
 
 	// 行情数据
 	Price        float64 `json:"price,omitempty"`         // 最新价
@@ -416,39 +425,49 @@ func (r *ListAccountsReq) Offset() int { return (r.Page - 1) * r.PageSize }
 
 // CreateAssetReq 创建标的请求
 type CreateAssetReq struct {
-	Code          string  `json:"code" binding:"required,max=32"`
-	Name          string  `json:"name" binding:"required,max=100"`
-	AssetType     string  `json:"asset_type" binding:"required"`
-	SubType       string  `json:"sub_type,omitempty"`
-	Market        string  `json:"market" binding:"required"`
-	Currency      string  `json:"currency,omitempty"`
-	TrackingIndex string  `json:"tracking_index,omitempty"`
-	AnnualRate    float64 `json:"annual_rate,omitempty"`
-	StartDate     string  `json:"start_date,omitempty"`
-	MaturityDate  string  `json:"maturity_date,omitempty"`
-	LockDays      int     `json:"lock_days,omitempty"`
-	RiskLevel     string  `json:"risk_level,omitempty"`
-	Issuer        string  `json:"issuer,omitempty"`
-	Remark        string  `json:"remark,omitempty"`
+	Code            string            `json:"code" binding:"required,max=32"`
+	Name            string            `json:"name" binding:"required,max=100"`
+	AssetType       string            `json:"asset_type" binding:"required"`
+	SubType         string            `json:"sub_type,omitempty"`
+	Market          string            `json:"market" binding:"required"`
+	Currency        string            `json:"currency,omitempty"`
+	TrackingIndex   string            `json:"tracking_index,omitempty"`
+	AnnualRate      float64           `json:"annual_rate,omitempty"`
+	StartDate       string            `json:"start_date,omitempty"`
+	MaturityDate    string            `json:"maturity_date,omitempty"`
+	LockDays        int               `json:"lock_days,omitempty"`
+	RiskLevel       string            `json:"risk_level,omitempty"`
+	Issuer          string            `json:"issuer,omitempty"`
+	Remark          string            `json:"remark,omitempty"`
+	CanonicalTicker string            `json:"canonical_ticker,omitempty"`
+	MIC             string            `json:"mic,omitempty"`
+	AssetClass      string            `json:"asset_class,omitempty"`
+	Region          string            `json:"region,omitempty"`
+	ProviderSymbols map[string]string `json:"provider_symbols,omitempty"`
 }
 
 // UpdateAssetReq 更新标的请求
 type UpdateAssetReq struct {
-	Code          *string  `json:"code,omitempty"`
-	Name          *string  `json:"name,omitempty"`
-	AssetType     *string  `json:"asset_type,omitempty"`
-	SubType       *string  `json:"sub_type,omitempty"`
-	Market        *string  `json:"market,omitempty"`
-	Currency      *string  `json:"currency,omitempty"`
-	TrackingIndex *string  `json:"tracking_index,omitempty"`
-	AnnualRate    *float64 `json:"annual_rate,omitempty"`
-	StartDate     *string  `json:"start_date,omitempty"`
-	MaturityDate  *string  `json:"maturity_date,omitempty"`
-	LockDays      *int     `json:"lock_days,omitempty"`
-	RiskLevel     *string  `json:"risk_level,omitempty"`
-	Issuer        *string  `json:"issuer,omitempty"`
-	Status        *string  `json:"status,omitempty"`
-	Remark        *string  `json:"remark,omitempty"`
+	Code            *string            `json:"code,omitempty"`
+	Name            *string            `json:"name,omitempty"`
+	AssetType       *string            `json:"asset_type,omitempty"`
+	SubType         *string            `json:"sub_type,omitempty"`
+	Market          *string            `json:"market,omitempty"`
+	Currency        *string            `json:"currency,omitempty"`
+	TrackingIndex   *string            `json:"tracking_index,omitempty"`
+	AnnualRate      *float64           `json:"annual_rate,omitempty"`
+	StartDate       *string            `json:"start_date,omitempty"`
+	MaturityDate    *string            `json:"maturity_date,omitempty"`
+	LockDays        *int               `json:"lock_days,omitempty"`
+	RiskLevel       *string            `json:"risk_level,omitempty"`
+	Issuer          *string            `json:"issuer,omitempty"`
+	Status          *string            `json:"status,omitempty"`
+	Remark          *string            `json:"remark,omitempty"`
+	CanonicalTicker *string            `json:"canonical_ticker,omitempty"`
+	MIC             *string            `json:"mic,omitempty"`
+	AssetClass      *string            `json:"asset_class,omitempty"`
+	Region          *string            `json:"region,omitempty"`
+	ProviderSymbols *map[string]string `json:"provider_symbols,omitempty"`
 }
 
 // ListAssetsReq 标的列表请求

@@ -196,28 +196,34 @@ func (s *Service) ResolveAssetCode(ctx context.Context, code string, marketHint 
 		// 行情拉取失败也返回基础信息，让用户手动补全
 		return &AssetResolveResp{
 			Code: code, Market: market, Currency: currency, AssetType: assetType,
+			CanonicalTicker: inferCanonicalTicker(code, market), MIC: inferMIC(market),
+			AssetClass: inferAssetClass(assetType), Region: inferRegion(market),
 		}, nil
 	}
 
 	resp := &AssetResolveResp{
-		Code:         code,
-		Name:         detail.Name,
-		Market:       market,
-		Currency:     currency,
-		AssetType:    assetType,
-		Price:        detail.Price,
-		ChangePct:    detail.ChangePct,
-		TurnoverRate: detail.TurnoverRate,
-		PE:           detail.PETTM,
-		PEDynamic:    detail.PEDynamic,
-		TotalMVYi:    detail.TotalMV / 1e8,
-		FloatMVYi:    detail.FloatMV / 1e8,
-		High:         detail.High,
-		Low:          detail.Low,
-		Open:         detail.Open,
-		PrevClose:    detail.PrevClose,
-		Volume:       detail.Volume,
-		Turnover:     detail.Turnover,
+		Code:            code,
+		Name:            detail.Name,
+		Market:          market,
+		Currency:        currency,
+		AssetType:       assetType,
+		CanonicalTicker: inferCanonicalTicker(code, market),
+		MIC:             inferMIC(market),
+		AssetClass:      inferAssetClass(assetType),
+		Region:          inferRegion(market),
+		Price:           detail.Price,
+		ChangePct:       detail.ChangePct,
+		TurnoverRate:    detail.TurnoverRate,
+		PE:              detail.PETTM,
+		PEDynamic:       detail.PEDynamic,
+		TotalMVYi:       detail.TotalMV / 1e8,
+		FloatMVYi:       detail.FloatMV / 1e8,
+		High:            detail.High,
+		Low:             detail.Low,
+		Open:            detail.Open,
+		PrevClose:       detail.PrevClose,
+		Volume:          detail.Volume,
+		Turnover:        detail.Turnover,
 	}
 	return resp, nil
 }
@@ -306,6 +312,7 @@ func (s *Service) CreateAsset(ctx context.Context, req *CreateAssetReq) (*Asset,
 	if dup {
 		return nil, NewIAError(ErrDuplicateAsset)
 	}
+	normalizeCreateAssetCanonical(req)
 	return s.repo.CreateAsset(ctx, req)
 }
 
@@ -326,6 +333,14 @@ func (s *Service) UpdateAsset(ctx context.Context, id string, req *UpdateAssetRe
 	if req.MaturityDate != nil && *req.MaturityDate != "" && !isDateStr(*req.MaturityDate) {
 		return nil, NewIAError(ErrInvalidDate)
 	}
+	existing, getErr := s.repo.GetAsset(ctx, id)
+	if getErr == sql.ErrNoRows {
+		return nil, NewIAError(ErrAssetNotFound)
+	}
+	if getErr != nil {
+		return nil, getErr
+	}
+	applyAssetCanonicalUpdate(existing, req)
 	a, err := s.repo.UpdateAsset(ctx, id, req)
 	if err == sql.ErrNoRows {
 		return nil, NewIAError(ErrAssetNotFound)

@@ -45,6 +45,7 @@ func (s *Service) RefreshQuotes(ctx context.Context) (*RefreshResult, error) {
 		info := quote.AssetInfo{
 			Code: a.Code, Market: a.Market, Currency: a.Currency,
 			AssetType: a.AssetType, TrackingIndex: a.SubType,
+			CanonicalTicker: a.CanonicalTicker, MIC: a.MIC, ProviderSymbols: a.ProviderSymbols,
 		}
 		q, err := s.quotes.Fetch(ctx, info)
 		if err != nil {
