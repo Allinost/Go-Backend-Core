@@ -1027,6 +1027,29 @@ func (h *Handler) AnalyticsReturns(c *gin.Context) {
 	response.Success(c, res)
 }
 
+// AnalyticsAttribution 绩效归因：投入/取出/分红/已实现/未实现/FX/费用/税/残差。
+// @Summary      期间绩效归因与多币种汇率影响拆分
+// @Tags         zzz-ia
+// @Produce      json
+// @Param        account_id  query  string  false  "账户 ID（空=全局）"
+// @Param        start       query  string  false  "开始日期（默认回溯一年）"
+// @Param        end         query  string  false  "结束日期（默认今天）"
+// @Success      200  {object}  response.Response{data=AttributionResp}
+// @Router       /zzz-ia/analytics/attribution [get]
+func (h *Handler) AnalyticsAttribution(c *gin.Context) {
+	var req AnalyticsReq
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ParamErr(c, "参数错误")
+		return
+	}
+	res, err := h.svc.Attribution(c.Request.Context(), &req)
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+	response.Success(c, res)
+}
+
 // AnalyticsTradesReview 加仓减持复盘
 // @Summary      每笔加仓摊薄效果/买入后表现、减持盈亏与机会成本、胜率盈亏比汇总
 // @Tags         zzz-ia

@@ -497,6 +497,24 @@
   - `go build ./...` 通过。
 - 生产状态：未部署；生产更新步骤与验收命令已写入 `docs/plans/prod-update-runbook-2026-12-16.md` 并推送 git，待生产恢复后执行。
 
+### 3.14 2026-12-16 绩效归因与多币种 FX 拆分（WFO-11）
+
+- 新增接口 `GET /api/v1/zzz-ia/analytics/attribution`（参数 `account_id/start/end`）：
+  - 期间拆分为投入 `deposits_cny`、取出 `withdrawals_cny`、划转净额 `transfers_net_cny`、净外部流 `net_external_flow_cny`、总损益 `total_pnl_cny`；
+  - 分项 `components`：`dividends/realized/unrealized/fx/fees/taxes/residual`，满足分项与残差加总等于 `total_pnl_cny`；
+  - 分币种 `currencies[]`：期初/期末原币敞口、期初/期末汇率、本地损益、折 CNY 分项与 FX 影响；
+  - 统一 `metrics` 质量契约（11 个指标）、`data_quality/warnings/as_of/method` 与 `note` 口径说明；
+  - 残差容差 `max(1, 0.1% 期初资产)`，超容差标记 `residual_exceeded=true` 并对相关指标标记 `partial`。
+- 计算口径：
+  - 起止 CNY 资产值复用 `ReturnsAnalytics`；本地币种敞口由快照 `by_currency` 持仓市值与现金流还原现金敞口组成；FX 影响按期初本地敞口 × 汇率变动；
+  - 分红取期间确认 `dividend_cash` 税前金额，已实现取期间 `realized_pnl.gross_pnl`，费用为期间交易费用+独立费用（负），税为期间交易税费/红利税（负），未实现为本地总损益扣减上述分项并加回费用/税后的余额（含价格变动、利息、费用资本化等）；
+  - 汇率兼容 `CNY->ccy` 与 `ccy->CNY` 键，缺失汇率回退并写入警告；起始/结束快照缺失、缺分币种持仓、缺最新价、期间划转均给出警告并标记 `partial`。
+- 新增文档：`docs/modules/ia/06-attribution.md`。
+- 本地校验：
+  - `go test -short ./zzz/ia` 通过（CNY 分项恒等式、USD FX 拆分、汇率键兼容与回退警告、残差容差单测）。
+  - `go build ./...` 通过。
+- 生产状态：未部署；待生产恢复后按更新手册补验 `/zzz-ia/analytics/attribution`，前端解释面板后续接入。
+
 ## 4. 环境限制与未完成项
 
 1. **生产状态**：`go.hailong.site:8408` 入口可用；生产已包含最新后端/前端功能（美食历史接口、美团入口、OpenClaw Key UI 均已实测），健康版本字段仍为 `release-v0.1.0`。裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。

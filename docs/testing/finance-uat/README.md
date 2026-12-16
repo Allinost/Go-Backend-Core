@@ -401,6 +401,16 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-17 | 构建与短测 | 通过 | `go test -short ./internal/pkg/dataquality ./zzz/ia ./zzz/asset` 与 `go build ./...` 通过 |
 | PROD-12 | 生产更新执行手册 | 待执行 | 代码与手册已推送 git，生产恢复后按 `docs/plans/prod-update-runbook-2026-12-16.md` 更新并验收；未执行前不标记完成 |
 
+### 5.24 2026-12-16 绩效归因与多币种 FX 拆分（WF-OPT WFO-11）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-18 | 归因分项与恒等式 | 通过 | `computeCurrencyAttribution`：CNY 分项（分红/已实现/未实现/费用/税）加总等于本地损益；USD 敞口 FX 拆分（本地损益 10 → 未实现 75 CNY + FX 50 CNY = 125 CNY）；单测通过 |
+| WFO-BE-19 | 汇率兼容与回退 | 通过 | 兼容 `CNY->USD`/`USD->CNY` 键；缺期末/期初汇率回退并输出 warnings/fallback 标记；单测通过 |
+| WFO-BE-20 | 残差容差 | 通过 | `max(1, 0.1% 期初资产)`；超容差标记 `residual_exceeded` 与 `partial`；单测通过 |
+| WFO-BE-21 | 归因 API 与解释字段 | 通过 | 新增 `GET /api/v1/zzz-ia/analytics/attribution`；响应含投入/取出/划转/净外部流、components、currencies 分币种明细、统一 `metrics` 质量契约与 `note`；短测与 `go build ./...` 通过 |
+| WFO-BE-22 | 归因 PG/生产验证 | 待执行 | PG 端到端与生产接口验收待生产网络恢复后按更新手册执行；未执行前不标记完成 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

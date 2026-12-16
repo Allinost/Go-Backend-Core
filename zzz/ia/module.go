@@ -196,6 +196,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	// 分析报表
 	r.GET("/analytics/equity-curve", m.h.AnalyticsEquityCurve)
 	r.GET("/analytics/returns", m.h.AnalyticsReturns)
+	r.GET("/analytics/attribution", m.h.AnalyticsAttribution)
 	r.GET("/analytics/trades-review", m.h.AnalyticsTradesReview)
 	r.GET("/analytics/risk", m.h.AnalyticsRisk)
 	r.GET("/analytics/dca-simulate", m.h.AnalyticsDCASimulate)
