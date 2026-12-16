@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -124,5 +125,33 @@ func TestSyncFxRatesPostgres(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("USD status missing")
+	}
+
+	// 三个汇率源全部失败：必须返回 ErrFxSyncFailed，并保留上次成功同步的汇率。
+	badSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "upstream unavailable", http.StatusBadGateway)
+	}))
+	defer badSrv.Close()
+	oldSina, oldFrank := sinaFXURL, frankfurterURL
+	openERAPIURL = badSrv.URL
+	sinaFXURL = badSrv.URL + "/list="
+	frankfurterURL = badSrv.URL + "/latest"
+	fxHTTPClient = badSrv.Client()
+	defer func() {
+		openERAPIURL = oldURL
+		sinaFXURL = oldSina
+		frankfurterURL = oldFrank
+		fxHTTPClient = newFxHTTPClient()
+	}()
+	_, err = svc.SyncFxRates(ctx, []string{"USD", "EUR"})
+	if err == nil || !strings.Contains(err.Error(), "汇率同步失败") {
+		t.Fatalf("三源全部失败应返回汇率同步失败，实际 err=%v", err)
+	}
+	ratesAfter, err := svc.ListFxRates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if roundN(ratesAfter["USD"], 4) != 6.675 || ratesAfter["EUR"] <= 0 {
+		t.Fatalf("同步失败后旧汇率应保留，实际 rates=%v", ratesAfter)
 	}
 }
