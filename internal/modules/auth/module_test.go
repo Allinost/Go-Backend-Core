@@ -483,6 +483,40 @@ func TestListAccounts(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
+func TestMeIncludesPermissions(t *testing.T) {
+	m := testModule(t)
+	r := setupRouter(m)
+	token := loginAndGetToken(t, m, r, "permuser", "pass123")
+	m.rbac.AssignRole(1, "admin")
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("GET", "/api/v1/auth/me", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	var resp struct {
+		Data struct {
+			Username    string `json:"username"`
+			Permissions []struct {
+				Resource string `json:"resource"`
+				Action   string `json:"action"`
+			} `json:"permissions"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "permuser", resp.Data.Username)
+	require.NotEmpty(t, resp.Data.Permissions)
+	foundWildcard := false
+	for _, p := range resp.Data.Permissions {
+		if p.Resource == "*" && p.Action == "*" {
+			foundWildcard = true
+			break
+		}
+	}
+	assert.True(t, foundWildcard, "管理员 /me 应返回通配权限")
+}
+
 func TestCreateAPIKey(t *testing.T) {
 	m := testModule(t)
 	r := setupRouter(m)

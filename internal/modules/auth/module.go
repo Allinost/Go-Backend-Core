@@ -511,11 +511,16 @@ func (m *Module) me(c *gin.Context) {
 		return
 	}
 
+	permissions, err := m.rbac.GetUserPermissions(userID)
+	if err != nil {
+		permissions = nil
+	}
 	response.Success(c, gin.H{
-		"id":       user.ID,
-		"username": user.Username,
-		"nickname": user.Nickname,
-		"roles":    m.rbac.GetRoles(userID),
+		"id":          user.ID,
+		"username":    user.Username,
+		"nickname":    user.Nickname,
+		"roles":       m.rbac.GetRoles(userID),
+		"permissions": permissions,
 	})
 }
 
