@@ -14,7 +14,9 @@ const taskQueue = "scheduler:tasks"
 
 type asynqPayload struct {
 	TaskID      uint
+	TaskName    string
 	HandlerName string
+	MaxRetries  int
 	Payload     json.RawMessage
 }
 
@@ -59,7 +61,9 @@ func asynqConfig(concurrency int) asynq.Config {
 func enqueueTask(client *asynq.Client, t *Task, timeout int) error {
 	payload := asynqPayload{
 		TaskID:      t.ID,
+		TaskName:    t.Name,
 		HandlerName: t.Handler,
+		MaxRetries:  t.MaxRetries,
 		Payload:     t.Payload,
 	}
 	data, err := json.Marshal(payload)
@@ -80,12 +84,18 @@ func enqueueTask(client *asynq.Client, t *Task, timeout int) error {
 }
 
 type AsynqHandler struct {
-	store   Store
-	metrics Metrics
+	store    Store
+	metrics  Metrics
+	notifier AlertNotifier
 }
 
 func NewAsynqHandler(store Store, metrics Metrics) *AsynqHandler {
 	return &AsynqHandler{store: store, metrics: metrics}
+}
+
+// SetAlertNotifier 注入失败告警通知器。
+func (h *AsynqHandler) SetAlertNotifier(notifier AlertNotifier) {
+	h.notifier = notifier
 }
 
 func (h *AsynqHandler) ProcessTask(ctx context.Context, task *asynq.Task) error {
@@ -134,6 +144,13 @@ func (h *AsynqHandler) ProcessTask(ctx context.Context, task *asynq.Task) error 
 
 	if updateErr := h.store.UpdateTaskLog(logEntry); updateErr != nil {
 		log.Printf("scheduler: 更新 task_log 失败: %v", updateErr)
+	}
+
+	if err != nil && h.notifier != nil {
+		failure := taskFailureFromAsynq(ctx, p, err, logEntry.ID, now)
+		if failure.Final {
+			notifyTaskFailure(h.notifier, failure)
+		}
 	}
 
 	return err

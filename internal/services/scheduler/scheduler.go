@@ -22,6 +22,7 @@ type Scheduler struct {
 	timeout    int
 	maxRetries int
 	metrics    Metrics
+	notifier   AlertNotifier
 
 	asynqClient *asynq.Client
 	asynqServer *asynq.Server
@@ -57,6 +58,11 @@ func (s *Scheduler) SetMetrics(m Metrics) {
 	}
 }
 
+// SetAlertNotifier 设置任务最终失败告警通知器。
+func (s *Scheduler) SetAlertNotifier(notifier AlertNotifier) {
+	s.notifier = notifier
+}
+
 // SchedulerConfig 调度器配置
 type SchedulerConfig struct {
 	Enabled           bool // 是否启用调度器
@@ -73,6 +79,7 @@ func (s *Scheduler) Start() error {
 
 	if s.asynqServer != nil {
 		handler := NewAsynqHandler(s.store, s.metrics)
+		handler.SetAlertNotifier(s.notifier)
 		mux := SetupAsynqMux(handler)
 		if err := s.asynqServer.Start(mux); err != nil {
 			return fmt.Errorf("scheduler: asynq 服务启动失败: %w", err)
@@ -305,6 +312,12 @@ func (s *Scheduler) RunTaskNow(id uint) error {
 			logEntry.Status = TaskLogSuccess
 		}
 		_ = s.store.UpdateTaskLog(logEntry)
+		if err != nil {
+			notifyTaskFailure(s.notifier, TaskFailure{
+				TaskID: t.ID, TaskName: t.Name, Handler: t.Handler, Error: err.Error(),
+				Attempt: 1, MaxRetries: t.MaxRetries, Final: true, LogID: logEntry.ID, OccurredAt: now,
+			})
+		}
 	}()
 
 	return nil
@@ -404,6 +417,12 @@ func (s *Scheduler) executeTask(t *Task) {
 		logEntry.Status = TaskLogSuccess
 	}
 	_ = s.store.UpdateTaskLog(logEntry)
+	if err != nil {
+		notifyTaskFailure(s.notifier, TaskFailure{
+			TaskID: t.ID, TaskName: t.Name, Handler: t.Handler, Error: err.Error(),
+			Attempt: 1, MaxRetries: t.MaxRetries, Final: true, LogID: logEntry.ID, OccurredAt: now,
+		})
+	}
 }
 
 // nextTime 计算 cron 表达式的下次执行时间（当前简化实现为 1 分钟后）

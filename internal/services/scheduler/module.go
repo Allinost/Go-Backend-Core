@@ -71,6 +71,7 @@ func (m *Module) Init(cfg *config.Config) error {
 
 	reg := monitor.NewMetricsRegistry("go_backend_core", "scheduler")
 	s.SetMetrics(newPromMetrics(reg))
+	s.SetAlertNotifier(NewWebhookAlertNotifier())
 
 	if err := s.Start(); err != nil {
 		return fmt.Errorf("scheduler: 启动失败: %w", err)
