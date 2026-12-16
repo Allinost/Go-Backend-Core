@@ -18,6 +18,7 @@ func TestV3DialectGate(t *testing.T) {
 
 	scopes := []string{
 		"internal/modules/auth",
+		"internal/modules/backup",
 		"internal/modules/integration",
 		"internal/modules/webhook",
 		"internal/modules/servicenav",
@@ -32,6 +33,7 @@ func TestV3DialectGate(t *testing.T) {
 		"internal/services/configcenter",
 		"internal/services/migrate",
 		"zzz/developmentManager",
+		"zzz/financehealth",
 		"zzz/goodser",
 		"zzz/shopchecker",
 		"zzz/login3rd",

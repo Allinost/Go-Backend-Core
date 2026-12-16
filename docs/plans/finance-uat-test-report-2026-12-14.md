@@ -460,6 +460,23 @@
   - `TestFinanceHealthCheckersPostgres` 已编写但未执行通过：连接 `10.144.144.10:58432` 超时；需网络恢复后使用 `-p 1` 顺序执行并补记结果。
 - 生产状态：未部署、未写入 `UATPROD-` 测试数据；生产项目管理中对应任务仅标记为 code review/待验证，不标记完成。
 
+### 3.12 2026-12-16 Wealthfolio 优化下一阶段：备份导出与只读恢复演练（WFO-08/09）
+
+- 明确不吸收项并记录：SQLite/Tauri/本地优先架构、Activity 替代复式账本、桌面 Addon SDK、自建云端券商聚合；继续沿用 Go 模块化单体、PostgreSQL/Redis/RustFS、复式凭证、RBAC 主体隔离与 MCP/OpenClaw 权限模型。
+- 未写入生产项目管理记录：因 `go.hailong.site:8408` 连接超时，`WFO-01/02/03/04/06/07` 状态与日志、`WFO-08/09` 进度未能写入生产 PM；已在 `docs/plans/wf-opt-progress-2026-12-16.md` 记录待补写内容与原因。
+- 后端新增 `internal/modules/backup`、迁移 `033_backup_job.sql`：
+  - 路由 `/api/v1/backup`：`GET /modules`、`POST /exports`、`GET /jobs`、`GET /jobs/:id`、`GET /jobs/:id/artifact`、`POST /restore/dry-run`。
+  - 权限 `ops.backup.read/execute` 幂等播种（默认仅管理员通配权限可用）。
+  - 模块化导出：按逻辑模块分组（asset/finance/ia/food/development/auth/login3rd/shopchecker/geo/goodser/system），复用 `internal/services/migrate` JSON dump；输出至 RustFS（降级 MinIO；本地/测试内存存储），生成表级行数/字段/校验和、模块汇总校验和、归档大小/SHA256 与 manifest。
+  - 异步任务持久化 `zzz_backup_job`，状态 pending/running/success/failed，支持任务分页、详情、幂等执行与产物短期签名 URL。
+  - 只读恢复 dry-run：读取 manifest/归档，校验大小、SHA256、逐表行数/校验和、未声明表、汇总一致性，以及目标库迁移版本、缺表、缺列/额外列；不写入业务数据。
+- 新增文档：`docs/modules/backup/index.md`、`docs/plans/production-backup-restore-drill-template.md`、`docs/plans/wf-opt-progress-2026-12-16.md`。
+- 本地校验：
+  - `go build ./...` 通过。
+  - `go test -short ./internal/modules/backup ./cmd/server` 通过（导出/dry-run/篡改检测/迁移与字段漂移/任务幂等/权限单测）。
+  - `TestPostgresJobStoreCRUD` 已编写但因 `TEST_DATABASE_URL=10.144.144.10:58432` 连接超时未执行通过；`TestFinanceHealthCheckersPostgres` 同样待网络恢复后重试。
+- 生产状态：未部署、未执行生产导出/dry-run 与页面验收，未写入 `UATPROD-` 数据；不标记完成。
+
 ## 4. 环境限制与未完成项
 
 1. **生产状态**：`go.hailong.site:8408` 入口可用；生产已包含最新后端/前端功能（美食历史接口、美团入口、OpenClaw Key UI 均已实测），健康版本字段仍为 `release-v0.1.0`。裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。

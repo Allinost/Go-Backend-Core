@@ -378,6 +378,18 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-05 | 构建与包级短测 | 通过 | `go build ./...`、`go test -short ./zzz/financehealth ./zzz/asset ./cmd/server` 通过 |
 | WFO-BE-06 | 生产部署/接口验收 | 未开始 | 后端尚未部署；生产接口、`UATPROD-` 测试与页面验证完成前不标记完成 |
 
+### 5.22 2026-12-16 备份导出与恢复 dry-run（WF-OPT WFO-08/09）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-07 | 模块化导出与 manifest | 通过 | 模块目录分类、未知模块拒绝、每表行数/字段/SHA256、模块汇总 SHA256、总表数/行数/归档 SHA256、data/manifest 双产物上传；单测通过 |
+| WFO-BE-08 | 异步任务状态与幂等 | 通过 | pending→running→success/failed 状态更新、已完成任务重复执行幂等、分页与 404；内存 JobStore 单测通过 |
+| WFO-BE-09 | 恢复 dry-run 只读校验 | 通过 | manifest 版本/大小/SHA256/逐表行数/校验和校验、目标库缺表/缺列/额外列/迁移版本落后与超前报告、不写业务表；单测通过 |
+| WFO-BE-10 | 备份权限播种 | 通过 | `ops.backup.read/execute` 幂等创建，默认仅管理员通配权限可用；单测通过 |
+| WFO-BE-11 | 备份 PG 仓储与生产验证 | 待重试 | `TestPostgresJobStoreCRUD` 与财务健康 PG 测试已编写，`10.144.144.10:58432` 连接超时未执行通过；模块未部署生产，未执行生产导出/dry-run 与页面验收 |
+| WFO-BE-12 | 构建与包级短测 | 通过 | `go build ./...`、`go test -short ./internal/modules/backup ./cmd/server` 通过 |
+| PROD-11 | 生产项目管理进度同步 | 待补写 | 生产网络连接超时，WFO-01/02/03/04/06/07/08/09 进度日志未写入；记录见 `docs/plans/wf-opt-progress-2026-12-16.md` |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

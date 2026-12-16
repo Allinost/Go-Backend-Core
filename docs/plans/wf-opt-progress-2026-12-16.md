@@ -1,0 +1,52 @@
+# WF-OPT（Wealthfolio 对标优化）进度与未写入记录
+
+> 日期：2026-12-16
+> 关联生产项目管理：Go-Backend-Core 项目，里程碑 `WF-OPT`（id=7），任务 `WFO-01..WFO-34`（id 177 起）。
+
+## 1. 生产项目管理写入状态
+
+- 已成功写入：
+  - 创建里程碑 `WF-OPT`「Wealthfolio 对标优化（健康中心/成本批次/规划）」。
+  - 通过 `POST /api/v1/developmentmanager/projects/1/tasks/import` 幂等导入 34 个任务 `WFO-01..WFO-34`（created=34）。
+- 未能写入（原因：`go.hailong.site:8408` 连接超时，生产网络当前不可达）：
+  - 原计划将 `WFO-01/02/03/04/06/07` 从 `todo` 更新为 `doing` 并写进度日志。
+  - 待网络恢复后需补写的进度日志内容：
+
+| 任务 | 目标状态 | 待补写日志 |
+|---|---|---|
+| WFO-01 | doing | 已实现 Checker 接口、Finding 模型、注册机制与 finance.health 权限（zzz/financehealth/checks.go、model.go、permissions.go）；短测通过。PG 集成待网络恢复后验证，尚未部署。 |
+| WFO-02 | doing | 已实现 financehealth 模块与 GET /findings、POST /run、GET /dismissals、POST /findings/dismiss、POST /findings/fix；RBAC 权限播种、主体过滤与管理员专属检查隔离已完成；短测通过，PG/生产待验证。 |
+| WFO-03 | doing | 已实现账务/汇率/账户检查器：凭证分录不足、同币种或跨币种不平衡、账户余额与已过账分录不一致、流水外部幂等键重复、缺汇率与超过 7 天过期汇率；短测通过，PG 待重试。 |
+| WFO-04 | doing | 已实现扩展检查器：IA 负持仓与已确认流水重放不一致、美食储值桥接不一致、保险待缴保费逾期、调度最近一次失败、API Key 已过期/7 天内即将过期；短测通过，PG 待重试。 |
+| WFO-06 | doing | 已实现忽略项（finding_key + data_hash 绑定，数据变化自动失效）、fetch_fx 安全自动修复与修复日志表；dismiss/fix 重新校验当前 finding；短测通过，PG/真实修复待验证。 |
+| WFO-07 | doing | 已编写检查器注册/hash/汇总/权限播种单测与 TestFinanceHealthCheckersPostgres；短测和 go build 通过；PG 测试因 10.144.144.10:58432 连接超时未执行通过，真实页面待后续。 |
+| WFO-08 | doing | 新增 internal/modules/backup、033_backup_job.sql、模块化导出 manifest/表与模块 checksum/RustFS(及 MinIO/内存降级)存储/异步任务 API；单测通过，PG/生产待验证。 |
+| WFO-09 | doing | 实现只读恢复 dry-run（manifest/大小/SHA256/逐表校验/迁移版本/表字段兼容性报告），新增演练报告模板；单测通过，真实生产演练未执行。 |
+
+- 生产环境当前无法访问，也未执行任何 `UATPROD-` 写入；网络恢复后按上表补写并继续验证。
+
+## 2. 明确不吸收的 Wealthfolio 部分
+
+以下部分按已批准方案不吸收，后续阶段继续保持：
+
+- 不引入 SQLite 本地数据库、Tauri 桌面壳、本地优先/离线同步架构。
+- 不用 Activity 单表模型替代 Go-Core 复式记账凭证与分录账本。
+- 不引入桌面 Addon SDK。
+- 不自建云端券商账户聚合/券商直连，不替代现有券商对账单导入与 MCP/OpenClaw 权限模型。
+
+继续保留：Go 模块化单体、PostgreSQL/Redis/RustFS、复式凭证、RBAC 财务主体隔离、MCP/OpenClaw scopes 与审计。
+
+## 3. 本轮新增实现（WFO-08 / WFO-09 代码阶段）
+
+- 新增迁移 `033_backup_job.sql`：持久化导出与恢复 dry-run 任务。
+- 新增模块 `internal/modules/backup`（路由 `/api/v1/backup`）：
+  - `GET /modules` 逻辑模块目录（asset/finance/ia/food/development/auth/login3rd/shopchecker/geo/goodser/system）。
+  - `POST /exports` 创建异步模块化导出任务；`GET /jobs`、`GET /jobs/:id`、`GET /jobs/:id/artifact` 查询任务与签名地址。
+  - `POST /restore/dry-run` 只读校验 manifest、大小、SHA256、逐表行数/校验和、目标库迁移版本与表字段差异，返回可解释报告。
+  - 权限 `ops.backup.read`、`ops.backup.execute` 幂等播种（默认仅管理员通配权限可用）。
+- 复用 `internal/services/migrate` 的 dump/DBAdapter，不新增重复导出器；导出产物写入 RustFS（无 RustFS 时降级 MinIO，本地/测试降级内存存储）。
+- 新增文档：`docs/modules/backup/index.md`、`docs/plans/production-backup-restore-drill-template.md`。
+- 校验：
+  - `go build ./...` 通过。
+  - `go test -short ./internal/modules/backup ./cmd/server` 通过（服务导出/dry-run/篡改检测/迁移与字段漂移/模块目录与权限单测）。
+  - `TestPostgresJobStoreCRUD` 与 `TestFinanceHealthCheckersPostgres` 已编写，受 `10.144.144.10:58432` 连接超时影响尚未执行通过。

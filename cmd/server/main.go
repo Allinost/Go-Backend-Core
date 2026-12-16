@@ -24,6 +24,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/middleware"
 	"github.com/Allinost/go-backend-core/internal/modules"
 	"github.com/Allinost/go-backend-core/internal/modules/auth"
+	"github.com/Allinost/go-backend-core/internal/modules/backup"
 	geomodule "github.com/Allinost/go-backend-core/internal/modules/geo"
 	"github.com/Allinost/go-backend-core/internal/modules/goodsercatalog"
 	"github.com/Allinost/go-backend-core/internal/modules/health"
@@ -126,6 +127,7 @@ func main() {
 	modules.Register(crypto.NewModule())
 	modules.Register(&migrate.Module{})
 	modules.Register(&ops.Module{})
+	modules.Register(backup.NewModule())
 	modules.Register(&webhook.Module{})
 	modules.Register(&servicenav.Module{})
 	modules.Register(geomodule.NewModule())

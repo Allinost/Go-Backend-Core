@@ -1,0 +1,90 @@
+package backup
+
+import (
+	"fmt"
+
+	"github.com/Allinost/go-backend-core/internal/config"
+	"github.com/Allinost/go-backend-core/internal/database"
+	"github.com/Allinost/go-backend-core/internal/middleware"
+	"github.com/Allinost/go-backend-core/internal/modules"
+	coreAuth "github.com/Allinost/go-backend-core/internal/modules/auth"
+	"github.com/Allinost/go-backend-core/internal/pkg/logger"
+	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
+	svcMigrate "github.com/Allinost/go-backend-core/internal/services/migrate"
+	"github.com/Allinost/go-backend-core/internal/services/storage"
+	"github.com/gin-gonic/gin"
+)
+
+type Module struct {
+	svc    *Service
+	h      *Handler
+	store  storage.Storage
+	authMW gin.HandlerFunc
+	rbac   *svcAuth.RBACService
+}
+
+func NewModule() *Module { return &Module{} }
+
+func (m *Module) Name() string { return "backup" }
+
+func (m *Module) Init(cfg *config.Config) error {
+	pg := database.DB.Postgres["main"]
+	if pg == nil || pg.SQLDB == nil || pg.Pool == nil {
+		return fmt.Errorf("backup: PostgreSQL 连接不可用")
+	}
+	var store storage.Storage
+	if c, ok := database.DB.RustFS["rustfs"]; ok && c != nil && c.Client != nil {
+		store = storage.NewS3StoreFromClient(c.Client, c.Bucket)
+		logger.Info().Str("bucket", c.Bucket).Msg("backup: 使用 RustFS 存储导出产物")
+	} else if c, ok := database.DB.S3["minio"]; ok && c != nil && c.Client != nil {
+		store = storage.NewS3StoreFromClient(c.Client, c.Bucket)
+		logger.Warn().Str("bucket", c.Bucket).Msg("backup: RustFS 不可用，使用 MinIO 存储导出产物")
+	} else if cfg != nil && cfg.Server.Mode == "release" {
+		logger.Error().Msg("backup: 生产环境对象存储未初始化，备份导出/恢复演练 API 已禁用")
+	} else {
+		store = storage.NewMemoryStore()
+		logger.Warn().Msg("backup: 对象存储未初始化，开发环境导出产物使用内存存储（重启后丢失）")
+	}
+	m.store = store
+	adapter := svcMigrate.NewPostgresAdapter(pg.Pool)
+	m.svc = NewService(adapter, store, NewPostgresJobStore(pg.SQLDB))
+	m.h = NewHandler(m.svc)
+
+	authMod := modules.Get("auth")
+	if authMod == nil {
+		return fmt.Errorf("backup: auth 模块未注册")
+	}
+	am, ok := authMod.(*coreAuth.Module)
+	if !ok {
+		return fmt.Errorf("backup: auth 模块类型异常")
+	}
+	m.authMW = am.AuthMiddleware()
+	m.rbac = am.RBAC()
+	if err := SeedPermissions(m.rbac); err != nil {
+		return err
+	}
+	logger.Info().Msg("backup: 备份导出与恢复演练模块初始化完成")
+	return nil
+}
+
+func (m *Module) Close() error { return nil }
+
+func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
+	r.Use(m.authMW)
+	need := func(resource, action string) gin.HandlerFunc {
+		return middleware.RequirePermission(m.rbac, resource, action)
+	}
+	r.GET("/modules", need("ops.backup", "read"), m.h.ListModules)
+	r.GET("/jobs", need("ops.backup", "read"), m.h.ListJobs)
+	r.GET("/jobs/:id", need("ops.backup", "read"), m.h.GetJob)
+	r.GET("/jobs/:id/artifact", need("ops.backup", "read"), m.h.Artifact)
+	r.POST("/exports", need("ops.backup", "execute"), m.h.CreateExport)
+	r.POST("/restore/dry-run", need("ops.backup", "execute"), m.h.DryRunRestore)
+}
+
+var _ interface {
+	Name() string
+	Init(*config.Config) error
+	Close() error
+	RegisterRoutes(*gin.RouterGroup)
+} = (*Module)(nil)

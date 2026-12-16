@@ -1,0 +1,130 @@
+# 备份导出与恢复演练（backup）
+
+> 代码：`internal/modules/backup`
+> 路由：`/api/v1/backup`
+> 迁移：`migrations/postgres/033_backup_job.sql`
+> 权限：`ops.backup.read`、`ops.backup.execute`
+> 定位：在 Go-Core 既有 PostgreSQL + RustFS 架构上提供模块化导出包、manifest/checksum、异步任务与只读恢复 dry-run；不引入 SQLite/Tauri/本地优先架构。
+
+---
+
+## 1. 设计原则
+
+- 复用 `internal/services/migrate` 的 PostgreSQL 适配器与 JSON dump 能力，不另建存储格式。
+- 导出产物写入对象存储（生产优先 RustFS，其次 MinIO；未配置对象存储时开发环境使用内存存储并告警）。
+- 导出为异步任务，状态持久化在 `zzz_backup_job`；恢复 dry-run 为同步只读校验并写入任务历史，不写业务数据。
+- 按逻辑模块导出：`asset`、`finance`、`ia`、`food`、`development`、`auth`、`login3rd`、`shopchecker`、`geo`、`goodser`、`system`。
+- 默认仅管理员通配权限可调用；`ops.backup.read/execute` 为后续细粒度授权保留。
+- 不吸收 Wealthfolio 的 SQLite/Tauri/本地优先、Activity 替代复式账本、桌面 Addon SDK、自建券商聚合等不建议部分。
+
+---
+
+## 2. API
+
+前缀：`/api/v1/backup`
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/modules` | `ops.backup.read` | 返回逻辑模块与表目录 |
+| POST | `/exports` | `ops.backup.execute` | 创建异步导出任务；body `{ "modules": ["asset", "auth"] }`，`modules` 为空或 `all` 表示全量 |
+| GET | `/jobs?type=&status=&page=&page_size=` | `ops.backup.read` | 分页查询任务 |
+| GET | `/jobs/:id` | `ops.backup.read` | 查询任务详情，`report` 为导出 manifest 或 dry-run 报告 |
+| GET | `/jobs/:id/artifact?part=manifest\|data` | `ops.backup.read` | 获取 15 分钟有效的产物签名下载地址（对象存储需支持预签名） |
+| POST | `/restore/dry-run` | `ops.backup.execute` | body `{ "manifest_key": "backup/exports/1/manifest.json", "password": "" }`；只读校验并返回报告 |
+
+### 2.1 导出流程
+
+1. `POST /exports` 校验模块并创建 `pending` 任务，立即返回任务 ID。
+2. 后台将任务置为 `running`，按模块表清单调用 `migrate.Dump` 生成 JSON 数据。
+3. 计算每表行数、每表 SHA256、模块汇总 SHA256、总行数与归档 SHA256，生成 manifest。
+4. 上传 `backup/exports/<job_id>/data.json` 与 `backup/exports/<job_id>/manifest.json`。
+5. 任务更新为 `success`（含表数/行数/大小/checksum/manifest 报告）或 `failed`（含错误信息）。
+
+### 2.2 manifest 结构（manifest.json）
+
+```json
+{
+  "schema_version": "backup-export/v1",
+  "format": "json",
+  "created_at": "2026-12-16T09:00:00Z",
+  "created_by": "goodser-integration",
+  "db_type": "postgres",
+  "migration_version": 32,
+  "modules": ["asset", "auth"],
+  "module_summaries": [
+    { "name": "asset", "tables": ["zzz_asset_account"], "row_count": 2, "sha256": "…" }
+  ],
+  "tables": [
+    {
+      "name": "zzz_asset_account",
+      "module": "asset",
+      "row_count": 2,
+      "columns": ["currency", "id", "name"],
+      "sha256": "…"
+    }
+  ],
+  "total_tables": 2,
+  "total_rows": 3,
+  "archive_size": 210,
+  "archive_sha256": "…",
+  "data_key": "backup/exports/1/data.json",
+  "encrypted": false
+}
+```
+
+### 2.3 恢复 dry-run 校验项
+
+- manifest `schema_version` 必须为 `backup-export/v1`；`data_key` 必填。
+- 下载归档后校验大小与 `archive_sha256`；失败直接报错并记录 failed 任务。
+- 解析归档并逐表校验：表存在、行数一致、单表 SHA256 一致、归档不含未声明表、汇总一致。
+- 对比目标库：`_migrations` 最大版本不低于备份版本，否则 `migration_compatible=false` 并写入 issues；目标版本更高写入 warnings。
+- 逐表对比字段：目标库缺表/缺列写入 `missing_tables`/`column_diffs`/`issues` 且 `ok=false`；目标库额外列写入 warnings。
+- dry-run 只调用只读查询（`GetTables`/`GetColumns`/`SELECT ... _migrations`），不执行写入、不修改业务表。
+
+### 2.4 当前限制
+
+- 导出暂不启用口令加密（`encrypted=false`）；产物依赖 RustFS 访问控制与管理员权限。manifest 已预留 `encrypted`/`encryption_salt` 字段，后续接入加密需同时实现导出与 dry-run 解密。
+- dry-run 不与维护模式强制联动；生产恢复演练前仍需按运维手册进入维护/备份窗口，并使用 `scripts/pg-restore-drill.sh` 做目标临时库演练。
+
+---
+
+## 3. 数据表
+
+`zzz_backup_job`
+
+| 字段 | 说明 |
+|---|---|
+| `id` | 任务 ID |
+| `type` | `export` / `restore_dry_run` |
+| `status` | `pending` / `running` / `success` / `failed` |
+| `modules` / `tables` | JSONB 模块与表列表 |
+| `source_key` | dry-run 源 manifest 键 |
+| `manifest_key` / `data_key` | 导出产物键 |
+| `checksum` | 归档 SHA256 |
+| `total_tables` / `total_rows` / `total_size` | 汇总信息 |
+| `report` | JSONB 导出 manifest 或 dry-run 报告 |
+| `created_by` / `created_at` / `started_at` / `finished_at` | 审计时间与操作人 |
+
+---
+
+## 4. 恢复演练手册
+
+1. 管理员调用 `GET /api/v1/backup/modules` 确认模块目录。
+2. `POST /api/v1/backup/exports` 创建导出任务，轮询 `GET /api/v1/backup/jobs/:id` 直到 `success`。
+3. 在维护窗口或临时库上调用 `POST /api/v1/backup/restore/dry-run`，确认 `report.ok=true`、`checksum_verified=true`、`migration_compatible=true`。
+4. 冷备份/物理恢复演练继续使用 `scripts/pg-restore-drill.sh`（临时库恢复、校验迁移版本与核心表后自动删除临时库）。
+5. 记录演练报告：使用 [生产备份恢复演练报告模板](../../plans/production-backup-restore-drill-template.md)。
+6. 涉及生产写入/测试数据只使用 `UATPROD-` 前缀并在验证后经 API 清理；不在生产直连数据库手工改业务数据。
+
+---
+
+## 5. 校验状态（2026-12-16）
+
+- 已通过：`go build ./...`、`go test -short ./internal/modules/backup ./cmd/server`，覆盖：
+  - 模块目录分类与未知模块拒绝；
+  - 导出任务 pending/running/success、manifest 表清单/模块汇总/行数/checksum 与对象存储上传；
+  - dry-run 正常通过、归档篡改校验失败并记录 failed 任务；
+  - 目标库迁移版本落后、缺表、缺列、额外列的报告与只读性；
+  - 全量导出、任务幂等与分页查询、权限播种幂等。
+- 已编写但未执行通过：`TestPostgresJobStoreCRUD`（以及财务健康中心 PG 测试）需要 `TEST_DATABASE_URL=10.144.144.10:58432`，当前网络不可达。
+- 尚未部署生产、未在生产执行导出/dry-run/真实页面验收。
