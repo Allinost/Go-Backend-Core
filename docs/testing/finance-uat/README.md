@@ -1,6 +1,6 @@
 # 财务域完整测试项目书（2026-12-14）
 
-> 当前版本：后端 `d6f64f8`，前端 `8b1483f`，NKUI `f5ecf4c`（含 API Key 过期策略/OpenClaw 专用 Key、美团监控、美食历史；2026-12-16 已补充生产复核与汇率/调度回归）。
+> 当前版本：后端 `b092d81`，前端 `b3f0865`，NKUI `f5ecf4c`（含 API Key 过期策略/OpenClaw 专用 Key、美团监控、美食历史、调度失败 Webhook 告警、viewer 写按钮权限隐藏）。
 > 本文件是财务域测试的总入口，包含环境、用例矩阵、缺陷、执行手册与清理步骤。  
 > 关联文档：
 > - 测试计划：`docs/plans/finance-uat-test-plan-2026-12-14.md`
@@ -292,7 +292,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | ID | 用例 | 状态 | 备注 |
 |---|---|---|---|
 | SCH-01..04 | 4 个资产任务 | 通过 | 生产手动触发 success；`asset_fx_sync` 2026-12-15 18:05:29 新增 success 日志 |
-| SCH-05 | 失败/重试/告警 | 部分 | 单测覆盖失败写 `failed` 日志并返回错误触发 asynq 重试、成功写 `success`；Prometheus `task_failed_total` 指标存在；独立 webhook 告警未实现 |
+| SCH-05 | 失败/重试/告警 | 通过 | 失败写 `failed` 日志并返回错误触发 asynq 重试、成功写 `success`；重试耗尽最终失败通过 Webhook 标签 `scheduler` 推送告警（含任务/错误/尝试次数），无目标时静默跳过；单测覆盖（`b092d81`） |
 | SCH-06 | 重复注册 | 通过 | 不重复创建 |
 | SCH-07 | 暂停/恢复 | 通过 | |
 
@@ -304,7 +304,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | FE-14 | 移动端 | 通过 | 390×844，31 页页面级溢出 0、控制台错误 0；长表在卡片内部滚动 |
 | FE-16 | 弹窗与 NKUI | 通过 | 下拉 Teleport、Esc、footer、短屏/移动端弹窗专项回归 |
 | FE-17 | 4K 大屏 | 通过 | 3840×2160，29 页页面级溢出 0、控制台错误 0 |
-| FE-15 | 权限视图 | 部分 | 403 提示正确；按钮未隐藏 |
+| FE-15 | 权限视图 | 通过 | `/auth/me` 返回权限集合；viewer 在资产 13 个 Tab 隐藏全部写按钮、保留只读按钮；管理员写按钮正常显示；真实页面验证通过（`27da8ef`、`b3f0865`） |
 
 ### 5.16 数据一致性与安全
 
@@ -361,6 +361,9 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | REG-01 | 汇率三源全部失败 | 通过 | PG 回归 `TestSyncFxRatesPostgres` 增加全失败子场景，旧汇率保留 |
 | REG-02 | 调度失败日志/重试 | 通过 | `TestAsynqHandlerFailureRecordsLogAndReturnsError`：失败写 failed 日志并返回错误，成功写 success |
 | REG-03 | 后端短测试全量 | 通过 | `go test -short ./...` 全部包通过 |
+| REG-04 | 调度最终失败 Webhook 告警 | 通过 | 新增 `NewWebhookAlertNotifier`（标签 `scheduler`）、告警正文与最终失败判定；单测覆盖最终失败触发、成功不触发、未注册 Webhook 静默跳过 |
+| AUTH-12 | `/auth/me` 权限集合 | 通过 | 返回用户角色继承的 permissions；管理员含 `*:*`，viewer 仅 read 权限；单测 + 本地接口验证 |
+| FE-22 | viewer 写按钮隐藏 | 通过 | 真实页面逐 Tab 验证主体/账户/储值/续费/固定资产/流水/凭证/预算规则/报表/提醒/保险/退休/回收站；无写按钮、无控制台错误 |
 
 ## 6. 缺陷记录
 
@@ -401,7 +404,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | 33 | `POST /auth/api-keys` 的 `expires_in` 非法值被静默忽略，创建出永久 Key | P1 安全风险 | 显式解析 `never`/正时长，空串与非法值返回 400；新增回归测试（`ef4a9ac`） |
 | 34 | ShopChecker 创建页在 390px 移动端半宽字段超出视口 | P2 移动端溢出 | 640px 以下行纵向排列、半宽字段占满（`8b1483f`） |
 
-体验优化项：viewer 仍显示写操作按钮，点击后 403 提示；建议按权限隐藏或禁用（P3）。
+已完成体验优化：`/auth/me` 返回权限集合，前端按权限隐藏 viewer 写操作按钮（`27da8ef`、`b3f0865`）。
 
 ## 7. 执行手册
 

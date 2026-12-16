@@ -8,8 +8,8 @@
 
 | 项目 | 结果 |
 |---|---|
-| 后端代码 | `feature-V3` @ `d6f64f8`（含本轮修复、新增需求与补充回归测试） |
-| 前端代码 | `feature-V3` @ `8b1483f` |
+| 后端代码 | `feature-V3` @ `b092d81`（含本轮修复、新增需求、调度告警与权限接口） |
+| 前端代码 | `feature-V3` @ `b3f0865` |
 | NKUI 代码 | `main` @ `f5ecf4c` |
 | 接口自动化检查 | 全量 160 项通过、0 失败、1 项按环境跳过（在 `c1ab664` 执行）；账单与行情改动另做专项测试 |
 | 前端类型检查 | `vue-tsc --noEmit` 通过 |
@@ -267,7 +267,7 @@
   - 自然调度 00:05/00:20/00:40/00:50 仍需跨过下一个时间点观察
   - 真实券商对账单（同花顺/渤海/中金）未测
   - 汇率三源全部失败、任务失败/重试告警、真实附件文件引用、SQL/XSS 专项扫描
-  - 生产备份/恢复演练、viewer 写操作按钮按权限隐藏
+  - 生产备份/恢复演练
 
 新增生产调度验证：
 
@@ -396,7 +396,42 @@
 - `go test -short ./...`：全部包通过。
 - `zzz/asset/TestSyncFxRatesPostgres`（PG，`-p 1`，46s）：增加三源全部 502 场景，返回「汇率同步失败」且旧费率保留。
 - `internal/services/scheduler`：新增 `TestAsynqHandlerFailureRecordsLogAndReturnsError`，验证失败写 `failed` 日志并返回错误触发重试、成功写 `success`；提交 `d6f64f8`。
-- 仍未完成：独立调度失败 webhook 告警（当前仅日志 + Prometheus `task_failed_total` 指标）、真实券商对账单、生产备份恢复演练、viewer 写按钮隐藏。
+- 仍未完成：真实券商对账单、生产备份恢复演练；调度失败 Webhook 告警与 viewer 写按钮隐藏已在下节完成实现。
+
+### 3.9 未完成功能实现（调度失败告警 / viewer 按钮隐藏）
+
+#### 调度任务最终失败 Webhook 告警（后端 `b092d81`）
+
+- 新增 `internal/services/scheduler/alert.go`：
+  - `TaskFailure` + `AlertNotifier` 接口。
+  - `NewWebhookAlertNotifier()` 通过公共 Webhook 模块发送 Markdown 告警，匹配 tag=`scheduler` 的活跃 Webhook；无目标时静默跳过，不阻塞任务重试。
+  - 告警内容包含任务 ID/名称、处理器、尝试次数/总次数、任务日志 ID、发生时间和错误信息。
+- asynq 执行路径：
+  - `asynqPayload` 增加 `TaskName`、`MaxRetries`。
+  - 任务最终失败（asynq retry 耗尽）时调用告警通知器；重试过程中仍写任务日志并上报 `task_failed_total`。
+  - asynq 不可用的直接执行路径（`RunTaskNow` / `executeTask`）失败时同样告警。
+- 测试：
+  - `TestAsynqHandlerFailureRecordsLogAndReturnsError`：失败写 failed 日志并返回错误触发重试、成功写 success。
+  - `TestAsynqHandlerSendsFinalFailureAlert`：最终失败触发通知器，字段与 Markdown 正文正确；成功不触发。
+  - `TestWebhookAlertNotifierWithoutWebhookModuleNoops`：未注册 Webhook 模块时静默跳过。
+  - `TestMeIncludesPermissions`：`/auth/me` 返回权限集合且管理员含通配权限。
+- 说明：实际渠道投递沿用 Webhook 模块（已存在测试与投递日志）；使用前在 Webhook 配置中给接收渠道添加 `scheduler` 标签。
+
+#### viewer 写操作按钮隐藏（后端 `27da8ef` + 前端 `b3f0865`）
+
+- 后端 `/auth/me` 增加 `permissions`（当前用户通过角色继承的权限点），管理员返回 `*:*`。
+- 前端 `auth` store 增加 `permissions` 与 `hasPermission(resource, action)`；管理员直接放行。
+- 资产页通过 `provide('assetTabState', ...)` 注入 `can()`，按权限隐藏：
+  - 顶部：同步汇率、生成快照；
+  - 主体/成员：新建/编辑/删除/成员添加移除；
+  - 账户/条目：新建/编辑/删除/储值充值消费；
+  - 流水/凭证/回收站：记一笔/删除/恢复/清理；
+  - 预算规则/报表/提醒/保险/退休：新建/编辑/删除/归档/扫描/已读/生成缴费/缴费。
+- 真实页面验证（本地开发库，创建 `UATPROJ-VIEWER-*` 临时 viewer 用户并通过 API 删除）：
+  - `/auth/me` 权限 29 项，含 `asset.account.read`，不含 create/delete。
+  - viewer 在 13 个资产 Tab 中所有写按钮均隐藏，只读按钮（刷新/搜索/导出 CSV/试跑/成员查看）保留；控制台错误 0。
+  - 管理员仍显示同步汇率/生成快照/新建账户等写按钮。
+  - 前端 `npm run typecheck`、`npm run build` 通过；后端 `go test -short ./...` 57 个包通过。
 
 ## 4. 环境限制与未完成项
 
