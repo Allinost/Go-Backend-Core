@@ -82,4 +82,4 @@
   - `CNY->USD` 与 `USD->CNY` 键兼容、CNY 恒为 1、未知币种缺汇率；
   - 缺期末/期初汇率回退警告与 `fallback` 标记；
   - 残差容差 `max(1, 0.1%)`。
-- 尚未执行：PG 端到端（`TEST_DATABASE_URL` 网络不可达）、生产接口与前端解释面板；状态记录在 `docs/testing/finance-uat/README.md`。
+- PG 端到端：2026-12-16 网络恢复后 `./zzz/ia` PG 套件（`-p 1`）399.2s 全通过；生产接口与前端解释面板待执行；状态记录在 `docs/testing/finance-uat/README.md`。

@@ -532,7 +532,7 @@
 - 本地校验：
   - `go test -short ./zzz/ia` 通过（宽松解析、JSON 宽松解析、规范化、错误码单测）。
   - `go build ./...` 通过。
-  - 已编写 `TestImportReviewQueuePostgres`，因 `TEST_DATABASE_URL=10.144.144.10:58432` 网络不可达尚未执行通过。
+  - 2026-12-16 网络恢复后 `./zzz/ia` PG 套件（`-p 1`，399.2s）全通过，包含 `TestImportReviewQueuePostgres` 与迁移 034 重放验证。
 - 生产状态：未部署；生产执行需新增应用迁移 034，接口验收命令待更新至生产更新手册。
 
 ### 3.16 2026-12-16 统一市场数据 Provider 与 FX 解析（WFO-14/16）
@@ -551,7 +551,7 @@
 - 本地校验：
   - `go test -short ./internal/services/marketdata ./zzz/asset ./zzz/ia/quote ./zzz/ia` 通过。
   - `go build ./...` 通过。
-  - `TestSyncFxRatesPostgres` 模拟主源已覆盖默认币种以避免触发真实外网 fallback；PG 测试因数据库网络不可达本轮未执行通过。
+  - 2026-12-16 网络恢复后 PG 复测：`TestSyncFxRatesPostgres` 通过（65.1s，含 Provider fallback 与三源全失败保留旧汇率）；`./zzz/ia` PG 套件（`-p 1`，399.2s）全通过（含迁移 034/035、导入复核、归因与数据质量）。
 - 尚未实现：WFO-15（canonical ticker/MIC、资产分类与 provider symbol override）；Provider 优先级/启用为进程内配置，重启恢复默认。
 
 ### 3.17 2026-12-16 资产主数据规范化与 Provider override（WFO-15）
@@ -570,7 +570,8 @@
 - 本地校验：
   - `go test -short ./zzz/ia ./zzz/ia/quote` 通过。
   - `go build ./...` 通过。
-- 生产状态：未部署；迁移 035 与接口验收待生产网络确认后按更新手册执行。
+- 2026-12-16 网络恢复后 `./zzz/ia` PG 套件（`-p 1`，399.2s）全通过，包含迁移 035 重放与 IA 资产相关 PG 测试。
+- 生产状态：未部署；迁移 035 与接口验收待按更新手册在生产执行。
 
 ## 4. 环境限制与未完成项
 

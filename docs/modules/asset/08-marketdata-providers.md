@@ -102,7 +102,7 @@
   - GBp/GBX 归一化、identity/交叉/小币种换算数学关系；
   - 资产 FX Provider 默认列表、健康与更新接口（服务层）；
   - IA quote Provider 优先级/fallback/健康。
-- 已更新 `TestSyncFxRatesPostgres` 的模拟主源覆盖默认币种，避免部分覆盖时触发真实外部源请求；该 PG 测试因数据库网络不可达本轮未执行通过。
+- 已更新 `TestSyncFxRatesPostgres` 的模拟主源覆盖默认币种，避免部分覆盖时触发真实外部源请求；2026-12-16 网络恢复后该 PG 测试通过（65.1s，含三源全部失败保留旧汇率与 Provider fallback 场景）。
 - 未完成/后续：WFO-15 canonical ticker/MIC、资产分类与 provider symbol override；FX 解析结果当前未配置缓存与持久化来源表（按请求实时读取）。
 
 ## 4. 说明

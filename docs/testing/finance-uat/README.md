@@ -409,7 +409,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-19 | 汇率兼容与回退 | 通过 | 兼容 `CNY->USD`/`USD->CNY` 键；缺期末/期初汇率回退并输出 warnings/fallback 标记；单测通过 |
 | WFO-BE-20 | 残差容差 | 通过 | `max(1, 0.1% 期初资产)`；超容差标记 `residual_exceeded` 与 `partial`；单测通过 |
 | WFO-BE-21 | 归因 API 与解释字段 | 通过 | 新增 `GET /api/v1/zzz-ia/analytics/attribution`；响应含投入/取出/划转/净外部流、components、currencies 分币种明细、统一 `metrics` 质量契约与 `note`；短测与 `go build ./...` 通过 |
-| WFO-BE-22 | 归因 PG/生产验证 | 待执行 | PG 端到端与生产接口验收待生产网络恢复后按更新手册执行；未执行前不标记完成 |
+| WFO-BE-22 | 归因 PG/生产验证 | 通过（PG） | 2026-12-16 网络恢复后 `./zzz/ia` PG 套件（`-p 1`，399.2s）通过；生产接口验收待执行 |
 
 ### 5.25 2026-12-16 IA 导入待复核队列（WF-OPT WFO-12）
 
@@ -419,7 +419,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-24 | 行级宽松解析与规范化 | 通过 | CSV 宽松解析保留坏日期/非法数字/未知类型为 `ParseErr` 与原始行，银证转账继续跳过，表头错误仍失败；JSON 同样行级宽松；单测通过 |
 | WFO-BE-25 | 导入落库批次与统计 | 通过 | `ImportTransactions`/`ImportTransactionsJSON` 创建批次，响应增加 `batch_id`/`pending_review`，有效行 `imported`、重复行 `duplicate`、问题行 `needs_review`；短测编译通过 |
 | WFO-BE-26 | 待复核 API | 通过 | 新增批次列表/详情、待复核行列表/详情、`confirm`/`ignore`/`reimport` API；状态校验、重复转 `duplicate`、确认后持仓重放与批次统计刷新；短测编译通过 |
-| WFO-BE-27 | 导入复核 PG/生产验证 | 待执行 | 已编写 `TestImportReviewQueuePostgres`；PG 网络不可达暂未执行通过，生产接口/前端页面验收待生产恢复后按更新手册执行 |
+| WFO-BE-27 | 导入复核 PG/生产验证 | 通过（PG） | 2026-12-16 网络恢复后 `./zzz/ia` PG 套件（`-p 1`，399.2s）包含 `TestImportReviewQueuePostgres` 通过；生产接口/前端页面验收待执行 |
 
 ### 5.26 2026-12-16 统一市场数据 Provider 与 FX 解析（WF-OPT WFO-14/16）
 
@@ -430,7 +430,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-30 | 手动 FX 优先与 Provider API | 通过 | 手动汇率 `manual` 标记；自动同步不覆盖同日 manual 记录；新增 `GET /fx-rates/providers`、`PUT /fx-rates/providers/:name`；短测编译通过 |
 | WFO-BE-31 | FX 历史/反向/传递/最近日期/过期 | 通过 | `FXResolver`：直接/反向/传递路径、多日期合成取最早日期与警告、过期阈值与 `stale/age_days/source/derivation/path`；单测通过 |
 | WFO-BE-32 | GBp/GBX 小币种归一化 | 通过 | GBp/GBX/GBP_PENCE/GBP_MINOR → GBP factor 0.01；记录边/查询/结果因子与交叉换算测试通过；账务/保险汇率解析接入 resolver |
-| WFO-BE-33 | marketdata PG/生产验证 | 待执行 | `TestSyncFxRatesPostgres` 等 PG 测试因数据库网络不可达本轮未执行通过；生产接口/Provider 页面验收待生产恢复后执行 |
+| WFO-BE-33 | marketdata PG/生产验证 | 通过（PG） | 2026-12-16 网络恢复后 `TestSyncFxRatesPostgres` PG 测试通过（65.1s，Provider fallback + 三源全失败保留旧汇率）；生产接口/Provider 页面验收待执行 |
 
 ### 5.27 2026-12-16 资产主数据 canonical/MIC/分类与 Provider override（WF-OPT WFO-15）
 
@@ -440,7 +440,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-35 | 创建/更新自动派生与自定义保留 | 通过 | 按 market/code/asset_type 推断 ticker/MIC/分类/地区；创建自动补齐；更新时仅自动值重算、自定义值保留；单测通过 |
 | WFO-BE-36 | Provider symbol override | 通过 | eastmoney 覆盖 secid（支持多候选）、tencent/fund 覆盖 symbol；`AssetInfo`/刷新任务透传；单测通过 |
 | WFO-BE-37 | 手动 FX 优先与 resolver 集成 | 通过 | 手动汇率 `manual` 标记且自动同步不覆盖；账务/保险汇率走 FXResolver；短测与构建通过 |
-| WFO-BE-38 | WFO-15 PG/生产验证 | 待执行 | 相关 PG 测试与生产 035 迁移/接口验收待网络确认后执行；未执行前不标记完成 |
+| WFO-BE-38 | WFO-15 PG/生产验证 | 通过（PG） | 2026-12-16 网络恢复后 `./zzz/ia` PG 套件（含迁移 035 重放与全部 IA PG 测试，399.2s）通过；生产 035 迁移/接口验收待执行 |
 
 ## 6. 缺陷记录
 
