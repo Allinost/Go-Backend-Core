@@ -8,7 +8,7 @@
 
 | 项目 | 结果 |
 |---|---|
-| 后端代码 | `feature-V3` @ `f42fc4d`（含本轮修复与新增需求） |
+| 后端代码 | `feature-V3` @ `d6f64f8`（含本轮修复、新增需求与补充回归测试） |
 | 前端代码 | `feature-V3` @ `8b1483f` |
 | NKUI 代码 | `main` @ `f5ecf4c` |
 | 接口自动化检查 | 全量 160 项通过、0 失败、1 项按环境跳过（在 `c1ab664` 执行）；账单与行情改动另做专项测试 |
@@ -17,7 +17,7 @@
 | 4K 界面 | 3840×2160、DPR=1；15 个资产 Tab + 15 个 IA 页面，共 31 页，页面级横向溢出 0、控制台错误 0 |
 | 移动端界面 | 390×844；31 个页面页面级溢出 0、控制台错误 0；表格与 IA 导航按需内部横向滚动 |
 | 行情备用源 | 东财失败时回退腾讯（沪深/港/美）；定投模拟 11 期、行情刷新成功 |
-| 调度任务 | 4 个资产任务手动触发均 success；暂停/恢复生效 |
+| 调度任务 | 4 个资产任务手动触发均 success；2026-12-16 00:05/00:20/00:40/00:50 自然触发全部 success；暂停/恢复生效 |
 | 资产页 13 个 Tab | 均可打开，无控制台错误 |
 | 数据库一致性 | 测试账户余额=分录合计；已过账凭证 `SUM(amount_cny)=0` |
 | 迁移 | `_migrations` 020–031 全部应用；测试库全量迁移可重复执行（031=美食历史） |
@@ -44,8 +44,8 @@
 | 13 | IA 移动端内容区宽于视口，表格/筛选被裁切 | P2，移动端不可用 | `ia-page__content` 增加 `overflow-x:auto`，390×844 下可横向滚动 |
 | 14 | 生产 `zzz-ia/*` 与 `/scheduler/*` 未登录即可访问 | P0 安全，暴露券商账户/持仓/任务配置 | `15fe0f1` 强制登录；生产已复测 401 |
 | 15 | 生产期初凭证与账户余额不一致 | P0 数据不一致，对账差 2000，总览漏计银行 2000 | 已在生产按方案 B 清理期初凭证并把两账户余额归 0；对账差异 0 |
-| 16 | 生产调度任务不执行 | P1 定时任务失效 | 根因：asynq worker 未声明消费 `scheduler:tasks` 队列；`ff23c96` 修复，待部署 |
-| 17 | 生产前端新建主体失败（400 父主体非法） | P1 前端不可用 | 前端提交 `parent_id=0`，后端未按根主体处理；`a432083` 修复并加回归测试，待部署 |
+| 16 | 生产调度任务不执行 | P1 定时任务失效 | 根因：asynq worker 未声明消费 `scheduler:tasks` 队列；`ff23c96` 修复，生产已部署，2026-12-16 四个定时任务自然触发 success |
+| 17 | 生产前端新建主体失败（400 父主体非法） | P1 前端不可用 | 前端提交 `parent_id=0`，后端未按根主体处理；`a432083` 修复并加回归测试，生产已部署 |
 | 18 | NKUI 下拉框箭头方向错误、展开方向相反，选项字号小于触发器 | P2 展示缺陷 | 箭头改为向下/展开向上旋转，选项字号按 size 与触发器一致（`f5ecf4c`） |
 | 19 | 弹窗内下拉面板被 body `overflow` 裁切并撑出滚动条；Esc 直接关闭弹窗 | P1 弹窗不可用 | Select 下拉 Teleport 到 body + fixed 定位、视口约束、自动上翻、z-index 1050；Esc 先收起下拉（`f5ecf4c`） |
 | 20 | 资产弹窗字段只有 placeholder，预选值导致字段含义丢失；底部只有“保存”无“取消” | P1 表单不可用 | 全部资产弹窗字段补 label；统一默认 footer `取消(outline) + 保存(solid)` 与 loading（`7dcb0e5`） |
@@ -366,9 +366,41 @@
   - 视口覆盖 390×844、1440×1000、3840×2160：页面级横向溢出 0、控制台错误 0；移动端修复 ShopChecker 半宽字段溢出。
 - 数据清理：所有 `UAT-HIST-*`、`UAT-UI-*` 记录/Key/店铺/优惠/菜谱通过 API 删除或软删除；复查活动列表残留 0。
 
+### 3.8 2026-12-16 生产复核与补充回归
+
+#### 生产自然调度
+
+- 健康检查：`https://go.hailong.site:8408/api/v1/health/health` 返回 200，PostgreSQL/Redis/RustFS 均 up。
+- 7 个调度任务 active；查询 2026-12-16 当日日志：
+  - `asset_daily_snapshot`：00:05:00 success
+  - `asset_fx_sync`：00:20:00 success
+  - `asset_journal_purge`：00:40:00 success
+  - `asset_reminder_scan`：00:50:01 success
+
+#### 生产新功能写入测试（UATPROD- 前缀，API 清理）
+
+- API Key：`expires_in=never` 返回 `expires_at=null`；`abc` 与空串返回 400。
+- OpenClaw：默认 Key `owner:read,owner:write` + 永久；只读 Key `owner:read`；`*:*` 返回 400；MCP `tools/list` 读写 69 / 只读 39，只读调用写工具 `isError=true`。
+- 美食历史：手动记录、2 条批量导入、列表/统计、更新、MCP `food_history_list` 全部通过；删除后复查 `UATPROD-HIST-` 活动记录 0、`UATPROD-` Key 0。
+
+#### 生产前端只读验收
+
+- 使用生产账号 `goodser-integration` 注入登录态，在真实生产页面操作：
+  - 美食管理 → 历史 Tab：显示统计与「记录 / 导入美食」。
+  - ShopChecker 创建页平台下拉：包含「美团团购」「美团酒店」。
+  - Goodser 设置 → API 密钥 → 创建 OpenClaw Key：弹窗显示永久有效（`expires_at=null`）且默认勾选 owner:read + owner:write，取消关闭。
+- 视口 390×844 与 3840×2160：上述页面页面级横向溢出 0、控制台错误 0。
+
+#### 本地补充回归
+
+- `go test -short ./...`：全部包通过。
+- `zzz/asset/TestSyncFxRatesPostgres`（PG，`-p 1`，46s）：增加三源全部 502 场景，返回「汇率同步失败」且旧费率保留。
+- `internal/services/scheduler`：新增 `TestAsynqHandlerFailureRecordsLogAndReturnsError`，验证失败写 `failed` 日志并返回错误触发重试、成功写 `success`；提交 `d6f64f8`。
+- 仍未完成：独立调度失败 webhook 告警（当前仅日志 + Prometheus `task_failed_total` 指标）、真实券商对账单、生产备份恢复演练、viewer 写按钮隐藏。
+
 ## 4. 环境限制与未完成项
 
-1. **生产版本需更新**：`go.hailong.site:8408` 入口可用，但生产运行 `release-v0.1.0`，IA/调度鉴权修复 `15fe0f1` 尚未部署；裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。
+1. **生产状态**：`go.hailong.site:8408` 入口可用；生产已包含最新后端/前端功能（美食历史接口、美团入口、OpenClaw Key UI 均已实测），健康版本字段仍为 `release-v0.1.0`。裸 IP `29090` 不直接对外，OpenResty 通过 `/api` 反代。
 2. **Redis 地址差异**：生产健康检查显示 Redis `up`；本地配置的 `10.144.144.10:58379` 从本机拒绝连接，本地限流/幂等降级为进程内。
 3. **行情源**：东财不稳定，已增加腾讯备用源（沪深/港实时、美股实时；CN K 线完整）；基金仍依赖天天基金，新浪可作第三来源候选，美股历史 K 线需补源。
 4. **真实券商对账单**：按用户要求暂存，后续测试；当前使用构造 CSV/GBK/XLSX 样例。
