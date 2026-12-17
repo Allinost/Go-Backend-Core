@@ -535,6 +535,12 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-70 | 导入结果 `batch_id/pending_review` 与跳转 | 通过（本地构建/类型检查）；真实页面待执行 | `ImportResult` 类型补充 `batch_id/pending_review`；`ImportView` 展示待复核数量与批次号，提供「去复核」按钮切换到复核页签 |
 | WFO-BE-71 | 导入待复核页签与处理流程 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `631c348` 新增 `ImportReviewView.vue`、类型/API 封装与「导入待复核」Tab（`review` 路由兼容）；支持批次/状态/账户筛选分页、复核明细展示、确认/忽略备注、修正重导编辑解析字段、`duplicate` 提示；`npm run typecheck`、`npm run build`（12.31s，1567 modules）通过；真实页面联调与 `UATPROD`/测试数据验证待网络恢复后执行 |
 
+### 5.40 2026-12-17 WFO-22 理财目标前端页面（本地可执行部分）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-72 | 理财目标页面（列表/份额/投影/CSV） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `c823df7` 新增 `/modules/zzz/goals` 页面与 `types/goals.ts`、`api/goals.ts`，侧边栏配置 v5 迁移加入「理财目标」；支持列表汇总筛选分页、CRUD、详情份额估值与编辑、三情景投影曲线/里程碑/月度表、`as_of/months` 参数、CSV 导出，按 `goals.*` 权限控制按钮；`npm run typecheck`、`npm run build`（13.61s，1571 modules）通过；真实页面联调与 `UATPROD-` 验收待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

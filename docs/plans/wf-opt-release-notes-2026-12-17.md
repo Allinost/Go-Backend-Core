@@ -22,6 +22,7 @@
 | WFO-19（本地） | 批次 API 返回账户/标的名称与筛选 summary；前端新增「成本批次」Tab（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 后端本次增强提交、前端 `2e0da37` |
 | WFO-18 | LIFO/HIFO/WAC、拆股/送转/DRIP、账户间证券转移 `POST /transfers` | `039_ia_transfer.sql` | `ce858fe` |
 | WFO-20/21 | Goals 目标/账户份额估值、三情景投影、里程碑、CSV 导出 | `040_goals.sql` | `969d240` |
+| WFO-22（本地） | 前端理财目标页面：列表/CRUD、份额估值编辑、三情景投影曲线与里程碑、CSV 导出（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `c823df7` |
 | WFO-23 | 统一财富总览聚合、关联 IA 包装账户去重、对账差异、dataquality | 无 | `d7905c8` |
 | WFO-25/26 | 资产分类字段、配置模型与目标权重、再平衡工作表/草案/CSV | `041_rebalance.sql`、`042_rebalance_draft.sql` | `eb1afd4`、`09a4547` |
 | WFO-28/29 | 预算组/默认月度计划/单月覆盖/rollover/复制、支出洞察 API | `043_budget_plan.sql` | `5288a0a` |
