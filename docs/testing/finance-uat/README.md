@@ -514,6 +514,13 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-64 | 统一可观测性状态与 Prometheus 指标 | 通过（单测/编译） | 新增 044 迁移与 `zzz/observability`：`GET /status` 汇总财务健康/调度/备份/导入待复核/告警状态；`GET /metrics` 输出 finance_health_findings/backup_jobs/scheduler_task_logs_24h/import_review_pending_rows/alerts_sent_24h；`TestSnapshotDegradedLogic`、`TestSeedPermissionsObservability` 通过；PG 用例 `TestObservabilitySnapshotPostgres` 已编写待执行 |
 | WFO-BE-65 | 告警扫描/冷却去重/调度任务/集成动作 | 通过（单测/编译）；生产待执行 | `RunAlertScan` 扫描财务健康 critical/error 与近 24h 失败备份任务，按 `alert_key+data_hash` 12h 冷却、Webhook 标签 `observability` 发送；无目标静默返回 `no_webhook_target`；注册 `observability_alert_scan` 15m 调度任务与 `observability.status/scan` 集成动作；`TestAlertFormatAndHash`、`TestRegisterActionsObservability` 通过；生产需配置 `observability` 标签 Webhook 后验收投递与告警状态记录 |
 
+### 5.37 2026-12-17 本地全量回归与发布收尾（WF-OPT WFO-33/34 本地可执行部分）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-66 | 后端全量 short 测试与前端本地构建回归 | 通过（本地） | 新增 `scripts/wfopt-local-verify.sh`/`.ps1`；`go build ./...` 通过；`go test -short -p 1 -timeout 600s ./...` 全仓库包全部 ok；前端 `npm run typecheck` 通过、`npm run build` 通过（22.16s，1561 modules）；记录见 `docs/plans/wf-opt-local-regression-2026-12-17.md` |
+| WFO-BE-67 | 发布说明/风险登记/生产验收与真实页面待执行项 | 待执行（PG/生产/页面） | 已新增 `docs/plans/wf-opt-release-notes-2026-12-17.md`（范围/提交/迁移/风险 R-01..R-08/回滚/验收摘要）；PG 集成测试、真实页面（WFO-05/13/19/22/24/27/30）、真实券商对账单、生产备份恢复演练与 PM 状态回写待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

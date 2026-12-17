@@ -41,6 +41,8 @@
 | WFO-28 | doing | 新增 043 迁移（预算组/分类项/单月覆盖）与接口：预算组 CRUD、分类项全量替换、单月覆盖替换/清除、月度计划计算（默认月预算/单月 override/未用预算结转 12 个月上限/实际支出/剩余/使用率/超支）、源月覆盖复制到目标月；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 | WFO-29 | doing | 新增 `GET /zzz-asset/spending-insights`：窗口内总支出/月均/环比、Top 分类占比与环比、月度趋势（含每月最高分类）、最大单笔支出与摘要 highlights；复用已过账费用凭证口径；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 | WFO-32 | doing | 新增 044 迁移与 `zzz-observability` 模块：财务健康/调度/备份/导入待复核统一状态快照、Prometheus 指标、Webhook 告警扫描（critical/error findings + 近 24h 失败备份，tag=`observability`，12h 冷却去重）、`observability_alert_scan` 15m 调度任务、`observability.status/scan` 集成动作；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
+| WFO-33 | doing | 本地可执行部分已完成：新增 `scripts/wfopt-local-verify.sh`/`.ps1` 与 `docs/plans/wf-opt-local-regression-2026-12-17.md`；后端 `go build ./...`、`go test -short -p 1 -timeout 600s ./...` 全仓库通过；前端 `npm run typecheck`、`npm run build`（22.16s）通过；PG 集成测试、真实页面回归、真实券商对账单与生产恢复演练仍待网络恢复/后续窗口执行。 |
+| WFO-34 | doing | 发布说明与风险登记：`docs/plans/wf-opt-release-notes-2026-12-17.md`（范围、提交/迁移清单、风险登记 R-01..R-08、回滚/发布检查、验收摘要）已完成本地收尾；生产项目管理状态回写清单已整理，待网络恢复后按实际验证结果同步。 |
 
 - 2026-12-16 网络恢复后已复测：开发库 PG 测试通过（financehealth 59.5s、backup 50.6s、ia 399.2s、asset fx sync 65.1s），生产 Web/API `go.hailong.site:8408` 可达，服务已部署至 `8ba9a01`/迁移 035，健康检查与全部新增只读接口（financehealth/backup/providers/attribution/assets/import review）返回 200。
 - 2026-12-17 已通过生产 API 补写项目任务状态与进度日志：WFO-01/02/03/04/06/08/09/10/11/12/14/15/16 → `review`；WFO-07、WFO-17 → `doing`；其余保持 `todo`。

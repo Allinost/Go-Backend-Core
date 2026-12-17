@@ -87,7 +87,7 @@ POST /api/v1/zzz-asset/budget-groups/:id/copy
     - 月可用 = 该月预算（覆盖或默认）+ 上期结转
     - 月剩余 = 月可用 − 该月分类支出；正剩余结转到下月，否则为 0
   - 当前月 `effective_budget = 当月预算（覆盖或默认）+ rollover_carry_in`
-- 支出取已过账 expense 凭证中费用账户分录的 `ABS(amount_cny)`，按 `zza_fin` 凭证期间与分类汇总；分类项 `category_id` 为空时使用当月全部支出。
+- 支出取已过账 expense 凭证中费用账户分录的 `ABS(amount_cny)`，按凭证期间与分类汇总；分类项 `category_id` 为空时使用当月全部支出。
 - 每项输出 `spent/remaining/usage_percent/exceeded`；组汇总输出 `total_budget/total_spent/total_remaining`。
 - 金额全部为 4 位小数规范化字符串。
 - `copy` 将源月单月覆盖行复制到目标月（先清空目标月已有覆盖再插入），返回 `copied` 数量与目标月计划。

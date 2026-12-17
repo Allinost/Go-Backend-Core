@@ -1,0 +1,87 @@
+# WF-OPT 本地回归记录（WFO-33，2026-12-17）
+
+> 环境：本地 Windows 工作区，开发库 `10.144.144.10:58432` 网络中断（未执行 PG 集成测试）
+> 后端基线：`b95d4ec`（收尾文档提交前）；前端 `Go-Frontend-Core`：`b3f0865`；NKUI：`f5ecf4c`
+> 说明：仅记录本地已实际执行并通过的项目；PG/真实页面/生产演练未执行项均保持待执行。
+
+---
+
+## 1. 本地执行脚本
+
+新增 `scripts/wfopt-local-verify.sh`（Git Bash/Linux）与 `scripts/wfopt-local-verify.ps1`（Windows PowerShell），用于离线环境一键验证：
+
+```bash
+./scripts/wfopt-local-verify.sh
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
+```
+
+包含：
+1. `go build ./...`
+2. `go test -short -count=1 -p 1 -timeout 600s ./...`
+3. 如存在相邻前端仓库：`npm run typecheck`、`npm run build`
+
+---
+
+## 2. 本地执行结果
+
+| 项目 | 命令 | 结果 | 备注 |
+|---|---|---|---|
+| 后端构建 | `go build ./...` | 通过 | 多轮模块新增后均复验 |
+| 后端全量 short 测试 | `go test -short -p 1 -timeout 600s ./...` | 通过 | 全仓库所有包均 ok，无失败/跳过失败；含新增 `zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/observability`、`zzz/asset`、`internal/modules/backup` 等包 |
+| 前端类型检查 | `npm run typecheck` | 通过 | 前端仓库 `b3f0865` 未修改，确认基线无类型错误 |
+| 前端构建 | `npm run build` | 通过（22.16s） | 1561 modules transformed；仅既有 chunk >500kB 提示，无构建失败 |
+| PG 集成测试 | 需要 `TEST_DATABASE_URL` | 待执行（网络中断） | 待执行清单见第 3 节 |
+| 真实页面回归 | 需要可达后端/前端环境 | 待执行（网络中断） | 前端任务 WFO-19/22/24/27/30 仍需实现与真实验证 |
+| 生产恢复演练 | 生产维护窗口 | 待执行 | 使用 `production-backup-restore-drill-template.md` |
+| 真实券商对账单 | 真实文件/数据 | 待执行 | 同花顺/渤海/中金样例仍待补测 |
+
+---
+
+## 3. PG / 生产待执行清单
+
+### 3.1 开发库迁移
+
+- `039_ia_transfer.sql`
+- `040_goals.sql`
+- `041_rebalance.sql`
+- `042_rebalance_draft.sql`
+- `043_budget_plan.sql`
+- `044_observability.sql`
+
+（`038_ia_lot.sql` 已在 2026-12-17 应用开发库，`TestFIFOLotsAndBackfillPostgres` 已通过 58.06s。）
+
+### 3.2 待执行 PG 用例
+
+| 用例 | 包 | 说明 |
+|---|---|---|
+| `TestCostMethodsCorporateActionsTransferPostgres` | `zzz/ia` | WFO-18 成本法/公司行动/账户转移 |
+| `TestGoalsCRUDValuationProjectionPostgres` | `zzz/goals` | WFO-20/21 目标 CRUD/估值/投影/访问范围 |
+| `TestWealthOverviewAggregationPostgres` | `zzz/wealth` | WFO-23 统一财富总览/去重对账 |
+| `TestRebalanceProfilesAndTargetsPostgres` | `zzz/rebalance` | WFO-25 配置模型与目标权重 |
+| `TestRebalanceWorksheetDraftPostgres` | `zzz/rebalance` | WFO-26 工作表/CSV/草案 |
+| `TestBudgetGroupPlanAndInsightsPostgres` | `zzz/asset` | WFO-28/29 预算组/计划/覆盖/支出洞察 |
+| `TestObservabilitySnapshotPostgres` | `zzz/observability` | WFO-32 可观测性快照/告警状态 |
+
+执行约定：`TEST_DATABASE_URL=...`，使用 `-p 1` 顺序执行并给足 timeout（每个包会创建临时 schema 重放全部迁移）；修复失败后回写各模块文档与 `docs/testing/finance-uat/README.md`。
+
+### 3.3 生产更新与验收
+
+- 按 `docs/plans/prod-update-runbook-2026-12-16.md` 执行冷备份、拉取、构建、迁移、重启、接口验收、FIFO 回填、Webhook 标签配置与 `UATPROD-` 写入验收清理。
+- 生产项目管理 WF-OPT 任务状态与日志回写（不提前标记 done）。
+
+---
+
+## 4. 真实页面回归待办（WFO-33 / 前端任务）
+
+- WFO-05 健康中心前端页面与总览健康卡片
+- WFO-13 导入待复核前端页签与处理流程
+- WFO-19 批次 API 前端成本批次 Tab
+- WFO-22 Goals 前端页面与资产/退休联动
+- WFO-24 统一财富总览 Dashboard 与下钻
+- WFO-27 配置目标与再平衡前端三步工作区
+- WFO-30 预算与支出洞察前端升级
+
+均需在真实前后端环境执行页面操作验证（含 4K/移动端视口、控制台错误、`UATPROD-` 数据清理），不能只以本地构建代替。

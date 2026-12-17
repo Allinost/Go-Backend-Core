@@ -1,0 +1,106 @@
+# WF-OPT（Wealthfolio 对标优化）发布说明与风险记录（2026-12-17）
+
+> 分支：`Go-Backend-Core` `feature-V3`
+> 当前发布代码基线：`8e8d132`（文档基线 `b95d4ec`；后续本地验证/收尾文档提交后以最新文档头为准）
+> 关联：`docs/plans/wf-opt-progress-2026-12-16.md`、`docs/plans/prod-update-runbook-2026-12-16.md`、`docs/testing/finance-uat/README.md`
+
+---
+
+## 1. 已实现范围（代码已完成，待网络恢复后执行 PG/生产验收）
+
+| 任务 | 能力 | 迁移 | 关键提交 |
+|---|---|---|---|
+| WFO-01..04/06/07 | 财务健康中心：12 个检查器、findings/dismissals/fix、`finance.health.*` 权限 | `032_finance_health.sql` | `9d3eb8b` |
+| WFO-08/09 | 备份导出 manifest/checksum/异步任务、只读恢复 dry-run、演练模板 | `033_backup_job.sql` | `8e6dae1` |
+| WFO-10 | 统一指标质量契约 `MetricResult`（value/data_quality/warnings/na_reason/as_of/method） | 无 | `03aa3cd` |
+| WFO-11 | 绩效归因与多币种 FX 拆分、残差容差警告 | 无 | `0e0311d` |
+| WFO-12 | IA 导入待复核队列、逐行宽松解析、确认/忽略/修正重导 API | `034_ia_import_review.sql` | `8ac6157` |
+| WFO-14/16 | 统一 marketdata Provider 注册表/FXResolver（历史/反向/传递/最近/GBp-GBX） | 无 | `2328b46` |
+| WFO-15 | 资产 canonical ticker/MIC/asset_class/region/provider_symbols、Provider symbol override、手动 FX 优先 | `035_ia_asset_canonical.sql` | `8ba9a01` |
+| WFO-17 | 成本批次 FIFO、`GET /lots`、`POST /tasks/backfill-lots`（PG 已通过 58.06s） | `038_ia_lot.sql` | `809cb01`、`44b12e7` |
+| WFO-18 | LIFO/HIFO/WAC、拆股/送转/DRIP、账户间证券转移 `POST /transfers` | `039_ia_transfer.sql` | `ce858fe` |
+| WFO-20/21 | Goals 目标/账户份额估值、三情景投影、里程碑、CSV 导出 | `040_goals.sql` | `969d240` |
+| WFO-23 | 统一财富总览聚合、关联 IA 包装账户去重、对账差异、dataquality | 无 | `d7905c8` |
+| WFO-25/26 | 资产分类字段、配置模型与目标权重、再平衡工作表/草案/CSV | `041_rebalance.sql`、`042_rebalance_draft.sql` | `eb1afd4`、`09a4547` |
+| WFO-28/29 | 预算组/默认月度计划/单月覆盖/rollover/复制、支出洞察 API | `043_budget_plan.sql` | `5288a0a` |
+| WFO-31 | 25 个 MCP/OpenClaw 集成动作（health/goals/wealth/rebalance/backup），复用作用域/幂等/审计 | 无 | `4ee55a6` |
+| WFO-32 | 可观测性状态/指标/告警扫描（Webhook tag=`observability`，12h 冷却）、15m 调度任务 | `044_observability.sql` | `8e8d132` |
+| WFO-33（本地） | 本地构建/short 全量回归、前端 typecheck/build、验收清单与脚本 | 无 | 本次收尾提交 |
+| WFO-34 | 发布说明、风险登记、迁移/验收/回滚手册、PM 写入清单 | 无 | 本次收尾提交 |
+
+### 1.1 明确不吸收
+
+- 不引入 SQLite/Tauri/本地优先/离线同步架构
+- 不用 Activity 单表模型替代复式凭证账本
+- 不引入 Addon SDK
+- 不自建云端券商聚合/券商直连
+- 保留 Go 模块化单体、PostgreSQL/Redis/RustFS、复式凭证、RBAC 主体隔离、MCP/OpenClaw 权限与审计
+
+---
+
+## 2. 迁移清单与线上注意
+
+- WF-OPT 新增文件：`032`、`033`、`034`、`035`、`038`、`039`、`040`、`041`、`042`、`043`、`044`
+- 环境库已占用并行迁移编号（仓库外）：`036_ia_account_fee_rates.sql`、`037_ia_position_import_and_cash_link.sql`，因此 Lot 迁移顺延为 `038`；开发库当前已应用 038，生产尚未部署 039–044。
+- 生产执行迁移前必须按 `prod-update-runbook-2026-12-16.md` 做冷备份并确认服务器 `migrations/postgres` 目录完整（生产 `/migrate/schema/migrations` 曾仅列出 001–027 文件，需在重启新二进制后确认接口返回包含 032–044）。
+- 迁移后需检查 `_migrations` 最大版本 ≥ 44，并确认 032/033/034/035/038/039/040/041/042/043/044 均已应用。
+- 生产部署后需执行 `POST /zzz-ia/tasks/backfill-lots` 并检查 `validated=true/errors=[]`。
+
+---
+
+## 3. 发布后验收命令摘要
+
+完整命令见 `docs/plans/prod-update-runbook-2026-12-16.md`；核心只读检查：
+
+```bash
+curl -fsS http://127.0.0.1:29090/api/v1/health/health
+curl -fsS -H "$AUTH" "$BASE/auth/me"
+curl -fsS -H "$AUTH" "$BASE/financehealth/findings"
+curl -fsS -H "$AUTH" "$BASE/backup/modules"
+curl -fsS -H "$AUTH" "$BASE/zzz-asset/fx-rates/providers"
+curl -fsS -H "$AUTH" "$BASE/zzz-ia/quotes/providers"
+curl -fsS -H "$AUTH" "$BASE/zzz-ia/analytics/attribution"
+curl -fsS -H "$AUTH" "$BASE/zzz-ia/lots?page=1&page_size=5"
+curl -fsS -H "$AUTH" "$BASE/zzz-goals?page=1&page_size=5"
+curl -fsS -H "$AUTH" "$BASE/zzz-wealth/overview"
+curl -fsS -H "$AUTH" "$BASE/zzz-rebalance/profiles?page=1&page_size=5"
+curl -fsS -H "$AUTH" "$BASE/zzz-asset/budget-groups"
+curl -fsS -H "$AUTH" "$BASE/zzz-asset/spending-insights?months=6&top_n=10"
+curl -fsS -H "$AUTH" "$BASE/zzz-observability/status"
+curl -fsS -H "$AUTH" "$BASE/zzz-observability/metrics"
+curl -fsS -H "$AUTH" "$BASE/integration/actions"
+```
+
+写入类验收仅允许 `UATPROD-` 前缀测试数据，并在验收后通过 API 清理；不得在生产直连数据库修改业务数据。
+
+---
+
+## 4. 风险登记
+
+| 编号 | 风险 | 影响 | 当前缓解 / 待办 | 责任/触发 |
+|---|---|---|---|---|
+| R-01 | 本地网络中断导致 PG 集成测试（WFO-18/20/21/23/25/26/28/29/32 新增用例）与生产部署未执行 | 相关任务仅完成本地单测/编译，不能标记生产完成 | 网络恢复后按顺序执行迁移 039–044 与 9 个 PG 用例，更新测试矩阵后再推进 PM 状态 | 网络恢复 |
+| R-02 | 环境库存在仓库外迁移 036/037，生产迁移目录接口仅列出 001–027 | 可能误判迁移状态或重复编号 | 手册已强调备份、确认目录含 032–044、重启后核查 `_migrations`；不要覆盖 036/037 | 生产更新 |
+| R-03 | 生产 Webhook 缺少标签 `scheduler` / `observability` 的活跃配置 | 调度最终失败与可观测性告警无法实际投递 | 代码已复用 Webhook 模块并静默处理无目标；上线后配置对应标签接收渠道并用 `/alerts/scan` 验收 | 运维配置 |
+| R-04 | 前端 WFO-05/13/19/22/24/27/30 尚未实现/接入 | 新后端能力暂无完整页面入口 | 需真实页面验证；建议网络恢复后在本地/开发库逐页验收并截图记录 | 前端任务 |
+| R-05 | 真实券商对账单（同花顺/渤海/中金）、真实附件引用、SQL/XSS 专项扫描未完成 | 无法确认真实数据兼容性与安全专项 | 保持为 WFO-33 待办；构造样例已覆盖基础导入路径 | WFO-33 |
+| R-06 | 生产备份恢复演练与真实恢复未执行 | 备份策略有效性未实证 | 使用模板与 `/backup` API 在测试窗口执行导出 + dry-run，记录报告与清理结果 | WFO-33 |
+| R-07 | 原 code 仓库存在无关未提交状态（删除 OpenResty 配置、IA 两个文件行尾、`.tmp/`、`easytier-panic.log`） | 误提交会污染发布内容 | 所有提交均显式指定路径；发布前 `git status --short` 核对，避免 `git add -A` | 发布前 |
+| R-08 | 新模块接口未经过生产真实页面回归，前端依赖字段可能与最终响应存在细节差异 | 页面接入返工 | 新接口响应结构均有文档与单测；生产只读验收先用 API 校验字段后再接前端 | 前端联调 |
+
+---
+
+## 5. 回滚与发布前检查
+
+- 发布前：冷备份（`pg_dump`）并记录 SHA256；记录当前后端/前端提交与迁移版本；确认生产工作区与运行镜像/二进制来源。
+- 迁移仅新增表/字段/索引，未修改既有业务数据；回滚优先切回上一版本二进制，不删除新增表/字段（向后兼容），如需回滚数据库使用发布前冷备份恢复并评估新增数据丢失。
+- 部署顺序：拉取 `feature-V3` → 构建后端 → 执行迁移（032–044）→ 重启后端 → 健康/只读接口验收 → 执行 FIFO 批次回填 → 按需配置 Webhook 标签 `observability` 并验收告警 → 前端页面回归（网络恢复后）。
+- 发布后：将本地已验证项与生产验收结果同步到生产项目管理 WF-OPT 任务；未经验收项不得标记完成。
+
+---
+
+## 6. 生产项目管理同步状态
+
+- 2026-12-17 网络恢复期间已写入：WFO-01/02/03/04/06/08/09/10/11/12/14/15/16 → `review`；WFO-07/17 → `doing`。
+- 2026-12-17 后续网络再次中断，未能补写：WFO-17 → `review`（PG 已通过，生产待部署）、WFO-18/20/21/23/25/26/28/29/31/32 → `doing`、WFO-19/22/24/27/30/33/34 按实际状态更新。
+- 网络恢复后使用生产管理员登录 API 按实际状态与验证范围补写，不提前标记 done。
