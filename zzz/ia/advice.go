@@ -186,6 +186,11 @@ func (s *Service) TradeAdvice(ctx context.Context, accountID string) (*TradeAdvi
 	}
 
 	today := todayStr()
+	// 同一标的跨账户/多持仓只取一次技术面，避免触发多次外部 K 线请求
+	type techFlagsResult struct {
+		above20, above60, ok bool
+	}
+	techCache := map[string]techFlagsResult{}
 	for i := range positions {
 		p := &positions[i]
 		item := TradeAdviceItem{
@@ -224,11 +229,15 @@ func (s *Service) TradeAdvice(ctx context.Context, accountID string) (*TradeAdvi
 
 		// 技术面（股票/ETF：K线；基金：净值历史近似）
 		if isTechEligible(p.Asset.AssetType) {
-			a20, a60, ok := s.techFlags(ctx, p.Asset)
-			if ok {
+			cached, ok := techCache[p.Asset.ID]
+			if !ok {
+				cached.above20, cached.above60, cached.ok = s.techFlags(ctx, p.Asset)
+				techCache[p.Asset.ID] = cached
+			}
+			if cached.ok {
 				in.TechAvailable = true
-				in.AboveMA20, in.AboveMA60 = a20, a60
-				f, g := a20, a60
+				in.AboveMA20, in.AboveMA60 = cached.above20, cached.above60
+				f, g := cached.above20, cached.above60
 				item.AboveMA20, item.AboveMA60 = &f, &g
 			}
 		}

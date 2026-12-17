@@ -219,7 +219,7 @@ func (s *Service) RunAlertScan(ctx context.Context) (*AlertScanResult, error) {
 			return
 		}
 		sendRes, sendErr := whSvc.Send(ctx, &webhook.SendReq{
-			Tags: []string{"observability"}, Source: "observability",
+			Tags: []string{webhook.TagObservability}, Source: "observability",
 			Title: alert.title, Content: alert.content, MsgType: "markdown", Data: alert.data,
 		})
 		if sendErr != nil {

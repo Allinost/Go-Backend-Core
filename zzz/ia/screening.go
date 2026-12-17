@@ -32,6 +32,7 @@ const (
 type screenSnapshotCache struct {
 	mu      sync.RWMutex
 	data    []quote.ScreenRow
+	pages   int
 	at      time.Time
 	ttl     time.Duration
 	warning string // 熔断时附加的提示信息
@@ -39,37 +40,46 @@ type screenSnapshotCache struct {
 
 var _snapshotCache = &screenSnapshotCache{ttl: 10 * time.Minute}
 
-// get 获取缓存数据。fresh=true 表示新鲜数据（无熔断）；fresh=false 表示使用了 stale 数据。
-func (c *screenSnapshotCache) get() (data []quote.ScreenRow, fresh bool, warning string) {
+// get 获取缓存数据。requiredPages>0 时要求缓存页数覆盖请求页数；requiredPages=0 表示任意页数（stale 兜底）。
+// fresh=true 表示新鲜数据（无熔断）；fresh=false 表示使用了 stale 数据。
+func (c *screenSnapshotCache) get(requiredPages int) (data []quote.ScreenRow, fresh bool, warning string) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	if c.data == nil || time.Since(c.at) > c.ttl {
+		return nil, false, ""
+	}
+	if requiredPages > 0 && c.pages < requiredPages {
 		return nil, false, ""
 	}
 	return c.data, c.warning == "", c.warning
 }
 
 // set 写入缓存（成功时 warning 为空）
-func (c *screenSnapshotCache) set(data []quote.ScreenRow, warning string) {
+func (c *screenSnapshotCache) set(data []quote.ScreenRow, pages int, warning string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.data = data
+	c.pages = pages
 	c.at = time.Now()
 	c.warning = warning
 }
 
 // fetchScreenSnapshot 带缓存的快照拉取：
+//   - 命中新鲜缓存且页数覆盖时直接复用（选股/质量股/预热避免重复请求外部接口）
 //   - 成功时更新缓存
 //   - 失败但有缓存时返回 stale 数据（不报错，调用方静默降级）
 //   - 失败且无缓存时返回错误
 func fetchScreenSnapshot(ctx context.Context, client *pkgNet.HTTPClient, pages int) ([]quote.ScreenRow, error) {
+	if cached, fresh, _ := _snapshotCache.get(pages); fresh && len(cached) > 0 {
+		return cached, nil
+	}
 	data, err := quote.FetchStockSnapshot(ctx, client, pages)
 	if err == nil {
-		_snapshotCache.set(data, "")
+		_snapshotCache.set(data, pages, "")
 		return data, nil
 	}
 	// 拉取失败，尝试返回缓存的 stale 数据
-	if stale, _, _ := _snapshotCache.get(); stale != nil {
+	if stale, _, _ := _snapshotCache.get(0); stale != nil {
 		logger.Warn().Err(err).Int("stale_count", len(stale)).Msg("快照拉取失败，使用缓存数据")
 		return stale, nil
 	}

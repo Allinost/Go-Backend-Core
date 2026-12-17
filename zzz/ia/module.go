@@ -107,35 +107,51 @@ func (m *Module) Close() error {
 	return nil
 }
 
-// registerSchedulerTask 向 centralized scheduler 注册任务占位（管理可见性，实际由内部 ticker 驱动）
+// registerSchedulerTask 向 centralized scheduler 注册维护占位与投资洞察快照定时任务。
 func (m *Module) registerSchedulerTask() {
 	schedMod := modules.Get("scheduler")
 	if schedMod == nil {
 		return
 	}
-	s := schedMod.(*centralscheduler.Module).GetScheduler()
-	if s == nil {
+	s, ok := schedMod.(*centralscheduler.Module)
+	if !ok || s.GetScheduler() == nil {
 		return
 	}
+	sched := s.GetScheduler()
+	centralscheduler.RegisterHandler(&insightRefreshHandler{svc: m.svc})
+	ensureIATask(sched, iaInsightRefreshTaskName, centralscheduler.TaskTypeCron, InsightSchedule, 600)
+	ensureIATask(sched, "zzz_ia_daily_maintenance", centralscheduler.TaskTypeInterval, "30m", 300)
+}
+
+func ensureIATask(s *centralscheduler.Scheduler, name string, taskType centralscheduler.TaskType, expression string, timeout int) {
 	tasks, err := s.ListTasks()
-	if err != nil {
-		return
-	}
-	const taskName = "zzz_ia_daily_maintenance"
-	for _, t := range tasks {
-		if t.Name == taskName {
+	if err == nil {
+		for _, t := range tasks {
+			if t.Name != name {
+				continue
+			}
+			if t.Type != taskType || t.Expression != expression || t.Status != centralscheduler.TaskStatusActive || t.Timeout != timeout {
+				t.Type = taskType
+				t.Expression = expression
+				t.Status = centralscheduler.TaskStatusActive
+				t.Timeout = timeout
+				if err := s.UpdateTask(&t); err != nil {
+					logger.Warn().Err(err).Str("task", name).Msg("zzz-ia: 更新调度任务失败")
+				}
+			}
 			return
 		}
 	}
-	s.AddTask(&centralscheduler.Task{
-		Name:       taskName,
-		Type:       centralscheduler.TaskTypeInterval,
-		Expression: "30m",
-		Handler:    taskName,
+	if err := s.AddTask(&centralscheduler.Task{
+		Name:       name,
+		Type:       taskType,
+		Expression: expression,
+		Handler:    name,
 		Status:     centralscheduler.TaskStatusActive,
-		Timeout:    300,
-	})
-	logger.Info().Msg("zzz-ia: 维护任务已注册到 centralized scheduler（管理可见性）")
+		Timeout:    timeout,
+	}); err != nil {
+		logger.Warn().Err(err).Str("task", name).Msg("zzz-ia: 注册调度任务失败")
+	}
 }
 
 // GetService 暴露 Service 实例，供其他模块调用投资分析能力
@@ -268,6 +284,8 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 
 	// 汇率自动刷新
 	r.POST("/tasks/refresh-fx", m.h.TriggerFxRefresh)
+	// 选股/指数/买卖建议定时快照立即刷新
+	r.POST("/tasks/refresh-insights", m.h.RefreshInsights)
 }
 
 // SetWSHub 注入 WebSocket Hub（可选：hub 就绪后调用即可启用实时推送）

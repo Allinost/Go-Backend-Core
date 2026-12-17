@@ -909,6 +909,9 @@ type TradeAdviceResp struct {
 	HoldCount   int               `json:"hold_count"`
 	ReduceCount int               `json:"reduce_count"`
 	SellCount   int               `json:"sell_count"`
+	Status      string            `json:"status,omitempty"`
+	Schedule    string            `json:"schedule,omitempty"`
+	Error       string            `json:"error,omitempty"`
 }
 
 // OverviewSummary 汇总概览（单币种口径）
@@ -1449,6 +1452,9 @@ type DynamicPotentialResp struct {
 	Universe    int              `json:"universe"` // 快照池总数
 	Analyzed    int              `json:"analyzed"` // 完成动量分析的候选数
 	Items       []PotentialStock `json:"items"`
+	Status      string           `json:"status,omitempty"`
+	Schedule    string           `json:"schedule,omitempty"`
+	Error       string           `json:"error,omitempty"`
 }
 
 // QualityStockReq 绩优个股筛选请求
@@ -1483,6 +1489,9 @@ type QualityStockResp struct {
 	Universe    int            `json:"universe"`
 	Filtered    int            `json:"filtered"` // 通过硬性过滤的数量
 	Items       []QualityStock `json:"items"`
+	Status      string         `json:"status,omitempty"`
+	Schedule    string         `json:"schedule,omitempty"`
+	Error       string         `json:"error,omitempty"`
 }
 
 // IndexAnalysisReq 指数分析请求
@@ -1521,6 +1530,9 @@ type IndexAnalysisResp struct {
 	Years       int            `json:"years"`
 	GeneratedAt string         `json:"generated_at"`
 	Items       []IndexMetrics `json:"items"`
+	Status      string         `json:"status,omitempty"`
+	Schedule    string         `json:"schedule,omitempty"`
+	Error       string         `json:"error,omitempty"`
 }
 
 // FxRefreshResult 汇率刷新结果

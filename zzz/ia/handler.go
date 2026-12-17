@@ -881,7 +881,7 @@ func (h *Handler) SetPositionTarget(c *gin.Context) {
 // @Success      200  {object}  response.Response{data=TradeAdviceResp}
 // @Router       /zzz-ia/advice [get]
 func (h *Handler) TradeAdvice(c *gin.Context) {
-	res, err := h.svc.TradeAdvice(c.Request.Context(), c.Query("account_id"))
+	res, err := h.svc.CachedTradeAdvice(c.Request.Context(), c.Query("account_id"))
 	if err != nil {
 		h.handleError(c, err)
 		return
@@ -1413,12 +1413,7 @@ func (h *Handler) ImportTransactionsJSON(c *gin.Context) {
 // @Success      200  {object}  response.Response{data=DynamicPotentialResp}
 // @Router       /zzz-ia/screen/dynamic-potential [get]
 func (h *Handler) ScreenDynamicPotential(c *gin.Context) {
-	var req DynamicPotentialReq
-	if err := c.ShouldBindQuery(&req); err != nil {
-		response.ParamErr(c, "参数错误")
-		return
-	}
-	res, err := h.svc.DynamicPotential(c.Request.Context(), &req)
+	res, err := h.svc.CachedDynamicPotential(c.Request.Context())
 	if err != nil {
 		h.handleError(c, err)
 		return
@@ -1439,12 +1434,7 @@ func (h *Handler) ScreenDynamicPotential(c *gin.Context) {
 // @Success      200  {object}  response.Response{data=QualityStockResp}
 // @Router       /zzz-ia/screen/quality-stocks [get]
 func (h *Handler) ScreenQualityStocks(c *gin.Context) {
-	var req QualityStockReq
-	if err := c.ShouldBindQuery(&req); err != nil {
-		response.ParamErr(c, "参数错误")
-		return
-	}
-	res, err := h.svc.QualityStockScreen(c.Request.Context(), &req)
+	res, err := h.svc.CachedQualityStocks(c.Request.Context())
 	if err != nil {
 		h.handleError(c, err)
 		return
@@ -1461,13 +1451,23 @@ func (h *Handler) ScreenQualityStocks(c *gin.Context) {
 // @Success      200  {object}  response.Response{data=IndexAnalysisResp}
 // @Router       /zzz-ia/analytics/index-analysis [get]
 func (h *Handler) AnalyticsIndexAnalysis(c *gin.Context) {
-	var req IndexAnalysisReq
-	if err := c.ShouldBindQuery(&req); err != nil {
-		response.ParamErr(c, "参数错误")
+	res, err := h.svc.CachedIndexAnalysis(c.Request.Context())
+	if err != nil {
+		h.handleError(c, err)
 		return
 	}
-	res, err := h.svc.IndexAnalysis(c.Request.Context(), &req)
-	if err != nil {
+	response.Success(c, res)
+}
+
+// RefreshInsights 手动触发选股/指数/买卖建议快照刷新
+// @Summary      重新计算并保存投资分析定时快照（通常由每日 16:50 调度任务触发）
+// @Tags         zzz-ia
+// @Produce      json
+// @Success      200  {object}  response.Response{data=InsightRefreshResult}
+// @Router       /zzz-ia/tasks/refresh-insights [post]
+func (h *Handler) RefreshInsights(c *gin.Context) {
+	res, err := h.svc.RefreshInsightSnapshots(c.Request.Context())
+	if res == nil {
 		h.handleError(c, err)
 		return
 	}

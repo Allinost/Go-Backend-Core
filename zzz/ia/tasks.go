@@ -330,9 +330,8 @@ func (s *Service) CheckMaturities(ctx context.Context) (*MaturityCheckResult, er
 
 	if s.webhook != nil {
 		content := buildMaturityMessage(res.Items)
-		_, sendErr := s.webhook.Send(ctx, &webhook.SendReq{
-			Source: "zzz-ia", Title: "投资到期提醒", Content: content, MsgType: "markdown",
-		})
+		req := maturityAlertSendReq(content)
+		_, sendErr := s.webhook.Send(ctx, req)
 		if sendErr == nil {
 			res.Notified = true
 		}

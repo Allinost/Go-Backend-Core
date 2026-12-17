@@ -128,13 +128,35 @@ func (s *Service) CheckPriceAlerts(ctx context.Context) (*AlertCheckResult, erro
 	}
 
 	if res.Triggered > 0 && s.webhook != nil {
-		if _, err = s.webhook.Send(ctx, &webhook.SendReq{
-			Source: "zzz-ia", Title: "价格告警触发", Content: buildAlertMessage(res.Items), MsgType: "markdown",
-		}); err == nil {
+		if _, err = s.webhook.Send(ctx, priceAlertSendReq(res.Items)); err == nil {
 			res.Notified = true
 		}
 	}
 	return res, nil
+}
+
+// priceAlertSendReq 价格告警通知请求：按 ia + price_alert 标签路由，避免广播到所有 Webhook。
+func priceAlertSendReq(items []AlertTriggeredView) *webhook.SendReq {
+	return &webhook.SendReq{
+		Tags: []string{webhook.TagIA, webhook.TagIAPriceAlert}, Source: "zzz-ia",
+		Title: "价格告警触发", Content: buildAlertMessage(items), MsgType: "markdown",
+	}
+}
+
+// maturityAlertSendReq 到期提醒通知请求：按 ia + maturity_alert 标签路由。
+func maturityAlertSendReq(content string) *webhook.SendReq {
+	return &webhook.SendReq{
+		Tags: []string{webhook.TagIA, webhook.TagIAMaturityAlert}, Source: "zzz-ia",
+		Title: "投资到期提醒", Content: content, MsgType: "markdown",
+	}
+}
+
+// riskAlertSendReq 风险巡检通知请求：按 ia + risk_alert 标签路由。
+func riskAlertSendReq(content string) *webhook.SendReq {
+	return &webhook.SendReq{
+		Tags: []string{webhook.TagIA, webhook.TagIARiskAlert}, Source: "zzz-ia",
+		Title: "投资风险巡检提醒", Content: content, MsgType: "markdown",
+	}
 }
 
 // buildAlertMessage 构造告警消息正文
@@ -190,9 +212,7 @@ func (s *Service) CheckRiskAlerts(ctx context.Context) (*RiskMetricsResp, error)
 	if breachCount > 0 {
 		content := fmt.Sprintf("## 投资风险巡检（%d 项异常）\n\n%s\n", breachCount, strings.Join(lines, "\n"))
 		if s.webhook != nil {
-			_, _ = s.webhook.Send(ctx, &webhook.SendReq{
-				Source: "zzz-ia", Title: "投资风险巡检提醒", Content: content, MsgType: "markdown",
-			})
+			_, _ = s.webhook.Send(ctx, riskAlertSendReq(content))
 		}
 		s.notifyRoom("risk", map[string]any{"event": "risk_check", "breaches": breachCount, "lines": lines})
 	}

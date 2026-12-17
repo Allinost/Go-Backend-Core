@@ -125,4 +125,19 @@ func TestOrDefault(t *testing.T) {
 	assert.Equal(t, "v", orDefault("v", "def"))
 }
 
+func TestIAAlertSendReqTags(t *testing.T) {
+	price := priceAlertSendReq([]AlertTriggeredView{{Code: "600519", Name: "贵州茅台"}})
+	assert.Equal(t, []string{"ia", "price_alert"}, price.Tags)
+	assert.Equal(t, "zzz-ia", price.Source)
+	assert.NotEmpty(t, price.Content)
+
+	maturity := maturityAlertSendReq("content")
+	assert.Equal(t, []string{"ia", "maturity_alert"}, maturity.Tags)
+	assert.Equal(t, "zzz-ia", maturity.Source)
+
+	risk := riskAlertSendReq("risk")
+	assert.Equal(t, []string{"ia", "risk_alert"}, risk.Tags)
+	assert.Equal(t, "zzz-ia", risk.Source)
+}
+
 var _ = time.Now

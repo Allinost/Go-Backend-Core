@@ -39,7 +39,7 @@ type webhookAlertNotifier struct {
 
 // NewWebhookAlertNotifier 创建基于 Webhook 模块的告警通知器。
 func NewWebhookAlertNotifier() AlertNotifier {
-	return &webhookAlertNotifier{tags: []string{"scheduler"}}
+	return &webhookAlertNotifier{tags: []string{webhook.TagScheduler}}
 }
 
 func (n *webhookAlertNotifier) NotifyTaskFailure(ctx context.Context, failure TaskFailure) error {
