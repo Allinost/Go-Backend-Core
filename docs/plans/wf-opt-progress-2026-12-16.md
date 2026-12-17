@@ -40,6 +40,7 @@
 | WFO-24 | doing | 前端 `Go-Frontend-Core` `820a309` 新增「财富总览」页面（`/modules/zzz/wealth`，侧边栏配置 v6 迁移）与仪表盘卡片：总资产/总负债/净资产/流动资产/投资市值，主体筛选，资产流动性/账户类型/币种拆分，关联对账（ok/diff/missing）与投资账户/指标质量下钻弹窗，`data_quality`/warnings 展示；仪表盘卡片按 `wealth.read` 权限显隐并链接详情；本地 typecheck/build 通过（12.84s，1575 modules）；真实页面回归待网络恢复。 |
 | WFO-25 | doing | 新增 041 迁移与 `zzz-rebalance` 模块：资产账户/条目增加 `asset_class` 字段与 CRUD 透传；配置模型 CRUD、目标权重全量替换（合计 100%、重复分类/百分比校验、覆盖容忍阈值）、RBAC 与主体成员访问范围；本地单测/构建通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
 | WFO-26 | doing | 新增 042 迁移 `zzz_rebalance_draft` 与再平衡工作表：按资产分类聚合资产账户/独立条目/IA 持仓与现金（关联 IA 包装账户去重、缺汇率告警），对比目标权重输出当前占比/偏离/容忍阈值/是否触发/买卖建议/交易金额；新增 `GET /profiles/:id/worksheet`、`/worksheet.csv`、`POST/GET /profiles/:id/drafts`、`GET/DELETE /drafts/:id`；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
+| WFO-27 | doing | 前端 `Go-Frontend-Core` `547f7eb` 新增「资产再平衡」三步工作区（`/modules/zzz/rebalance`，侧边栏配置 v8 迁移）：步骤1 配置模型列表/筛选/分页与 CRUD；步骤2 目标权重编辑（资产分类/目标比例/容忍阈值、合计 100% 校验、保存）；步骤3 工作表（`as_of` 计算、总资产/触发数/交易总额/数据质量、偏离/触发/买卖建议表、CSV 导出）与草案（保存当前、列表、详情快照、删除）；按 `rebalance.*` 权限控制操作；本地 typecheck/build 通过（13.82s，1590 modules）；真实页面回归与 `UATPROD-` 联调待网络恢复。 |
 | WFO-31 | doing | 新增 financehealth/goals/wealth/rebalance/backup 25 个 MCP/OpenClaw 集成动作；只读 `owner:read`、写动作 `owner:write` + `Mutating=true` 复用幂等与集成审计日志；单测/构建通过，生产 API Key/MCP 调用与审计验收待网络恢复后执行。 |
 | WFO-28 | doing | 新增 043 迁移（预算组/分类项/单月覆盖）与接口：预算组 CRUD、分类项全量替换、单月覆盖替换/清除、月度计划计算（默认月预算/单月 override/未用预算结转 12 个月上限/实际支出/剩余/使用率/超支）、源月覆盖复制到目标月；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 | WFO-29 | doing | 新增 `GET /zzz-asset/spending-insights`：窗口内总支出/月均/环比、Top 分类占比与环比、月度趋势（含每月最高分类）、最大单笔支出与摘要 highlights；复用已过账费用凭证口径；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
@@ -109,6 +110,8 @@
   - 前端 `59c1d45` feat(asset): add budget groups plan and spending insights UI（Go-Frontend-Core）
   - `07706b1` docs(progress): record WFO-30 budget UI implementation
   - 前端 `971c02e` feat(financehealth): add health center page and dashboard card（Go-Frontend-Core）
+  - `f23cacb` docs(progress): record WFO-05 finance health frontend implementation
+  - 前端 `547f7eb` feat(rebalance): add three-step rebalance workspace page（Go-Frontend-Core）
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run

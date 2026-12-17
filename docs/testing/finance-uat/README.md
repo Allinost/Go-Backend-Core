@@ -559,6 +559,12 @@ npm run dev -- --host 127.0.0.1 --port 3000
 |---|---|---|---|
 | WFO-BE-75 | 财务健康中心页面与仪表盘健康摘要 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `971c02e` 新增 `/modules/zzz/financehealth` 页面、`types/financehealth.ts`、`api/financehealth.ts` 与仪表盘健康摘要卡片；侧边栏配置 v7 迁移；支持分类/级别筛选、显示已忽略、findings 列表与忽略记录、忽略备注弹窗、立即检查与自动修复、跳转处理；操作按 `finance.health.update` 显隐，仪表盘卡片按 `finance.health.read` 显隐；`npm run typecheck`、`npm run build`（13.27s，1586 modules）通过；真实页面联调与权限验收待网络恢复后执行 |
 
+### 5.44 2026-12-17 WFO-27 资产再平衡三步工作区（本地可执行部分）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-76 | 资产再平衡三步工作区（配置模型/目标权重/工作表与草案） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `547f7eb` 新增 `/modules/zzz/rebalance` 页面、`types/rebalance.ts`、`api/rebalance.ts`，侧边栏配置 v8 迁移加入「资产再平衡」；支持配置模型 CRUD 与筛选分页、目标权重编辑与 100% 校验、工作表计算与指标/警告/建议表、CSV 导出、草案保存/列表/快照详情/删除，按 `rebalance.*` 权限控制写操作；`npm run typecheck`、`npm run build`（13.82s，1590 modules）通过；真实页面联调与 `UATPROD-` 验收待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

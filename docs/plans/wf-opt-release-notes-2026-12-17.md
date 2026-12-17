@@ -27,6 +27,7 @@
 | WFO-23 | 统一财富总览聚合、关联 IA 包装账户去重、对账差异、dataquality | 无 | `d7905c8` |
 | WFO-24（本地） | 前端财富总览页面与仪表盘卡片、关联对账/投资账户/指标质量下钻（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `820a309` |
 | WFO-25/26 | 资产分类字段、配置模型与目标权重、再平衡工作表/草案/CSV | `041_rebalance.sql`、`042_rebalance_draft.sql` | `eb1afd4`、`09a4547` |
+| WFO-27（本地） | 前端资产再平衡三步工作区：配置模型 CRUD、目标权重编辑/校验、工作表/CSV/草案快照（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `547f7eb` |
 | WFO-28/29 | 预算组/默认月度计划/单月覆盖/rollover/复制、支出洞察 API | `043_budget_plan.sql` | `5288a0a` |
 | WFO-30（本地） | 前端预算 Tab 升级：预算组月度计划/分类项/单月覆盖/复制月份与支出洞察页签（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `59c1d45` |
 | WFO-31 | 25 个 MCP/OpenClaw 集成动作（health/goals/wealth/rebalance/backup），复用作用域/幂等/审计 | 无 | `4ee55a6` |

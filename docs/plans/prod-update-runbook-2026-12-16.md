@@ -2,7 +2,7 @@
 
 > 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
 > 代码提交基线：`c25cd73`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01`、`ce858fe`、`969d240`、`d7905c8`、`eb1afd4`、`09a4547`、`4ee55a6`、`5288a0a`、`8e8d132`、`4d350cc`、`c25cd73` 及后续文档提交）
-> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab、WFO-13「导入待复核」Tab、WFO-22「理财目标」页面、WFO-24「财富总览」页面/仪表盘卡片、WFO-30 预算组/支出洞察升级与 WFO-05「财务健康」页面/仪表盘健康卡片（`2e0da37`、`631c348`、`c823df7`、`820a309`、`59c1d45`、`971c02e`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 仍为 `f5ecf4c`，无需重新构建 NKUI。部署前端前需确认后端 `c25cd73` 已上线（lots/import review/Goals/Wealth/预算组与支出洞察/financehealth 接口与前端页面配套）；前端侧边栏配置版本升至 v7，旧配置会自动迁移并加入「理财目标」「财富总览」「财务健康」菜单。
+> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab、WFO-13「导入待复核」Tab、WFO-22「理财目标」页面、WFO-24「财富总览」页面/仪表盘卡片、WFO-30 预算组/支出洞察升级、WFO-05「财务健康」页面/仪表盘健康卡片与 WFO-27「资产再平衡」三步工作区（`2e0da37`、`631c348`、`c823df7`、`820a309`、`59c1d45`、`971c02e`、`547f7eb`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 仍为 `f5ecf4c`，无需重新构建 NKUI。部署前端前需确认后端 `c25cd73` 已上线（lots/import review/Goals/Wealth/预算组与支出洞察/financehealth/rebalance 接口与前端页面配套）；前端侧边栏配置版本升至 v8，旧配置会自动迁移并加入「理财目标」「财富总览」「财务健康」「资产再平衡」菜单。
 > 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
 > 发布说明与风险登记：[wf-opt-release-notes-2026-12-17.md](wf-opt-release-notes-2026-12-17.md)
 > 本地离线验证脚本：`scripts/wfopt-local-verify.sh`；本地回归记录：[wf-opt-local-regression-2026-12-17.md](wf-opt-local-regression-2026-12-17.md)
@@ -33,6 +33,7 @@
 | 财富总览前端页面与仪表盘卡片（WFO-24） | 无 | 前端 `Go-Frontend-Core` `820a309` 新增 `/modules/zzz/wealth` 页面与仪表盘财富总览卡片（侧边栏配置 v6 迁移）：主体筛选、汇总/拆分、关联对账/投资账户/指标质量下钻；typecheck/build 通过，真实页面操作联调验收待执行 |
 | 预算组/支出洞察前端升级（WFO-30） | 无 | 前端 `Go-Frontend-Core` `59c1d45` 升级资产「预算」Tab：预算组月度计划（组 CRUD/分类项/单月覆盖/结转/复制月份）与支出洞察（筛选/汇总/Top 分类/趋势/最大单笔），保留旧版按需加载；typecheck/build 通过，真实页面操作联调验收待执行 |
 | 财务健康前端页面与仪表盘卡片（WFO-05） | 无 | 前端 `Go-Frontend-Core` `971c02e` 新增 `/modules/zzz/financehealth` 页面与仪表盘健康摘要卡片（侧边栏配置 v7 迁移）：筛选/汇总/findings 列表/忽略与自动修复/忽略记录；typecheck/build 通过，真实页面操作联调验收待执行 |
+| 资产再平衡三步工作区（WFO-27） | 无 | 前端 `Go-Frontend-Core` `547f7eb` 新增 `/modules/zzz/rebalance` 页面（侧边栏配置 v8 迁移）：配置模型 CRUD、目标权重编辑与 100% 校验、工作表计算/CSV、草案保存与快照详情；typecheck/build 通过，真实页面操作联调验收待执行 |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -218,6 +219,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - WFO-24 验收：部署前端 `820a309` 后真实页面仪表盘显示统一财富总览卡片（`wealth.read` 权限），点击进入「财富总览」验证主体筛选、汇总指标与一致性、资产维度拆分/缺汇率提示、关联对账/投资账户/指标质量下钻，以及无 `wealth.read` 用户卡片与菜单隐藏；核对页面数值与 `GET /zzz-wealth/overview` 一致。
 - WFO-30 验收：部署前端 `59c1d45` 后真实页面打开资产 →「预算」，验证预算组月度计划页签（`UATPROD-` 预算组创建/编辑/分类项/单月覆盖/复制月份/删除、计划表结转与使用率）、支出洞察页签（主体/月份/月数/TopN 筛选与数据展示）及旧版页签按需加载；写入验收仅使用 `UATPROD-` 前缀测试数据并清理。
 - WFO-05 验收：部署前端 `971c02e` 后真实页面仪表盘显示财务健康摘要卡片（`finance.health.read` 权限），点击进入「财务健康」验证分类/级别筛选、显示已忽略、立即检查、忽略备注、自动修复按钮与忽略记录，以及无 `finance.health.update` 用户不显示写操作按钮；生产写操作仅针对测试数据并清理。
+- WFO-27 验收：部署前端 `547f7eb` 后真实页面打开侧边栏「资产再平衡」，验证三步：创建/编辑/删除 `UATPROD-` 配置模型；编辑目标权重并验证合计 100% 校验与保存；计算工作表（含 `as_of`）、检查偏离/触发/买卖建议、导出 CSV、保存草案/查看快照/删除草案；核对 viewer 仅只读、editor 可写，验收后清理 `UATPROD-` 数据。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）
