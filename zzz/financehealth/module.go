@@ -71,6 +71,9 @@ func (m *Module) Init(cfg *config.Config) error {
 
 func (m *Module) Close() error { return nil }
 
+// GetService 暴露财务健康 Service，供可观测性模块汇总状态与告警。
+func (m *Module) GetService() *Service { return m.svc }
+
 func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.Use(m.authMW)
 	need := func(resource, action string) gin.HandlerFunc {

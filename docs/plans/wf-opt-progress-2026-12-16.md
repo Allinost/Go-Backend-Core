@@ -40,6 +40,7 @@
 | WFO-31 | doing | 新增 financehealth/goals/wealth/rebalance/backup 25 个 MCP/OpenClaw 集成动作；只读 `owner:read`、写动作 `owner:write` + `Mutating=true` 复用幂等与集成审计日志；单测/构建通过，生产 API Key/MCP 调用与审计验收待网络恢复后执行。 |
 | WFO-28 | doing | 新增 043 迁移（预算组/分类项/单月覆盖）与接口：预算组 CRUD、分类项全量替换、单月覆盖替换/清除、月度计划计算（默认月预算/单月 override/未用预算结转 12 个月上限/实际支出/剩余/使用率/超支）、源月覆盖复制到目标月；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 | WFO-29 | doing | 新增 `GET /zzz-asset/spending-insights`：窗口内总支出/月均/环比、Top 分类占比与环比、月度趋势（含每月最高分类）、最大单笔支出与摘要 highlights；复用已过账费用凭证口径；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
+| WFO-32 | doing | 新增 044 迁移与 `zzz-observability` 模块：财务健康/调度/备份/导入待复核统一状态快照、Prometheus 指标、Webhook 告警扫描（critical/error findings + 近 24h 失败备份，tag=`observability`，12h 冷却去重）、`observability_alert_scan` 15m 调度任务、`observability.status/scan` 集成动作；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 
 - 2026-12-16 网络恢复后已复测：开发库 PG 测试通过（financehealth 59.5s、backup 50.6s、ia 399.2s、asset fx sync 65.1s），生产 Web/API `go.hailong.site:8408` 可达，服务已部署至 `8ba9a01`/迁移 035，健康检查与全部新增只读接口（financehealth/backup/providers/attribution/assets/import review）返回 200。
 - 2026-12-17 已通过生产 API 补写项目任务状态与进度日志：WFO-01/02/03/04/06/08/09/10/11/12/14/15/16 → `review`；WFO-07、WFO-17 → `doing`；其余保持 `todo`。
@@ -53,6 +54,7 @@
 - WFO-26 后端已实现：新增 `042_rebalance_draft.sql`（草案 JSON 快照）与工作表计算/草案/CSV：分类聚合去重关联 IA 包装账户、缺汇率告警、目标偏离与容忍阈值、买卖建议与交易金额、`dataquality` 指标；新增 worksheet/worksheet.csv/drafts 接口；`go build ./...`、`go test -short ./zzz/rebalance` 通过（新工作表用例含 CSV）；已编写 `TestRebalanceWorksheetDraftPostgres`，迁移 042 与 PG 测试待网络恢复后执行；生产待部署。
 - WFO-31 后端已实现：为 financehealth（4）、goals（7）、wealth（1）、rebalance（8）、backup（5）注册 25 个 MCP/OpenClaw 集成动作；只读使用 `owner:read`，写动作 `owner:write` + `Mutating=true` 自动走幂等缓存；所有调用沿用 integration 网关的审计日志与 MCP 工具名转换；本地单测与构建通过（各模块 `integration_actions_test.go`），生产 API Key/MCP 与审计验收待网络恢复后执行。文档：`docs/modules/integration/wfo-tools.md`。
 - WFO-28/29 后端已实现：新增 `043_budget_plan.sql` 与预算组/月度计划/单月覆盖/复制/支出洞察接口（`/zzz-asset/budget-groups*`、`/zzz-asset/spending-insights`）；单测 `TestBudgetMonthHelpers`、`TestComputeBudgetGroupPlanRolloverOverrideAndSpend`、`TestBuildSpendingInsights` 及 `go test -short ./zzz/asset`、`go build ./...` 通过；已编写 `TestBudgetGroupPlanAndInsightsPostgres`，迁移 043 与 PG 测试待网络恢复后执行；生产待部署。文档：`docs/modules/asset/09-budget-planning-insights.md`。
+- WFO-32 后端已实现：新增 `044_observability.sql` 与 `zzz/observability` 模块（路由 `/api/v1/zzz-observability`）：`GET /status`、`GET /alerts`、`POST /alerts/scan`、`GET /metrics`；统一财务健康/调度/备份/导入待复核状态与 Prometheus 指标；告警扫描覆盖财务健康 critical/error findings 与近 24h 失败备份，通过 Webhook 标签 `observability` 发送并按 `alert_key+data_hash` 12h 冷却去重，无目标时静默跳过；注册 `observability_alert_scan` 15m 调度任务与 `observability.status/scan` 集成动作；单测/构建通过，已编写 `TestObservabilitySnapshotPostgres`，迁移 044 与 PG 测试待网络恢复后执行；生产待部署（需配置标签 `observability` 的活跃 Webhook 才能实际投递）。文档：`docs/modules/observability/index.md`。
 - 生产更新执行步骤、构建/迁移/重启/验收/回滚命令已保存到 [`docs/plans/prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)；生产直接拉取 `feature-V3` 后按该手册执行即可。
 
 ## 2. 明确不吸收的 Wealthfolio 部分

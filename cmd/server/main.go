@@ -12,6 +12,7 @@ import (
 	"github.com/Allinost/go-backend-core/zzz/goodser"
 	"github.com/Allinost/go-backend-core/zzz/ia"
 	"github.com/Allinost/go-backend-core/zzz/login3rd"
+	"github.com/Allinost/go-backend-core/zzz/observability"
 	"github.com/Allinost/go-backend-core/zzz/rebalance"
 	"github.com/Allinost/go-backend-core/zzz/shopchecker"
 	"github.com/Allinost/go-backend-core/zzz/wealth"
@@ -159,6 +160,9 @@ func main() {
 
 	// 资产配置再平衡：配置模型与目标权重模型。
 	modules.Register(rebalance.NewModule())
+
+	// 可观测性与告警：财务健康/调度/备份/导入待复核统一状态、Prometheus 指标与 Webhook 告警扫描。
+	modules.Register(observability.NewModule())
 
 	// ShopChecker 已迁到 V3 PostgreSQL，不再依赖 V2 MySQL。
 	modules.Register(&shopchecker.Module{})
