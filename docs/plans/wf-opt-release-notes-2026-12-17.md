@@ -94,7 +94,7 @@ curl -fsS -H "$AUTH" "$BASE/integration/actions"
 | R-06 | 生产备份恢复演练与真实恢复未执行 | 备份策略有效性未实证 | 使用模板与 `/backup` API 在测试窗口执行导出 + dry-run，记录报告与清理结果 | WFO-33 |
 | R-07 | 原 code 仓库存在无关未提交状态（删除 OpenResty 配置、IA 两个文件行尾、`.tmp/`、`easytier-panic.log`） | 误提交会污染发布内容 | 所有提交均显式指定路径；发布前 `git status --short` 核对，避免 `git add -A` | 发布前 |
 | R-08 | 新模块接口未经过生产真实页面回归，前端依赖字段可能与最终响应存在细节差异 | 页面接入返工 | 新接口响应结构均有文档与单测；生产只读验收先用 API 校验字段后再接前端 | 前端联调 |
-| R-09 | 已关闭（本地）：并行工作区 `NKUI` 修复完成并提交至干净基线 `d1a5b99`，此前 `Tabs.vue` 类型错误已修复 | 无阻塞；后续 NKUI 再变更时需重跑前端验证 | 未对 NKUI 做修改；在 NKUI `d1a5b99` 干净基线复跑完整 `scripts/wfopt-local-verify.ps1` 通过（前端 typecheck + build 12.82s，1620 modules；后端构建与全量 short 测试通过） | 前端本地验证 |
+| R-09 | 本地已关闭：`NKUI` 基础组件修复完成并提交至 `d1a5b99`，此前 `Tabs.vue` 类型错误已修复；并行工作区仍有新增组件 WIP（CommandPalette/StatisticCard/Steps/Timeline） | 后续 NKUI 再变更时需重跑前端验证 | 未对 NKUI 做修改；在 NKUI 当前工作区复跑完整 `scripts/wfopt-local-verify.ps1` 通过（前端 typecheck + build 12.82s，1620 modules；后端构建与全量 short 测试通过）；发布前需以其最终提交重跑一次验证 | 前端本地验证 |
 
 ---
 
