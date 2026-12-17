@@ -492,6 +492,13 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-57 | 工作表 CSV 与草案保存/查询/删除 | 通过（单测/编译） | 新增 `042_rebalance_draft.sql` 与 `GET /profiles/:id/worksheet`、`/worksheet.csv`、`POST/GET /profiles/:id/drafts`、`GET/DELETE /drafts/:id`；CSV 列与数值断言通过；草案保存完整 Worksheet JSON 快照、按配置模型访问范围控制；PG 用例 `TestRebalanceWorksheetDraftPostgres` 已编写待执行 |
 | WFO-BE-58 | WFO-26 PG/开发库迁移/生产验证 | 待执行 | 开发库 042 迁移与 PG 定测试待网络恢复后执行；生产 042 部署与验收待执行 |
 
+### 5.34 2026-12-17 MCP/OpenClaw 新工具与审计（WF-OPT WFO-31）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-59 | 财务域集成动作注册/作用域/幂等/审计复用 | 通过（单测/编译） | 新增 25 个动作：financehealth 4、goals 7、wealth 1、rebalance 8、backup 5；只读动作 `owner:read`、写动作 `owner:write` 且 `Mutating=true`；各模块 `integration_actions_test.go` 校验动作名/作用域/Mutating；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./internal/modules/backup` 通过；审计复用 integration 网关 `PostgresActionLogger` |
+| WFO-BE-60 | WFO-31 生产 API Key/MCP 调用与审计验收 | 待执行 | 生产更新后使用 API Key 作用域验证 `tools/list` 与关键只读/写动作（写验收仅使用测试数据并清理），并核对动作审计日志记录；待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

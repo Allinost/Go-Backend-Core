@@ -1,0 +1,83 @@
+# MCP / OpenClaw 财务域新工具与审计（WFO-31）
+
+> 代码：各模块 `integration_actions.go`；注册入口：`modules.Get("integration").Actions()`
+> 网关：`internal/modules/integration`（API Key / JWT 作用域校验、写操作幂等、动作审计日志）
+> 说明：本任务不新增数据库迁移；新增动作自动复用现有集成动作审计（`PostgresActionLogger`）与 MCP `tools/list`/`tools/call` 暴露机制。
+
+---
+
+## 1. 权限作用域约定
+
+- 只读动作：`owner:read`
+- 写动作：`owner:write`，并标记 `Mutating=true`（MCP 工具声明 destructive/非只读；带 `request_id` 时启用幂等）
+- OpenClaw API Key 需具备对应作用域；调用记录写入集成动作日志（动作名、调用者、AuthMethod、API Key ID、请求参数摘要、结果/错误、耗时）。
+
+---
+
+## 2. 新增动作清单
+
+### 2.1 财务健康中心（`zzz/financehealth`）
+
+| 动作 | 作用域 | 写 | 说明 |
+|---|---|---|---|
+| `finance.health.findings` | owner:read | 否 | 执行健康检查并返回 findings/汇总，参数 `{category?}` |
+| `finance.health.dismissals` | owner:read | 否 | 列出已忽略 finding |
+| `finance.health.dismiss` | owner:write | 是 | 忽略 finding，参数 `{key, data_hash, note?}` |
+| `finance.health.fix` | owner:write | 是 | 执行安全自动修复，参数 `{key, data_hash, action}` |
+
+### 2.2 理财目标（`zzz/goals`）
+
+| 动作 | 作用域 | 写 | 说明 |
+|---|---|---|---|
+| `goals.list` | owner:read | 否 | 目标列表与账户份额估值汇总 |
+| `goals.get` | owner:read | 否 | 目标详情，参数 `{id}` |
+| `goals.projection` | owner:read | 否 | 三情景投影，参数 `{id, as_of?, months?}` |
+| `goals.create` | owner:write | 是 | 创建目标 |
+| `goals.update` | owner:write | 是 | 更新目标，参数 `{id, ...UpdateGoalReq}` |
+| `goals.shares.replace` | owner:write | 是 | 全量替换账户份额，参数 `{id, items}` |
+| `goals.delete` | owner:write | 是 | 软删除目标，参数 `{id}` |
+
+### 2.3 统一财富总览（`zzz/wealth`）
+
+| 动作 | 作用域 | 写 | 说明 |
+|---|---|---|---|
+| `wealth.overview` | owner:read | 否 | 统一财富总览，参数 `{subject_id?}`；含去重对账与 dataquality 指标 |
+
+### 2.4 资产配置再平衡（`zzz/rebalance`）
+
+| 动作 | 作用域 | 写 | 说明 |
+|---|---|---|---|
+| `rebalance.profiles.list` | owner:read | 否 | 配置模型列表 |
+| `rebalance.profile.get` | owner:read | 否 | 配置模型详情，参数 `{id}` |
+| `rebalance.profile.create` | owner:write | 是 | 创建配置模型 |
+| `rebalance.profile.update` | owner:write | 是 | 更新配置模型，参数 `{id, ...UpdateProfileReq}` |
+| `rebalance.targets.replace` | owner:write | 是 | 替换目标权重，参数 `{id, items}` |
+| `rebalance.worksheet` | owner:read | 否 | 计算工作表，参数 `{id, as_of?}` |
+| `rebalance.draft.create` | owner:write | 是 | 保存工作表草案，参数 `{id, name, as_of?}` |
+| `rebalance.drafts.list` | owner:read | 否 | 草案列表，参数 `{id}` |
+
+### 2.5 备份与恢复演练（`internal/modules/backup`）
+
+| 动作 | 作用域 | 写 | 说明 |
+|---|---|---|---|
+| `backup.modules.list` | owner:read | 否 | 可备份模块与表清单 |
+| `backup.jobs.list` | owner:read | 否 | 任务列表，参数 `{type?, status?, page?, page_size?}` |
+| `backup.job.get` | owner:read | 否 | 任务详情，参数 `{id}` |
+| `backup.export.create` | owner:write | 是 | 创建模块化导出任务，参数 `{modules?}` |
+| `backup.restore.dry_run` | owner:write | 是 | 只读恢复 dry-run 校验，参数 `{manifest_key, password?}` |
+
+---
+
+## 3. 注册与调用路径
+
+- 各模块在 `Init` 中通过 `modules.Get("integration").(interface{ Actions() *action.Registry })` 获取动作注册表并注册动作。
+- 现有 HTTP 网关：`GET /api/v1/integration/actions`、`POST /api/v1/integration/actions/:name`。
+- MCP 端点：`POST /api/v1/integration/mcp`（JSON-RPC `tools/list` / `tools/call`），工具名把 `.` 转为 `_`（例如 `goals_projection`、`wealth_overview`）。
+- 调用审计由集成模块统一写入，无需各业务动作重复记录；写动作可通过 `request_id` 使用幂等缓存。
+
+---
+
+## 4. 测试状态
+
+- 单元测试：`zzz/financehealth/integration_actions_test.go`、`zzz/goals/integration_actions_test.go`、`zzz/wealth/integration_actions_test.go`、`zzz/rebalance/integration_actions_test.go`、`internal/modules/backup/integration_actions_test.go` 验证动作注册、作用域与 Mutating 标记；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./internal/modules/backup` 通过。
+- 集成网关的 MCP/HTTP、作用域过滤、幂等与审计日志已有既有测试覆盖；新增动作的生产 API Key 调用与审计记录待网络恢复后按生产更新手册验收。

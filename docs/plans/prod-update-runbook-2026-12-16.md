@@ -22,6 +22,7 @@
 | 统一财富总览 | 无 | 新增 `zzz/wealth` 模块（路由 `/api/v1/zzz-wealth`）：`GET /overview` 聚合资产账户/独立条目与投资分析账户统一 CNY 口径，关联 IA 包装账户去重、对账差异与 `dataquality` 指标；`wealth.read` 权限 |
 | 资产分类与配置再平衡模型 | `041_rebalance.sql` | 资产账户/条目增加 `asset_class`；新增 `zzz/rebalance` 模块（路由 `/api/v1/zzz-rebalance`）：配置模型 CRUD、目标权重全量替换与合计 100% 校验；`rebalance.read/create/update/delete` 权限 |
 | 再平衡工作表与草案 | `042_rebalance_draft.sql` | 新增 `zzz_rebalance_draft`；再平衡工作表计算（资产分类聚合/偏离/容忍/买卖建议）、工作表 CSV 导出与草案保存/列表/详情/删除接口 |
+| MCP/OpenClaw 新工具与审计 | 无 | 为 financehealth/goals/wealth/rebalance/backup 注册 25 个集成动作（`finance.health.*`、`goals.*`、`wealth.overview`、`rebalance.*`、`backup.*`）；复用集成网关作用域校验、写操作幂等与动作审计日志；详见 `docs/modules/integration/wfo-tools.md` |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -190,6 +191,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - WFO-23 验收：`/zzz-wealth/overview` 返回 200，`data` 含 `totals/assets/investments/reconciliation/metrics/data_quality/warnings`；关联 IA 包装账户不重复计入 `assets.total_assets`；`totals.total_assets = assets.total_assets + investments.total_value_cny`、`totals.net_worth = totals.total_assets - totals.total_liabilities`；`/auth/me` 权限含 `wealth.read`（editor/viewer）。
 - WFO-25 验收：`/zzz-rebalance/profiles` 返回 200；`/auth/me` 权限含 `rebalance.read`（editor 另含 `rebalance.create/update/delete`）；资产账户/条目接口返回 `asset_class`；如需写入验收仅使用 `UATPROD-` 前缀配置模型并 `PUT /profiles/:id/targets` 验证目标合计 100% 校验后 `DELETE /profiles/:id` 清理。
 - WFO-26 验收：使用 `UATPROD-` 配置模型与目标权重调用 `GET /zzz-rebalance/profiles/:id/worksheet?as_of=YYYY-MM-DD`，检查 `rows` 含 `current_percent/target_percent/deviation_percent/breach/action/trade_amount_cny` 且 `total_value_cny` 与 `metrics.total_value` 一致；`GET .../worksheet.csv` 返回 `Content-Type: text/csv` 且首行为约定表头；`POST .../drafts` 保存草案后 `GET .../drafts`、`GET /zzz-rebalance/drafts/:id` 可查、`DELETE /zzz-rebalance/drafts/:id` 可删，验收后清理测试配置模型。
+- WFO-31 验收：`GET /api/v1/integration/actions` 返回动作清单包含 `finance.health.findings`、`goals.list`、`wealth.overview`、`rebalance.worksheet`、`backup.modules.list` 等；使用具备 `owner:read` 的 API Key 调用 MCP `tools/list`/`tools/call` 验证只读动作与工具名转换；写动作验收仅使用 `UATPROD-` 数据并核对集成动作审计日志（动作名、调用者、AuthMethod/API Key、结果、耗时）。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）
