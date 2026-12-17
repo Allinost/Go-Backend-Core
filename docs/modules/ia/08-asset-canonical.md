@@ -85,4 +85,5 @@
   - provider_symbols 规范化、JSON 往返与非法 JSON 容错；
   - Provider override：eastmoney 多候选 secid、tencent/fund 覆盖 symbol、非标准市场支持判断。
 - 未执行通过：相关 PG 测试（`TEST_DATABASE_URL` 网络可达性待确认）与生产接口/页面验收；已编写迁移 035，待生产恢复后按更新手册执行 035 并验证。
-- 后续：IA/资产前端资产主数据编辑页可追加 canonical/MIC/分类/provider 映射字段；K 线请求后续可复用 provider 覆盖（当前实时行情已支持）。
+- 前端编辑页（本地实现）：`Go-Frontend-Core` 标的表单新增 canonical_ticker、MIC、asset_class、region、Provider Symbol 覆盖键值编辑，列表展示规范标识/MIC/分类/地区；解析标的时仅回填空的规范化字段，保存时留空字段不发送以保留后端自动派生或已有自定义值，`provider_symbols` 空对象可清除覆盖映射；本地 `npm run typecheck`、`npm run build`（11.72s，1593 modules）通过；真实页面联调与生产验收待网络恢复。
+- 后续：K 线请求后续可复用 provider 覆盖（当前实时行情已支持）。

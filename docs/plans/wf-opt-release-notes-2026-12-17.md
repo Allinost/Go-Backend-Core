@@ -18,7 +18,7 @@
 | WFO-12 | IA 导入待复核队列、逐行宽松解析、确认/忽略/修正重导 API | `034_ia_import_review.sql` | `8ac6157` |
 | WFO-13（本地） | 前端「导入待复核」页签、复核操作（确认/忽略/修正重导）、导入结果 `batch_id/pending_review` 与跳转（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `631c348` |
 | WFO-14/16 | 统一 marketdata Provider 注册表/FXResolver（历史/反向/传递/最近/GBp-GBX） | 无 | `2328b46` |
-| WFO-15 | 资产 canonical ticker/MIC/asset_class/region/provider_symbols、Provider symbol override、手动 FX 优先 | `035_ia_asset_canonical.sql` | `8ba9a01` |
+| WFO-15 | 资产 canonical ticker/MIC/asset_class/region/provider_symbols、Provider symbol override、手动 FX 优先；前端标的编辑页支持规范化字段与 Provider 覆盖（本地 typecheck/build 通过，真实页面待网络恢复） | `035_ia_asset_canonical.sql` | `8ba9a01`、前端 `546ca0f` |
 | WFO-17 | 成本批次 FIFO、`GET /lots`、`POST /tasks/backfill-lots`（PG 已通过 58.06s） | `038_ia_lot.sql` | `809cb01`、`44b12e7` |
 | WFO-19（本地） | 批次 API 返回账户/标的名称与筛选 summary；前端新增「成本批次」Tab（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 后端本次增强提交、前端 `2e0da37` |
 | WFO-18 | LIFO/HIFO/WAC、拆股/送转/DRIP、账户间证券转移 `POST /transfers` | `039_ia_transfer.sql` | `ce858fe` |

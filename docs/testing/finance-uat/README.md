@@ -571,6 +571,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 |---|---|---|---|
 | WFO-BE-77 | 财务健康旧短路径跳转映射与前端旧路径重定向 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `eb10b6f` 将 finding `navigate_to` 的 `/asset`、`/ia` 等后端短路径映射到 `/modules/zzz/*` 路由，并添加 `/asset`、`/ia`、`/financehealth`、`/goals`、`/wealth`、`/rebalance` 兼容重定向；`npm run typecheck`、`npm run build`（17.13s，1590 modules）通过 |
 | WFO-BE-78 | 绩效归因解释面板（分项/币种/指标质量） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 在收益与风险新增「绩效归因」Tab（`AttributionView.vue`、`types/ia.ts`、`api/ia.ts`），支持账户/区间筛选、期初/期末资产与净外部流/总损益/残差校验、分项卡片与恒等式校验、分币种敞口/汇率/FX 明细表、指标质量契约表及 IA 旧链接 `?tab=attribution` 映射；`npm run typecheck`、`npm run build`（15.44s，1593 modules）通过；真实页面联调与生产验收待网络恢复后执行 |
+| WFO-BE-79 | 标的 canonical 元数据与 Provider Symbol 覆盖编辑 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 标的页面新增规范标识/MIC/统一分类/地区/Provider Symbol 覆盖编辑与列表展示；解析标的仅回填空字段，保存留空字段不发送（避免覆盖后端自动派生/自定义值），`provider_symbols` 支持清除覆盖；`npm run typecheck`、`npm run build`（11.72s，1593 modules）通过；真实页面联调待网络恢复后执行 |
 
 ## 6. 缺陷记录
 
