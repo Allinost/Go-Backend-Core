@@ -1,7 +1,7 @@
 # WF-OPT 本地回归记录（WFO-33，2026-12-17）
 
 > 环境：本地 Windows 工作区，开发库 `10.144.144.10:58432` 网络中断（未执行 PG 集成测试）
-> 后端基线：`3fced98` 及后续文档提交；前端 `Go-Frontend-Core`：`ff9ad13`（含 WFO-19 成本批次 Tab、WFO-13 导入待复核 Tab、WFO-22 理财目标页面、WFO-24 财富总览与仪表盘卡片、WFO-30 预算组/支出洞察页面、WFO-05 财务健康页面/仪表盘健康卡片/跳转映射修复、WFO-27 资产再平衡三步工作区、WFO-11 绩效归因解释面板、WFO-15 标的 canonical 元数据编辑、WFO-10 指标质量契约展示、WFO-14/16 市场数据源页面、WFO-32 可观测性页面、WFO-08/09 备份与恢复演练页面、WFO-31 集成动作目录页签本地实现）；NKUI：`d1a5b99`（基础组件修复已完成并提交；并行工作区仍有新增组件 WIP：CommandPalette/StatisticCard/Steps/Timeline，本轮未触碰，当前 typecheck/build 通过）
+> 后端基线：`3fced98` 及后续文档提交；前端 `Go-Frontend-Core`：`6117dda`（含 WFO-19 成本批次 Tab、WFO-13 导入待复核 Tab、WFO-22 理财目标页面、WFO-24 财富总览与仪表盘卡片、WFO-30 预算组/支出洞察页面、WFO-05 财务健康页面/仪表盘健康卡片/跳转映射修复、WFO-27 资产再平衡三步工作区、WFO-11 绩效归因解释面板、WFO-15 标的 canonical 元数据编辑、WFO-10 指标质量契约展示（IA 收益/风险 + 资产 IA 对账）、WFO-14/16 市场数据源页面、WFO-32 可观测性页面、WFO-08/09 备份与恢复演练页面、WFO-31 集成动作目录页签本地实现）；NKUI：`d1a5b99`（基础组件修复已完成并提交；并行工作区仍有新增组件 WIP：CommandPalette/StatisticCard/Steps/Timeline，本轮未触碰，当前 typecheck/build 通过）
 > 说明：仅记录本地已实际执行并通过的项目；PG/真实页面/生产演练未执行项均保持待执行。
 
 ---
@@ -32,7 +32,7 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 | 后端构建 | `go build ./...` | 通过 | 多轮模块新增后均复验 |
 | 后端全量 short 测试 | `go test -short -p 1 -timeout 600s ./...` | 通过 | 全仓库所有包均 ok，无失败/跳过失败；含新增 `zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/observability`、`zzz/asset`、`internal/modules/backup` 等包 |
 | 前端类型检查 | `npm run typecheck` | 通过 | 新增 WFO-19 成本批次 Tab、WFO-13 导入待复核 Tab、WFO-22 理财目标页面、WFO-24 财富总览页面与仪表盘卡片、WFO-30 预算组/支出洞察、WFO-05 财务健康页面与仪表盘健康卡片、WFO-27 资产再平衡三步工作区（API/类型/路由/侧边栏 v8 迁移）、财务健康跳转映射修复、WFO-11 绩效归因解释面板、WFO-15 标的 canonical 元数据编辑、WFO-10 指标质量展示、WFO-14/16 市场数据源页面（v9 迁移）、WFO-32 可观测性页面（v10 迁移）、WFO-08/09 备份与恢复演练页面（v11 迁移）及 WFO-31 集成动作目录页签后均复跑通过（NKUI 并行修复期间曾短暂报 `Tabs.vue` TS2345，随后已恢复正常） |
-| 前端构建 | `npm run build` | 通过（12.87s） | 集成动作目录页签后 1608 modules transformed；WFO-08/09 备份页面后 17.99s/1608 modules；WFO-32 可观测性页面后 14.54s/1604 modules；WFO-14/16 市场数据源页面后 14.91s/1600 modules；WFO-10 指标质量展示后 11.95s/1596 modules；WFO-15 标的 canonical 编辑后 11.72s/1593 modules；WFO-11 绩效归因面板后 15.44s/1593 modules；财务健康跳转映射修复后 17.13s/1590 modules；WFO-27 修改后 13.82s/1590 modules；WFO-05 修改后 13.27s/1586 modules；WFO-30 修改后 12.39s/1582 modules；WFO-24 修改后 12.84s/1575 modules；WFO-22 修改后 13.61s/1571 modules；WFO-13 修改后 12.31s/1567 modules；WFO-19 修改后 10.32s/1564 modules；基础基线 22.16s/1561 modules；仅既有 chunk >500kB 提示，无构建失败 |
+| 前端构建 | `npm run build` | 通过（12.16s） | 资产 IA 对账质量展示后 1620 modules transformed；集成动作目录页签后 12.87s/1608 modules；WFO-08/09 备份页面后 17.99s/1608 modules；WFO-32 可观测性页面后 14.54s/1604 modules；WFO-14/16 市场数据源页面后 14.91s/1600 modules；WFO-10 指标质量展示后 11.95s/1596 modules；WFO-15 标的 canonical 编辑后 11.72s/1593 modules；WFO-11 绩效归因面板后 15.44s/1593 modules；财务健康跳转映射修复后 17.13s/1590 modules；WFO-27 修改后 13.82s/1590 modules；WFO-05 修改后 13.27s/1586 modules；WFO-30 修改后 12.39s/1582 modules；WFO-24 修改后 12.84s/1575 modules；WFO-22 修改后 13.61s/1571 modules；WFO-13 修改后 12.31s/1567 modules；WFO-19 修改后 10.32s/1564 modules；基础基线 22.16s/1561 modules；仅既有 chunk >500kB 提示，无构建失败 |
 | 后端 `zzz/ia` 短测 | `go test -short ./zzz/ia` | 通过 | WFO-19 批次 API 增强（账户/标的名称、筛选 summary）后复跑 |
 | 后端静态检查 | `go vet ./...` | 通过 | 本轮全仓库无 vet 告警；本轮新增/修改模块 `gofmt -l` 无输出（`zzz/asset` 既有文件未格式化未触碰） |
 | 前端 WFO-05/13/19/22/24/27/30 页面 | 真实页面操作 | 待执行（网络中断） | 本地仅完成 typecheck/build，未做真实页面验证与 PG 联调 |
