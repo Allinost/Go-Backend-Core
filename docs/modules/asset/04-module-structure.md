@@ -45,7 +45,7 @@ zzz/asset/
 - `CreateJournal` 在事务内写凭证头、分录并同步账户 `balance`；`source+external_id` 命中时返回原凭证。
 - 新接口金额一律 string；旧 `/ledger` 仍为 float 兼容层，M0 不迁移旧流水。
 - 021/022 不绑定 schema 名，生产 `public` 与开发 `gobackendcore` 均可运行。
-- 汇率任务每天 00:20 同步；失败保留旧值，不影响资产总览。
+- 汇率任务每天北京时间 08:20（UTC 00:20）同步；失败保留旧值，不影响资产总览。
 - 回收站 purge 每天 00:40 清理 30 天前条目。
 
 ## 3. 已知限制

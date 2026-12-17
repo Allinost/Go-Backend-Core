@@ -669,13 +669,22 @@ func TestCreateOpenClawAPIKey(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Equal(t, "owner:read,customer:read", resp.Data.Scopes)
 
-	// 越权范围拒绝
+	// 越权范围拒绝（非管理员）
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest("POST", "/api/v1/auth/api-keys/openclaw", strings.NewReader(`{"scopes":"*:*"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 	r.ServeHTTP(w, req)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "仅管理员")
+
+	// 非管理员 access=global 返回 403
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest("POST", "/api/v1/auth/api-keys/openclaw", strings.NewReader(`{"access":"global"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusForbidden, w.Code)
 
 	// 非法 access 拒绝
 	w = httptest.NewRecorder()
@@ -684,6 +693,44 @@ func TestCreateOpenClawAPIKey(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	r.ServeHTTP(w, req)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "access 仅支持")
+}
+
+func TestCreateOpenClawGlobalAPIKey(t *testing.T) {
+	m := testModule(t)
+	r := setupRouter(m)
+	token := loginAndGetToken(t, m, r, "openclawadmin", "pass123")
+	m.rbac.AssignRole(1, "admin")
+
+	for _, body := range []string{
+		`{"name":"OpenClaw 全局","access":"global"}`,
+		`{"name":"OpenClaw 全局 Scopes","scopes":"*:*"}`,
+		`{"name":"OpenClaw 全局管理","scopes":"owner:read,integration:manage"}`,
+	} {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", "/api/v1/auth/api-keys/openclaw", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		r.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusOK, w.Code)
+
+		var resp struct {
+			Code int `json:"code"`
+			Data struct {
+				RawKey    string  `json:"raw_key"`
+				Scopes    string  `json:"scopes"`
+				ExpiresAt *string `json:"expires_at"`
+			} `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		assert.NotEmpty(t, resp.Data.RawKey)
+		assert.Nil(t, resp.Data.ExpiresAt)
+		if strings.Contains(body, "integration:manage") {
+			assert.Equal(t, "owner:read,integration:manage", resp.Data.Scopes)
+		} else {
+			assert.Equal(t, "*:*", resp.Data.Scopes)
+		}
+	}
 }
 
 func TestListAPIKeys_Own(t *testing.T) {

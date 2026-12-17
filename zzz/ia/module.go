@@ -180,6 +180,11 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/positions", m.h.ListPositions)
 	r.PUT("/positions/valuation", m.h.UpdateLastPrice)
 	r.POST("/positions/target", m.h.SetPositionTarget)
+	r.POST("/positions/opening/import", m.h.ImportOpeningPositions)
+	r.GET("/positions/opening", m.h.ListOpeningPositions)
+	r.DELETE("/positions/opening/:id", m.h.DeleteOpeningPosition)
+	r.POST("/positions/snapshot/import", m.h.ImportPositionSnapshots)
+	r.GET("/positions/snapshots", m.h.ListPositionSnapshots)
 	r.GET("/overview", m.h.Overview)
 
 	// 买卖建议

@@ -616,42 +616,133 @@ func (r *Repository) GetLedger(ctx context.Context, id int64) (*Ledger, error) {
 	return scanLedger(r.queryRow(ctx, "SELECT "+ledgerColumns+" FROM "+tableLedger+" WHERE id = ?", id))
 }
 
+func (r *Repository) GetLedgerBySourceExternal(ctx context.Context, source, externalID string) (*Ledger, error) {
+	return scanLedger(r.queryRow(ctx, "SELECT "+ledgerColumns+" FROM "+tableLedger+" WHERE source = ? AND external_id = ? ORDER BY id LIMIT 1", source, externalID))
+}
+
+// ledgerBalanceDelta 旧流水对账户余额的净额影响。
+func ledgerBalanceDelta(entryType string, amount float64) float64 {
+	switch entryType {
+	case EntryIncome, EntryInterest, EntryRevalue:
+		return round4(amount)
+	case EntryExpense, EntryFee, EntryTransfer:
+		return -round4(amount)
+	default:
+		return 0
+	}
+}
+
+func adjustAccountBalanceTx(ctx context.Context, tx *sql.Tx, accountID int64, delta float64) error {
+	if delta == 0 {
+		return nil
+	}
+	res, err := tx.ExecContext(ctx, dbutil.Rebind(
+		`UPDATE `+tableAccount+` SET balance = balance + ?::numeric, updated_at = now() WHERE id = ?`), delta, accountID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 func (r *Repository) CreateLedger(ctx context.Context, l *Ledger) (*Ledger, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if strings.TrimSpace(l.ExternalID) != "" && strings.TrimSpace(l.Source) != "" {
+		existing, gerr := scanLedger(tx.QueryRowContext(ctx, dbutil.Rebind(
+			"SELECT "+ledgerColumns+" FROM "+tableLedger+" WHERE source = ? AND external_id = ? ORDER BY id LIMIT 1"),
+			l.Source, l.ExternalID))
+		if gerr == nil {
+			_ = tx.Rollback()
+			return existing, nil
+		}
+		if gerr != sql.ErrNoRows {
+			return nil, gerr
+		}
+	}
 	var id int64
-	err := r.queryRow(ctx, `INSERT INTO `+tableLedger+`
+	err = tx.QueryRowContext(ctx, dbutil.Rebind(`INSERT INTO `+tableLedger+`
 		(account_id, item_id, entry_type, category_id, amount, currency, occurred_at, source, external_id, note)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`),
 		l.AccountID, l.ItemID, l.EntryType, l.CategoryID, l.Amount, l.Currency, l.OccurredAt, l.Source, l.ExternalID, l.Note).Scan(&id)
 	if err != nil {
+		return nil, err
+	}
+	if l.AccountID != nil {
+		if err = adjustAccountBalanceTx(ctx, tx, *l.AccountID, ledgerBalanceDelta(l.EntryType, l.Amount)); err != nil {
+			return nil, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
 	return r.GetLedger(ctx, id)
 }
 
 func (r *Repository) UpdateLedger(ctx context.Context, l *Ledger) error {
-	res, err := r.exec(ctx, `UPDATE `+tableLedger+`
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	old, err := scanLedger(tx.QueryRowContext(ctx, dbutil.Rebind(
+		"SELECT "+ledgerColumns+" FROM "+tableLedger+" WHERE id = ? FOR UPDATE"), l.ID))
+	if err != nil {
+		return err
+	}
+	if old.AccountID != nil {
+		if err = adjustAccountBalanceTx(ctx, tx, *old.AccountID, -ledgerBalanceDelta(old.EntryType, old.Amount)); err != nil {
+			return err
+		}
+	}
+	if l.AccountID != nil {
+		if err = adjustAccountBalanceTx(ctx, tx, *l.AccountID, ledgerBalanceDelta(l.EntryType, l.Amount)); err != nil {
+			return err
+		}
+	}
+	res, err := tx.ExecContext(ctx, dbutil.Rebind(`UPDATE `+tableLedger+`
 		SET account_id = ?, item_id = ?, entry_type = ?, category_id = ?, amount = ?, currency = ?,
-		    occurred_at = ?, source = ?, external_id = ?, note = ? WHERE id = ?`,
-		l.AccountID, l.ItemID, l.EntryType, l.CategoryID, l.Amount, l.Currency, l.OccurredAt,
-		l.Source, l.ExternalID, l.Note, l.ID)
+		    occurred_at = ?, source = ?, external_id = ?, note = ? WHERE id = ?`),
+		l.AccountID, l.ItemID, l.EntryType, l.CategoryID, l.Amount, l.Currency,
+		l.OccurredAt, l.Source, l.ExternalID, l.Note, l.ID)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return sql.ErrNoRows
 	}
-	return nil
+	return tx.Commit()
 }
 
 func (r *Repository) DeleteLedger(ctx context.Context, id int64) error {
-	res, err := r.exec(ctx, `DELETE FROM `+tableLedger+` WHERE id = ?`, id)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	old, err := scanLedger(tx.QueryRowContext(ctx, dbutil.Rebind(
+		"SELECT "+ledgerColumns+" FROM "+tableLedger+" WHERE id = ? FOR UPDATE"), id))
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, dbutil.Rebind(`DELETE FROM `+tableLedger+` WHERE id = ?`), id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return sql.ErrNoRows
 	}
-	return nil
+	if old.AccountID != nil {
+		if err = adjustAccountBalanceTx(ctx, tx, *old.AccountID, -ledgerBalanceDelta(old.EntryType, old.Amount)); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // BillRow 账单聚合行。
@@ -751,13 +842,32 @@ func (r *Repository) UpsertFxRate(ctx context.Context, req *UpsertFxRateReq) err
 	if date == "" {
 		date = time.Now().Format("2006-01-02")
 	}
+	currency := strings.ToUpper(req.Currency)
 	// 手动汇率优先：已有 manual 记录时自动同步不得覆盖；手动写入允许覆盖任何来源。
-	_, err := r.exec(ctx, `INSERT INTO `+tableFxRate+` (currency, rate_to_cny, rate_date, note)
+	result, err := r.exec(ctx, `INSERT INTO `+tableFxRate+` (currency, rate_to_cny, rate_date, note)
 		VALUES (?, ?, ?::date, ?)
 		ON CONFLICT (currency, rate_date) DO UPDATE SET rate_to_cny = EXCLUDED.rate_to_cny, note = EXCLUDED.note
 		WHERE `+tableFxRate+`.note NOT LIKE 'manual%' OR EXCLUDED.note LIKE 'manual%'`,
-		strings.ToUpper(req.Currency), req.RateToCNY, date, req.Note)
-	return err
+		currency, req.RateToCNY, date, req.Note)
+	if err != nil {
+		return err
+	}
+	// 同步到 IA 汇率表，保证投资分析「汇率与趋势」与资产汇率使用同一份数据。
+	affected, _ := result.RowsAffected()
+	if affected > 0 && currency != "" && currency != "CNY" {
+		source := "manual"
+		if strings.HasPrefix(req.Note, "auto:") || req.Note == "auto" {
+			source = "er-api"
+		}
+		if _, ierr := r.exec(ctx, `INSERT INTO zzz_ia_fx_rates (base_ccy, quote_ccy, rate, rate_date, source)
+			VALUES ('CNY', ?, ?, ?::date, ?)
+			ON CONFLICT (base_ccy, quote_ccy, rate_date) DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source
+			WHERE zzz_ia_fx_rates.source NOT LIKE 'manual%' OR EXCLUDED.source LIKE 'manual%'`,
+			currency, req.RateToCNY, date, source); ierr != nil {
+			return ierr
+		}
+	}
+	return nil
 }
 
 // ---------- 图表偏好 ----------

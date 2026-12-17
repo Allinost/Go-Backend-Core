@@ -62,6 +62,12 @@ func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq) (*Ac
 	if req.CommissionRate != nil && (*req.CommissionRate < 0 || *req.CommissionRate > 0.01) {
 		return nil, NewIAError(ErrInvalidParams, "佣金费率应在 0-1% 之间")
 	}
+	if req.ETFCommissionRate != nil && (*req.ETFCommissionRate < 0 || *req.ETFCommissionRate > 0.01) {
+		return nil, NewIAError(ErrInvalidParams, "ETF 佣金费率应在 0-1% 之间")
+	}
+	if req.ExtraFeeRate != nil && (*req.ExtraFeeRate < 0 || *req.ExtraFeeRate > 0.01) {
+		return nil, NewIAError(ErrInvalidParams, "额外费率应在 0-1% 之间")
+	}
 	if req.SubjectID != nil && *req.SubjectID <= 0 {
 		req.SubjectID = nil
 	}
@@ -90,6 +96,12 @@ func (s *Service) UpdateAccount(ctx context.Context, id string, req *UpdateAccou
 	}
 	if req.CommissionRate != nil && (*req.CommissionRate < 0 || *req.CommissionRate > 0.01) {
 		return nil, NewIAError(ErrInvalidParams, "佣金费率应在 0-1% 之间")
+	}
+	if req.ETFCommissionRate != nil && (*req.ETFCommissionRate < 0 || *req.ETFCommissionRate > 0.01) {
+		return nil, NewIAError(ErrInvalidParams, "ETF 佣金费率应在 0-1% 之间")
+	}
+	if req.ExtraFeeRate != nil && (*req.ExtraFeeRate < 0 || *req.ExtraFeeRate > 0.01) {
+		return nil, NewIAError(ErrInvalidParams, "额外费率应在 0-1% 之间")
 	}
 	if req.SubjectID != nil {
 		if *req.SubjectID <= 0 {
@@ -436,9 +448,14 @@ func (s *Service) CreateCashFlow(ctx context.Context, req *CreateCashFlowReq) (*
 	} else if !isDateStr(date) {
 		return nil, NewIAError(ErrInvalidDate)
 	}
+	source := strings.TrimSpace(req.Source)
+	if source == "" {
+		source = "manual"
+	}
 	return s.repo.CreateCashFlow(ctx, &CashFlow{
 		AccountID: req.AccountID, FlowType: req.FlowType, Amount: req.Amount,
 		Currency: currency, FlowDate: date, CounterAcctID: req.CounterAcctID, Remark: req.Remark,
+		Source: source, ExternalID: strings.TrimSpace(req.ExternalID), AssetAccountID: req.AssetAccountID,
 	})
 }
 
@@ -757,8 +774,10 @@ func applySplitToLots(lots []*costLot, ratio float64) {
 
 // ReplayAccountAll 重放某账户下全部标的持仓（成本法切换时调用）
 func (s *Service) ReplayAccountAll(ctx context.Context, accountID string) error {
-	const q = `SELECT DISTINCT asset_id FROM zzz_ia_transactions WHERE account_id = ? AND status = 'confirmed'`
-	rows, err := s.repo.query(ctx, q, accountID)
+	const q = `SELECT asset_id FROM zzz_ia_transactions WHERE account_id = ? AND status = 'confirmed'
+		UNION
+		SELECT asset_id FROM zzz_ia_opening_positions WHERE account_id = ?`
+	rows, err := s.repo.query(ctx, q, accountID, accountID)
 	if err != nil {
 		return err
 	}
@@ -799,8 +818,31 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 	}
 
 	method := CostMethod(acct.CostMethod)
-	var shares, costAmount float64        // 加权平均/持仓总成本状态
-	var lots []*costLot                   // FIFO/LIFO/HIFO 批次列表（含已平仓批次）
+	opening, err := s.repo.GetOpeningPosition(ctx, accountID, assetID)
+	if err != nil && err != sql.ErrNoRows {
+		return err
+	}
+	if err == sql.ErrNoRows {
+		opening = nil
+	}
+	var shares, costAmount float64 // 加权平均/持仓总成本状态
+	var lots []*costLot            // FIFO/LIFO/HIFO 批次列表（含已平仓批次）
+	if opening != nil && opening.Shares > 0 {
+		shares = opening.Shares
+		costAmount = opening.CostAmount
+		if costAmount <= 0 && opening.AvgCost > 0 {
+			costAmount = opening.Shares * opening.AvgCost
+		}
+		if isLotCostMethod(method) {
+			openedAt := time.Now()
+			if strings.TrimSpace(opening.AsOf) != "" {
+				if t, perr := time.ParseInLocation(dateLayout, opening.AsOf, time.Local); perr == nil {
+					openedAt = t
+				}
+			}
+			lots = append(lots, newCostLot(0, opening.Shares, costAmount, openedAt))
+		}
+	}
 	var realizedLots []RealizedPnL        // 已实现收益台账重建结果
 	sellResults := make(map[int64][2]any) // txID → [method, net_pnl]
 	now := time.Now()

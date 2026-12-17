@@ -35,19 +35,36 @@ func TestRepositoryIAMutationsPostgres(t *testing.T) {
 	require.Equal(t, newName, updatedAcct.Name)
 	require.NoError(t, svc.DeleteAccount(ctx, emptyAcct.ID))
 
-	// 佣金费率：创建、回读、更新与范围校验（0-1%）
+	// 佣金/ETF/额外费率：创建、回读、更新与范围校验（0-1%）
 	rate := 0.0005
-	commissionAcct, err := svc.CreateAccount(ctx, &CreateAccountReq{Name: "佣金账户", Type: "broker", Currency: "CNY", CommissionRate: &rate})
+	etfRate := 0.0001
+	extraRate := 0.00005
+	commissionAcct, err := svc.CreateAccount(ctx, &CreateAccountReq{
+		Name: "佣金账户", Type: "broker", Currency: "CNY",
+		CommissionRate: &rate, ETFCommissionRate: &etfRate, ExtraFeeRate: &extraRate,
+	})
 	require.NoError(t, err)
 	require.InDelta(t, 0.0005, commissionAcct.CommissionRate, 1e-9)
+	require.InDelta(t, 0.0001, commissionAcct.ETFCommissionRate, 1e-9)
+	require.InDelta(t, 0.00005, commissionAcct.ExtraFeeRate, 1e-9)
 	newRate := 0.00025
-	updatedCommission, err := svc.UpdateAccount(ctx, commissionAcct.ID, &UpdateAccountReq{CommissionRate: &newRate})
+	newETFRate := 0.00008
+	newExtraRate := 0.00002
+	updatedCommission, err := svc.UpdateAccount(ctx, commissionAcct.ID, &UpdateAccountReq{
+		CommissionRate: &newRate, ETFCommissionRate: &newETFRate, ExtraFeeRate: &newExtraRate,
+	})
 	require.NoError(t, err)
 	require.InDelta(t, 0.00025, updatedCommission.CommissionRate, 1e-9)
+	require.InDelta(t, 0.00008, updatedCommission.ETFCommissionRate, 1e-9)
+	require.InDelta(t, 0.00002, updatedCommission.ExtraFeeRate, 1e-9)
 	badRate := 0.02
 	_, err = svc.CreateAccount(ctx, &CreateAccountReq{Name: "非法佣金账户", Type: "broker", Currency: "CNY", CommissionRate: &badRate})
 	require.Error(t, err)
 	_, err = svc.UpdateAccount(ctx, commissionAcct.ID, &UpdateAccountReq{CommissionRate: &badRate})
+	require.Error(t, err)
+	_, err = svc.UpdateAccount(ctx, commissionAcct.ID, &UpdateAccountReq{ETFCommissionRate: &badRate})
+	require.Error(t, err)
+	_, err = svc.UpdateAccount(ctx, commissionAcct.ID, &UpdateAccountReq{ExtraFeeRate: &badRate})
 	require.Error(t, err)
 	require.NoError(t, svc.DeleteAccount(ctx, commissionAcct.ID))
 

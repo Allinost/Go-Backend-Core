@@ -165,18 +165,20 @@ const (
 
 // Account 投资账户，对应 zzz_ia_accounts 表
 type Account struct {
-	ID             string    `json:"id" db:"id"`
-	Name           string    `json:"name" db:"name"`
-	Type           string    `json:"type" db:"type"`
-	Broker         string    `json:"broker,omitempty" db:"broker"`
-	Currency       string    `json:"currency" db:"currency"`
-	CostMethod     string    `json:"cost_method" db:"cost_method"`
-	CommissionRate float64   `json:"commission_rate" db:"commission_rate"`
-	Status         string    `json:"status" db:"status"`
-	Remark         string    `json:"remark,omitempty" db:"remark"`
-	SubjectID      *int64    `json:"subject_id,omitempty" db:"subject_id"`
-	CreatedAt      time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
+	ID                string    `json:"id" db:"id"`
+	Name              string    `json:"name" db:"name"`
+	Type              string    `json:"type" db:"type"`
+	Broker            string    `json:"broker,omitempty" db:"broker"`
+	Currency          string    `json:"currency" db:"currency"`
+	CostMethod        string    `json:"cost_method" db:"cost_method"`
+	CommissionRate    float64   `json:"commission_rate" db:"commission_rate"`
+	ETFCommissionRate float64   `json:"etf_commission_rate" db:"etf_commission_rate"`
+	ExtraFeeRate      float64   `json:"extra_fee_rate" db:"extra_fee_rate"`
+	Status            string    `json:"status" db:"status"`
+	Remark            string    `json:"remark,omitempty" db:"remark"`
+	SubjectID         *int64    `json:"subject_id,omitempty" db:"subject_id"`
+	CreatedAt         time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // Asset 标的主数据，对应 zzz_ia_assets 表
@@ -246,15 +248,18 @@ type AssetResolveResp struct {
 
 // CashFlow 资金流水（入金/出金/划转），对应 zzz_ia_cash_flows 表
 type CashFlow struct {
-	ID            int64     `json:"id" db:"id"`
-	AccountID     string    `json:"account_id" db:"account_id"`
-	FlowType      string    `json:"flow_type" db:"flow_type"`
-	Amount        float64   `json:"amount" db:"amount"`
-	Currency      string    `json:"currency" db:"currency"`
-	FlowDate      string    `json:"flow_date" db:"flow_date"`                             // YYYY-MM-DD
-	CounterAcctID string    `json:"counter_account_id,omitempty" db:"counter_account_id"` // 划转对手方账户
-	Remark        string    `json:"remark,omitempty" db:"remark"`
-	CreatedAt     time.Time `json:"created_at" db:"created_at"`
+	ID             int64     `json:"id" db:"id"`
+	AccountID      string    `json:"account_id" db:"account_id"`
+	FlowType       string    `json:"flow_type" db:"flow_type"`
+	Amount         float64   `json:"amount" db:"amount"`
+	Currency       string    `json:"currency" db:"currency"`
+	FlowDate       string    `json:"flow_date" db:"flow_date"`                             // YYYY-MM-DD
+	CounterAcctID  string    `json:"counter_account_id,omitempty" db:"counter_account_id"` // 划转对手方账户
+	Remark         string    `json:"remark,omitempty" db:"remark"`
+	Source         string    `json:"source,omitempty" db:"source"`
+	ExternalID     string    `json:"external_id,omitempty" db:"external_id"`
+	AssetAccountID *int64    `json:"asset_account_id,omitempty" db:"asset_account_id"`
+	CreatedAt      time.Time `json:"created_at" db:"created_at"`
 }
 
 // Transaction 交易流水，对应 zzz_ia_transactions 表。
@@ -396,27 +401,31 @@ type AllocationItem struct {
 
 // CreateAccountReq 创建账户请求
 type CreateAccountReq struct {
-	Name           string   `json:"name" binding:"required,max=100"`
-	Type           string   `json:"type" binding:"required"`
-	Broker         string   `json:"broker,omitempty"`
-	Currency       string   `json:"currency,omitempty"`        // 默认 CNY
-	CostMethod     string   `json:"cost_method,omitempty"`     // 默认 wa
-	CommissionRate *float64 `json:"commission_rate,omitempty"` // 默认 0，0.0005 = 万5
-	Remark         string   `json:"remark,omitempty"`
-	SubjectID      *int64   `json:"subject_id,omitempty"`
+	Name              string   `json:"name" binding:"required,max=100"`
+	Type              string   `json:"type" binding:"required"`
+	Broker            string   `json:"broker,omitempty"`
+	Currency          string   `json:"currency,omitempty"`            // 默认 CNY
+	CostMethod        string   `json:"cost_method,omitempty"`         // 默认 wa
+	CommissionRate    *float64 `json:"commission_rate,omitempty"`     // 默认 0，0.0005 = 万5
+	ETFCommissionRate *float64 `json:"etf_commission_rate,omitempty"` // 默认 0，0 表示沿用 commission_rate
+	ExtraFeeRate      *float64 `json:"extra_fee_rate,omitempty"`      // 额外费率，0.00005 = 万0.5
+	Remark            string   `json:"remark,omitempty"`
+	SubjectID         *int64   `json:"subject_id,omitempty"`
 }
 
 // UpdateAccountReq 更新账户请求
 type UpdateAccountReq struct {
-	Name           *string  `json:"name,omitempty"`
-	Type           *string  `json:"type,omitempty"`
-	Broker         *string  `json:"broker,omitempty"`
-	Currency       *string  `json:"currency,omitempty"`
-	CostMethod     *string  `json:"cost_method,omitempty"`
-	CommissionRate *float64 `json:"commission_rate,omitempty"`
-	Status         *string  `json:"status,omitempty"`
-	Remark         *string  `json:"remark,omitempty"`
-	SubjectID      *int64   `json:"subject_id,omitempty"`
+	Name              *string  `json:"name,omitempty"`
+	Type              *string  `json:"type,omitempty"`
+	Broker            *string  `json:"broker,omitempty"`
+	Currency          *string  `json:"currency,omitempty"`
+	CostMethod        *string  `json:"cost_method,omitempty"`
+	CommissionRate    *float64 `json:"commission_rate,omitempty"`
+	ETFCommissionRate *float64 `json:"etf_commission_rate,omitempty"`
+	ExtraFeeRate      *float64 `json:"extra_fee_rate,omitempty"`
+	Status            *string  `json:"status,omitempty"`
+	Remark            *string  `json:"remark,omitempty"`
+	SubjectID         *int64   `json:"subject_id,omitempty"`
 }
 
 // ListAccountsReq 账户列表请求
@@ -494,13 +503,16 @@ func (r *ListAssetsReq) Offset() int { return (r.Page - 1) * r.PageSize }
 
 // CreateCashFlowReq 创建资金流水请求
 type CreateCashFlowReq struct {
-	AccountID     string  `json:"account_id" binding:"required"`
-	FlowType      string  `json:"flow_type" binding:"required"`
-	Amount        float64 `json:"amount" binding:"required,gt=0"`
-	Currency      string  `json:"currency,omitempty"`
-	FlowDate      string  `json:"flow_date,omitempty"` // 默认今天
-	CounterAcctID string  `json:"counter_account_id,omitempty"`
-	Remark        string  `json:"remark,omitempty"`
+	AccountID      string  `json:"account_id" binding:"required"`
+	FlowType       string  `json:"flow_type" binding:"required"`
+	Amount         float64 `json:"amount" binding:"required,gt=0"`
+	Currency       string  `json:"currency,omitempty"`
+	FlowDate       string  `json:"flow_date,omitempty"` // 默认今天
+	CounterAcctID  string  `json:"counter_account_id,omitempty"`
+	Remark         string  `json:"remark,omitempty"`
+	Source         string  `json:"source,omitempty"`
+	ExternalID     string  `json:"external_id,omitempty"`
+	AssetAccountID *int64  `json:"asset_account_id,omitempty"`
 }
 
 // ListCashFlowsReq 资金流水的表请求
@@ -718,6 +730,142 @@ type SetPositionTargetReq struct {
 	AssetID       string  `json:"asset_id" binding:"required"`
 	TargetPrice   float64 `json:"target_price"`    // 追踪目标价，0=清除
 	StopLossPrice float64 `json:"stop_loss_price"` // 止损参考价，0=清除
+}
+
+// OpeningPosition 期初持仓（重放基线，不生成交易），对应 zzz_ia_opening_positions。
+type OpeningPosition struct {
+	ID         int64     `json:"id" db:"id"`
+	AccountID  string    `json:"account_id" db:"account_id"`
+	AssetID    string    `json:"asset_id" db:"asset_id"`
+	Shares     float64   `json:"shares" db:"shares"`
+	AvgCost    float64   `json:"avg_cost" db:"avg_cost"`
+	CostAmount float64   `json:"cost_amount" db:"cost_amount"`
+	AsOf       string    `json:"as_of" db:"as_of"`
+	Currency   string    `json:"currency" db:"currency"`
+	Source     string    `json:"source,omitempty" db:"source"`
+	ExternalID string    `json:"external_id,omitempty" db:"external_id"`
+	Note       string    `json:"note,omitempty" db:"note"`
+	CreatedAt  time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
+	Asset      *Asset    `json:"asset,omitempty" db:"-"`
+}
+
+// ImportOpeningPositionItem 期初持仓导入行。
+type ImportOpeningPositionItem struct {
+	AssetID    string  `json:"asset_id,omitempty"`
+	Code       string  `json:"code,omitempty"`
+	Market     string  `json:"market,omitempty"`
+	Name       string  `json:"name,omitempty"`
+	AssetType  string  `json:"asset_type,omitempty"`
+	Shares     float64 `json:"shares" binding:"required,gt=0"`
+	AvgCost    float64 `json:"avg_cost,omitempty"`
+	CostAmount float64 `json:"cost_amount,omitempty"`
+	Currency   string  `json:"currency,omitempty"`
+	AsOf       string  `json:"as_of,omitempty"`
+	ExternalID string  `json:"external_id,omitempty"`
+	Note       string  `json:"note,omitempty"`
+}
+
+// ImportOpeningPositionsReq 期初持仓批量导入请求。
+type ImportOpeningPositionsReq struct {
+	AccountID   string                      `json:"account_id" binding:"required"`
+	Positions   []ImportOpeningPositionItem `json:"positions" binding:"required,min=1"`
+	AutoCreate  bool                        `json:"auto_create,omitempty"`
+	DefaultType string                      `json:"default_type,omitempty"`
+	AsOf        string                      `json:"as_of,omitempty"`
+	Source      string                      `json:"source,omitempty"`
+	Actor       string                      `json:"-"`
+}
+
+// ImportOpeningPositionResultItem 期初持仓导入行结果。
+type ImportOpeningPositionResultItem struct {
+	Index   int              `json:"index"`
+	Code    string           `json:"code,omitempty"`
+	Market  string           `json:"market,omitempty"`
+	AssetID string           `json:"asset_id,omitempty"`
+	Status  string           `json:"status"` // created / updated / failed
+	Error   string           `json:"error,omitempty"`
+	Opening *OpeningPosition `json:"opening,omitempty"`
+}
+
+// ImportOpeningPositionsResult 期初持仓导入结果。
+type ImportOpeningPositionsResult struct {
+	AccountID string                            `json:"account_id"`
+	AsOf      string                            `json:"as_of"`
+	Total     int                               `json:"total"`
+	Created   int                               `json:"created"`
+	Updated   int                               `json:"updated"`
+	Failed    int                               `json:"failed"`
+	Items     []ImportOpeningPositionResultItem `json:"items"`
+	Errors    []string                          `json:"errors,omitempty"`
+}
+
+// PositionSnapshot 持仓快照（只存时点，不生成交易）。
+type PositionSnapshot struct {
+	ID          int64          `json:"id" db:"id"`
+	SnapDate    string         `json:"snap_date" db:"snap_date"`
+	AccountID   string         `json:"account_id" db:"account_id"`
+	AssetID     string         `json:"asset_id,omitempty" db:"asset_id"`
+	Code        string         `json:"code" db:"code"`
+	Market      string         `json:"market,omitempty" db:"market"`
+	Name        string         `json:"name,omitempty" db:"name"`
+	AssetType   string         `json:"asset_type,omitempty" db:"asset_type"`
+	Currency    string         `json:"currency" db:"currency"`
+	Shares      float64        `json:"shares" db:"shares"`
+	AvgCost     float64        `json:"avg_cost" db:"avg_cost"`
+	CostAmount  float64        `json:"cost_amount" db:"cost_amount"`
+	LastPrice   float64        `json:"last_price" db:"last_price"`
+	MarketValue float64        `json:"market_value" db:"market_value"`
+	Source      string         `json:"source,omitempty" db:"source"`
+	ExternalID  string         `json:"external_id,omitempty" db:"external_id"`
+	Raw         map[string]any `json:"raw,omitempty" db:"-"`
+	CreatedAt   time.Time      `json:"created_at" db:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at" db:"updated_at"`
+}
+
+// ImportPositionSnapshotItem 持仓快照导入行。
+type ImportPositionSnapshotItem struct {
+	AssetID     string         `json:"asset_id,omitempty"`
+	Code        string         `json:"code" binding:"required"`
+	Market      string         `json:"market,omitempty"`
+	Name        string         `json:"name,omitempty"`
+	AssetType   string         `json:"asset_type,omitempty"`
+	Currency    string         `json:"currency,omitempty"`
+	Shares      float64        `json:"shares" binding:"required,gte=0"`
+	AvgCost     float64        `json:"avg_cost,omitempty"`
+	CostAmount  float64        `json:"cost_amount,omitempty"`
+	LastPrice   float64        `json:"last_price,omitempty"`
+	MarketValue float64        `json:"market_value,omitempty"`
+	ExternalID  string         `json:"external_id,omitempty"`
+	Raw         map[string]any `json:"raw,omitempty"`
+}
+
+// ImportPositionSnapshotsReq 持仓快照导入请求。
+type ImportPositionSnapshotsReq struct {
+	AccountID string                       `json:"account_id" binding:"required"`
+	SnapDate  string                       `json:"snap_date,omitempty"`
+	Source    string                       `json:"source,omitempty"`
+	Positions []ImportPositionSnapshotItem `json:"positions" binding:"required,min=1"`
+	Actor     string                       `json:"-"`
+}
+
+// ImportPositionSnapshotsResult 持仓快照导入结果。
+type ImportPositionSnapshotsResult struct {
+	AccountID string             `json:"account_id"`
+	SnapDate  string             `json:"snap_date"`
+	Total     int                `json:"total"`
+	Imported  int                `json:"imported"`
+	Failed    int                `json:"failed"`
+	Items     []PositionSnapshot `json:"items"`
+	Errors    []string           `json:"errors,omitempty"`
+}
+
+// ListPositionSnapshotsReq 持仓快照查询。
+type ListPositionSnapshotsReq struct {
+	AccountID string `form:"account_id"`
+	Date      string `form:"date"`
+	Start     string `form:"start"`
+	End       string `form:"end"`
 }
 
 // AdviceAction 建议动作

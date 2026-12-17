@@ -78,7 +78,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 		},
 		{
 			Name:        "asset.ledger.create",
-			Description: "写入分类账单流水（OpenClaw 记账用），默认 source=openclaw",
+			Description: "写入分类账单流水（OpenClaw 记账用），默认 source=openclaw；同步回写账户余额",
 			Scopes:      []string{authz.ScopeOwnerWrite},
 			Mutating:    true,
 			Handler: func(ctx context.Context, req action.Request) (any, error) {
@@ -93,6 +93,110 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 			},
 		},
 		{
+			Name:        "asset.ledger.batch_create",
+			Description: "批量写入分类账单流水（按 source+external_id 幂等，单次最多 10000 条），逐条回写账户余额",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params BatchCreateLedgerReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				if params.Source == "" {
+					params.Source = "openclaw"
+				}
+				return svc.CreateLedgerBatch(ctx, &params)
+			},
+		},
+		{
+			Name:        "asset.ledger.update",
+			Description: "修改分类账单流水，自动回写账户余额差额",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID       int64 `json:"id"`
+					LedgerID int64 `json:"ledger_id"`
+					UpdateLedgerReq
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				id := params.ID
+				if id == 0 {
+					id = params.LedgerID
+				}
+				return svc.UpdateLedger(ctx, id, &params.UpdateLedgerReq)
+			},
+		},
+		{
+			Name:        "asset.ledger.delete",
+			Description: "删除分类账单流水，回滚对应账户余额",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID       int64 `json:"id"`
+					LedgerID int64 `json:"ledger_id"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				id := params.ID
+				if id == 0 {
+					id = params.LedgerID
+				}
+				if err := svc.DeleteLedger(ctx, id); err != nil {
+					return nil, err
+				}
+				return map[string]any{"ok": true, "id": id}, nil
+			},
+		},
+		{
+			Name:        "asset.category.update",
+			Description: "修改资产分类",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID         int64 `json:"id"`
+					CategoryID int64 `json:"category_id"`
+					UpdateCategoryReq
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				id := params.ID
+				if id == 0 {
+					id = params.CategoryID
+				}
+				return svc.UpdateCategory(ctx, id, &params.UpdateCategoryReq)
+			},
+		},
+		{
+			Name:        "asset.category.delete",
+			Description: "删除资产分类（被引用时拒绝）",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID         int64 `json:"id"`
+					CategoryID int64 `json:"category_id"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				id := params.ID
+				if id == 0 {
+					id = params.CategoryID
+				}
+				if err := svc.DeleteCategory(ctx, id); err != nil {
+					return nil, err
+				}
+				return map[string]any{"ok": true, "id": id}, nil
+			},
+		},
+		{
 			Name:        "asset.account.create",
 			Description: "创建资产账户（银行卡/信用卡/投资/储值等）",
 			Scopes:      []string{authz.ScopeOwnerWrite},
@@ -103,6 +207,50 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 					return nil, err
 				}
 				return svc.CreateAccount(ctx, &params, "openclaw")
+			},
+		},
+		{
+			Name:        "asset.account.update",
+			Description: "修改资产账户",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID        int64 `json:"id"`
+					AccountID int64 `json:"account_id"`
+					UpdateAccountReq
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				id := params.ID
+				if id == 0 {
+					id = params.AccountID
+				}
+				return svc.UpdateAccount(ctx, id, &params.UpdateAccountReq, "openclaw")
+			},
+		},
+		{
+			Name:        "asset.account.delete",
+			Description: "删除资产账户（存在条目/流水引用时拒绝）",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID        int64 `json:"id"`
+					AccountID int64 `json:"account_id"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				id := params.ID
+				if id == 0 {
+					id = params.AccountID
+				}
+				if err := svc.DeleteAccount(ctx, id); err != nil {
+					return nil, err
+				}
+				return map[string]any{"ok": true, "id": id}, nil
 			},
 		},
 		{

@@ -525,7 +525,7 @@ func indexDisplayName(secid string) string {
 // 多币种：汇率自动刷新
 // ============================================================================
 
-// RefreshFxRates 自动刷新 CNY→USD/HKD 最新汇率写入 fx_rates（source=auto）
+// RefreshFxRates 自动刷新 CNY→主要币种最新汇率写入 fx_rates（source=er-api），并同步资产汇率表。
 func (s *Service) RefreshFxRates(ctx context.Context) (*FxRefreshResult, error) {
 	if s.quotes == nil {
 		return nil, NewIAError(ErrQuoteUnavailable)

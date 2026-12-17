@@ -31,7 +31,7 @@
 | `eastmoney_screen.go` | clist 全市场 A 股快照分页拉取（含单股 fallback） | ✅ |
 | `fund.go` | 天天基金 fundgz：场外基金官方净值 + 实时估值（JSONP） | ✅（在 quote_test） |
 | `kline.go` | 东方财富日 K 线、基准指数 secid 映射、序列归一化 | ✅ |
-| `fx.go` | 免费汇率 open.er-api.com：CNY 基准拉取 USD/HKD | ✅ |
+| `fx.go` | 免费汇率 open.er-api.com：CNY 基准拉取主要币种（USD/EUR/HKD/JPY/GBP/AUD/CAD/SGD/CHF） | ✅ |
 
 ---
 

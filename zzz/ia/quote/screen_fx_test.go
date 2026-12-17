@@ -47,7 +47,7 @@ func TestParseFxResponse_Errors(t *testing.T) {
 	if _, err := parseFxResponse([]byte(`not-json`), nil); err == nil {
 		t.Fatal("expected error for bad json")
 	}
-	if _, err := parseFxResponse([]byte(`{"result":"success","rates":{"JPY":20}}`), SupportedQuoteCcys); err == nil {
+	if _, err := parseFxResponse([]byte(`{"result":"success","rates":{"JPY":20}}`), []string{"USD", "HKD"}); err == nil {
 		t.Fatal("expected error when targets missing")
 	}
 }

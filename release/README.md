@@ -1,11 +1,16 @@
 # Go-Backend-Core Release
 
-- Commit: 31f91be + working tree（本地资产/美食/高分屏等改动）
+- Commit: a9b6b1b + working tree（资产流水/期初持仓/现金联动/价格三位小数等本地改动保留）
 - Branch: feature-V3
-- Built: 2026-12-15
+- Built: 2026-12-17
 - Binary: `./server`（linux/amd64，CGO disabled，已 strip）
 
-> 本次包含财务域迁移 020–030；部署后需执行一次 schema migrate。
+> 本次包含财务域迁移 020–044；部署后需执行一次 schema migrate。
+> 远端新增：成本批次（FIFO/LIFO/HIFO）、证券账户间转移、目标规划、再平衡工作台、财富规划、可观测性、预算规划洞察、FX Provider 配置持久化与 K 线代码复用、财务健康/备份/归因/数据质量页面。
+> 本地保留：旧流水余额回写与幂等、批量导入（/ledger/batch）、分类/账户/流水 update/delete MCP 工具；IA 期初持仓、持仓快照导入与资产转账现金联动（037_ia_position_import_and_cash_link）；IA 账户 ETF 佣金费率与额外费率（036_ia_account_fee_rates）；IA/资产汇率双向同步与全局 OpenClaw Key；股票/ETF 价格三位小数展示。
+> 新增管理员全局 OpenClaw Key（`/auth/api-keys/openclaw` 支持 `access=global` / `*:*`，仅管理员）；汇率自动同步调整为北京时间 08:20（UTC 00:20）。
+> 新增调度任务最终失败 Webhook 告警、当前用户权限集合返回，前端 viewer 角色按权限隐藏资产写操作按钮。
+> 新增美食历史记录与回顾（031_food_history）、永久 API Key、ShopChecker 美团团购/酒店价格监控，并修复优惠有效期时区误判。
 > 已包含调度器消费 scheduler:tasks 队列修复，确保任务按队列执行。
 > 已包含主体 parent_id=0 作为根主体的修复及最新资产/IA 回归测试文档。
 > 已包含最新 IA 券商对账单导入：JSON / CSV / XLSX / XLS、GBK 表头兼容与 MCP 只读导入动作。

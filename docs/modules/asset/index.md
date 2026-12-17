@@ -55,7 +55,7 @@ POST           /api/v1/zzz-asset/journals/trash/purge
 - `ownership`：own / joint / managed / third_party
 - `share_scope`：private / household / custom
 - `linked_account_id` 做资金链去重，服务层检测环
-- 汇率每日自动同步：`asset_fx_sync`（00:20），主源 open.er-api.com，备用 Frankfurter
+- 汇率每日自动同步：`asset_fx_sync`（北京时间 08:20，UTC 00:20），主源 open.er-api.com，备用 Frankfurter
 - 手动同步：`POST /api/v1/zzz-asset/fx-rates/sync`
 - 详见 [05-fx-sync.md](05-fx-sync.md)
 
@@ -134,6 +134,8 @@ GET/PUT/DELETE /api/v1/zzz-asset/ledger/:id
 - 分类、账户/条目、币种、时间、来源、外部 ID
 - 分页 + 时间/分类/账户/来源筛选
 - 导出：`GET /api/v1/zzz-asset/ledger/export` 返回 CSV（同筛选条件，前端「导出 CSV」按钮）
+- 余额回写：创建/修改/删除流水时在事务内同步 `zzz_asset_account.balance`（income/interest/revalue 增加，expense/fee/transfer 扣减），并支持 `source+external_id` 幂等
+- 批量导入：`POST /api/v1/zzz-asset/ledger/batch`，请求体 `{ "source": "import", "entries": [...] }`，单次最多 10000 条，返回逐行 created/duplicate/failed 结果
 
 ### 1.6 报表
 

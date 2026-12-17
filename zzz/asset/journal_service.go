@@ -6,6 +6,9 @@ import (
 	"math/big"
 	"strings"
 	"time"
+
+	"github.com/Allinost/go-backend-core/internal/pkg/logger"
+	ia "github.com/Allinost/go-backend-core/zzz/ia"
 )
 
 const trashRetentionDays = 30
@@ -300,7 +303,84 @@ func (s *Service) CreateTransfer(ctx context.Context, req *CreateTransferReq, ac
 			return nil, err
 		}
 	}
-	return s.repo.CreateJournalWithPostings(ctx, journal, postings)
+	created, err := s.repo.CreateJournalWithPostings(ctx, journal, postings)
+	if err != nil {
+		return nil, err
+	}
+	s.syncTransferToIACash(ctx, from, to, created, req.Note)
+	return created, nil
+}
+
+// syncTransferToIACash 将资产账户转账联动到 IA 现金流水：
+// 银行→券商记为 deposit，券商→银行记为 withdraw；双方均为 IA 关联账户时记 transfer_out / transfer_in。
+func (s *Service) syncTransferToIACash(ctx context.Context, from, to *Account, journal *Journal, note string) {
+	iaSvc, ok := getIAService()
+	if !ok || journal == nil || from == nil || to == nil || len(journal.Postings) < 2 {
+		return
+	}
+	fromIA, toIA := "", ""
+	if from.IAAccountID != nil {
+		fromIA = strings.TrimSpace(*from.IAAccountID)
+	}
+	if to.IAAccountID != nil {
+		toIA = strings.TrimSpace(*to.IAAccountID)
+	}
+	if fromIA == "" && toIA == "" {
+		return
+	}
+	fromAmt := absMoneyFloat(journal.Postings[0].Amount)
+	toAmt := absMoneyFloat(journal.Postings[1].Amount)
+	if fromAmt <= 0 || toAmt <= 0 {
+		return
+	}
+	date := journal.OccurredAt.Format(dateLayout)
+	remark := strings.TrimSpace(note)
+	if remark == "" {
+		remark = fmt.Sprintf("资产转账 #%d %s → %s", journal.ID, from.Name, to.Name)
+	}
+	save := func(req *ia.CreateCashFlowReq) {
+		if _, err := iaSvc.CreateCashFlow(ctx, req); err != nil {
+			logger.Warn().Err(err).Str("account", req.AccountID).Str("external_id", req.ExternalID).Msg("asset: 联动 IA 现金流水失败")
+		}
+	}
+	switch {
+	case fromIA != "" && toIA != "":
+		save(&ia.CreateCashFlowReq{
+			AccountID: fromIA, FlowType: string(ia.CashFlowTransferOut), Amount: fromAmt,
+			Currency: journal.Postings[0].Currency, FlowDate: date, CounterAcctID: toIA,
+			Remark: remark, Source: "asset_transfer", ExternalID: fmt.Sprintf("asset-journal-%d-out", journal.ID),
+			AssetAccountID: &from.ID,
+		})
+		save(&ia.CreateCashFlowReq{
+			AccountID: toIA, FlowType: string(ia.CashFlowTransferIn), Amount: toAmt,
+			Currency: journal.Postings[1].Currency, FlowDate: date, CounterAcctID: fromIA,
+			Remark: remark, Source: "asset_transfer", ExternalID: fmt.Sprintf("asset-journal-%d-in", journal.ID),
+			AssetAccountID: &to.ID,
+		})
+	case toIA != "":
+		save(&ia.CreateCashFlowReq{
+			AccountID: toIA, FlowType: string(ia.CashFlowDepositIn), Amount: toAmt,
+			Currency: journal.Postings[1].Currency, FlowDate: date, Remark: remark,
+			Source: "asset_transfer", ExternalID: fmt.Sprintf("asset-journal-%d-in", journal.ID),
+			AssetAccountID: &to.ID,
+		})
+	default:
+		save(&ia.CreateCashFlowReq{
+			AccountID: fromIA, FlowType: string(ia.CashFlowWithdrawOut), Amount: fromAmt,
+			Currency: journal.Postings[0].Currency, FlowDate: date, Remark: remark,
+			Source: "asset_transfer", ExternalID: fmt.Sprintf("asset-journal-%d-out", journal.ID),
+			AssetAccountID: &from.ID,
+		})
+	}
+}
+
+func absMoneyFloat(value string) float64 {
+	r, err := parseMoney(value)
+	if err != nil {
+		return 0
+	}
+	f, _ := new(big.Rat).Abs(r).Float64()
+	return round4(f)
 }
 
 // CreateRefund 按原凭证生成反向分录。

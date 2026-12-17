@@ -17,7 +17,7 @@
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/accounts` | 列表（分页/类型/状态/关键词） |
-| POST | `/accounts` | 创建（name、type、currency、cost_method） |
+| POST | `/accounts` | 创建（name、type、currency、cost_method、commission_rate、etf_commission_rate、extra_fee_rate） |
 | GET | `/accounts/:id` | 详情 |
 | PUT | `/accounts/:id` | 更新 |
 | DELETE | `/accounts/:id` | 删除（有持仓/流水时拒绝，`ErrAccountHasPositions`） |
@@ -52,6 +52,9 @@
 | GET | `/transactions/:id` | 详情 |
 | POST | `/transactions/:id/confirm` | 确认在途（场外 T+1）交易 |
 | DELETE | `/transactions/:id` | 删除并**重放修正持仓** |
+
+- 预留持仓快照导入与期初持仓导入 API：`POST /api/v1/zzz-ia/positions/opening/import`（期初持仓，作为重放基线，不生成交易）、`GET /api/v1/zzz-ia/positions/opening`、`DELETE /api/v1/zzz-ia/positions/opening/:id`；`POST /api/v1/zzz-ia/positions/snapshot/import`（只存持仓时点快照，不生成交易）、`GET /api/v1/zzz-ia/positions/snapshots`。MCP 动作：`ia.position.opening.import/list`、`ia.position.snapshot.import/list`。
+- 资产转账联动现金：资产账户 `POST /api/v1/zzz-asset/journals/transfer` 时，若账户关联 `ia_account_id`，自动在 `zzz_ia_cash_flows` 写入 deposit/withdraw 或 transfer_in/transfer_out（`source=asset_transfer`，按外部 ID 幂等）。
 
 ### 3.3 持仓与总览
 

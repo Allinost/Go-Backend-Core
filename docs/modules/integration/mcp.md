@@ -58,14 +58,25 @@ curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys/openclaw" \
   -H 'Content-Type: application/json' \
   -d '{"name":"OpenClaw 只读","access":"read"}'
 
-# 自定义权限（仅允许业务读写/客服/owner:* / customer:*，不允许 *:* 或 integration:manage）
+# 自定义权限（仅允许业务读写/客服/owner:* / customer:*；*:* 与 integration:manage 仅管理员可用）
 curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys/openclaw" \
   -H "Authorization: Bearer $JWT" \
   -H 'Content-Type: application/json' \
   -d '{"name":"OpenClaw 自定义","scopes":"owner:read,customer:read"}'
+
+# 全局 OpenClaw Key（永久有效，作用域 *:*，仅管理员可创建）
+curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys/openclaw" \
+  -H "Authorization: Bearer $JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"OpenClaw 全局","access":"global"}'
 ```
 
-前端「Goodser → 设置 → API 密钥」提供「创建 OpenClaw Key」入口，默认勾选读写且永久有效，可切换只读预设或逐项调整权限。
+说明：普通用户试图在 `/auth/api-keys/openclaw` 中传 `*:*` / `integration:manage` 或 `access=global` 会返回 400/403；管理员可用 `{"access":"global"}` 或 `{"scopes":"*:*"}` 创建跨模块全局 Key。
+
+前端入口：
+
+- 「Goodser → 设置 → API 密钥」提供 Goodser 作用域的「创建 OpenClaw Key」入口，默认读写且永久有效，可切换只读预设或逐项调整权限。
+- 右上角「设置 → 后端设置」提供管理员专用的「创建全局 OpenClaw Key」入口，创建跨模块 `*:*` 永久 Key。
 
 ## 2. 客户端配置
 
@@ -258,7 +269,12 @@ curl -s -X POST http://gobackendcore:29090/api/v1/integration/mcp \
 | `asset_account_list` | `owner:read` | 账户 |
 | `asset_item_list` | `owner:read` | 储值/续费/固定资产条目 |
 | `asset_ledger_list` | `owner:read` | 收支/转账流水 |
-| `asset_ledger_create` | `owner:write` | 写入分类账单，默认 `source=openclaw` |
+| `asset_ledger_create` | `owner:write` | 写入分类账单，默认 `source=openclaw`，同步回写账户余额 |
+| `asset_ledger_batch_create` | `owner:write` | 批量写入分类账单（`source+external_id` 幂等，单次最多 10000 条） |
+| `asset_ledger_update` | `owner:write` | 修改账单流水并回写余额差额 |
+| `asset_ledger_delete` | `owner:write` | 删除账单流水并回滚余额 |
+| `asset_category_update` / `asset_category_delete` | `owner:write` | 修改/删除资产分类 |
+| `asset_account_update` / `asset_account_delete` | `owner:write` | 修改/删除资产账户 |
 | `asset_account_create` | `owner:write` | 创建资产账户 |
 | `asset_item_create` | `owner:write` | 创建储值/续费/固定资产条目 |
 | `asset_fx_upsert` | `owner:write` | 写入汇率 |
@@ -371,7 +387,7 @@ docker exec n8n sh -lc "wget -qO- \
 1. 只允许 1panel-network / EasyTier 访问，不要公网暴露。
 2. OpenClaw / LangBot 各用独立 Key；OpenClaw 使用专用 Key（默认读写，只查数据时切换只读），LangBot 只给 customer 作用域。
 3. 写操作工具在 Agent 侧要求二次确认，尤其是 `goodser_order_create`、`goodser_order_cancel`、`goodser_return_confirm`。
-4. 不要把 `*:*` Key 配给任何外部工具；OpenClaw 专用接口会拒绝 `*:*` 与 `integration:manage`。
+4. 默认不要用 `*:*` Key；如确需跨模块全局 OpenClaw Key，仅管理员可通过 `access=global` 创建，并只配置给受信任的 OpenClaw 实例。
 5. 写操作重试必须复用同一个 `request_id`；不要每次重试生成新值。
 6. 关注 `HTTP 429`，按 API Key 的每分钟配额调整 `integration.rate_limit.requests_per_minute`。
 7. 定期轮换 Key，并检查 `zzz_integration_action_logs` 的异常调用与 `replayed` 记录。

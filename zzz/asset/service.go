@@ -2,6 +2,7 @@ package asset
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -819,6 +820,14 @@ func (s *Service) CreateLedger(ctx context.Context, req *CreateLedgerReq) (*Ledg
 	if source == "" {
 		source = "manual"
 	}
+	if req.AccountID != nil {
+		if _, err := s.repo.GetAccount(ctx, *req.AccountID); err != nil {
+			if isNotFound(err) {
+				return nil, newErr(ErrAccountNotFound)
+			}
+			return nil, err
+		}
+	}
 	return s.repo.CreateLedger(ctx, &Ledger{
 		AccountID: req.AccountID, ItemID: req.ItemID, EntryType: entryType, CategoryID: req.CategoryID,
 		Amount: round4(req.Amount), Currency: currency, OccurredAt: occurred, Source: source,
@@ -871,6 +880,14 @@ func (s *Service) UpdateLedger(ctx context.Context, id int64, req *UpdateLedgerR
 	if req.Note != nil {
 		l.Note = *req.Note
 	}
+	if l.AccountID != nil {
+		if _, err := s.repo.GetAccount(ctx, *l.AccountID); err != nil {
+			if isNotFound(err) {
+				return nil, newErr(ErrAccountNotFound)
+			}
+			return nil, err
+		}
+	}
 	if err := s.repo.UpdateLedger(ctx, l); err != nil {
 		return nil, err
 	}
@@ -885,6 +902,59 @@ func (s *Service) DeleteLedger(ctx context.Context, id int64) error {
 		return err
 	}
 	return nil
+}
+
+// CreateLedgerBatch 批量导入旧版流水；每行独立校验，按 source+external_id 幂等去重。
+func (s *Service) CreateLedgerBatch(ctx context.Context, req *BatchCreateLedgerReq) (*BatchCreateLedgerResult, error) {
+	if req == nil || len(req.Entries) == 0 {
+		return nil, newErrDetail(ErrParam, "entries 不能为空")
+	}
+	if len(req.Entries) > 10000 {
+		return nil, newErrDetail(ErrParam, "单次批量导入不能超过 10000 条")
+	}
+	res := &BatchCreateLedgerResult{
+		Total: len(req.Entries), Items: make([]BatchLedgerItem, 0, len(req.Entries)), Errors: []string{},
+	}
+	for i := range req.Entries {
+		entry := req.Entries[i]
+		if entry.Source == "" && req.Source != "" {
+			entry.Source = req.Source
+		}
+		if entry.Source == "" {
+			entry.Source = "manual"
+		}
+		out := BatchLedgerItem{Index: i}
+		if strings.TrimSpace(entry.ExternalID) != "" {
+			if existing, err := s.repo.GetLedgerBySourceExternal(ctx, entry.Source, entry.ExternalID); err == nil {
+				out.Status = "duplicate"
+				out.ID = existing.ID
+				res.Duplicates++
+				res.Items = append(res.Items, out)
+				continue
+			} else if !isNotFound(err) {
+				out.Status = "failed"
+				out.Error = err.Error()
+				res.Failed++
+				res.Errors = append(res.Errors, fmt.Sprintf("第 %d 行: %s", i+1, out.Error))
+				res.Items = append(res.Items, out)
+				continue
+			}
+		}
+		ledger, err := s.CreateLedger(ctx, &entry)
+		if err != nil {
+			out.Status = "failed"
+			out.Error = err.Error()
+			res.Failed++
+			res.Errors = append(res.Errors, fmt.Sprintf("第 %d 行: %s", i+1, out.Error))
+			res.Items = append(res.Items, out)
+			continue
+		}
+		out.Status = "created"
+		out.ID = ledger.ID
+		res.Created++
+		res.Items = append(res.Items, out)
+	}
+	return res, nil
 }
 
 // ---------- 总览 ----------

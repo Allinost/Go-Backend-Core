@@ -81,7 +81,7 @@ PostgreSQL main 连接池 (database.DB.Postgres["main"].SQLDB)
 | `EastmoneyScreen` | push2 clist | 全市场 A 股快照分页（筛选用，独立断路器） |
 | `FundProvider` | fundgz.1234567.com.cn | 场外基金/QDII 官方净值 + 实时估值（JSONP） |
 | `KLine` | push2his | 日 K 线、基准指数（CSI300/NASDAQ100/SP500 等） |
-| `Fx` | open.er-api.com | 免费汇率（CNY→USD/HKD），每日 08:10 自动刷新 |
+| `Fx` | open.er-api.com | 免费汇率（CNY→主要币种，参考币种含 USD/EUR/HKD/JPY/GBP/AUD/CAD/SGD/CHF），每日 08:25 自动刷新 |
 
 ### 2.4 分析报表
 
@@ -112,7 +112,7 @@ PostgreSQL main 连接池 (database.DB.Postgres["main"].SQLDB)
 | 每日快照 | 每日 ≥16:35 | `GenerateSnapshots` |
 | 到期检测 | 每日 ≥09:05（webhook 提醒） | `CheckMaturities` |
 | 风险巡检 | 每日 ≥16:45 | `CheckRiskAlerts` |
-| 汇率刷新 | 每日 08:10 | `RefreshFxRates` |
+| 汇率刷新 | 每日 08:25 | `RefreshFxRates` |
 
 同时向 centralized scheduler 注册占位任务 `zzz_ia_daily_maintenance`（30m 间隔，仅管理可见性）。每个任务 5 分钟超时 + panic recover，均可通过 `/tasks/*` 手动触发（幂等）。
 

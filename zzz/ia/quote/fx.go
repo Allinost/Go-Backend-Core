@@ -13,8 +13,8 @@ import (
 
 const fxURL = "https://open.er-api.com/v6/latest/%s"
 
-// SupportedQuoteCcys 模块支持的报价币种（资产表 currency 取值范围）
-var SupportedQuoteCcys = []string{"USD", "HKD"}
+// SupportedQuoteCcys 模块支持的报价币种（IA 汇率页全量参考币种；账户/标的多币种仍按 validCurrencies 校验）
+var SupportedQuoteCcys = []string{"USD", "EUR", "HKD", "JPY", "GBP", "AUD", "CAD", "SGD", "CHF"}
 
 // FetchRatesFromCNY 以 CNY 为基准拉取最新汇率。
 // 返回 map[目标币种]rate，rate 为存储口径 CNY->X：1 单位 X 兑换的 CNY 数量。

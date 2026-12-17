@@ -95,6 +95,60 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				return svc.ImportTransactions(ctx, &params)
 			},
 		},
+		{
+			Name:        "ia.position.opening.list",
+			Description: "查询期初持仓（重放基线）",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					AccountID string `json:"account_id"`
+				}
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListOpeningPositions(ctx, params.AccountID)
+			},
+		},
+		{
+			Name:        "ia.position.opening.import",
+			Description: "批量导入期初持仓（只建立重放基线，不生成交易）",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ImportOpeningPositionsReq
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				params.Actor = req.Actor
+				return svc.ImportOpeningPositions(ctx, &params)
+			},
+		},
+		{
+			Name:        "ia.position.snapshot.import",
+			Description: "导入持仓时点快照（只存快照，不生成交易也不改持仓）",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ImportPositionSnapshotsReq
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				params.Actor = req.Actor
+				return svc.ImportPositionSnapshots(ctx, &params)
+			},
+		},
+		{
+			Name:        "ia.position.snapshot.list",
+			Description: "查询持仓时点快照",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListPositionSnapshotsReq
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListPositionSnapshots(ctx, &params)
+			},
+		},
 	}
 	for _, def := range definitions {
 		if err := registry.Register(def); err != nil {

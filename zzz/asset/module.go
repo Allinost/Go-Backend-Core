@@ -164,6 +164,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/ledger", need("asset.ledger", "read"), m.h.ListLedger)
 	r.GET("/ledger/export", need("asset.ledger", "read"), m.h.ExportLedger)
 	r.POST("/ledger", need("asset.ledger", "create"), m.h.CreateLedger)
+	r.POST("/ledger/batch", need("asset.ledger", "create"), m.h.BatchCreateLedger)
 	r.GET("/ledger/:id", need("asset.ledger", "read"), m.h.GetLedger)
 	r.PUT("/ledger/:id", need("asset.ledger", "update"), m.h.UpdateLedger)
 	r.DELETE("/ledger/:id", need("asset.ledger", "delete"), m.h.DeleteLedger)

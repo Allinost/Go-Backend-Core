@@ -26,6 +26,8 @@ const (
 	tableFx        = "zzz_ia_fx_rates"
 	tableAlloc     = "zzz_ia_allocations"
 	tableAlerts    = "zzz_ia_price_alerts"
+	tableOpening   = "zzz_ia_opening_positions"
+	tablePosSnaps  = "zzz_ia_position_snapshots"
 )
 
 // Repository 数据访问层，封装 MySQL 操作
@@ -74,7 +76,7 @@ func (r *Repository) queryRow(ctx context.Context, q string, args ...any) *sql.R
 // 账户
 // ============================================================================
 
-const accountCols = `id, name, type, broker, currency, cost_method, commission_rate, status, remark, subject_id, created_at, updated_at`
+const accountCols = `id, name, type, broker, currency, cost_method, commission_rate, etf_commission_rate, extra_fee_rate, status, remark, subject_id, created_at, updated_at`
 
 // CreateAccount 创建账户
 func (r *Repository) CreateAccount(ctx context.Context, req *CreateAccountReq) (*Account, error) {
@@ -91,9 +93,17 @@ func (r *Repository) CreateAccount(ctx context.Context, req *CreateAccountReq) (
 	if req.CommissionRate != nil {
 		commissionRate = *req.CommissionRate
 	}
+	etfCommissionRate := 0.0
+	if req.ETFCommissionRate != nil {
+		etfCommissionRate = *req.ETFCommissionRate
+	}
+	extraFeeRate := 0.0
+	if req.ExtraFeeRate != nil {
+		extraFeeRate = *req.ExtraFeeRate
+	}
 	_, err := r.exec(ctx,
-		fmt.Sprintf(`INSERT INTO %s (id, name, type, broker, currency, cost_method, commission_rate, status, remark, subject_id) VALUES (?,?,?,?,?,?,?, 'active', ?, ?)`, tableAccounts),
-		id, req.Name, req.Type, req.Broker, currency, method, commissionRate, req.Remark, req.SubjectID)
+		fmt.Sprintf(`INSERT INTO %s (id, name, type, broker, currency, cost_method, commission_rate, etf_commission_rate, extra_fee_rate, status, remark, subject_id) VALUES (?,?,?,?,?,?,?,?,?, 'active', ?, ?)`, tableAccounts),
+		id, req.Name, req.Type, req.Broker, currency, method, commissionRate, etfCommissionRate, extraFeeRate, req.Remark, req.SubjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +139,12 @@ func (r *Repository) UpdateAccount(ctx context.Context, id string, req *UpdateAc
 	}
 	if req.CommissionRate != nil {
 		appendSet("commission_rate", *req.CommissionRate)
+	}
+	if req.ETFCommissionRate != nil {
+		appendSet("etf_commission_rate", *req.ETFCommissionRate)
+	}
+	if req.ExtraFeeRate != nil {
+		appendSet("extra_fee_rate", *req.ExtraFeeRate)
 	}
 	if req.Status != nil {
 		appendSet("status", *req.Status)
@@ -217,7 +233,7 @@ func (r *Repository) ListAccounts(ctx context.Context, req *ListAccountsReq) ([]
 func scanAccount(row *sql.Row) (*Account, error) {
 	var a Account
 	var subjectID sql.NullInt64
-	err := row.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.CommissionRate, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt)
+	err := row.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.CommissionRate, &a.ETFCommissionRate, &a.ExtraFeeRate, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -233,7 +249,7 @@ func scanAccounts(rows *sql.Rows) ([]Account, error) {
 	for rows.Next() {
 		var a Account
 		var subjectID sql.NullInt64
-		if err := rows.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.CommissionRate, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Type, &a.Broker, &a.Currency, &a.CostMethod, &a.CommissionRate, &a.ETFCommissionRate, &a.ExtraFeeRate, &a.Status, &a.Remark, &subjectID, &a.CreatedAt, &a.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if subjectID.Valid {
@@ -743,6 +759,202 @@ func (r *Repository) PositionExists(ctx context.Context, accountID string) (bool
 }
 
 // ============================================================================
+// 期初持仓与持仓快照
+// ============================================================================
+
+const openingCols = `o.id, o.account_id, o.asset_id, o.shares, o.avg_cost, o.cost_amount, o.as_of,
+	o.currency, o.source, o.external_id, o.note, o.created_at, o.updated_at`
+
+func scanOpeningPosition(row rowScanner) (*OpeningPosition, error) {
+	var o OpeningPosition
+	var asOf time.Time
+	if err := row.Scan(&o.ID, &o.AccountID, &o.AssetID, &o.Shares, &o.AvgCost, &o.CostAmount, &asOf,
+		&o.Currency, &o.Source, &o.ExternalID, &o.Note, &o.CreatedAt, &o.UpdatedAt); err != nil {
+		return nil, err
+	}
+	o.AsOf = asOf.Format(dateLayout)
+	return &o, nil
+}
+
+func (r *Repository) GetOpeningPosition(ctx context.Context, accountID, assetID string) (*OpeningPosition, error) {
+	row := r.queryRow(ctx, fmt.Sprintf(`SELECT %s FROM %s o WHERE o.account_id = ? AND o.asset_id = ?`,
+		openingCols, tableOpening), accountID, assetID)
+	return scanOpeningPosition(row)
+}
+
+func (r *Repository) GetOpeningPositionByID(ctx context.Context, id int64) (*OpeningPosition, error) {
+	row := r.queryRow(ctx, fmt.Sprintf(`SELECT %s FROM %s o WHERE o.id = ?`,
+		openingCols, tableOpening), id)
+	return scanOpeningPosition(row)
+}
+
+func (r *Repository) UpsertOpeningPosition(ctx context.Context, o *OpeningPosition) (*OpeningPosition, error) {
+	if o.AsOf == "" {
+		o.AsOf = time.Now().Format(dateLayout)
+	}
+	if o.Currency == "" {
+		o.Currency = "CNY"
+	}
+	if o.Source == "" {
+		o.Source = "manual"
+	}
+	var id int64
+	err := r.queryRow(ctx, fmt.Sprintf(`INSERT INTO %s
+		(account_id, asset_id, shares, avg_cost, cost_amount, as_of, currency, source, external_id, note)
+		VALUES (?,?,?,?,?,?::date,?,?,?,?)
+		ON CONFLICT (account_id, asset_id) DO UPDATE SET shares = EXCLUDED.shares, avg_cost = EXCLUDED.avg_cost,
+		cost_amount = EXCLUDED.cost_amount, as_of = EXCLUDED.as_of, currency = EXCLUDED.currency,
+		source = EXCLUDED.source, external_id = EXCLUDED.external_id, note = EXCLUDED.note, updated_at = now()
+		RETURNING id`, tableOpening),
+		o.AccountID, o.AssetID, o.Shares, o.AvgCost, o.CostAmount, o.AsOf, o.Currency, o.Source, o.ExternalID, o.Note).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	o.ID = id
+	return r.GetOpeningPosition(ctx, o.AccountID, o.AssetID)
+}
+
+func (r *Repository) ListOpeningPositions(ctx context.Context, accountID string) ([]OpeningPosition, error) {
+	conds := []string{"1=1"}
+	var args []any
+	if accountID != "" {
+		conds = append(conds, "o.account_id = ?")
+		args = append(args, accountID)
+	}
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT %s, a.id, a.code, a.name, a.asset_type, a.market
+		FROM %s o LEFT JOIN %s a ON a.id = o.asset_id WHERE %s ORDER BY o.account_id, a.code, o.id`,
+		openingCols, tableOpening, tableAssets, strings.Join(conds, " AND ")), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]OpeningPosition, 0)
+	for rows.Next() {
+		var o OpeningPosition
+		var asOf time.Time
+		var assetID, code, name, assetType, market sql.NullString
+		if err := rows.Scan(&o.ID, &o.AccountID, &o.AssetID, &o.Shares, &o.AvgCost, &o.CostAmount, &asOf,
+			&o.Currency, &o.Source, &o.ExternalID, &o.Note, &o.CreatedAt, &o.UpdatedAt,
+			&assetID, &code, &name, &assetType, &market); err != nil {
+			return nil, err
+		}
+		o.AsOf = asOf.Format(dateLayout)
+		if assetID.Valid {
+			o.Asset = &Asset{ID: assetID.String, Code: code.String, Name: name.String, AssetType: assetType.String, Market: market.String}
+		}
+		items = append(items, o)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) DeleteOpeningPosition(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = ?`, tableOpening), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+const posSnapshotCols = `id, snap_date, account_id, asset_id, code, market, name, asset_type, currency,
+	shares, avg_cost, cost_amount, last_price, market_value, source, external_id, raw, created_at, updated_at`
+
+type positionSnapshotScanner interface{ Scan(dest ...any) error }
+
+func scanPositionSnapshot(row positionSnapshotScanner) (*PositionSnapshot, error) {
+	var s PositionSnapshot
+	var snapDate time.Time
+	var rawBytes []byte
+	if err := row.Scan(&s.ID, &snapDate, &s.AccountID, &s.AssetID, &s.Code, &s.Market, &s.Name, &s.AssetType,
+		&s.Currency, &s.Shares, &s.AvgCost, &s.CostAmount, &s.LastPrice, &s.MarketValue, &s.Source, &s.ExternalID,
+		&rawBytes, &s.CreatedAt, &s.UpdatedAt); err != nil {
+		return nil, err
+	}
+	s.SnapDate = snapDate.Format(dateLayout)
+	if len(rawBytes) > 0 {
+		_ = json.Unmarshal(rawBytes, &s.Raw)
+	}
+	if s.Raw == nil {
+		s.Raw = map[string]any{}
+	}
+	return &s, nil
+}
+
+func (r *Repository) UpsertPositionSnapshot(ctx context.Context, s *PositionSnapshot) (*PositionSnapshot, error) {
+	if s.SnapDate == "" {
+		s.SnapDate = time.Now().Format(dateLayout)
+	}
+	if s.Currency == "" {
+		s.Currency = "CNY"
+	}
+	if s.Source == "" {
+		s.Source = "manual"
+	}
+	raw := s.Raw
+	if raw == nil {
+		raw = map[string]any{}
+	}
+	rawBytes, _ := json.Marshal(raw)
+	var id int64
+	err := r.queryRow(ctx, fmt.Sprintf(`INSERT INTO %s
+		(snap_date, account_id, asset_id, code, market, name, asset_type, currency, shares, avg_cost, cost_amount,
+		 last_price, market_value, source, external_id, raw)
+		VALUES (?::date,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb)
+		ON CONFLICT (account_id, snap_date, code, market) DO UPDATE SET asset_id = EXCLUDED.asset_id,
+		name = EXCLUDED.name, asset_type = EXCLUDED.asset_type, currency = EXCLUDED.currency,
+		shares = EXCLUDED.shares, avg_cost = EXCLUDED.avg_cost, cost_amount = EXCLUDED.cost_amount,
+		last_price = EXCLUDED.last_price, market_value = EXCLUDED.market_value, source = EXCLUDED.source,
+		external_id = EXCLUDED.external_id, raw = EXCLUDED.raw, updated_at = now()
+		RETURNING id`, tablePosSnaps),
+		s.SnapDate, s.AccountID, s.AssetID, s.Code, s.Market, s.Name, s.AssetType, s.Currency,
+		s.Shares, s.AvgCost, s.CostAmount, s.LastPrice, s.MarketValue, s.Source, s.ExternalID, string(rawBytes)).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	s.ID = id
+	return scanPositionSnapshot(r.queryRow(ctx,
+		fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, posSnapshotCols, tablePosSnaps), id))
+}
+
+func (r *Repository) ListPositionSnapshots(ctx context.Context, req *ListPositionSnapshotsReq) ([]PositionSnapshot, error) {
+	conds := []string{"1=1"}
+	var args []any
+	if req.AccountID != "" {
+		conds = append(conds, "account_id = ?")
+		args = append(args, req.AccountID)
+	}
+	if req.Date != "" {
+		conds = append(conds, "snap_date = ?::date")
+		args = append(args, req.Date)
+	}
+	if req.Start != "" {
+		conds = append(conds, "snap_date >= ?::date")
+		args = append(args, req.Start)
+	}
+	if req.End != "" {
+		conds = append(conds, "snap_date <= ?::date")
+		args = append(args, req.End)
+	}
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE %s ORDER BY snap_date DESC, account_id, code LIMIT 1000`,
+		posSnapshotCols, tablePosSnaps, strings.Join(conds, " AND ")), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]PositionSnapshot, 0)
+	for rows.Next() {
+		s, err := scanPositionSnapshot(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, *s)
+	}
+	return items, rows.Err()
+}
+
+// ============================================================================
 // 已实现收益台账（重放引擎整批重建）
 // ============================================================================
 
@@ -785,28 +997,64 @@ func (r *Repository) ReplaceRealizedPnL(ctx context.Context, accountID, assetID 
 // 资金流水
 // ============================================================================
 
-// CreateCashFlow 创建资金流水
+// CreateCashFlow 创建资金流水（source+external_id 幂等）
 func (r *Repository) CreateCashFlow(ctx context.Context, c *CashFlow) (*CashFlow, error) {
+	if c.Source == "" {
+		c.Source = "manual"
+	}
+	if c.ExternalID != "" {
+		if existing, err := r.GetCashFlowByExternal(ctx, c.Source, c.ExternalID); err == nil {
+			return existing, nil
+		} else if err != sql.ErrNoRows {
+			return nil, err
+		}
+	}
+	var assetAcct any
+	if c.AssetAccountID != nil && *c.AssetAccountID > 0 {
+		assetAcct = *c.AssetAccountID
+	}
 	var id int64
 	err := r.queryRow(ctx,
-		fmt.Sprintf(`INSERT INTO %s (account_id, flow_type, amount, currency, flow_date, counter_account_id, remark)
-			VALUES (?,?,?,?,?,?,?) RETURNING id`, tableCashFlows),
-		c.AccountID, c.FlowType, c.Amount, c.Currency, c.FlowDate, nullStr(c.CounterAcctID), c.Remark).Scan(&id)
+		fmt.Sprintf(`INSERT INTO %s (account_id, flow_type, amount, currency, flow_date, counter_account_id, remark, source, external_id, asset_account_id)
+			VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id`, tableCashFlows),
+		c.AccountID, c.FlowType, c.Amount, c.Currency, c.FlowDate, nullStr(c.CounterAcctID), c.Remark, c.Source, c.ExternalID, assetAcct).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
+	return r.GetCashFlow(ctx, id)
+}
+
+const cashFlowCols = `id, account_id, flow_type, amount, currency, flow_date, counter_account_id, remark, source, external_id, asset_account_id, created_at`
+
+type rowScanner interface{ Scan(dest ...any) error }
+
+func scanCashFlow(row rowScanner) (*CashFlow, error) {
 	var out CashFlow
-	var counterAcct, remark sql.NullString
-	err = r.queryRow(ctx,
-		fmt.Sprintf(`SELECT id, account_id, flow_type, amount, currency, flow_date, counter_account_id, remark, created_at
-			FROM %s WHERE id = ?`, tableCashFlows), id).
-		Scan(&out.ID, &out.AccountID, &out.FlowType, &out.Amount, &out.Currency, &out.FlowDate, &counterAcct, &remark, &out.CreatedAt)
-	if err != nil {
+	var counterAcct, remark, source, externalID sql.NullString
+	var assetAcct sql.NullInt64
+	if err := row.Scan(&out.ID, &out.AccountID, &out.FlowType, &out.Amount, &out.Currency, &out.FlowDate,
+		&counterAcct, &remark, &source, &externalID, &assetAcct, &out.CreatedAt); err != nil {
 		return nil, err
 	}
 	out.CounterAcctID = counterAcct.String
 	out.Remark = remark.String
+	out.Source = source.String
+	out.ExternalID = externalID.String
+	if assetAcct.Valid {
+		v := assetAcct.Int64
+		out.AssetAccountID = &v
+	}
 	return &out, nil
+}
+
+func (r *Repository) GetCashFlow(ctx context.Context, id int64) (*CashFlow, error) {
+	return scanCashFlow(r.queryRow(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, cashFlowCols, tableCashFlows), id))
+}
+
+func (r *Repository) GetCashFlowByExternal(ctx context.Context, source, externalID string) (*CashFlow, error) {
+	return scanCashFlow(r.queryRow(ctx,
+		fmt.Sprintf(`SELECT %s FROM %s WHERE source = ? AND external_id = ?`, cashFlowCols, tableCashFlows),
+		source, externalID))
 }
 
 // DeleteCashFlow 删除资金流水
@@ -843,8 +1091,7 @@ func (r *Repository) ListCashFlows(ctx context.Context, req *ListCashFlowsReq) (
 		return nil, false, 0, err
 	}
 	rows, err := r.query(ctx,
-		fmt.Sprintf(`SELECT id, account_id, flow_type, amount, currency, flow_date, counter_account_id, remark, created_at
-			FROM %s WHERE %s ORDER BY flow_date DESC, id DESC LIMIT ? OFFSET ?`, tableCashFlows, w),
+		fmt.Sprintf(`SELECT %s FROM %s WHERE %s ORDER BY flow_date DESC, id DESC LIMIT ? OFFSET ?`, cashFlowCols, tableCashFlows, w),
 		appendInt(cargs, req.PageSize+1, req.Offset())...)
 	if err != nil {
 		return nil, false, 0, err
@@ -853,14 +1100,11 @@ func (r *Repository) ListCashFlows(ctx context.Context, req *ListCashFlowsReq) (
 
 	var items []CashFlow
 	for rows.Next() {
-		var c CashFlow
-		var counterAcct, remark sql.NullString
-		if err := rows.Scan(&c.ID, &c.AccountID, &c.FlowType, &c.Amount, &c.Currency, &c.FlowDate, &counterAcct, &remark, &c.CreatedAt); err != nil {
+		c, err := scanCashFlow(rows)
+		if err != nil {
 			return nil, false, 0, err
 		}
-		c.CounterAcctID = counterAcct.String
-		c.Remark = remark.String
-		items = append(items, c)
+		items = append(items, *c)
 	}
 	if err = rows.Err(); err != nil {
 		return nil, false, 0, err
@@ -1186,13 +1430,32 @@ func scanAlloc(row *sql.Row) (*AllocationItem, error) {
 // 汇率
 // ============================================================================
 
-// UpsertFxRate 录入/更新汇率（同币对同日期覆盖）
+// UpsertFxRate 录入/更新汇率（同币对同日期覆盖），并同步到资产汇率表（仅 CNY 基准）。
 func (r *Repository) UpsertFxRate(ctx context.Context, f *FxRate) error {
 	_, err := r.exec(ctx, fmt.Sprintf(`INSERT INTO %s (base_ccy, quote_ccy, rate, rate_date, source)
 		VALUES (?,?,?,?,?)
 		ON CONFLICT (base_ccy, quote_ccy, rate_date) DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source`, tableFx),
 		f.BaseCcy, f.QuoteCcy, f.Rate, f.RateDate, f.Source)
-	return err
+	if err != nil {
+		return err
+	}
+	if strings.EqualFold(f.BaseCcy, "CNY") && !strings.EqualFold(f.QuoteCcy, "CNY") {
+		note := "manual"
+		switch strings.ToLower(strings.TrimSpace(f.Source)) {
+		case "er-api", "open.er-api.com":
+			note = "auto:open.er-api.com"
+		case "auto":
+			note = "auto:auto"
+		}
+		if _, aerr := r.exec(ctx, `INSERT INTO zzz_asset_fx_rate (currency, rate_to_cny, rate_date, note)
+			VALUES (?,?,?::date,?)
+			ON CONFLICT (currency, rate_date) DO UPDATE SET rate_to_cny = EXCLUDED.rate_to_cny, note = EXCLUDED.note
+			WHERE zzz_asset_fx_rate.note NOT LIKE 'manual%' OR EXCLUDED.note LIKE 'manual%'`,
+			strings.ToUpper(f.QuoteCcy), f.Rate, f.RateDate, note); aerr != nil {
+			return aerr
+		}
+	}
+	return nil
 }
 
 // ListFxRates 查询汇率记录

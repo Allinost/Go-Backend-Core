@@ -367,6 +367,21 @@ func (h *Handler) CreateLedger(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// BatchCreateLedger 批量导入流水（单次最多 10000 条）。
+func (h *Handler) BatchCreateLedger(c *gin.Context) {
+	var req BatchCreateLedgerReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	res, err := h.svc.CreateLedgerBatch(c.Request.Context(), &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, res)
+}
+
 func (h *Handler) GetLedger(c *gin.Context) {
 	id, ok := pathID(c, "id")
 	if !ok {

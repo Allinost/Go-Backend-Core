@@ -22,6 +22,9 @@
 | id (PK) | UUID |
 | name / type / currency | 名称；类型 broker/bank/fund/other；币种 |
 | cost_method | 成本核算方法：`wa`（加权平均）/ `fifo` |
+| commission_rate | 普通佣金费率，0.0005 = 万5 |
+| etf_commission_rate | ETF 佣金费率，0 = 沿用普通佣金 |
+| extra_fee_rate | 额外费率（过户费/规费等），按成交金额叠加 |
 | status | 状态 |
 
 **`zzz_ia_assets`** — 标的
@@ -77,7 +80,7 @@
 
 **`zzz_ia_dca_plans`** — 定投计划：cycle（daily/weekly/biweekly/monthly）、exec_day、next_exec_date、status、auto_buy
 
-**`zzz_ia_fx_rates`** — 汇率：base_ccy/quote_ccy/rate/rate_date，唯一键 `(pair, date)`；`rate` = 1 单位 quote 兑换 base 所需 CNY 数
+**`zzz_ia_fx_rates`** — 汇率：base_ccy/quote_ccy/rate/rate_date，唯一键 `(pair, date)`；`rate` = 1 单位 quote 兑换 base 所需 CNY 数；与资产汇率表 `zzz_asset_fx_rate` 双向同步
 
 **`zzz_ia_allocations`** — 资产配比目标：account_id 空 = 全局、category（stock/etf/fund/deposit/wealth/cash）、target_ratio（0–1）、tolerance 容差
 

@@ -15,6 +15,7 @@ const (
 	tickInterval     = 30 * time.Second // 调度器心跳
 	quoteEvery       = 30 * time.Minute // 行情刷新间隔（交易时段内）
 	accrueAt         = "07:30"          // 每日计息触发时刻
+	fxRefreshAt      = "08:25"          // 每日汇率刷新触发时刻（UTC 00:00 数据更新后）
 	snapshotAt       = "16:35"          // 每日快照触发时刻（收盘后）
 	maturityCheckAt  = "09:05"          // 每日到期检测触发时刻
 	riskCheckAt      = "16:45"          // 每日风险巡检触发时刻
@@ -95,6 +96,13 @@ func (s *JobScheduler) tick() {
 		res, err := s.svc.AccrueInterest(ctx)
 		if res != nil {
 			return summaryf("计息 %d 笔共 %.2f，跳过 %d", res.Accrued, res.TotalInterest, res.Skipped), err
+		}
+		return "", err
+	})
+	s.runDailyOnce(fxRefreshAt, "fx", func(ctx context.Context) (string, error) {
+		res, err := s.svc.RefreshFxRates(ctx)
+		if res != nil {
+			return summaryf("刷新 %d 个币种", len(res.Updated)), err
 		}
 		return "", err
 	})

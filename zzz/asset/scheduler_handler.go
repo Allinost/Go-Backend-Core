@@ -109,8 +109,8 @@ func (m *Module) registerSchedulerTask() {
 	centralscheduler.RegisterHandler(&reminderScanHandler{svc: m.svc})
 
 	ensureCronTask(s, assetSnapshotTaskName, "0 5 0 * * *", 60)
-	// 汇率源通常在 UTC 00:00 后更新，留出缓冲。
-	ensureCronTask(s, assetFxSyncTaskName, "0 20 0 * * *", 60)
+	// 汇率源通常在 UTC 00:00 后更新，留出缓冲；服务时区为 UTC+8，对应北京时间 08:20。
+	ensureCronTask(s, assetFxSyncTaskName, "0 20 8 * * *", 60)
 	ensureCronTask(s, assetJournalPurgeTaskName, "0 40 0 * * *", 60)
 	ensureCronTask(s, assetReminderTaskName, "0 50 0 * * *", 60)
 }

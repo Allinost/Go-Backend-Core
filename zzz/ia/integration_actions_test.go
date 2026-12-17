@@ -18,6 +18,8 @@ func TestRegisterActions(t *testing.T) {
 	for _, name := range []string{
 		"ia.account.list", "ia.overview", "ia.position.list", "ia.transaction.list",
 		"ia.import.transactions_json", "ia.import.transactions_csv",
+		"ia.position.opening.list", "ia.position.opening.import",
+		"ia.position.snapshot.import", "ia.position.snapshot.list",
 	} {
 		require.True(t, names[name], "missing action %s", name)
 	}

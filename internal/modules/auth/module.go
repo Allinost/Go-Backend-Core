@@ -865,7 +865,7 @@ var allowedOpenClawScopes = map[string]bool{
 	"*:*":                    true,
 }
 
-func normalizeOpenClawScopes(raw string) (string, error) {
+func normalizeOpenClawScopes(raw string, allowGlobal bool) (string, error) {
 	seen := map[string]bool{}
 	var scopes []string
 	for _, item := range strings.FieldsFunc(raw, func(r rune) bool {
@@ -878,8 +878,8 @@ func normalizeOpenClawScopes(raw string) (string, error) {
 		if !allowedOpenClawScopes[item] && item != "owner:*" && item != "customer:*" {
 			return "", fmt.Errorf("不支持的权限范围: %s", item)
 		}
-		if item == "*:*" || item == "*" || item == "integration:manage" {
-			return "", fmt.Errorf("OpenClaw 集成 Key 不允许使用权限 %s，请按最小权限选择", item)
+		if (item == "*:*" || item == "*" || item == "integration:manage") && !allowGlobal {
+			return "", fmt.Errorf("OpenClaw 集成 Key 不允许使用权限 %s，仅管理员可创建全局 Key", item)
 		}
 		seen[item] = true
 		scopes = append(scopes, item)
@@ -954,9 +954,11 @@ func (m *Module) createAPIKey(c *gin.Context) {
 }
 
 // createOpenClawAPIKey 创建 OpenClaw 专用永久集成 Key。
-// 默认读写（owner:read,owner:write），允许通过 scopes 或 access(read/readwrite) 调整权限。
+// 默认读写（owner:read,owner:write），允许通过 scopes 或 access(read/readwrite/global) 调整权限；
+// access=global / *:* / integration:manage 仅管理员可创建，用于跨模块全局 OpenClaw 集成。
 func (m *Module) createOpenClawAPIKey(c *gin.Context) {
 	userID := c.GetUint("user_id")
+	isAdmin := m.rbac != nil && m.rbac.HasPermission(userID, "*", "*")
 
 	var req struct {
 		Name   string `json:"name"`
@@ -964,7 +966,7 @@ func (m *Module) createOpenClawAPIKey(c *gin.Context) {
 		Access string `json:"access"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.ParamErr(c, "请求格式错误: "+err.Error())
+		response.Fail(c, appErrors.New(appErrors.CodeParamErr, "请求体必须是 JSON 对象"))
 		return
 	}
 
@@ -980,15 +982,21 @@ func (m *Module) createOpenClawAPIKey(c *gin.Context) {
 			rawScopes = "owner:read,owner:write"
 		case "read", "readonly", "read_only", "ro":
 			rawScopes = "owner:read"
+		case "global", "all":
+			if !isAdmin {
+				response.Fail(c, appErrors.New(appErrors.CodeForbidden, "仅管理员可创建全局 OpenClaw Key"))
+				return
+			}
+			rawScopes = "*:*"
 		default:
-			response.ParamErr(c, "access 仅支持 read 或 readwrite")
+			response.Fail(c, appErrors.New(appErrors.CodeParamErr, "access 仅支持 read、readwrite 或 global"))
 			return
 		}
 	}
 
-	scopes, err := normalizeOpenClawScopes(rawScopes)
+	scopes, err := normalizeOpenClawScopes(rawScopes, isAdmin)
 	if err != nil {
-		response.ParamErr(c, err.Error())
+		response.Fail(c, appErrors.New(appErrors.CodeParamErr, err.Error()))
 		return
 	}
 

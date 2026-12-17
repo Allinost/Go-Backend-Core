@@ -544,6 +544,30 @@ type UpdateLedgerReq struct {
 	Note       *string  `json:"note"`
 }
 
+// BatchCreateLedgerReq 批量导入流水请求。
+type BatchCreateLedgerReq struct {
+	Source  string            `json:"source,omitempty"` // 默认 source，条目未指定时继承
+	Entries []CreateLedgerReq `json:"entries" binding:"required,min=1"`
+}
+
+// BatchLedgerItem 批量导入单行结果。
+type BatchLedgerItem struct {
+	Index  int    `json:"index"`
+	Status string `json:"status"` // created / duplicate / failed
+	ID     int64  `json:"id,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
+// BatchCreateLedgerResult 批量导入结果。
+type BatchCreateLedgerResult struct {
+	Total      int               `json:"total"`
+	Created    int               `json:"created"`
+	Duplicates int               `json:"duplicates"`
+	Failed     int               `json:"failed"`
+	Items      []BatchLedgerItem `json:"items"`
+	Errors     []string          `json:"errors,omitempty"`
+}
+
 type OverviewReq struct {
 	Currency string `form:"currency"`
 }
