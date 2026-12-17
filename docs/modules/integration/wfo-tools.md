@@ -56,7 +56,14 @@
 | `rebalance.draft.create` | owner:write | 是 | 保存工作表草案，参数 `{id, name, as_of?}` |
 | `rebalance.drafts.list` | owner:read | 否 | 草案列表，参数 `{id}` |
 
-### 2.5 备份与恢复演练（`internal/modules/backup`）
+### 2.5 可观测性（`zzz/observability`）
+
+| 动作 | 作用域 | 写 | 说明 |
+|---|---|---|---|
+| `observability.status` | owner:read | 否 | 统一可观测性状态快照（财务健康/调度/备份/导入待复核/告警统计） |
+| `observability.alerts.scan` | owner:write | 是 | 扫描 critical/error findings 与近 24h 失败备份任务并发送 Webhook（12h 冷却去重） |
+
+### 2.6 备份与恢复演练（`internal/modules/backup`）
 
 | 动作 | 作用域 | 写 | 说明 |
 |---|---|---|---|

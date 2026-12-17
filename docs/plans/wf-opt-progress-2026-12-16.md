@@ -93,6 +93,8 @@
   - `5288a0a` feat(budget): add budget groups monthly rollover and spending insights
   - `8e8d132` feat(observability): add unified status metrics and webhook alerts
   - `26d5f22` docs(verify): add WF-OPT local regression record and release notes
+  - `4d350cc` feat(ia): enrich lots API and record server-network todo
+  - 前端 `2e0da37` feat(ia): add cost lots tab and lot API types（Go-Frontend-Core）
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
