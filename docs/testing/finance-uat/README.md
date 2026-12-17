@@ -459,6 +459,15 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-44 | 账户间证券转移 API 与配对删除 | 通过（短测/编译） | 新增 039 迁移（counter_account_id/transfer_group_id）与 `POST /zzz-ia/transfers`：配对 transfer_out/transfer_in、按源成本法结转成本、不产生已实现收益、失败回滚；删除任一流水配对删除并恢复；PG 用例已编写 |
 | WFO-BE-45 | WFO-18 PG/开发库迁移/生产验证 | 待执行 | 已编写 `TestCostMethodsCorporateActionsTransferPostgres`；开发库 039 迁移与 PG 定点测试执行时开发库连接超时，待网络恢复后补执行；生产 039 部署与验收待执行 |
 
+### 5.30 2026-12-17 理财目标 Goals 与储蓄投影（WF-OPT WFO-20/21）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-46 | Goals 表/CRUD/权限与主体访问 | 通过（单测/编译） | 新增 040 迁移（`zzz_goal`、`zzz_goal_account_share`）与 `zzz/goals` 模块：目标 CRUD、软删除、`goals.*` RBAC 权限 seed（editor 全量/viewer 只读）、管理员与主体成员访问范围、同账户跨目标份额合计 ≤100%；`TestValidateGoalShapeDefaultsAndErrors`、`TestSeedPermissionsGoals` 通过；PG 用例已编写 |
+| WFO-BE-47 | 账户份额与当前价值计算 | 通过（单测/编译） | 资产账户按 `zzz_asset_fx_rate` 折算 CNY，IA 账户按持仓市值+现金净额与 `zzz_ia_fx_rates` 折算；缺汇率/关联账户缺失返回告警并跳过；返回份额明细与进度/剩余金额；PG 用例已编写（待执行） |
+| WFO-BE-48 | 三情景投影/里程碑/CSV | 通过（单测） | 月复利与月末定投终值、所需每月投入、保守/基准/乐观三情景、25/50/75/100% 里程碑、基准月度曲线、`/export.csv` CSV 导出；`TestComputeProjectionZeroReturnMilestonesAndCSV`、`TestRequiredMonthlyAndFutureValueCompounding`、`TestComputeProjectionScenariosOrdered` 通过 |
+| WFO-BE-49 | Goals PG/开发库迁移/生产验证 | 待执行 | 已编写 `TestGoalsCRUDValuationProjectionPostgres`；开发库 040 迁移与 PG 定点测试待网络恢复后执行；生产 040 部署与验收待执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

@@ -8,6 +8,7 @@ import (
 	"github.com/Allinost/go-backend-core/zzz/asset"
 	"github.com/Allinost/go-backend-core/zzz/financehealth"
 	"github.com/Allinost/go-backend-core/zzz/food"
+	"github.com/Allinost/go-backend-core/zzz/goals"
 	"github.com/Allinost/go-backend-core/zzz/goodser"
 	"github.com/Allinost/go-backend-core/zzz/ia"
 	"github.com/Allinost/go-backend-core/zzz/login3rd"
@@ -147,6 +148,9 @@ func main() {
 
 	// 财务健康中心：跨账务/投资/保险/调度/认证的可解释检查与安全修复。
 	modules.Register(financehealth.NewModule())
+
+	// 理财目标：目标金额/账户份额估值/三情景储蓄投影与 CSV 导出。
+	modules.Register(goals.NewModule())
 
 	// ShopChecker 已迁到 V3 PostgreSQL，不再依赖 V2 MySQL。
 	modules.Register(&shopchecker.Module{})

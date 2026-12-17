@@ -18,6 +18,7 @@
 | IA 资产主数据规范化 | `035_ia_asset_canonical.sql` | `zzz_ia_assets` 增加 canonical_ticker/MIC/asset_class/region/provider_symbols 并回填；创建/更新自动派生并保留自定义；行情 Provider 支持 symbol override |
 | IA 成本批次 Lot | `038_ia_lot.sql` | 新增 `zzz_ia_lot`；FIFO 重放生成/平仓批次与已实现收益；`GET /lots` 与 `POST /tasks/backfill-lots` 回填校验（环境库已有并行 036/037，顺延为 038） |
 | IA 成本法扩展/公司行动/账户转移 | `039_ia_transfer.sql` | 成本法支持 wa/wac/fifo/lifo/hifo；送转/拆股批次比例调整、DRIP 批次；交易流水增加 `counter_account_id/transfer_group_id`；新增 `POST /zzz-ia/transfers` 账户间证券转移（配对流水、结转成本、无已实现收益、删除配对恢复） |
+| 理财目标 Goals | `040_goals.sql` | 新增 `zzz/goals` 模块（路由 `/api/v1/zzz-goals`）：目标 CRUD、账户份额与资产/IA 账户当前价值计算、三情景储蓄投影/里程碑、CSV 导出；`goals.read/create/update/delete` 权限 |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -92,7 +93,7 @@ curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations | head -c 500
 # 2026-12-17 检查发现生产该接口仅列出 001..027 文件，说明运行进程的 migrations 目录可能是旧挂载/旧工作目录；
 # 若 ls 已有 038 但接口仍只列到 027，先完成第 4 节重启让新二进制挂载/读取最新目录，再执行迁移接口。
 curl -fsS -X POST http://127.0.0.1:29090/api/v1/migrate/schema/migrate
-# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql、035_ia_asset_canonical.sql、038_ia_lot.sql、039_ia_transfer.sql
+# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql、035_ia_asset_canonical.sql、038_ia_lot.sql、039_ia_transfer.sql、040_goals.sql
 curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations
 ```
 
@@ -114,7 +115,7 @@ docker compose logs --tail=120 backend | grep -E 'financehealth|backup:|资产|�
 - `financehealth: 财务健康中心模块初始化完成`
 - `backup: 使用 RustFS 存储导出产物`（若出现未初始化告警，先检查 RustFS 接线，再使用备份接口）
 - 健康检查返回 200，PostgreSQL/Redis/RustFS 均为 up。
-- 迁移校验：`_migrations` 最大版本不低于 39，且 032/033/034/035/038/039 均已应用；生产/开发库已存在并行迁移 036_ia_account_fee_rates.sql 与 037_ia_position_import_and_cash_link.sql，请勿覆盖或重复编号。
+- 迁移校验：`_migrations` 最大版本不低于 40，且 032/033/034/035/038/039/040 均已应用；生产/开发库已存在并行迁移 036_ia_account_fee_rates.sql 与 037_ia_position_import_and_cash_link.sql，请勿覆盖或重复编号。
 - WFO-17 上线后执行 FIFO 批次回填并确认校验无错误（如存在特殊公司行为导致校验失败，先记录 errors 再评估修复，不自动改流水）：
   ```bash
   curl -fsS -X POST -H "$AUTH" "$BASE/zzz-ia/tasks/backfill-lots" -o /tmp/ia-backfill-lots.json
@@ -161,6 +162,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/fx-rates/resolve?base=USD&quote=CNY&date=$
 curl -fsS -H "$AUTH" "$BASE/zzz-ia/assets?page=1&page_size=5" -o /tmp/ia-assets.json
 curl -fsS -H "$AUTH" "$BASE/zzz-ia/lots?page=1&page_size=5" -o /tmp/ia-lots.json
 curl -fsS -H "$AUTH" "$BASE/zzz-ia/lots?method=fifo&page=1&page_size=5" -o /tmp/ia-lots-fifo.json
+curl -fsS -H "$AUTH" "$BASE/zzz-goals?page=1&page_size=5" -o /tmp/goals.json
 curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliation.json
 ```
 
@@ -175,6 +177,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - `/zzz-ia/assets` 返回标的包含 `canonical_ticker/mic/asset_class/region/provider_symbols`；创建/更新接口同样支持这些字段并自动补齐默认值。
 - `/zzz-ia/lots` 返回批次列表与 `summary`（open/closed 批次、未平份额/成本、累计已实现净收益），支持 `method=fifo|lifo|hifo` 过滤；`POST /zzz-ia/tasks/backfill-lots` 返回 `validated=true` 且 `errors=[]`。
 - WFO-18 验收：账户 `cost_method` 支持 `wa/wac/fifo/lifo/hifo`；`stock_split`/`bonus_shares`/`dividend_reinvest` 更新后批次与持仓份额/成本一致；`POST /zzz-ia/transfers` 生成共享 `transfer_group_id` 的两条流水且不产生已实现收益（生产写入验收如需执行，仅使用 `UATPROD-` 测试账户/标的并在验收后清理）。
+- WFO-20/21 验收：`/zzz-goals` 返回 200 且包含 `items/total/summary`；`/auth/me` 权限含 `goals.read`（editor 另含 `goals.create/update/delete`）；可用 `UATPROD-` 前缀目标执行创建、`PUT /zzz-goals/:id/shares` 绑定账户份额、`GET /zzz-goals/:id/projection` 与 `GET /zzz-goals/:id/export.csv` 并核对 `Content-Type: text/csv`，验收后 `DELETE /zzz-goals/:id` 清理；不得使用非测试前缀写入生产业务数据。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）
