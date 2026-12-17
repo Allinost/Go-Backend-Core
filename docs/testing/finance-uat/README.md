@@ -499,6 +499,14 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-59 | 财务域集成动作注册/作用域/幂等/审计复用 | 通过（单测/编译） | 新增 25 个动作：financehealth 4、goals 7、wealth 1、rebalance 8、backup 5；只读动作 `owner:read`、写动作 `owner:write` 且 `Mutating=true`；各模块 `integration_actions_test.go` 校验动作名/作用域/Mutating；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./internal/modules/backup` 通过；审计复用 integration 网关 `PostgresActionLogger` |
 | WFO-BE-60 | WFO-31 生产 API Key/MCP 调用与审计验收 | 待执行 | 生产更新后使用 API Key 作用域验证 `tools/list` 与关键只读/写动作（写验收仅使用测试数据并清理），并核对动作审计日志记录；待网络恢复后执行 |
 
+### 5.35 2026-12-17 预算组月度计划与支出洞察（WF-OPT WFO-28/29）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-61 | 预算组/分类项 CRUD 与单月覆盖 | 通过（单测/编译） | 新增 043 迁移与 `/budget-groups*` 接口：预算组 CRUD/软删除、分类项全量替换（分类唯一、非负金额、默认结转继承）、单月覆盖替换/清除、复制源月覆盖到目标月；PG 用例 `TestBudgetGroupPlanAndInsightsPostgres` 已编写待执行 |
+| WFO-BE-62 | 月度计划/结转/支出计算 | 通过（单测/编译） | `computeBudgetGroupPlan` 纯计算：单月覆盖优先、rollover 逐月结转（创建月向前 12 月上限）、默认/覆盖+结转=有效预算、费用凭证支出、剩余/使用率/超支与组汇总；`TestBudgetMonthHelpers`、`TestComputeBudgetGroupPlanRolloverOverrideAndSpend` 通过 |
+| WFO-BE-63 | 支出洞察与 PG/生产验证 | 通过（单测）；PG/生产待执行 | `GET /spending-insights` 输出总支出/月均/环比、Top 分类占比与环比、月度趋势、最大单笔支出与 highlights；`TestBuildSpendingInsights` 通过；开发库 043 迁移与 PG 测试待网络恢复后执行，生产部署验收待执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

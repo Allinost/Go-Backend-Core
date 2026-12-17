@@ -23,6 +23,7 @@
 | 资产分类与配置再平衡模型 | `041_rebalance.sql` | 资产账户/条目增加 `asset_class`；新增 `zzz/rebalance` 模块（路由 `/api/v1/zzz-rebalance`）：配置模型 CRUD、目标权重全量替换与合计 100% 校验；`rebalance.read/create/update/delete` 权限 |
 | 再平衡工作表与草案 | `042_rebalance_draft.sql` | 新增 `zzz_rebalance_draft`；再平衡工作表计算（资产分类聚合/偏离/容忍/买卖建议）、工作表 CSV 导出与草案保存/列表/详情/删除接口 |
 | MCP/OpenClaw 新工具与审计 | 无 | 为 financehealth/goals/wealth/rebalance/backup 注册 25 个集成动作（`finance.health.*`、`goals.*`、`wealth.overview`、`rebalance.*`、`backup.*`）；复用集成网关作用域校验、写操作幂等与动作审计日志；详见 `docs/modules/integration/wfo-tools.md` |
+| 预算组月度计划与支出洞察 | `043_budget_plan.sql` | 新增预算组/分类项/单月覆盖表；`/zzz-asset/budget-groups*` 预算组 CRUD、分类项、单月覆盖、月度计划结转、复制月份；`GET /zzz-asset/spending-insights` 支出洞察；复用 `asset.budget.*` 权限 |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -102,7 +103,7 @@ curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations | head -c 500
 # 2026-12-17 检查发现生产该接口仅列出 001..027 文件，说明运行进程的 migrations 目录可能是旧挂载/旧工作目录；
 # 若 ls 已有 038 但接口仍只列到 027，先完成第 4 节重启让新二进制挂载/读取最新目录，再执行迁移接口。
 curl -fsS -X POST http://127.0.0.1:29090/api/v1/migrate/schema/migrate
-# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql、035_ia_asset_canonical.sql、038_ia_lot.sql、039_ia_transfer.sql、040_goals.sql、041_rebalance.sql、042_rebalance_draft.sql
+# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql、035_ia_asset_canonical.sql、038_ia_lot.sql、039_ia_transfer.sql、040_goals.sql、041_rebalance.sql、042_rebalance_draft.sql、043_budget_plan.sql
 curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations
 ```
 
@@ -124,7 +125,7 @@ docker compose logs --tail=120 backend | grep -E 'financehealth|backup:|资产|�
 - `financehealth: 财务健康中心模块初始化完成`
 - `backup: 使用 RustFS 存储导出产物`（若出现未初始化告警，先检查 RustFS 接线，再使用备份接口）
 - 健康检查返回 200，PostgreSQL/Redis/RustFS 均为 up。
-- 迁移校验：`_migrations` 最大版本不低于 42，且 032/033/034/035/038/039/040/041/042 均已应用；生产/开发库已存在并行迁移 036_ia_account_fee_rates.sql 与 037_ia_position_import_and_cash_link.sql，请勿覆盖或重复编号。
+- 迁移校验：`_migrations` 最大版本不低于 43，且 032/033/034/035/038/039/040/041/042/043 均已应用；生产/开发库已存在并行迁移 036_ia_account_fee_rates.sql 与 037_ia_position_import_and_cash_link.sql，请勿覆盖或重复编号。
 - WFO-17 上线后执行 FIFO 批次回填并确认校验无错误（如存在特殊公司行为导致校验失败，先记录 errors 再评估修复，不自动改流水）：
   ```bash
   curl -fsS -X POST -H "$AUTH" "$BASE/zzz-ia/tasks/backfill-lots" -o /tmp/ia-backfill-lots.json
@@ -174,6 +175,8 @@ curl -fsS -H "$AUTH" "$BASE/zzz-ia/lots?method=fifo&page=1&page_size=5" -o /tmp/
 curl -fsS -H "$AUTH" "$BASE/zzz-goals?page=1&page_size=5" -o /tmp/goals.json
 curl -fsS -H "$AUTH" "$BASE/zzz-wealth/overview" -o /tmp/wealth-overview.json
 curl -fsS -H "$AUTH" "$BASE/zzz-rebalance/profiles?page=1&page_size=5" -o /tmp/rebalance-profiles.json
+curl -fsS -H "$AUTH" "$BASE/zzz-asset/budget-groups" -o /tmp/budget-groups.json
+curl -fsS -H "$AUTH" "$BASE/zzz-asset/spending-insights?months=6&top_n=10" -o /tmp/spending-insights.json
 curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliation.json
 ```
 
@@ -193,6 +196,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - WFO-25 验收：`/zzz-rebalance/profiles` 返回 200；`/auth/me` 权限含 `rebalance.read`（editor 另含 `rebalance.create/update/delete`）；资产账户/条目接口返回 `asset_class`；如需写入验收仅使用 `UATPROD-` 前缀配置模型并 `PUT /profiles/:id/targets` 验证目标合计 100% 校验后 `DELETE /profiles/:id` 清理。
 - WFO-26 验收：使用 `UATPROD-` 配置模型与目标权重调用 `GET /zzz-rebalance/profiles/:id/worksheet?as_of=YYYY-MM-DD`，检查 `rows` 含 `current_percent/target_percent/deviation_percent/breach/action/trade_amount_cny` 且 `total_value_cny` 与 `metrics.total_value` 一致；`GET .../worksheet.csv` 返回 `Content-Type: text/csv` 且首行为约定表头；`POST .../drafts` 保存草案后 `GET .../drafts`、`GET /zzz-rebalance/drafts/:id` 可查、`DELETE /zzz-rebalance/drafts/:id` 可删，验收后清理测试配置模型。
 - WFO-31 验收：`GET /api/v1/integration/actions` 返回动作清单包含 `finance.health.findings`、`goals.list`、`wealth.overview`、`rebalance.worksheet`、`backup.modules.list` 等；使用具备 `owner:read` 的 API Key 调用 MCP `tools/list`/`tools/call` 验证只读动作与工具名转换；写动作验收仅使用 `UATPROD-` 数据并核对集成动作审计日志（动作名、调用者、AuthMethod/API Key、结果、耗时）。
+- WFO-28/29 验收：`GET /zzz-asset/budget-groups` 与 `GET /zzz-asset/spending-insights` 返回 200；使用 `UATPROD-` 前缀预算组验证分类项替换、`GET /budget-groups/:id/plan?period_key=YYYY-MM`（覆盖/结转/支出/使用率）、`PUT/DELETE .../overrides/:period_key`、`POST .../copy` 并对测试数据清理；不得使用非测试前缀写入生产业务数据。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）

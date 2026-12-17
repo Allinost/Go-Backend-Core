@@ -177,6 +177,20 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.PUT("/budgets/:id", need("asset.budget", "update"), m.h.UpdateBudget)
 	r.DELETE("/budgets/:id", need("asset.budget", "delete"), m.h.DeleteBudget)
 
+	// 预算组/默认月度计划/单月覆盖/结转/复制与支出洞察
+	r.GET("/budget-groups", need("asset.budget", "read"), m.h.ListBudgetGroups)
+	r.POST("/budget-groups", need("asset.budget", "create"), m.h.CreateBudgetGroup)
+	r.GET("/budget-groups/:id", need("asset.budget", "read"), m.h.GetBudgetGroup)
+	r.PUT("/budget-groups/:id", need("asset.budget", "update"), m.h.UpdateBudgetGroup)
+	r.DELETE("/budget-groups/:id", need("asset.budget", "delete"), m.h.DeleteBudgetGroup)
+	r.GET("/budget-groups/:id/items", need("asset.budget", "read"), m.h.GetBudgetGroupItems)
+	r.PUT("/budget-groups/:id/items", need("asset.budget", "update"), m.h.ReplaceBudgetGroupItems)
+	r.GET("/budget-groups/:id/plan", need("asset.budget", "read"), m.h.GetBudgetGroupPlan)
+	r.PUT("/budget-groups/:id/overrides/:period_key", need("asset.budget", "update"), m.h.ReplaceBudgetMonthOverrides)
+	r.DELETE("/budget-groups/:id/overrides/:period_key", need("asset.budget", "update"), m.h.DeleteBudgetMonthOverrides)
+	r.POST("/budget-groups/:id/copy", need("asset.budget", "update"), m.h.CopyBudgetMonth)
+	r.GET("/spending-insights", need("asset.budget", "read"), m.h.SpendingInsights)
+
 	// 分类规则
 	r.GET("/rules", need("asset.rule", "read"), m.h.ListCategoryRules)
 	r.POST("/rules", need("asset.rule", "create"), m.h.CreateCategoryRule)
