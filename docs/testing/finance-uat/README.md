@@ -468,6 +468,14 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-48 | 三情景投影/里程碑/CSV | 通过（单测） | 月复利与月末定投终值、所需每月投入、保守/基准/乐观三情景、25/50/75/100% 里程碑、基准月度曲线、`/export.csv` CSV 导出；`TestComputeProjectionZeroReturnMilestonesAndCSV`、`TestRequiredMonthlyAndFutureValueCompounding`、`TestComputeProjectionScenariosOrdered` 通过 |
 | WFO-BE-49 | Goals PG/开发库迁移/生产验证 | 待执行 | 已编写 `TestGoalsCRUDValuationProjectionPostgres`；开发库 040 迁移与 PG 定点测试待网络恢复后执行；生产 040 部署与验收待执行 |
 
+### 5.31 2026-12-17 统一财富总览聚合 API（WF-OPT WFO-23 后端）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-50 | 资产/投资统一聚合与容器去重 | 通过（单测/编译） | 新增 `zzz/wealth` 与 `GET /api/v1/zzz-wealth/overview`：资产账户/独立条目按 `zzz_asset_fx_rate`、投资账户持仓市值+现金净额按 `zzz_ia_fx_rates` 折算 CNY；关联 IA 包装账户不再计入资产部分；缺汇率跳过并告警；`TestBuildWealthOverviewConsistencyAndDedup` 通过 |
+| WFO-BE-51 | 对账差异/缺失与口径一致性/指标质量 | 通过（单测/编译） | 关联资产余额 vs IA 价值输出 `ok/diff/missing` 与差异；总资产/净资产/流动资产/投资价值合并口径断言通过；`metrics/data_quality/warnings` 使用 `dataquality` 契约（缺汇率等告警为 `partial`）；`TestBuildWealthOverviewNoDoubleCountMatched`、`TestSeedPermissionsWealth` 通过 |
+| WFO-BE-52 | 统一财富总览 PG/生产验证 | 待执行 | 已编写 `TestWealthOverviewAggregationPostgres`，开发库 PG 测试待网络恢复后执行；无新增迁移，生产部署后验收 `/zzz-wealth/overview` |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

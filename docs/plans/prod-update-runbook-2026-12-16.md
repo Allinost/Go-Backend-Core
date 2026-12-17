@@ -19,6 +19,7 @@
 | IA 成本批次 Lot | `038_ia_lot.sql` | 新增 `zzz_ia_lot`；FIFO 重放生成/平仓批次与已实现收益；`GET /lots` 与 `POST /tasks/backfill-lots` 回填校验（环境库已有并行 036/037，顺延为 038） |
 | IA 成本法扩展/公司行动/账户转移 | `039_ia_transfer.sql` | 成本法支持 wa/wac/fifo/lifo/hifo；送转/拆股批次比例调整、DRIP 批次；交易流水增加 `counter_account_id/transfer_group_id`；新增 `POST /zzz-ia/transfers` 账户间证券转移（配对流水、结转成本、无已实现收益、删除配对恢复） |
 | 理财目标 Goals | `040_goals.sql` | 新增 `zzz/goals` 模块（路由 `/api/v1/zzz-goals`）：目标 CRUD、账户份额与资产/IA 账户当前价值计算、三情景储蓄投影/里程碑、CSV 导出；`goals.read/create/update/delete` 权限 |
+| 统一财富总览 | 无 | 新增 `zzz/wealth` 模块（路由 `/api/v1/zzz-wealth`）：`GET /overview` 聚合资产账户/独立条目与投资分析账户统一 CNY 口径，关联 IA 包装账户去重、对账差异与 `dataquality` 指标；`wealth.read` 权限 |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -163,6 +164,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-ia/assets?page=1&page_size=5" -o /tmp/ia-assets.
 curl -fsS -H "$AUTH" "$BASE/zzz-ia/lots?page=1&page_size=5" -o /tmp/ia-lots.json
 curl -fsS -H "$AUTH" "$BASE/zzz-ia/lots?method=fifo&page=1&page_size=5" -o /tmp/ia-lots-fifo.json
 curl -fsS -H "$AUTH" "$BASE/zzz-goals?page=1&page_size=5" -o /tmp/goals.json
+curl -fsS -H "$AUTH" "$BASE/zzz-wealth/overview" -o /tmp/wealth-overview.json
 curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliation.json
 ```
 
@@ -178,6 +180,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - `/zzz-ia/lots` 返回批次列表与 `summary`（open/closed 批次、未平份额/成本、累计已实现净收益），支持 `method=fifo|lifo|hifo` 过滤；`POST /zzz-ia/tasks/backfill-lots` 返回 `validated=true` 且 `errors=[]`。
 - WFO-18 验收：账户 `cost_method` 支持 `wa/wac/fifo/lifo/hifo`；`stock_split`/`bonus_shares`/`dividend_reinvest` 更新后批次与持仓份额/成本一致；`POST /zzz-ia/transfers` 生成共享 `transfer_group_id` 的两条流水且不产生已实现收益（生产写入验收如需执行，仅使用 `UATPROD-` 测试账户/标的并在验收后清理）。
 - WFO-20/21 验收：`/zzz-goals` 返回 200 且包含 `items/total/summary`；`/auth/me` 权限含 `goals.read`（editor 另含 `goals.create/update/delete`）；可用 `UATPROD-` 前缀目标执行创建、`PUT /zzz-goals/:id/shares` 绑定账户份额、`GET /zzz-goals/:id/projection` 与 `GET /zzz-goals/:id/export.csv` 并核对 `Content-Type: text/csv`，验收后 `DELETE /zzz-goals/:id` 清理；不得使用非测试前缀写入生产业务数据。
+- WFO-23 验收：`/zzz-wealth/overview` 返回 200，`data` 含 `totals/assets/investments/reconciliation/metrics/data_quality/warnings`；关联 IA 包装账户不重复计入 `assets.total_assets`；`totals.total_assets = assets.total_assets + investments.total_value_cny`、`totals.net_worth = totals.total_assets - totals.total_liabilities`；`/auth/me` 权限含 `wealth.read`（editor/viewer）。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）

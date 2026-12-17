@@ -13,6 +13,7 @@ import (
 	"github.com/Allinost/go-backend-core/zzz/ia"
 	"github.com/Allinost/go-backend-core/zzz/login3rd"
 	"github.com/Allinost/go-backend-core/zzz/shopchecker"
+	"github.com/Allinost/go-backend-core/zzz/wealth"
 	"html/template"
 	"net/http"
 	"os"
@@ -151,6 +152,9 @@ func main() {
 
 	// 理财目标：目标金额/账户份额估值/三情景储蓄投影与 CSV 导出。
 	modules.Register(goals.NewModule())
+
+	// 统一财富总览：资产账户/独立条目与投资分析账户统一 CNY 聚合与去重对账。
+	modules.Register(wealth.NewModule())
 
 	// ShopChecker 已迁到 V3 PostgreSQL，不再依赖 V2 MySQL。
 	modules.Register(&shopchecker.Module{})
