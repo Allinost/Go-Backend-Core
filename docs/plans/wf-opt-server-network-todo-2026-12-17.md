@@ -8,19 +8,21 @@
 
 ## 0. 执行顺序总览
 
-1. 确认开发库 `10.144.144.10:58432` 与生产 `https://go.hailong.site:8408` 网络可达
-2. 开发库补执行迁移 `039`–`044` → 运行待跑 PG 用例 → 回写文档
-3. 生产冷备份 → 拉取 `feature-V3` → 构建后端 → 执行迁移 `039`–`044`（确认 032/033/034/035/038 已应用）→ 重启 → 健康/只读接口验收
-4. 生产执行 FIFO 批次回填 + 注意 Webhook 标签配置（`scheduler`、`observability`）
-5. 前端任务页面接入/部署后在真实页面操作验收
-6. 生产项目管理 WF-OPT 任务状态/日志回写
-7. 真实券商对账单、专项安全扫描、生产恢复演练
+> 2026-12-17 进度：开发库可连通，已完成开发库迁移 039–044、全部待跑 PG 用例与完整受影响包 PG 回归；本地真实页面回归（16 页面 × 390/1366/3840）通过。生产 API 可通过 `--resolve go.hailong.site:8408:10.144.144.10` 访问，但本机无法连接生产 SSH `10.144.144.10:8222`、无服务器 shell/1Panel 部署通道，生产仍为旧版本（新模块接口 404、迁移接口仅见 001–027 文件），以下 3–7 项待部署通道恢复后执行。
+
+1. 确认开发库 `10.144.144.10:58432` 与生产 `https://go.hailong.site:8408` 网络可达（已完成：开发库已迁移 044，PG 全部通过；生产 API 可达但 DNS 仅 AAAA，需 `--resolve` 指定 10.144.144.10，且版本待更新）
+2. 开发库补执行迁移 `039`–`044` → 运行待跑 PG 用例 → 回写文档（已完成）
+3. 生产冷备份 → 拉取 `feature-V3` → 构建后端 → 执行迁移 `038`–`044`（确认 032/033/034/035 已应用）→ 重启 → 健康/只读接口验收（待服务器部署通道）
+4. 生产执行 FIFO 批次回填 + 注意 Webhook 标签配置（`scheduler`、`observability`）（待部署后）
+5. 前端任务页面部署后在真实生产页面操作验收（本地 dev 环境回归已通过，生产待部署）
+6. 生产项目管理 WF-OPT 任务状态/日志回写（可按已验证结果补写本地/PG 进展，生产验收不提前标记 done）
+7. 真实券商对账单、专项安全扫描、生产恢复演练（待执行）
 
 ---
 
-## 1. 开发库网络恢复后（PG 验证）
+## 1. 开发库网络恢复后（PG 验证）—— 2026-12-17 已完成
 
-### 1.1 补执行迁移
+### 1.1 补执行迁移（已完成：039–044 已应用，max_version=44）
 
 ```powershell
 $env:DEV_DB_URL='postgres://GoBackendCoreDev:GoBackendCoreDev@10.144.144.10:58432/GoBackendCoreDev?sslmode=disable'
@@ -35,7 +37,7 @@ $env:DEV_DB_URL='postgres://GoBackendCoreDev:GoBackendCoreDev@10.144.144.10:5843
 
 检查 `gobackendcore._migrations` 最大版本 ≥ 44，且上述文件均已应用；注意环境库已存在并行迁移 `036_ia_account_fee_rates.sql`、`037_ia_position_import_and_cash_link.sql`，不要覆盖或重复编号。
 
-### 1.2 待跑 PG 用例清单
+### 1.2 PG 用例清单（本轮已全部执行通过）
 
 ```powershell
 $env:TEST_DATABASE_URL='postgres://GoBackendCoreDev:GoBackendCoreDev@10.144.144.10:58432/GoBackendCoreDev?sslmode=disable'

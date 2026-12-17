@@ -1,6 +1,6 @@
 # WF-OPT 本地回归记录（WFO-33，2026-12-17）
 
-> 环境：本地 Windows 工作区，开发库 `10.144.144.10:58432` 网络中断（未执行 PG 集成测试）
+> 环境：本地 Windows 工作区；2026-12-17 网络恢复后开发库 `10.144.144.10:58432` 可连通，已完成迁移 039–044 与全部待跑 PG 用例；生产 API 可通过 `10.144.144.10:8408`（SNI `go.hailong.site`）访问，但生产仍运行旧版本且本机无服务器 SSH/部署通道（10.144.144.10:8222 不可达），生产部署/验收保持待执行。
 > 后端基线：`3fced98` 及后续提交，本轮本地完善 `3a9b4f3`；前端 `Go-Frontend-Core`：`6117dda` 及本轮 `f561581`（含 WFO-19 成本批次 Tab、WFO-13 导入待复核 Tab、WFO-22 理财目标页面、WFO-24 财富总览与仪表盘卡片、WFO-30 预算组/支出洞察页面、WFO-05 财务健康页面/仪表盘健康卡片/跳转映射修复、WFO-27 资产再平衡三步工作区、WFO-11 绩效归因解释面板、WFO-15 标的 canonical 元数据编辑与 K 线 provider symbol 覆盖、WFO-10 指标质量契约展示（IA 收益/风险 + 资产 IA 对账）、WFO-14/16 市场数据源页面与 FX Provider 配置持久化、WFO-32 可观测性页面、WFO-08/09 备份与恢复演练页面、WFO-31 集成动作目录页签本地实现）；NKUI：`ae0dbe1`（含此前基础组件修复及运行时主题/新增组件；已同步主前端 `styles/_tokens.scss`/`_theme.css` 的 blur/radius/fill 运行时变量，未修改 NKUI）
 > 说明：仅记录本地已实际执行并通过的项目；PG/真实页面/生产演练未执行项均保持待执行。
 
@@ -39,7 +39,12 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 | 后端静态检查 | `go vet ./...` | 通过 | 本轮全仓库无 vet 告警；本轮新增/修改模块 `gofmt -l` 无输出（`zzz/asset` 既有文件未格式化未触碰） |
 | 前端 WFO-05/13/19/22/24/27/30 页面 | 真实页面操作 | 待执行（网络中断） | 本地仅完成 typecheck/build，未做真实页面验证与 PG 联调 |
 | 本地验证脚本（最终复跑） | `powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1` | 通过（`wfopt local verify ok`） | 本轮完成 K 线 provider 覆盖、FX Provider 配置持久化、主前端 NKUI 主题变量同步与文档更新后复跑：`go build ./...` 与 `go test -short -count=1 -p 1 -timeout 600s ./...` 全部包通过；前端 `npm run typecheck` 通过；前端 `npm run build` 通过（11.70s，1624 modules）；`go vet ./...` 通过；本轮新增/修改 Go 文件 `gofmt -l` 干净；未修改 NKUI。此前 NKUI `d1a5b99` 基线复跑脚本通过（12.82s/1620 modules）作为历史记录保留。 |
-| PG 集成测试 | 需要 `TEST_DATABASE_URL` | 待执行（网络中断） | 待执行清单见第 3 节 |
+| 开发库迁移 | migrate `SchemaMigrator.ApplyAll` | 通过 | 2026-12-17 网络恢复后 `gobackendcore._migrations` 从 38 应用 039–044，最大版本 44、total_applied=44（036/037 并行迁移保留） |
+| PG 集成测试（7 个待跑用例） | `TEST_DATABASE_URL=... go test -count=1 -p 1 -run ...` | 通过 | IA 成本法/转移 + FIFO 回归：`./zzz/ia` 170.3s；goals 61.9s；wealth 52.4s；rebalance-profiles 54.3s；rebalance-worksheet 56.4s；asset budget 59.2s；observability 54.7s。修复 4 个测试 raw SQL `?` 占位符为 `$1/$2`；修复预算组测试 rollover 结转预期（清除覆盖后有效预算 1000+1200=2200） |
+| PG 包级回归 | `go test -count=1 -p 1 ./zzz/{goals,wealth,rebalance,asset,observability,financehealth} ./internal/modules/backup ./zzz/ia` | 通过 | 完整包耗时：goals 57.8s、wealth 55.5s、rebalance 106.9s、asset 884.2s、observability 51.7s、financehealth 62.2s、backup 51.7s、ia 567.0s；另新增 `TestAttributionLatestFullSnapshotNullJSONBPostgres` 53.0s 通过 |
+| 真实页面回归（本地，连接已迁移开发库） | Chrome CDP `scripts`（`.tmp/wfopt-page-verify.js`） | 通过 | 2026-12-17 本地后端+前端 dev server：16 个页面（财务健康、成本批次、导入待复核、绩效归因、标的规范化、指标质量、理财目标、财富总览、再平衡、市场数据源及调整弹窗、可观测性、备份恢复演练、资产 IA 对账、预算规则/预算组/支出洞察、集成动作目录、仪表盘卡片）× 390×844 / 1366×768 / 3840×2160 视口全部无缺失文案、无控制台错误、无接口 4xx/5xx、无页面横向溢出；截图与结果在 `.tmp/wfopt-page-verify/`；详细记录见 [`wf-opt-page-regression-2026-12-17.md`](wf-opt-page-regression-2026-12-17.md) |
+| 真实页面回归发现的缺陷 | 归因接口 `GET /zzz-ia/analytics/attribution` | 已修复 | 开发库历史快照 `by_type/by_currency` 为 NULL 时 `COALESCE(jsonb, '')` 触发 `invalid input syntax for type json` 500；改为 `COALESCE(col::text, '')` 并新增 PG 回归用例，本地页面回归复跑通过 |
+| 生产只读接口检查（恢复后） | curl（`--resolve go.hailong.site:8408:10.144.144.10`） | 部分通过/版本未更新 | `/health/ping`、`/auth/me`、`/financehealth/findings`、`/backup/modules`、`/zzz-ia/analytics/{returns,risk,attribution}`、`/import/review/batches`、`/fx-rates/providers`、`/quotes/providers`、`/fx-rates/resolve`、`/zzz-ia/assets`、`/zzz-asset/reconciliation`、`/integration/actions` 均 200；`/zzz-ia/lots`、`/zzz-goals`、`/zzz-wealth/overview`、`/zzz-rebalance/profiles`、`/zzz-asset/budget-groups`、`/zzz-asset/spending-insights`、`/zzz-observability/status|metrics` 均 404（生产仍为旧版本）；`/migrate/schema/migrations` total=27、applied=37、pending=-10（服务器迁移目录仅含 001–027），调度任务无 `observability_alert_scan` |
 | 真实页面回归 | 需要可达后端/前端环境 | 待执行（网络中断） | 前端任务 WFO-05/13/19/22/24/27/30、WFO-11 绩效归因面板、WFO-15 标的规范化编辑、WFO-10 指标质量展示、WFO-14/16 市场数据源页面、WFO-32 可观测性页面、WFO-08/09 备份与恢复演练页面及 WFO-31 集成动作目录已完成本地实现，仍需真实页面验证与 PG 联调 |
 | 生产恢复演练 | 生产维护窗口 | 待执行 | 使用 `production-backup-restore-drill-template.md` |
 | 真实券商对账单 | 真实文件/数据 | 待执行 | 同花顺/渤海/中金样例仍待补测 |
@@ -48,35 +53,30 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 
 ## 3. PG / 生产待执行清单
 
-### 3.1 开发库迁移
+### 3.1 开发库迁移（已完成）
 
-- `039_ia_transfer.sql`
-- `040_goals.sql`
-- `041_rebalance.sql`
-- `042_rebalance_draft.sql`
-- `043_budget_plan.sql`
-- `044_observability.sql`
+- 2026-12-17 已应用：`039_ia_transfer.sql`、`040_goals.sql`、`041_rebalance.sql`、`042_rebalance_draft.sql`、`043_budget_plan.sql`、`044_observability.sql`；`gobackendcore._migrations` max_version=44。
+- 历史：`038_ia_lot.sql` 已应用，`TestFIFOLotsAndBackfillPostgres` 已通过 58.06s（本轮回归也通过）。
 
-（`038_ia_lot.sql` 已在 2026-12-17 应用开发库，`TestFIFOLotsAndBackfillPostgres` 已通过 58.06s。）
+### 3.2 PG 用例（本轮已执行通过）
 
-### 3.2 待执行 PG 用例
-
-| 用例 | 包 | 说明 |
+| 用例 | 包 | 结果 |
 |---|---|---|
-| `TestCostMethodsCorporateActionsTransferPostgres` | `zzz/ia` | WFO-18 成本法/公司行动/账户转移 |
-| `TestGoalsCRUDValuationProjectionPostgres` | `zzz/goals` | WFO-20/21 目标 CRUD/估值/投影/访问范围 |
-| `TestWealthOverviewAggregationPostgres` | `zzz/wealth` | WFO-23 统一财富总览/去重对账 |
-| `TestRebalanceProfilesAndTargetsPostgres` | `zzz/rebalance` | WFO-25 配置模型与目标权重 |
-| `TestRebalanceWorksheetDraftPostgres` | `zzz/rebalance` | WFO-26 工作表/CSV/草案 |
-| `TestBudgetGroupPlanAndInsightsPostgres` | `zzz/asset` | WFO-28/29 预算组/计划/覆盖/支出洞察 |
-| `TestObservabilitySnapshotPostgres` | `zzz/observability` | WFO-32 可观测性快照/告警状态 |
+| `TestCostMethodsCorporateActionsTransferPostgres` | `zzz/ia` | 通过（与 FIFO 回归合计 170.3s） |
+| `TestFIFOLotsAndBackfillPostgres` | `zzz/ia` | 通过 |
+| `TestGoalsCRUDValuationProjectionPostgres` | `zzz/goals` | 通过（完整包 57.8s） |
+| `TestWealthOverviewAggregationPostgres` | `zzz/wealth` | 通过（完整包 55.5s） |
+| `TestRebalanceProfilesAndTargetsPostgres` | `zzz/rebalance` | 通过（完整包 106.9s） |
+| `TestRebalanceWorksheetDraftPostgres` | `zzz/rebalance` | 通过 |
+| `TestBudgetGroupPlanAndInsightsPostgres` | `zzz/asset` | 通过（完整包 884.2s） |
+| `TestObservabilitySnapshotPostgres` | `zzz/observability` | 通过（完整包 51.7s） |
+| `TestAttributionLatestFullSnapshotNullJSONBPostgres`（新增回归） | `zzz/ia` | 通过（53.0s） |
 
-执行约定：`TEST_DATABASE_URL=...`，使用 `-p 1` 顺序执行并给足 timeout（每个包会创建临时 schema 重放全部迁移）；修复失败后回写各模块文档与 `docs/testing/finance-uat/README.md`。
+### 3.3 生产更新与验收（待服务器部署通道）
 
-### 3.3 生产更新与验收
-
-- 按 `docs/plans/prod-update-runbook-2026-12-16.md` 执行冷备份、拉取、构建、迁移、重启、接口验收、FIFO 回填、Webhook 标签配置与 `UATPROD-` 写入验收清理。
-- 生产项目管理 WF-OPT 任务状态与日志回写（不提前标记 done）。
+- 本机可访问生产 API（`10.144.144.10:8408`，需 SNI `go.hailong.site`）与开发/生产 PostgreSQL 端口，但生产 SSH 端口 `10.144.144.10:8222` 不可达，且本机无 1Panel/服务器 shell 凭据，无法执行热备份/拉取/编译/重启/迁移。
+- 生产仍运行旧版本：`/zzz-ia/lots`、`/zzz-goals`、`/zzz-wealth/overview`、`/zzz-rebalance/profiles`、`/zzz-asset/budget-groups`、`/zzz-asset/spending-insights`、`/zzz-observability/status|metrics` 均 404；迁移接口仍只列出 001–027 文件（applied=37）。
+- 待在获得服务器部署通道后按 `docs/plans/prod-update-runbook-2026-12-16.md` 执行冷备份、拉取、构建、迁移 038–044、重启、接口验收、FIFO 回填、Webhook 标签配置、前端部署、真实生产页面回归与 `UATPROD-` 清理；不提前标记生产完成。
 
 ---
 
@@ -90,4 +90,4 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 - WFO-27 配置目标与再平衡前端三步工作区（前端本地实现 `547f7eb`）
 - WFO-30 预算与支出洞察前端升级（前端本地实现 `59c1d45`）
 
-均需在真实前后端环境执行页面操作验证（含 4K/移动端视口、控制台错误、`UATPROD-` 数据清理），不能只以本地构建代替。
+2026-12-17 已在本地后端（连接已迁移开发库）+ 本地前端 dev server + Chrome CDP 完成上述页面及 WFO-10/11/14/15/16/31/32/08/09 共 16 个页面在 390×844 / 1366×768 / 3840×2160 三种视口的真实页面操作检查，全部无缺失文案、控制台错误、接口错误与页面横向溢出；生产前端仍为旧版本，上线部署后仍需在生产环境执行含权限/`UATPROD-` 清理的最终验收。

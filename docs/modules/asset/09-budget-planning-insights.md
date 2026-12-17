@@ -123,6 +123,6 @@ POST /api/v1/zzz-asset/budget-groups/:id/copy
   - `TestComputeBudgetGroupPlanRolloverOverrideAndSpend`：单月覆盖优先、上月剩余结转、有效预算、使用率与超支、组汇总
   - `TestBuildSpendingInsights`：总支出/月均/环比、Top 分类占比与环比、月度趋势、最大单笔支出、摘要
   - 全部通过；`go build ./...`、`go test -short ./zzz/asset` 通过
-- PG 测试（`zzz/asset/budget_plan_pg_test.go`）：`TestBudgetGroupPlanAndInsightsPostgres` 已编写，覆盖预算组/分类项创建、单月覆盖、计划计算、月份复制、清除覆盖、支出洞察调用与软删除；受开发库网络中断影响尚未执行，待网络恢复后补跑并记录。
+- PG 测试（`zzz/asset/budget_plan_pg_test.go`）：`TestBudgetGroupPlanAndInsightsPostgres` 覆盖预算组/分类项创建、单月覆盖、计划计算、月份复制、清除覆盖、支出洞察调用与软删除；2026-12-17 开发库应用迁移 043 后执行通过（定点 59.2s；完整 `./zzz/asset` PG 包 884.2s）。修正测试对 rollover=true 的预期：清除 2027-01 覆盖后应结转 2026-12 未用预算 1200，有效预算=1000+1200=2200。本地真实页面预算规则/预算组月度计划/支出洞察回归通过；生产待部署验收。
 - 生产：迁移 `043_budget_plan.sql` 与接口尚未部署，待网络恢复后按生产更新手册执行。
 - 前端页面（WFO-30，本地实现）：`Go-Frontend-Core` `59c1d45` 升级资产「预算」Tab：默认「预算组月度计划」（预算组 CRUD/主体/状态、分类项全量配置、单月覆盖保存/清除、月度计划汇总/结转/使用率、复制月份）、「支出洞察」（主体/月份/月数/TopN 筛选、汇总卡片、摘要、Top 分类、月度趋势条、最大单笔）与「旧版预算与分类规则」（按需加载）；新增 `types/asset.ts` 与 `api/asset.ts` 对应封装；本地 `npm run typecheck`、`npm run build`（12.39s，1582 modules）通过；真实页面联调与权限验收待网络恢复后执行。

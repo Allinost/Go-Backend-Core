@@ -107,6 +107,6 @@
 ## 5. 测试状态
 
 - 单元测试（`zzz/goals/goals_test.go`）：目标字段校验与默认值、零收益情景与里程碑/CSV、复利与所需月投、三情景单调性与曲线一致、RBAC 权限播种（保留其他模块权限，viewer 仅只读，editor 全部权限）全部通过；`go build ./...` 与 `go test -short ./zzz/goals` 通过。
-- PG 测试（`zzz/goals/goals_pg_test.go`）：`TestGoalsCRUDValuationProjectionPostgres` 已编写，覆盖主体与成员访问范围、资产/投资账户估值与跨目标份额上限、目标更新列表汇总、投影与 CSV、软删除、份额查询；受开发库网络中断影响尚未执行，待网络恢复后补跑并回写结果。
+- PG 测试（`zzz/goals/goals_pg_test.go`）：`TestGoalsCRUDValuationProjectionPostgres` 覆盖主体与成员访问范围、资产/投资账户估值与跨目标份额上限、目标更新列表汇总、投影与 CSV、软删除、份额查询；2026-12-17 开发库应用迁移 040 后执行通过（完整 `./zzz/goals` PG 包 57.8s；修正测试中 raw SQL 占位符为 `$1`）。本地真实页面回归 `/modules/zzz/goals`（390/1366/3840）通过；生产待部署验收。
 - 生产：迁移 `040_goals.sql` 与 `zzz-goals` 模块尚未部署；生产更新手册已加入该迁移与验收命令。
 - 前端页面（WFO-22，本地实现）：`Go-Frontend-Core` `c823df7` 新增「理财目标」页面（路由 `/modules/zzz/goals`，侧边栏默认配置迁移至 v5）：目标列表汇总/状态与关键词筛选/分页、新建/编辑/删除、详情（份额估值与账户份额编辑）、三情景投影（所需月投、里程碑、SVG 曲线与月度表、`as_of/months` 参数）、CSV 导出；本地 `npm run typecheck`、`npm run build`（13.61s，1571 modules）通过；真实页面联调与权限显隐验收待网络恢复后执行。

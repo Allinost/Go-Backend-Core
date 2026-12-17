@@ -74,6 +74,6 @@
   - `TestSeedPermissionsObservability`：权限 seed（保留其他模块权限；viewer 只读；editor 全部权限）
   - `TestRegisterActionsObservability`：集成动作注册/作用域/写标记
   - 全部通过；`go build ./...`、`go test -short ./zzz/observability` 通过
-- PG 测试（`zzz/observability/observability_pg_test.go`）：`TestObservabilitySnapshotPostgres` 已编写，覆盖无财务健康服务告警快照、调度任务/失败日志、失败备份任务、告警状态保存与快照统计；受开发库网络中断影响尚未执行，待网络恢复后补跑并记录。
+- PG 测试（`zzz/observability/observability_pg_test.go`）：`TestObservabilitySnapshotPostgres` 覆盖无财务健康服务告警快照、调度任务/失败日志、失败备份任务、告警状态保存与快照统计；2026-12-17 开发库应用迁移 044 后执行通过（完整 `./zzz/observability` PG 包 51.7s；修正测试中 raw SQL 占位符为 `$1/$2`）。本地真实页面回归 `/modules/zzz/observability`（390/1366/3840）通过；生产待部署验收。
 - 生产：迁移 `044_observability.sql`、模块路由与 `observability_alert_scan` 调度任务尚未部署；告警 Webhook 需配置标签 `observability` 的活跃配置（当前生产无相关标签配置，上线后按验收步骤检查）。
 - 前端页面（本地实现）：`Go-Frontend-Core` 新增「可观测性」页面（路由 `/modules/zzz/observability`，侧边栏配置迁移至 v10）：整体状态与警告、财务健康/调度/备份/导入待复核/告警快照卡片、失败备份任务明细、告警状态列表（limit 20–200）、立即扫描告警（按 `observability.update` 显隐，展示 scanned/sent/skipped/failed/no_webhook_target 与错误）、Prometheus 指标文本查看与重新采集；`npm run typecheck`、`npm run build`（14.54s，1604 modules）通过；真实页面联调与权限验收待网络恢复后执行。

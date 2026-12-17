@@ -82,5 +82,6 @@
   - `CNY->USD` 与 `USD->CNY` 键兼容、CNY 恒为 1、未知币种缺汇率；
   - 缺期末/期初汇率回退警告与 `fallback` 标记；
   - 残差容差 `max(1, 0.1%)`。
-- PG 端到端：2026-12-16 网络恢复后 `./zzz/ia` PG 套件（`-p 1`）399.2s 全通过；生产接口待验收；状态记录在 `docs/testing/finance-uat/README.md`。
+- PG 端到端：2026-12-16 网络恢复后 `./zzz/ia` PG 套件（`-p 1`）399.2s 全通过；2026-12-17 网络恢复后开发库应用迁移 039–044，`./zzz/ia` 完整 PG 套件 567.0s 通过。
+- 缺陷修复（2026-12-17 真实页面回归发现）：`LatestFullSnapshotBefore` 对 JSONB 字段 `by_type/by_currency` 使用 `COALESCE(col, '')` 会在历史快照为 NULL 时触发 `invalid input syntax for type json`，归因接口返回 500；已改为 `COALESCE(by_type::text, '')` / `COALESCE(by_currency::text, '')`，新增 `TestAttributionLatestFullSnapshotNullJSONBPostgres`（53.0s 通过）；本地页面回归 `/modules/zzz/ia?tab=performance&sub=attribution` 在 390/1366/3840 视口无控制台/接口错误。生产接口待部署验收；状态记录在 `docs/testing/finance-uat/README.md`。
 - 前端解释面板（本地实现）：`Go-Frontend-Core` 在「收益与风险」新增「绩效归因」Tab（`AttributionView.vue`，支持账户/日期区间筛选）：展示数据质量/区间/口径、期初/期末资产、净外部资金流（投入/取出/划转净额）、总损益、残差容差与超限标识、分项卡片及恒等式校验、分币种敞口/本地损益/汇率/FX 与各分项 CNY 明细表、指标质量契约（warnings/na_reason/method）；IA 旧链接 `?tab=attribution` 兼容映射到 `performance/attribution`；本地 `npm run typecheck`、`npm run build`（15.44s，1593 modules）通过；真实页面联调待网络恢复后执行。

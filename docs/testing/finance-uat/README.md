@@ -457,16 +457,16 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-42 | FIFO/LIFO/HIFO/WAC 成本法重放与批次 | 通过（单测/编译） | 成本法白名单扩展 wa/wac/fifo/lifo/hifo；批次消耗顺序 FIFO 最早、LIFO 最新、HIFO 单位成本最高（同成本最早优先）；批次法均生成 `zzz_ia_lot`；单测 `TestLotConsumptionOrder` 通过 |
 | WFO-BE-43 | DRIP/送转/拆股批次与持仓一致 | 通过（单测/编译） | `stock_split` 比例事件与 `bonus_shares` 按比例调整未平仓批次份额/原始份额/单位成本，总成本不变；`dividend_reinvest` 生成零费批次；`TestApplySplitToLotsPreservesCost` 通过；PG 用例已编写 |
 | WFO-BE-44 | 账户间证券转移 API 与配对删除 | 通过（短测/编译） | 新增 039 迁移（counter_account_id/transfer_group_id）与 `POST /zzz-ia/transfers`：配对 transfer_out/transfer_in、按源成本法结转成本、不产生已实现收益、失败回滚；删除任一流水配对删除并恢复；PG 用例已编写 |
-| WFO-BE-45 | WFO-18 PG/开发库迁移/生产验证 | 待执行 | 已编写 `TestCostMethodsCorporateActionsTransferPostgres`；开发库 039 迁移与 PG 定点测试执行时开发库连接超时，待网络恢复后补执行；生产 039 部署与验收待执行 |
+| WFO-BE-45 | WFO-18 PG/开发库迁移/生产验证 | 通过（PG/开发库）；生产待部署 | 2026-12-17 开发库已应用 039，`TestCostMethodsCorporateActionsTransferPostgres` 与 FIFO 回归通过（170.3s），完整 `./zzz/ia` PG 套件 567.0s 通过；生产 039 部署与验收待执行 |
 
 ### 5.30 2026-12-17 理财目标 Goals 与储蓄投影（WF-OPT WFO-20/21）
 
 | ID | 用例 | 状态 | 备注 |
 |---|---|---|---|
 | WFO-BE-46 | Goals 表/CRUD/权限与主体访问 | 通过（单测/编译） | 新增 040 迁移（`zzz_goal`、`zzz_goal_account_share`）与 `zzz/goals` 模块：目标 CRUD、软删除、`goals.*` RBAC 权限 seed（editor 全量/viewer 只读）、管理员与主体成员访问范围、同账户跨目标份额合计 ≤100%；`TestValidateGoalShapeDefaultsAndErrors`、`TestSeedPermissionsGoals` 通过；PG 用例已编写 |
-| WFO-BE-47 | 账户份额与当前价值计算 | 通过（单测/编译） | 资产账户按 `zzz_asset_fx_rate` 折算 CNY，IA 账户按持仓市值+现金净额与 `zzz_ia_fx_rates` 折算；缺汇率/关联账户缺失返回告警并跳过；返回份额明细与进度/剩余金额；PG 用例已编写（待执行） |
+| WFO-BE-47 | 账户份额与当前价值计算 | 通过（单测/PG） | 资产账户按 `zzz_asset_fx_rate` 折算 CNY，IA 账户按持仓市值+现金净额与 `zzz_ia_fx_rates` 折算；缺汇率/关联账户缺失返回告警并跳过；返回份额明细与进度/剩余金额；`TestGoalsCRUDValuationProjectionPostgres` 已执行通过 |
 | WFO-BE-48 | 三情景投影/里程碑/CSV | 通过（单测） | 月复利与月末定投终值、所需每月投入、保守/基准/乐观三情景、25/50/75/100% 里程碑、基准月度曲线、`/export.csv` CSV 导出；`TestComputeProjectionZeroReturnMilestonesAndCSV`、`TestRequiredMonthlyAndFutureValueCompounding`、`TestComputeProjectionScenariosOrdered` 通过 |
-| WFO-BE-49 | Goals PG/开发库迁移/生产验证 | 待执行 | 已编写 `TestGoalsCRUDValuationProjectionPostgres`；开发库 040 迁移与 PG 定点测试待网络恢复后执行；生产 040 部署与验收待执行 |
+| WFO-BE-49 | Goals PG/开发库迁移/生产验证 | 通过（PG/开发库）；生产待部署 | 2026-12-17 开发库已应用 040，`TestGoalsCRUDValuationProjectionPostgres` 与完整 `./zzz/goals` PG 包通过（57.8s）；修正测试 raw SQL 占位符为 `$1/$2`；本地真实页面回归通过；生产 040 部署与验收待执行 |
 
 ### 5.31 2026-12-17 统一财富总览聚合 API（WF-OPT WFO-23 后端）
 
@@ -474,7 +474,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 |---|---|---|---|
 | WFO-BE-50 | 资产/投资统一聚合与容器去重 | 通过（单测/编译） | 新增 `zzz/wealth` 与 `GET /api/v1/zzz-wealth/overview`：资产账户/独立条目按 `zzz_asset_fx_rate`、投资账户持仓市值+现金净额按 `zzz_ia_fx_rates` 折算 CNY；关联 IA 包装账户不再计入资产部分；缺汇率跳过并告警；`TestBuildWealthOverviewConsistencyAndDedup` 通过 |
 | WFO-BE-51 | 对账差异/缺失与口径一致性/指标质量 | 通过（单测/编译） | 关联资产余额 vs IA 价值输出 `ok/diff/missing` 与差异；总资产/净资产/流动资产/投资价值合并口径断言通过；`metrics/data_quality/warnings` 使用 `dataquality` 契约（缺汇率等告警为 `partial`）；`TestBuildWealthOverviewNoDoubleCountMatched`、`TestSeedPermissionsWealth` 通过 |
-| WFO-BE-52 | 统一财富总览 PG/生产验证 | 待执行 | 已编写 `TestWealthOverviewAggregationPostgres`，开发库 PG 测试待网络恢复后执行；无新增迁移，生产部署后验收 `/zzz-wealth/overview` |
+| WFO-BE-52 | 统一财富总览 PG/生产验证 | 通过（PG/开发库）；生产待部署 | 2026-12-17 `TestWealthOverviewAggregationPostgres` 与完整 `./zzz/wealth` PG 包通过（55.5s）；本地真实页面回归通过；无新增迁移，生产部署后验收 `/zzz-wealth/overview` |
 
 ### 5.32 2026-12-17 资产分类字段与配置再平衡模型（WF-OPT WFO-25）
 
@@ -482,15 +482,15 @@ npm run dev -- --host 127.0.0.1 --port 3000
 |---|---|---|---|
 | WFO-BE-53 | 资产分类字段扩展 | 通过（编译/短测） | 041 迁移为 `zzz_asset_account` / `zzz_asset_item` 增加 `asset_class`；资产账户/条目创建、更新、列表、详情均透传 `asset_class`，服务层 trim+小写；`go test -short ./zzz/asset` 通过；PG 列校验用例已编写 |
 | WFO-BE-54 | 配置模型与目标权重 API | 通过（单测/编译） | 新增 `zzz/rebalance` 与 `/profiles`、`/profiles/:id/targets`：模型 CRUD/软删除、目标全量替换、分类唯一、比例 0-100、合计 100%、默认偏离阈值与覆盖容忍阈值、主体成员访问范围、`rebalance.*` RBAC seed（editor 全量/viewer 只读）；`TestValidateProfileDefaultsAndErrors`、`TestValidateTargetsSumAndDuplicates`、`TestSeedPermissionsRebalance` 通过；PG 用例已编写，开发库 041 迁移与 PG 测试待网络恢复后执行 |
-| WFO-BE-55 | WFO-25 PG/生产验证 | 待执行 | 已编写 `TestRebalanceProfilesAndTargetsPostgres`；开发库 041 迁移与 PG 测试待网络恢复后执行；生产 041 部署与验收待执行 |
+| WFO-BE-55 | WFO-25 PG/生产验证 | 通过（PG/开发库）；生产待部署 | 2026-12-17 开发库已应用 041，`TestRebalanceProfilesAndTargetsPostgres` 通过（完整 `./zzz/rebalance` 106.9s），修正测试 raw SQL 占位符为 `$1`；生产 041 部署与验收待执行 |
 
 ### 5.33 2026-12-17 再平衡工作表、草案与 CSV 导出（WF-OPT WFO-26）
 
 | ID | 用例 | 状态 | 备注 |
 |---|---|---|---|
 | WFO-BE-56 | 再平衡工作表计算与买卖建议 | 通过（单测/编译） | 按 `asset_class` 聚合资产账户/独立条目/IA 持仓与现金；关联 IA 包装账户去重；缺汇率跳过并告警；按目标权重计算偏离、容忍阈值（分类覆盖或模型默认）、`breach`、`action`（buy/sell/hold）、`difference_value_cny`、`trade_amount_cny`；`metrics/data_quality` 输出；`TestComputeWorksheetAndCSV`、`TestComputeWorksheetWithinToleranceNoWarnings` 通过 |
-| WFO-BE-57 | 工作表 CSV 与草案保存/查询/删除 | 通过（单测/编译） | 新增 `042_rebalance_draft.sql` 与 `GET /profiles/:id/worksheet`、`/worksheet.csv`、`POST/GET /profiles/:id/drafts`、`GET/DELETE /drafts/:id`；CSV 列与数值断言通过；草案保存完整 Worksheet JSON 快照、按配置模型访问范围控制；PG 用例 `TestRebalanceWorksheetDraftPostgres` 已编写待执行 |
-| WFO-BE-58 | WFO-26 PG/开发库迁移/生产验证 | 待执行 | 开发库 042 迁移与 PG 定测试待网络恢复后执行；生产 042 部署与验收待执行 |
+| WFO-BE-57 | 工作表 CSV 与草案保存/查询/删除 | 通过（单测/PG） | 新增 `042_rebalance_draft.sql` 与 `GET /profiles/:id/worksheet`、`/worksheet.csv`、`POST/GET /profiles/:id/drafts`、`GET/DELETE /drafts/:id`；CSV 列与数值断言通过；草案保存完整 Worksheet JSON 快照、按配置模型访问范围控制；`TestRebalanceWorksheetDraftPostgres` 已执行通过 |
+| WFO-BE-58 | WFO-26 PG/开发库迁移/生产验证 | 通过（PG/开发库）；生产待部署 | 2026-12-17 开发库已应用 042，`TestRebalanceWorksheetDraftPostgres` 通过（56.4s）；本地真实页面回归通过；生产 042 部署与验收待执行 |
 
 ### 5.34 2026-12-17 MCP/OpenClaw 新工具与审计（WF-OPT WFO-31）
 
@@ -503,15 +503,15 @@ npm run dev -- --host 127.0.0.1 --port 3000
 
 | ID | 用例 | 状态 | 备注 |
 |---|---|---|---|
-| WFO-BE-61 | 预算组/分类项 CRUD 与单月覆盖 | 通过（单测/编译） | 新增 043 迁移与 `/budget-groups*` 接口：预算组 CRUD/软删除、分类项全量替换（分类唯一、非负金额、默认结转继承）、单月覆盖替换/清除、复制源月覆盖到目标月；PG 用例 `TestBudgetGroupPlanAndInsightsPostgres` 已编写待执行 |
+| WFO-BE-61 | 预算组/分类项 CRUD 与单月覆盖 | 通过（单测/PG） | 新增 043 迁移与 `/budget-groups*` 接口：预算组 CRUD/软删除、分类项全量替换（分类唯一、非负金额、默认结转继承）、单月覆盖替换/清除、复制源月覆盖到目标月；`TestBudgetGroupPlanAndInsightsPostgres` 已执行通过 |
 | WFO-BE-62 | 月度计划/结转/支出计算 | 通过（单测/编译） | `computeBudgetGroupPlan` 纯计算：单月覆盖优先、rollover 逐月结转（创建月向前 12 月上限）、默认/覆盖+结转=有效预算、费用凭证支出、剩余/使用率/超支与组汇总；`TestBudgetMonthHelpers`、`TestComputeBudgetGroupPlanRolloverOverrideAndSpend` 通过 |
-| WFO-BE-63 | 支出洞察与 PG/生产验证 | 通过（单测）；PG/生产待执行 | `GET /spending-insights` 输出总支出/月均/环比、Top 分类占比与环比、月度趋势、最大单笔支出与 highlights；`TestBuildSpendingInsights` 通过；开发库 043 迁移与 PG 测试待网络恢复后执行，生产部署验收待执行 |
+| WFO-BE-63 | 支出洞察与 PG/生产验证 | 通过（单测/PG/本地页面）；生产待部署 | `GET /spending-insights` 输出总支出/月均/环比、Top 分类占比与环比、月度趋势、最大单笔支出与 highlights；`TestBuildSpendingInsights` 通过；2026-12-17 开发库已应用 043，完整 `./zzz/asset` PG 包通过（884.2s），修正 rollover 结转测试预期（清除覆盖后有效预算 2200）；本地真实页面回归通过；生产部署验收待执行 |
 
 ### 5.36 2026-12-17 可观测性与告警接入（WF-OPT WFO-32）
 
 | ID | 用例 | 状态 | 备注 |
 |---|---|---|---|
-| WFO-BE-64 | 统一可观测性状态与 Prometheus 指标 | 通过（单测/编译） | 新增 044 迁移与 `zzz/observability`：`GET /status` 汇总财务健康/调度/备份/导入待复核/告警状态；`GET /metrics` 输出 finance_health_findings/backup_jobs/scheduler_task_logs_24h/import_review_pending_rows/alerts_sent_24h；`TestSnapshotDegradedLogic`、`TestSeedPermissionsObservability` 通过；PG 用例 `TestObservabilitySnapshotPostgres` 已编写待执行 |
+| WFO-BE-64 | 统一可观测性状态与 Prometheus 指标 | 通过（单测/PG） | 新增 044 迁移与 `zzz/observability`：`GET /status` 汇总财务健康/调度/备份/导入待复核/告警状态；`GET /metrics` 输出 finance_health_findings/backup_jobs/scheduler_task_logs_24h/import_review_pending_rows/alerts_sent_24h；`TestSnapshotDegradedLogic`、`TestSeedPermissionsObservability` 通过；2026-12-17 开发库已应用 044，`TestObservabilitySnapshotPostgres` 与完整包 PG 通过（51.7s），修正测试 raw SQL 占位符为 `$1/$2` |
 | WFO-BE-65 | 告警扫描/冷却去重/调度任务/集成动作 | 通过（单测/编译）；生产待执行 | `RunAlertScan` 扫描财务健康 critical/error 与近 24h 失败备份任务，按 `alert_key+data_hash` 12h 冷却、Webhook 标签 `observability` 发送；无目标静默返回 `no_webhook_target`；注册 `observability_alert_scan` 15m 调度任务与 `observability.status/scan` 集成动作；`TestAlertFormatAndHash`、`TestRegisterActionsObservability` 通过；生产需配置 `observability` 标签 Webhook 后验收投递与告警状态记录 |
 
 ### 5.37 2026-12-17 本地全量回归与发布收尾（WF-OPT WFO-33/34 本地可执行部分）
@@ -581,6 +581,8 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-86 | K 线请求复用 Provider symbol 覆盖 | 通过（本地短测/构建）；联网行情待执行 | `zzz/ia/analytics.go`/`advice.go` 的定投模拟与 MA 技术标志 K 线取出改为复用标的 `provider_symbols.eastmoney`：覆盖 secid 优先（支持逗号多候选、去重）、默认市场 secid 回退、非标准市场有覆盖即可用；新增 `TestKlineSecidCandidatesProviderOverride`，`go test -short ./zzz/ia` 与全仓库 short 测试通过；真实外部 K 线联网验证待网络恢复后执行 |
 | WFO-BE-87 | FX Provider 配置持久化（配置中心） | 通过（本地单测/构建）；真实 PG 重启加载待执行 | `zzz/asset` 新增 `fx_provider_config.go`，通过配置中心 `system_config` 键 `marketdata.fx.providers` 保存 FX Provider 启用状态/优先级，asset 启动时加载应用，保存失败回滚内存变更；新增 `TestFxProviderConfigPersistsViaConfigCenter`、`TestFxProviderConfigSaveFailureRollsBack`，`go test -short ./zzz/asset` 与全仓库 short 测试通过；真实 PostgreSQL `system_config` 重启加载待部署验证 |
 | WFO-BE-88 | 主前端 NKUI 运行时主题变量兼容同步 | 通过（本地类型检查/构建）；真实页面待执行 | `Go-Frontend-Core` 同步 `src/styles/_tokens.scss`/`_theme.css` 的 `--nk-radius-*`/`--nk-blur-*`/`--nk-fill-*` 变量（带 fallback），修复 NKUI `ae0dbe1` 后 `Drawer.vue` 引用 `$nk-blur-md` 构建失败；`npm run typecheck`、`npm run build`（12.06s，1624 modules）通过；真实页面视觉回归待网络恢复后执行 |
+| WFO-BE-89 | 绩效归因历史快照 JSONB 空值 500 修复 | 通过（PG/本地真实页面）；生产待部署 | 开发库历史快照 `by_type/by_currency` 为 NULL 时 `COALESCE(jsonb, '')` 触发 `invalid input syntax for type json`；`zzz/ia/attribution_repository.go` 改为显式 `::text`；新增 `TestAttributionLatestFullSnapshotNullJSONBPostgres`（53.0s）通过，`/modules/zzz/ia?tab=performance&sub=attribution` 本地 390/1366/3840 视口无接口/控制台错误 |
+| WFO-BE-90 | 本地真实页面回归（dev 后端 + dev 前端 + Chrome CDP） | 通过（本地真实页面）；生产待部署后复验 | 16 个页面（财务健康、成本批次、导入待复核、绩效归因、标的规范化、指标质量、理财目标、财富总览、再平衡、市场数据源及 provider 调整弹窗持久化提示、可观测性、备份恢复演练、资产 IA 对账、预算规则/预算组/支出洞察、集成动作目录、仪表盘卡片）× 390×844 / 1366×768 / 3840×2160 全部无缺失文案、无控制台错误、无接口 4xx/5xx、无页面横向溢出；结果与截图 `.tmp/wfopt-page-verify/`，详细报告 `docs/plans/wf-opt-page-regression-2026-12-17.md`；生产仍为旧版本待部署 |
 
 ## 6. 缺陷记录
 
