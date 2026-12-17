@@ -30,7 +30,9 @@
 | WFO-15 | doing | 新增 035 迁移：资产 canonical_ticker/MIC/asset_class/region/provider_symbols；创建/更新自动派生并保留自定义；行情 Provider 支持 symbol override；手动汇率优先已落地；短测通过，2026-12-16 `./zzz/ia` PG 套件（含 035 迁移重放，399.2s）通过，生产与前端编辑页待后续。 |
 | WFO-17 | doing | 新增 036 迁移与 zzz_ia_lot：FIFO 重放生成/平仓批次、剩余份额/成本/已实现收益；新增 /lots 与 /tasks/backfill-lots 回填校验 API；短测通过，PG 定点测试与生产部署/回填待后续。 |
 
-- 生产环境当前无法访问，也未执行任何 `UATPROD-` 写入；网络恢复后按上表补写并继续验证。
+- 2026-12-16 网络恢复后已复测：开发库 PG 测试通过（financehealth 59.5s、backup 50.6s、ia 399.2s、asset fx sync 65.1s），生产 Web/API `go.hailong.site:8408` 可达，服务已部署至 `8ba9a01`/迁移 035，健康检查与全部新增只读接口（financehealth/backup/providers/attribution/assets/import review）返回 200。
+- 2026-12-17 已通过生产 API 补写项目任务状态与进度日志：WFO-01/02/03/04/06/08/09/10/11/12/14/15/16 → `review`；WFO-07、WFO-17 → `doing`；其余保持 `todo`。
+- WFO-17 本地短测与构建通过；PG 定点 Lot 测试执行时开发库连接超时（21s），待网络恢复后复测；尚未部署生产 036 与执行生产回填。
 - 生产更新执行步骤、构建/迁移/重启/验收/回滚命令已保存到 [`docs/plans/prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)；生产直接拉取 `feature-V3` 后按该手册执行即可。
 
 ## 2. 明确不吸收的 Wealthfolio 部分
@@ -54,6 +56,7 @@
   - `8ac6157` feat(ia): add import batch review queue and reimport APIs
   - `2328b46` feat(marketdata): add shared provider registry and FX resolver
   - `8ba9a01` feat(ia): add canonical asset metadata and provider symbol overrides
+  - `809cb01` feat(ia): add FIFO cost lots and backfill validation
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
