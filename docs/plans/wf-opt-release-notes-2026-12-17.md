@@ -1,7 +1,7 @@
 # WF-OPT（Wealthfolio 对标优化）发布说明与风险记录（2026-12-17）
 
 > 分支：`Go-Backend-Core` `feature-V3`
-> 当前发布代码基线：`8e8d132`（文档基线 `b95d4ec`；后续本地验证/收尾文档提交后以最新文档头为准）
+> 当前发布代码基线：`8e8d132` + 本地完善 `3a9b4f3`（前端 `Go-Frontend-Core` 基线 `f561581`；文档基线 `b95d4ec`，后续文档提交后以最新文档头为准）
 > 关联：`docs/plans/wf-opt-progress-2026-12-16.md`、`docs/plans/prod-update-runbook-2026-12-16.md`、`docs/testing/finance-uat/README.md`
 
 ---
@@ -17,8 +17,8 @@
 | WFO-11 | 绩效归因与多币种 FX 拆分、残差容差警告；前端「绩效归因」解释面板（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | `0e0311d`、前端 `34da102` |
 | WFO-12 | IA 导入待复核队列、逐行宽松解析、确认/忽略/修正重导 API | `034_ia_import_review.sql` | `8ac6157` |
 | WFO-13（本地） | 前端「导入待复核」页签、复核操作（确认/忽略/修正重导）、导入结果 `batch_id/pending_review` 与跳转（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `631c348` |
-| WFO-14/16 | 统一 marketdata Provider 注册表/FXResolver（历史/反向/传递/最近/GBp-GBX）；前端「市场数据源」页面展示 Provider 健康与 FX 解析（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | `2328b46`、前端 `50b9fe1` |
-| WFO-15 | 资产 canonical ticker/MIC/asset_class/region/provider_symbols、Provider symbol override、手动 FX 优先；前端标的编辑页支持规范化字段与 Provider 覆盖（本地 typecheck/build 通过，真实页面待网络恢复） | `035_ia_asset_canonical.sql` | `8ba9a01`、前端 `546ca0f` |
+| WFO-14/16 | 统一 marketdata Provider 注册表/FXResolver（历史/反向/传递/最近/GBp-GBX）；FX Provider 启用/优先级通过配置中心 `system_config`（`marketdata.fx.providers`）持久化并启动加载，失败回滚；前端「市场数据源」页面展示 Provider 健康与 FX 解析并提示持久化（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | `2328b46`、前端 `50b9fe1`、本轮本地完善 |
+| WFO-15 | 资产 canonical ticker/MIC/asset_class/region/provider_symbols、Provider symbol override（含 K 线 eastmoney secid 覆盖与默认映射回退）、手动 FX 优先；前端标的编辑页支持规范化字段与 Provider 覆盖（本地 typecheck/build 通过，真实页面待网络恢复） | `035_ia_asset_canonical.sql` | `8ba9a01`、前端 `546ca0f`、本轮本地完善 |
 | WFO-17 | 成本批次 FIFO、`GET /lots`、`POST /tasks/backfill-lots`（PG 已通过 58.06s） | `038_ia_lot.sql` | `809cb01`、`44b12e7` |
 | WFO-19（本地） | 批次 API 返回账户/标的名称与筛选 summary；前端新增「成本批次」Tab（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 后端本次增强提交、前端 `2e0da37` |
 | WFO-18 | LIFO/HIFO/WAC、拆股/送转/DRIP、账户间证券转移 `POST /transfers` | `039_ia_transfer.sql` | `ce858fe` |
@@ -94,7 +94,7 @@ curl -fsS -H "$AUTH" "$BASE/integration/actions"
 | R-06 | 生产备份恢复演练与真实恢复未执行 | 备份策略有效性未实证 | 使用模板与 `/backup` API 在测试窗口执行导出 + dry-run，记录报告与清理结果 | WFO-33 |
 | R-07 | 原 code 仓库存在无关未提交状态（删除 OpenResty 配置、IA 两个文件行尾、`.tmp/`、`easytier-panic.log`） | 误提交会污染发布内容 | 所有提交均显式指定路径；发布前 `git status --short` 核对，避免 `git add -A` | 发布前 |
 | R-08 | 新模块接口未经过生产真实页面回归，前端依赖字段可能与最终响应存在细节差异 | 页面接入返工 | 新接口响应结构均有文档与单测；生产只读验收先用 API 校验字段后再接前端 | 前端联调 |
-| R-09 | 本地已关闭：`NKUI` 基础组件修复完成并提交至 `d1a5b99`，此前 `Tabs.vue` 类型错误已修复；并行工作区仍有新增组件 WIP（CommandPalette/StatisticCard/Steps/Timeline） | 后续 NKUI 再变更时需重跑前端验证 | 未对 NKUI 做修改；在 NKUI 当前工作区复跑完整 `scripts/wfopt-local-verify.ps1` 通过（前端 typecheck + build 12.82s，1620 modules；后端构建与全量 short 测试通过）；发布前需以其最终提交重跑一次验证 | 前端本地验证 |
+| R-09 | 本地已关闭：`NKUI` 已提交至 `ae0dbe1`（含基础组件修复、运行时主题与新增高级组件）；主前端原 `_tokens.scss` 缺少 NKUI 新增 `$nk-blur-md` 等变量曾导致构建失败 | 后续 NKUI 再变更时需重跑前端验证 | 未对 NKUI 做修改；已在主前端 `Go-Frontend-Core` 同步 `_tokens.scss`/`_theme.css` 的 radius/blur/fill 运行时变量（带 fallback），`npm run typecheck`、`npm run build`（12.06s，1624 modules）通过；发布前需以最终提交重跑一次验证 | 前端本地验证 |
 
 ---
 

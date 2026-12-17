@@ -30,7 +30,8 @@
 1. 按优先级遍历已启用 Provider，每个 Provider 调用经过独立断路器；
 2. 成功返回的币种写入结果；若目标币种未覆盖，继续由下一个 Provider 补齐；
 3. 所有 Provider 均失败时返回 `ErrFxSyncFailed` 并保留旧汇率；
-4. 手动汇率优先级：手动写入的 `note` 以 `manual` 标记；自动同步（`auto:*`）遇到同日已有 `manual` 记录时不会覆盖；手动写入可覆盖任意来源。
+4. 手动汇率优先级：手动写入的 `note` 以 `manual` 标记；自动同步（`auto:*`）遇到同日已有 `manual` 记录时不会覆盖；手动写入可覆盖任意来源；
+5. 配置持久化：`PUT /fx-rates/providers/:name` 的启用状态与优先级写入配置中心 `system_config`（键 `marketdata.fx.providers`），asset 模块启动时加载并应用；配置中心不可用时降级为进程内配置，保存失败会回滚内存变更并返回错误。
 
 新增 API（资产模块前缀 `/api/v1/zzz-asset`）：
 
@@ -103,10 +104,11 @@
   - 资产 FX Provider 默认列表、健康与更新接口（服务层）；
   - IA quote Provider 优先级/fallback/健康。
 - 已更新 `TestSyncFxRatesPostgres` 的模拟主源覆盖默认币种，避免部分覆盖时触发真实外部源请求；2026-12-16 网络恢复后该 PG 测试通过（65.1s，含三源全部失败保留旧汇率与 Provider fallback 场景）。
-- 未完成/后续：FX 解析结果当前未配置缓存与持久化来源表（按请求实时读取）。
+- 本地新增：`TestFxProviderConfigPersistsViaConfigCenter`（使用存储记忆体验证保存后新实例加载保留启用/优先级与操作人历史）与 `TestFxProviderConfigSaveFailureRollsBack`（保存失败回滚内存配置），`go test -short ./zzz/asset` 通过；真实 PostgreSQL `system_config` 重启加载待网络恢复/部署后验证。
+- FX 解析结果按请求实时读取（不缓存，避免手动汇率更新后被旧值遮蔽）；汇率来源已随记录保存在 `zzz_asset_fx_rate.note`（`manual` / `auto:*`）。
 - 前端页面（本地实现）：`Go-Frontend-Core` 新增「市场数据源」页面（路由 `/modules/zzz/marketdata`，侧边栏配置迁移至 v9）：FX Provider 健康/熔断/成功失败统计展示与启用/优先级调整（按 `asset.fx.update` 显隐）、IA 行情 Provider 健康只读展示、FX 解析器表单与结果解释（请求/归一化币种、推导方式、路径、来源、汇率日期、过期与最大过期天数、警告）；IA 汇率页新增「数据源与解析」入口；本地 `npm run typecheck`、`npm run build`（14.91s，1600 modules）通过；真实页面联调与权限验收待网络恢复后执行。
 
 ## 4. 说明
 
 - 本模块仅吸收 Wealthfolio 的可解释数据质量/统一数据源思想，不引入其 SQLite/本地优先数据层、桌面 Addon SDK 或券商聚合架构。
-- Provider 启用/优先级为进程内配置；重启后恢复默认优先级/启用状态。后续可接入配置中心持久化。
+- FX Provider 启用/优先级通过配置中心 `system_config` 持久化，重启后保持；配置中心不可用时降级进程内配置。行情（quote）Provider 当前按默认优先级/启用状态注册，仅提供只读健康快照。

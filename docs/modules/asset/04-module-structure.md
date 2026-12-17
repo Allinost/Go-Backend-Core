@@ -50,8 +50,8 @@ zzz/asset/
 
 ## 3. 已知限制
 
-- 账户创建/更新请求尚未暴露 M0-01 的 6 个新字段，M0-03 补齐表单与校验。
-- 共享鉴权辅助函数已实现（`CanReadAccount` / `CanWriteAccount`），尚未替换所有既有资产路由的鉴权；M0-03 统一接入。
 - 主体删除仅检查直接子主体与账户，不做跨主体资产迁移。
-- 旧 `/bills/monthly` 仍走 legacy ledger；复式账单暂时使用 `/journals/bills/monthly`，M0-02 收尾时加引擎开关。
-- 回收站已实现 API 与表，定时 purge 任务与前端尚未接入（M0-04）。
+- 旧 `/bills/monthly` 仍走 legacy ledger；复式账单使用 `/journals/bills/monthly`，两者暂并存。
+- 账户创建/更新请求与前端表单已暴露 `subject_id`、`ownership`、`include_in_stats`、`share_scope`、`linked_account_id`、`bill_currency`；带 `:id` 的账户详情/估值/共享/更新/删除路由已通过 `accountAccess` 接入 `CanReadAccount` / `CanWriteAccount`。
+- 回收站 API、前端回收站 Tab、每日 purge 任务（`asset_journal_purge` 00:40）均已接入。
+- FX Provider 启用/优先级持久化到配置中心 `system_config`（`marketdata.fx.providers`），配置中心不可用时降级为进程内配置；行情（quote）Provider 健康当前只读。

@@ -68,6 +68,7 @@
 - `eastmoney`：`provider_symbols.eastmoney` 可直接指定东财 secid（逗号分隔允许多候选，如 `1.600519,116.00700`），跳过默认市场→secid 映射；非标准市场也可通过覆盖 symbol 启用；
 - `tencent`：`provider_symbols.tencent` 直接作为腾讯行情代码（如 `sh600519`/`usAAPL`）；
 - `fund`：`provider_symbols.fund` 覆盖天天基金代码，即使市场不是 `OTC` 也可在 `asset_type=fund` 时启用；
+- K 线请求（定投模拟、建议 MA20/MA60）同样复用 `provider_symbols.eastmoney`：覆盖 secid 排在默认市场映射之前，支持逗号分隔多候选并去重，覆盖失败时仍可按默认映射回退；非标准市场只要提供覆盖即可拉取 K 线；
 - Provider 的优先级/启用/断路器/健康统计仍由 WFO-14 的共享 `marketdata.Registry` 管理。
 
 手动 FX 优先（WFO-15 关联项）：
@@ -83,7 +84,8 @@
   - canonical ticker/MIC/asset_class/region 推断、创建时自动补齐与自定义保留；
   - 更新时自动派生重算与用户自定义覆盖保留；
   - provider_symbols 规范化、JSON 往返与非法 JSON 容错；
-  - Provider override：eastmoney 多候选 secid、tencent/fund 覆盖 symbol、非标准市场支持判断。
+  - Provider override：eastmoney 多候选 secid、tencent/fund 覆盖 symbol、非标准市场支持判断；
+  - K 线 secid 候选：`TestKlineSecidCandidatesProviderOverride` 覆盖 eastmoney 覆盖优先/多候选/去重/默认映射回退、非标准市场与无覆盖场外基金场景。
 - 未执行通过：相关 PG 测试（`TEST_DATABASE_URL` 网络可达性待确认）与生产接口/页面验收；已编写迁移 035，待生产恢复后按更新手册执行 035 并验证。
 - 前端编辑页（本地实现）：`Go-Frontend-Core` 标的表单新增 canonical_ticker、MIC、asset_class、region、Provider Symbol 覆盖键值编辑，列表展示规范标识/MIC/分类/地区；解析标的时仅回填空的规范化字段，保存时留空字段不发送以保留后端自动派生或已有自定义值，`provider_symbols` 空对象可清除覆盖映射；本地 `npm run typecheck`、`npm run build`（11.72s，1593 modules）通过；真实页面联调与生产验收待网络恢复。
-- 后续：K 线请求后续可复用 provider 覆盖（当前实时行情已支持）。
+- K 线复用 provider 覆盖已在本地实现并通过短测（`TestKlineSecidCandidatesProviderOverride`）；真实行情联网验证待网络恢复后执行。

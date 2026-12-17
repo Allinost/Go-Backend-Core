@@ -16,13 +16,12 @@
 ## 2. 同步逻辑
 
 ```text
-open.er-api.com 主源
-  └─ 失败或无可用币种
-       └─ hq.sinajs.cn 国内备用（GBK）
-            └─ 仍失败
-                 └─ frankfurter.app 最后兜底
-                      └─ 仍失败：任务报错，保留数据库旧汇率
+按 Provider 优先级遍历已启用来源（每个 Provider 独立断路器）
+  open-er-api（主源）→ sina（国内备用，GBK）→ frankfurter（最后兜底）
+  └─ 前序来源缺失的币种由后续来源补齐；全部失败：任务报错，保留数据库旧汇率
 ```
+
+Provider 优先级、启用状态、健康快照与手动汇率优先规则详见 [08-marketdata-providers.md](08-marketdata-providers.md)。
 
 - 基准币种 USD，CNY 汇率 = `rates.CNY`。
 - 其他币种：`rate_to_cny = rates.CNY / rates[currency]`。

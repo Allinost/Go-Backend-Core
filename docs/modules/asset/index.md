@@ -168,7 +168,7 @@ GET /api/v1/zzz-asset/reconciliation
 - 估值接口读取 ia 账户总成本/市值/盈亏/现金/持仓数
 - 对账接口对比资产账户余额与 ia 市值，返回 `ok` / `diff` / `missing`
 - 前端账户弹窗可读取 ia 估值并一键填入余额（保存后生效）
-- 总览页展示 ia 对账卡片
+- 总览页展示 ia 对账卡片，并显示对账指标质量契约（metrics/data_quality/warnings/N/A 原因/口径）
 
 ### 1.7 汇率
 
@@ -179,7 +179,8 @@ PUT /api/v1/zzz-asset/fx-rates
 
 - `1 单位 currency = N CNY`
 - 取每个币种最新日期
-- 后续可接 ia 汇率或 OpenClaw 自动更新
+- 自动同步按 Provider 优先级 open-er-api → sina → frankfurter，每日 00:20 执行并在启动时检查补同步（`POST /fx-rates/sync` 可手动触发）；手动写入标记 `manual` 且自动同步不覆盖同日手动值
+- `GET /fx-rates/resolve` 支持历史最近可用、直接/反向/传递推导、GBp/GBX 归一化与过期标记；OpenClaw/外部系统可通过现有 PUT 或同步接口写入规则允许的汇率
 
 ### 1.8 图表偏好
 

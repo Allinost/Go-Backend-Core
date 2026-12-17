@@ -67,7 +67,7 @@ internal/modules/servicenav/
 | 项 | 说明 | 建议 |
 |----|------|------|
 | Service 层测试缺失 | 现有单测仅覆盖纯函数（排序白名单、分页参数、构造函数）；`validateItemTypes`/名称冲突/删除保护依赖 DB | 用 sqlmock 或对 Repository 做接口化后补充 service 单测 |
-| 前端未实现 | 后端 API 已就绪 | 按 03-api-design + 对接 prompt 开发页面（列表/表单/类型管理） |
+| 前端已完成 | `Go-Frontend-Core` `src/views/admin/servicenav/index.vue` + `src/api/servicenav.ts` 已实现服务列表/筛选/排序/分页、创建编辑弹窗与类型管理 | 真实页面回归随前端发布执行 |
 | `api/proto` 为空 | 项目无 proto/gRPC 生成链路 | 如需 gRPC 再补充，当前 REST 已够用 |
 | 排序字段白名单回退 | 非法 `sort_by` 静默回退 `name ASC`（而非报错） | 属有意设计（对前端更友好），如需严格校验可再调整 |
 | `intranet_port`/`easytier_port` 无范围校验 | 未限制 0-65535 | 前端先校验；后端如需可在 service 层补充 |
