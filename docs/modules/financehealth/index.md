@@ -142,4 +142,4 @@
 - 已完成并通过：`go build ./...`、`go test -short ./zzz/financehealth ./zzz/asset ./cmd/server`（含检查器注册、hash 变化、汇总口径、权限播种单测）。
 - 已通过（2026-12-16 网络恢复后复测）：`go test -count=1 -p 1 -timeout 900s ./zzz/financehealth`（59.5s），`TestFinanceHealthCheckersPostgres` 覆盖全部内置检查项、分类过滤、主体隔离、忽略失效、修复动作校验与日志。
 - 尚未部署生产、未在生产执行接口测试或页面测试；生产验证前不标记对应任务为已完成。
-- 前端页面（WFO-05，本地实现）：`Go-Frontend-Core` `971c02e` 新增「财务健康」页面（路由 `/modules/zzz/financehealth`，侧边栏配置迁移至 v7）与仪表盘健康摘要卡片：汇总/严重级别计数、分类与级别筛选、显示已忽略、findings 列表（问题/实体/详情/忽略信息/跳转）、立即检查、忽略备注弹窗、自动修复按钮（按 `finance.health.update` 显隐）、忽略记录列表；仪表盘卡片按 `finance.health.read` 显隐；本地 `npm run typecheck`、`npm run build`（13.27s，1586 modules）通过；真实页面联调与权限显隐验收待网络恢复后执行。
+- 前端页面（WFO-05，本地实现）：`Go-Frontend-Core` `971c02e` 新增「财务健康」页面（路由 `/modules/zzz/financehealth`，侧边栏配置迁移至 v7）与仪表盘健康摘要卡片：汇总/严重级别计数、分类与级别筛选、显示已忽略、findings 列表（问题/实体/详情/忽略信息/跳转）、立即检查、忽略备注弹窗、自动修复按钮（按 `finance.health.update` 显隐）、忽略记录列表；仪表盘卡片按 `finance.health.read` 显隐；后续修复后端旧短路径 `navigate_to`（`/asset`、`/ia` 等）到前端模块路由的映射，并在路由层添加 `/asset`、`/ia`、`/financehealth`、`/goals`、`/wealth`、`/rebalance` 兼容重定向；本地 `npm run typecheck`、`npm run build`（13.27s，1586 modules；跳转修复后 17.13s，1590 modules）通过；真实页面联调与权限显隐验收待网络恢复后执行。

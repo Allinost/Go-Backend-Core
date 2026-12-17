@@ -1,7 +1,7 @@
 # WF-OPT 本地回归记录（WFO-33，2026-12-17）
 
 > 环境：本地 Windows 工作区，开发库 `10.144.144.10:58432` 网络中断（未执行 PG 集成测试）
-> 后端基线：`f23cacb`（最新文档头）；前端 `Go-Frontend-Core`：`547f7eb`（含 WFO-19 成本批次 Tab、WFO-13 导入待复核 Tab、WFO-22 理财目标页面、WFO-24 财富总览与仪表盘卡片、WFO-30 预算组/支出洞察页面、WFO-05 财务健康页面与仪表盘健康卡片、WFO-27 资产再平衡三步工作区本地实现）；NKUI：`f5ecf4c`
+> 后端基线：`3fced98` 及后续文档提交；前端 `Go-Frontend-Core`：`eb10b6f`（含 WFO-19 成本批次 Tab、WFO-13 导入待复核 Tab、WFO-22 理财目标页面、WFO-24 财富总览与仪表盘卡片、WFO-30 预算组/支出洞察页面、WFO-05 财务健康页面/仪表盘健康卡片/跳转映射修复、WFO-27 资产再平衡三步工作区本地实现）；NKUI：`f5ecf4c`（并行本地工作区仍有未提交修改，最终基线以其提交为准）
 > 说明：仅记录本地已实际执行并通过的项目；PG/真实页面/生产演练未执行项均保持待执行。
 
 ---
@@ -31,13 +31,13 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 |---|---|---|---|
 | 后端构建 | `go build ./...` | 通过 | 多轮模块新增后均复验 |
 | 后端全量 short 测试 | `go test -short -p 1 -timeout 600s ./...` | 通过 | 全仓库所有包均 ok，无失败/跳过失败；含新增 `zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/observability`、`zzz/asset`、`internal/modules/backup` 等包 |
-| 前端类型检查 | `npm run typecheck` | 通过 | 新增 WFO-19 成本批次 Tab、WFO-13 导入待复核 Tab、WFO-22 理财目标页面、WFO-24 财富总览页面与仪表盘卡片、WFO-30 预算组/支出洞察、WFO-05 财务健康页面与仪表盘健康卡片、WFO-27 资产再平衡三步工作区（API/类型/路由/侧边栏 v8 迁移）后复跑通过 |
-| 前端构建 | `npm run build` | 通过（13.82s） | WFO-27 修改后 1590 modules transformed；WFO-05 修改后 13.27s/1586 modules；WFO-30 修改后 12.39s/1582 modules；WFO-24 修改后 12.84s/1575 modules；WFO-22 修改后 13.61s/1571 modules；WFO-13 修改后 12.31s/1567 modules；WFO-19 修改后 10.32s/1564 modules；基础基线 22.16s/1561 modules；仅既有 chunk >500kB 提示，无构建失败 |
+| 前端类型检查 | `npm run typecheck` | 通过 | 新增 WFO-19 成本批次 Tab、WFO-13 导入待复核 Tab、WFO-22 理财目标页面、WFO-24 财富总览页面与仪表盘卡片、WFO-30 预算组/支出洞察、WFO-05 财务健康页面与仪表盘健康卡片、WFO-27 资产再平衡三步工作区（API/类型/路由/侧边栏 v8 迁移）及财务健康跳转映射修复后均复跑通过（NKUI 并行修复期间曾短暂报 `Tabs.vue` TS2345，随后已恢复正常） |
+| 前端构建 | `npm run build` | 通过（17.13s） | 财务健康跳转映射修复后 1590 modules transformed；WFO-27 修改后 13.82s/1590 modules；WFO-05 修改后 13.27s/1586 modules；WFO-30 修改后 12.39s/1582 modules；WFO-24 修改后 12.84s/1575 modules；WFO-22 修改后 13.61s/1571 modules；WFO-13 修改后 12.31s/1567 modules；WFO-19 修改后 10.32s/1564 modules；基础基线 22.16s/1561 modules；仅既有 chunk >500kB 提示，无构建失败 |
 | 后端 `zzz/ia` 短测 | `go test -short ./zzz/ia` | 通过 | WFO-19 批次 API 增强（账户/标的名称、筛选 summary）后复跑 |
 | 前端 WFO-05/13/19/22/24/27/30 页面 | 真实页面操作 | 待执行（网络中断） | 本地仅完成 typecheck/build，未做真实页面验证与 PG 联调 |
-| 本地验证脚本（最终复跑） | `powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1` | 后端通过；前端 typecheck 被外部 NKUI 未提交改动阻塞；前端 build 通过（11.51s） | 脚本 `go build ./...` 与 `go test -short -count=1 -p 1 -timeout 600s ./...` 全部包通过；到达前端 typecheck 时，并行工作区 `NKUI` 出现 16 个未提交文件改动（含 `Vue3/src/components/Tabs.vue` 的 `activeValue` 类型改动），`vue-tsc` 报 `Tabs.vue(112,26) TS2345`；该目录非本轮改动且未触碰。在 NKUI 改动出现前，`Go-Frontend-Core` 各提交（含 `547f7eb`）的 `npm run typecheck` 均已通过；随后 `npm run build` 复跑通过（1590 modules，11.51s）。需待 NKUI 并发改动提交/修复后重跑 `npm run typecheck` 确认。 |
+| 本地验证脚本（复跑） | `powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1` | 后端通过；前端后续复跑通过 | 脚本内 `go build ./...` 与 `go test -short -count=1 -p 1 -timeout 600s ./...` 全部包通过；脚本执行时曾遇并行 `NKUI` 未提交改动导致 `Tabs.vue(112,26) TS2345`，未触碰 NKUI；随后 NKUI 并行修复有进展，明确复跑 `npm run typecheck`、`npm run build` 均通过（17.13s，1590 modules）。NKUI 仍有未提交修改，发布前需以其最终提交重跑本地验证脚本确认。 |
 | PG 集成测试 | 需要 `TEST_DATABASE_URL` | 待执行（网络中断） | 待执行清单见第 3 节 |
-| 真实页面回归 | 需要可达后端/前端环境 | 待执行（网络中断） | 前端任务 WFO-19/22/24/27/30 仍需实现与真实验证 |
+| 真实页面回归 | 需要可达后端/前端环境 | 待执行（网络中断） | 前端任务 WFO-05/13/19/22/24/27/30 已完成本地实现，仍需真实页面验证与 PG 联调 |
 | 生产恢复演练 | 生产维护窗口 | 待执行 | 使用 `production-backup-restore-drill-template.md` |
 | 真实券商对账单 | 真实文件/数据 | 待执行 | 同花顺/渤海/中金样例仍待补测 |
 
@@ -79,7 +79,7 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 
 ## 4. 真实页面回归待办（WFO-33 / 前端任务）
 
-- WFO-05 健康中心前端页面与总览健康卡片（前端本地实现 `971c02e`）
+- WFO-05 健康中心前端页面与总览健康卡片（前端本地实现 `971c02e`，跳转映射修复 `eb10b6f`）
 - WFO-13 导入待复核前端页签与处理流程（前端本地实现 `631c348`）
 - WFO-19 批次 API 前端成本批次 Tab（前端本地实现 `2e0da37`）
 - WFO-22 Goals 前端页面与资产/退休联动（前端本地实现 `c823df7`）

@@ -106,19 +106,19 @@ $env:TEST_DATABASE_URL='postgres://GoBackendCoreDev:GoBackendCoreDev@10.144.144.
 
 需实现/接入并在真实页面验证（含 390×844、1366×768、4K 关键视口、控制台错误、网络 4xx/5xx、`UATPROD-` 清理）：
 
-| 任务 | 内容 | 依赖接口 |
-|---|---|---|
-| WFO-05 | 健康中心前端页面与总览健康卡片 | `/financehealth/findings`、`/run`、`/dismissals`、`/dismiss`、`/fix` |
-| WFO-13 | 导入待复核前端页签与处理流程（前端本地已实现 `631c348`，待真实页面验收） | `/zzz-ia/import/review/*`、导入响应 `batch_id/pending_review` |
-| WFO-19 | 批次 API 前端成本批次 Tab | `/zzz-ia/lots`、`/zzz-ia/tasks/backfill-lots` |
-| WFO-22 | Goals 前端页面与资产/退休联动 | `/zzz-goals/*`、`/projection`、`/export.csv` |
-| WFO-24 | 统一财富总览 Dashboard 与下钻 | `/zzz-wealth/overview` |
-| WFO-27 | 配置目标与再平衡前端三步工作区 | `/zzz-rebalance/profiles*`、`/worksheet`、`/worksheet.csv`、`/drafts` |
-| WFO-30 | 预算与支出洞察前端升级 | `/zzz-asset/budget-groups*`、`/spending-insights` |
+| 任务 | 内容 | 依赖接口 | 本地状态 |
+|---|---|---|---|
+| WFO-05 | 健康中心前端页面与总览健康卡片 | `/financehealth/findings`、`/run`、`/dismissals`、`/dismiss`、`/fix` | 本地已实现 `971c02e` + 跳转映射修复；待真实页面验收 |
+| WFO-13 | 导入待复核前端页签与处理流程 | `/zzz-ia/import/review/*`、导入响应 `batch_id/pending_review` | 本地已实现 `631c348`；待真实页面验收 |
+| WFO-19 | 批次 API 前端成本批次 Tab | `/zzz-ia/lots`、`/zzz-ia/tasks/backfill-lots` | 本地已实现 `2e0da37` + 后端字段增强；待真实页面验收 |
+| WFO-22 | Goals 前端页面与资产/退休联动 | `/zzz-goals/*`、`/projection`、`/export.csv` | 本地已实现 `c823df7`；待真实页面验收 |
+| WFO-24 | 统一财富总览 Dashboard 与下钻 | `/zzz-wealth/overview` | 本地已实现 `820a309`；待真实页面验收 |
+| WFO-27 | 配置目标与再平衡前端三步工作区 | `/zzz-rebalance/profiles*`、`/worksheet`、`/worksheet.csv`、`/drafts` | 本地已实现 `547f7eb`；待真实页面验收 |
+| WFO-30 | 预算与支出洞察前端升级 | `/zzz-asset/budget-groups*`、`/spending-insights` | 本地已实现 `59c1d45`；待真实页面验收 |
 
 前端页面完成后需重新 `npm run typecheck`、`npm run build`，部署前端并按真实页面操作验收，记录结果与截图/日志。
 
-本地进展：前端待办 WFO-05/13/19/22/24/27/30 已全部完成本地实现与 typecheck/build（`Go-Frontend-Core`：WFO-19 `2e0da37`、WFO-13 `631c348`、WFO-22 `c823df7`、WFO-24 `820a309`、WFO-30 `59c1d45`、WFO-05 `971c02e`、WFO-27 `547f7eb`）；所有真实页面操作回归、UATPROD/测试数据联调与权限显隐验收仍待网络恢复后执行。
+本地进展：前端待办 WFO-05/13/19/22/24/27/30 已全部完成本地实现，后续在 NKUI 并行修复期间复跑 `npm run typecheck`、`npm run build` 均通过（`Go-Frontend-Core`：WFO-19 `2e0da37`、WFO-13 `631c348`、WFO-22 `c823df7`、WFO-24 `820a309`、WFO-30 `59c1d45`、WFO-05 `971c02e` 及跳转修复提交、WFO-27 `547f7eb`）；所有真实页面操作回归、UATPROD/测试数据联调与权限显隐验收仍待网络恢复后执行。
 
 ---
 

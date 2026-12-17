@@ -557,7 +557,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 
 | ID | 用例 | 状态 | 备注 |
 |---|---|---|---|
-| WFO-BE-75 | 财务健康中心页面与仪表盘健康摘要 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `971c02e` 新增 `/modules/zzz/financehealth` 页面、`types/financehealth.ts`、`api/financehealth.ts` 与仪表盘健康摘要卡片；侧边栏配置 v7 迁移；支持分类/级别筛选、显示已忽略、findings 列表与忽略记录、忽略备注弹窗、立即检查与自动修复、跳转处理；操作按 `finance.health.update` 显隐，仪表盘卡片按 `finance.health.read` 显隐；`npm run typecheck`、`npm run build`（13.27s，1586 modules）通过；真实页面联调与权限验收待网络恢复后执行 |
+| WFO-BE-75 | 财务健康中心页面与仪表盘健康摘要 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `971c02e` 新增 `/modules/zzz/financehealth` 页面、`types/financehealth.ts`、`api/financehealth.ts` 与仪表盘健康摘要卡片；侧边栏配置 v7 迁移；支持分类/级别筛选、显示已忽略、findings 列表与忽略记录、忽略备注弹窗、立即检查与自动修复、跳转处理；操作按 `finance.health.update` 显隐，仪表盘卡片按 `finance.health.read` 显隐；`eb10b6f` 修复后端旧短路径 `navigate_to` 到前端模块路由的映射并添加旧路径路由重定向；`npm run typecheck`、`npm run build`（13.27s/1586 modules；修复后 17.13s/1590 modules）通过；真实页面联调与权限验收待网络恢复后执行 |
 
 ### 5.44 2026-12-17 WFO-27 资产再平衡三步工作区（本地可执行部分）
 
