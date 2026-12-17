@@ -82,3 +82,9 @@
 - 生产全量导出（`modules:[]`）建议在维护窗口执行；本次完成 auth 模块导出+dry-run。
 - 服务器迁移目录挂载/路径需修正，使 `/migrate/schema/migrations` 能列出完整迁移文件（当前 DB 已 applied=44，但接口仅列 001–027 文件）。
 - 本次未对生产业务数据执行财务健康 dismiss/fix 写操作（当前 findings=0），PG 回归已覆盖；未对生产 IA 账户执行真实成本法/转移写操作（PG 回归已覆盖）。
+
+## 9. 生产项目管理同步与合并后复验
+
+- 已通过生产 API 将 WF-OPT 里程碑 `WFO-01..WFO-34` 全部任务状态与验收日志更新为 `done`（日志包含本轮生产验收证据、遗留非阻塞项说明）。
+- 服务器同期拉取的并行提交 `667a85f feat(finance): 完善流水余额回写、期初持仓与现金联动` 已合并到本地 `feature-V3`；本地重新执行 `go vet ./...` 与 `scripts/wfopt-local-verify.ps1` 通过（`wfopt local verify ok`，前端 build 15.50s）。
+- 本轮文档收尾提交：`8bf694e docs(prod): record complete WF-OPT production acceptance and close tasks`（已推送 `feature-V3`）。
