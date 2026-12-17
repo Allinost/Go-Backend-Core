@@ -30,7 +30,7 @@
 | WFO-27（本地） | 前端资产再平衡三步工作区：配置模型 CRUD、目标权重编辑/校验、工作表/CSV/草案快照（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `547f7eb` |
 | WFO-28/29 | 预算组/默认月度计划/单月覆盖/rollover/复制、支出洞察 API | `043_budget_plan.sql` | `5288a0a` |
 | WFO-30（本地） | 前端预算 Tab 升级：预算组月度计划/分类项/单月覆盖/复制月份与支出洞察页签（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `59c1d45` |
-| WFO-31 | 25 个 MCP/OpenClaw 集成动作（health/goals/wealth/rebalance/backup），复用作用域/幂等/审计 | 无 | `4ee55a6` |
+| WFO-31 | 27 个 MCP/OpenClaw 集成动作（health/goals/wealth/rebalance/observability/backup），复用作用域/幂等/审计；前端集成管理新增「动作目录」页签（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | `4ee55a6`、前端 `ff9ad13` |
 | WFO-32 | 可观测性状态/指标/告警扫描（Webhook tag=`observability`，12h 冷却）、15m 调度任务；前端「可观测性」页面展示状态/告警/指标并支持手动扫描（本地 typecheck/build 通过，真实页面待网络恢复） | `044_observability.sql` | `8e8d132`、前端 `7175d6f` |
 | WFO-33（本地） | 本地构建/short 全量回归、前端 typecheck/build、验收清单与脚本 | 无 | 本次收尾提交 |
 | WFO-34 | 发布说明、风险登记、迁移/验收/回滚手册、PM 写入清单 | 无 | 本次收尾提交 |

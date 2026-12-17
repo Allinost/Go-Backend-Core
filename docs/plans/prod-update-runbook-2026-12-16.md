@@ -2,7 +2,7 @@
 
 > 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
 > 代码提交基线：`c25cd73`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01`、`ce858fe`、`969d240`、`d7905c8`、`eb1afd4`、`09a4547`、`4ee55a6`、`5288a0a`、`8e8d132`、`4d350cc`、`c25cd73` 及后续文档提交）
-> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab、WFO-13「导入待复核」Tab、WFO-22「理财目标」页面、WFO-24「财富总览」页面/仪表盘卡片、WFO-30 预算组/支出洞察升级、WFO-05「财务健康」页面/仪表盘健康卡片、WFO-27「资产再平衡」三步工作区、WFO-11「绩效归因」解释面板、WFO-15 标的 canonical 元数据编辑、WFO-10 指标质量契约展示、WFO-14/16「市场数据源」页面、WFO-32「可观测性」页面与 WFO-08/09「备份与恢复演练」页面（`2e0da37`、`631c348`、`c823df7`、`820a309`、`59c1d45`、`971c02e`、`547f7eb`、跳转修复 `eb10b6f`、绩效归因 `34da102`、标的规范化 `546ca0f`、指标质量 `b42698a`、市场数据源 `50b9fe1`、可观测性 `7175d6f`、备份页面 `edf8043`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 基线 `f5ecf4c`（以最终提交为准），无需重新构建 NKUI。部署前端前需确认后端 `c25cd73` 已上线（lots/import review/Goals/Wealth/预算组与支出洞察/financehealth/rebalance/attribution/marketdata/observability/backup 接口与前端页面配套）；前端侧边栏配置版本升至 v11，旧配置会自动迁移并加入「理财目标」「财富总览」「财务健康」「资产再平衡」「市场数据源」「可观测性」菜单（「备份与恢复演练」仅管理员可见）。
+> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab、WFO-13「导入待复核」Tab、WFO-22「理财目标」页面、WFO-24「财富总览」页面/仪表盘卡片、WFO-30 预算组/支出洞察升级、WFO-05「财务健康」页面/仪表盘健康卡片、WFO-27「资产再平衡」三步工作区、WFO-11「绩效归因」解释面板、WFO-15 标的 canonical 元数据编辑、WFO-10 指标质量契约展示、WFO-14/16「市场数据源」页面、WFO-32「可观测性」页面与 WFO-08/09「备份与恢复演练」页面（`2e0da37`、`631c348`、`c823df7`、`820a309`、`59c1d45`、`971c02e`、`547f7eb`、跳转修复 `eb10b6f`、绩效归因 `34da102`、标的规范化 `546ca0f`、指标质量 `b42698a`、市场数据源 `50b9fe1`、可观测性 `7175d6f`、备份页面 `edf8043`、集成动作目录 `ff9ad13`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 基线 `f5ecf4c`（以最终提交为准），无需重新构建 NKUI。部署前端前需确认后端 `c25cd73` 已上线（lots/import review/Goals/Wealth/预算组与支出洞察/financehealth/rebalance/attribution/marketdata/observability/backup 接口与前端页面配套）；前端侧边栏配置版本升至 v11，旧配置会自动迁移并加入「理财目标」「财富总览」「财务健康」「资产再平衡」「市场数据源」「可观测性」菜单（「备份与恢复演练」仅管理员可见）。
 > 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
 > 发布说明与风险登记：[wf-opt-release-notes-2026-12-17.md](wf-opt-release-notes-2026-12-17.md)
 > 本地离线验证脚本：`scripts/wfopt-local-verify.sh`；本地回归记录：[wf-opt-local-regression-2026-12-17.md](wf-opt-local-regression-2026-12-17.md)
@@ -225,6 +225,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - WFO-14/16 验收：真实页面打开侧边栏「市场数据源」，验证 FX Provider 表格与 `GET /zzz-asset/fx-rates/providers` 一致、调整启用/优先级后回读（`asset.fx.update`）、行情 Provider 健康表、FX 解析器（含 GBX→USD 归一化、反向/传递路径、`date` 与 `max_stale_days`、过期与警告展示）；同时从 IA 汇率页点击「数据源与解析」能进入该页面。
 - WFO-32 前端验收：部署前端 `7175d6f` 后真实页面打开侧边栏「可观测性」，验证状态卡片、警告与失败备份明细、告警状态列表（limit 切换）、Prometheus 指标文本；配置标签 `observability` 的 Webhook 后点击「立即扫描告警」验证扫描结果提示与列表 `webhook_sent/last_sent_at`；核对 viewer 不显示扫描按钮、editor/admin 可扫描。
 - WFO-08/09 前端验收：管理员真实页面打开侧边栏「备份与恢复演练」，验证模块目录、创建小范围/全量导出任务并刷新至成功、任务详情与 report、manifest/data 临时地址获取；点击「用于演练」填充 manifest_key 后执行只读 dry-run 并核对报告（`ok=true`、checksum/migration 兼容、字段差异/警告）；生产演练需在维护/备份窗口进行并记录模板报告。
+- WFO-31 前端验收：真实页面打开集成管理 →「动作目录」，核对 `GET /api/v1/integration/actions` 返回的动作均展示（含 financehealth/goals/wealth/rebalance/observability/backup），按作用域/类型/关键词筛选可用，mutating 与 MCP 工具名/参数 Schema 正确；生产 API Key MCP `tools/list`/`tools/call` 与动作审计按原验收执行。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）

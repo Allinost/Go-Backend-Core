@@ -88,3 +88,4 @@
 
 - 单元测试：`zzz/financehealth/integration_actions_test.go`、`zzz/goals/integration_actions_test.go`、`zzz/wealth/integration_actions_test.go`、`zzz/rebalance/integration_actions_test.go`、`internal/modules/backup/integration_actions_test.go` 验证动作注册、作用域与 Mutating 标记；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./internal/modules/backup` 通过。
 - 集成网关的 MCP/HTTP、作用域过滤、幂等与审计日志已有既有测试覆盖；新增动作的生产 API Key 调用与审计记录待网络恢复后按生产更新手册验收。
+- 前端动作目录（本地实现）：`Go-Frontend-Core` 集成管理新增「动作目录」页签，读取 `GET /api/v1/integration/actions`，支持按动作名/说明关键字、作用域（owner:read/owner:write）与只读/写入类型筛选，展示作用域、`mutating` 标记、MCP 工具名（`.` 转 `_`）与参数 Schema JSON；本地 `npm run typecheck`、`npm run build`（12.87s，1608 modules）通过；真实页面联调与权限验收待网络恢复后执行。

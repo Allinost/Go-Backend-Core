@@ -576,6 +576,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-81 | 市场数据源页面（FX/Quote Provider 健康与 FX 解析） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 新增 `/modules/zzz/marketdata` 页面、`types/marketdata.ts`、`api/marketdata.ts`，侧边栏配置 v9 迁移；支持 FX Provider 健康/熔断/统计展示与启用/优先级调整（`asset.fx.update`）、IA 行情 Provider 健康展示、FX 解析器交互与结果解释，IA 汇率页增加入口；`npm run typecheck`、`npm run build`（14.91s，1600 modules）通过；真实页面联调与权限验收待网络恢复后执行 |
 | WFO-BE-82 | 可观测性页面（状态/告警/扫描/Prometheus 指标） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 新增 `/modules/zzz/observability` 页面、`types/observability.ts`、`api/observability.ts`，侧边栏配置 v10 迁移；支持状态快照卡片、警告/失败备份明细、告警状态列表（limit 切换）、手动扫描（`observability.update`，展示无 Webhook 目标提示）与 Prometheus 指标文本查看/重新采集；`npm run typecheck`、`npm run build`（14.54s，1604 modules）通过；真实页面联调与权限验收待网络恢复后执行 |
 | WFO-BE-83 | 备份与恢复演练页面（导出任务/产物地址/dry-run 报告） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 新增 `/modules/zzz/backup` 页面、`types/backup.ts`、`api/backup.ts`，管理员路由与侧边栏（v11 迁移）；支持模块目录与模块选择导出、任务筛选分页/详情/报告 JSON、manifest/data 临时地址与复制、export manifest_key 填入 dry-run 并展示校验报告（兼容/checksum/缺失表/字段差异/警告/问题）；`npm run typecheck`、`npm run build`（17.99s，1608 modules）通过；真实页面联调与生产演练待网络恢复后执行 |
+| WFO-BE-84 | 集成管理「动作目录」页签 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 集成管理新增「动作目录」页签、`IntegrationActionDefinition` 类型与 `loadActions` API；支持按关键词/作用域/只读写入筛选，展示 scopes、mutating、MCP 工具名与参数 Schema；`npm run typecheck`、`npm run build`（12.87s，1608 modules）通过；真实页面联调待网络恢复后执行 |
 
 ## 6. 缺陷记录
 
