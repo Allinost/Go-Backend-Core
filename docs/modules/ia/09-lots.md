@@ -36,7 +36,7 @@
 
 | 方法 | 路径 | 参数/响应 |
 |---|---|---|
-| GET | `/lots?account_id=&asset_id=&method=&status=&page=&page_size=` | 返回 `{items,has_more,total,page,page_size,summary}`；`summary` 含未平/已平批次数量、未平份额、未平成本、累计已实现净收益 |
+| GET | `/lots?account_id=&asset_id=&method=&status=&page=&page_size=` | 返回 `{items,has_more,total,page,page_size,summary}`；`items[]` 额外带 `account_name/asset_code/asset_name`（LEFT JOIN 账户与标的）；`summary` 按当前筛选条件统计未平/已平批次数量、未平份额、未平成本、累计已实现净收益 |
 | POST | `/tasks/backfill-lots` | 遍历全部 `cost_method=fifo` 账户并按确认流水重放，返回 `{accounts_processed,assets_processed,lots,validated,errors}`；同时校验 FIFO 持仓 `shares/cost_amount` 与未平仓批次 `remaining_shares/remaining_cost` 合计一致 |
 
 回填校验失败会写入 `errors` 且 `validated=false`（例如送转股等特殊公司行为尚未纳入批次模型）；不自动修改业务流水。
@@ -49,3 +49,4 @@
 - 已通过（PG）：`TestFIFOLotsAndBackfillPostgres`（FIFO 两次买入 100@10/100@20，卖出 150@30；校验 2 个批次、1 open/1 closed、未平份额 50、未平成本 1000、累计已实现 2500；校验 `BackfillLots` validated=true 且重放幂等），2026-12-17 执行通过 58.06s。
 - 开发库结构检查：`gobackendcore._migrations` 已应用至 38，其中 036_ia_account_fee_rates.sql、037_ia_position_import_and_cash_link.sql 为环境并行迁移，本任务迁移顺延为 038_ia_lot.sql 并已成功应用；`zzz_ia_lot` 表已创建。
 - 生产状态：通过管理 API 检查，生产已有并行 036/037 对应结构，但 `zzz_ia_lot` 尚不存在；038 迁移、`POST /zzz-ia/tasks/backfill-lots` 回填与 `GET /zzz-ia/lots` 验收待按生产更新手册执行。
+- 前端成本批次 Tab（WFO-19）：`Go-Frontend-Core` 新增 `src/views/modules/zzz/ia/views/LotsView.vue`、类型/API 封装与 IA 导航入口；支持账户/成本法/状态筛选、批次汇总卡片、明细分页与管理员回填按钮；本地 `npm run typecheck`、`npm run build`（10.32s）通过；真实页面操作回归待网络恢复后与生产/开发库联调验证。

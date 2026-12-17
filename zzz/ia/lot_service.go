@@ -17,7 +17,7 @@ func (s *Service) ListLots(ctx context.Context, req *ListLotsReq) (*LotListResp,
 	if err != nil {
 		return nil, err
 	}
-	summary, err := s.repo.LotSummary(ctx, req.AccountID, req.AssetID)
+	summary, err := s.repo.LotSummaryFiltered(ctx, req)
 	if err != nil {
 		return nil, err
 	}

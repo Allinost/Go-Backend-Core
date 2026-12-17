@@ -11,7 +11,10 @@ const (
 type Lot struct {
 	ID                int64     `json:"id"`
 	AccountID         string    `json:"account_id"`
+	AccountName       string    `json:"account_name,omitempty"`
 	AssetID           string    `json:"asset_id"`
+	AssetCode         string    `json:"asset_code,omitempty"`
+	AssetName         string    `json:"asset_name,omitempty"`
 	OpenTransactionID int64     `json:"open_transaction_id"`
 	Method            string    `json:"method"`
 	Status            string    `json:"status"`

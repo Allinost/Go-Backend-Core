@@ -521,6 +521,13 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-66 | 后端全量 short 测试与前端本地构建回归 | 通过（本地） | 新增 `scripts/wfopt-local-verify.sh`/`.ps1`；`go build ./...` 通过；`go test -short -p 1 -timeout 600s ./...` 全仓库包全部 ok；前端 `npm run typecheck` 通过、`npm run build` 通过（22.16s，1561 modules）；记录见 `docs/plans/wf-opt-local-regression-2026-12-17.md` |
 | WFO-BE-67 | 发布说明/风险登记/生产验收与真实页面待执行项 | 待执行（PG/生产/页面） | 已新增 `docs/plans/wf-opt-release-notes-2026-12-17.md`（范围/提交/迁移/风险 R-01..R-08/回滚/验收摘要）；PG 集成测试、真实页面（WFO-05/13/19/22/24/27/30）、真实券商对账单、生产备份恢复演练与 PM 状态回写待网络恢复后执行 |
 
+### 5.38 2026-12-17 WFO-19 成本批次 API 增强与前端成本批次 Tab（本地可执行部分）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-68 | `/zzz-ia/lots` 返回账户/标的名称与筛选汇总 | 通过（短测/编译） | `Lot` 增加 `account_name/asset_code/asset_name`；`ListLots` LEFT JOIN `zzz_ia_accounts`/`zzz_ia_assets`；新增 `LotSummaryFiltered` 使 summary 按 `account_id/asset_id/method/status` 过滤；`go build ./...`、`go test -short ./zzz/ia` 通过；PG 需网络恢复后回归（含 `TestFIFOLotsAndBackfillPostgres`） |
+| WFO-BE-69 | 前端成本批次 Tab | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 新增 `LotsView.vue`、类型/API 封装并注册 IA「成本批次」导航；支持筛选/汇总/分页/回填（按 `ia.lots.update` 权限显示，管理员可见）；`npm run typecheck`、`npm run build` 通过；真实页面联调与 `UATPROD` 验证待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

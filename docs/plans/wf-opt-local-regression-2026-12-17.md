@@ -1,7 +1,7 @@
 # WF-OPT 本地回归记录（WFO-33，2026-12-17）
 
 > 环境：本地 Windows 工作区，开发库 `10.144.144.10:58432` 网络中断（未执行 PG 集成测试）
-> 后端基线：`b95d4ec`（收尾文档提交前）；前端 `Go-Frontend-Core`：`b3f0865`；NKUI：`f5ecf4c`
+> 后端基线：`b95d4ec`（收尾文档提交前）；前端 `Go-Frontend-Core`：`2e0da37`（含 WFO-19 成本批次 Tab 本地实现）；NKUI：`f5ecf4c`
 > 说明：仅记录本地已实际执行并通过的项目；PG/真实页面/生产演练未执行项均保持待执行。
 
 ---
@@ -31,8 +31,10 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 |---|---|---|---|
 | 后端构建 | `go build ./...` | 通过 | 多轮模块新增后均复验 |
 | 后端全量 short 测试 | `go test -short -p 1 -timeout 600s ./...` | 通过 | 全仓库所有包均 ok，无失败/跳过失败；含新增 `zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/observability`、`zzz/asset`、`internal/modules/backup` 等包 |
-| 前端类型检查 | `npm run typecheck` | 通过 | 前端仓库 `b3f0865` 未修改，确认基线无类型错误 |
-| 前端构建 | `npm run build` | 通过（22.16s） | 1561 modules transformed；仅既有 chunk >500kB 提示，无构建失败 |
+| 前端类型检查 | `npm run typecheck` | 通过 | 新增 WFO-19 成本批次 Tab（`LotsView.vue`、API/类型/IA 导航）后执行通过 |
+| 前端构建 | `npm run build` | 通过（10.32s） | WFO-19 修改后 1564 modules transformed；基础基线复测为 22.16s/1561 modules；仅既有 chunk >500kB 提示，无构建失败 |
+| 后端 `zzz/ia` 短测 | `go test -short ./zzz/ia` | 通过 | WFO-19 批次 API 增强（账户/标的名称、筛选 summary）后复跑 |
+| 前端 WFO-19 页面 | 真实页面操作 | 待执行（网络中断） | 本地仅完成 typecheck/build，未做真实页面验证 |
 | PG 集成测试 | 需要 `TEST_DATABASE_URL` | 待执行（网络中断） | 待执行清单见第 3 节 |
 | 真实页面回归 | 需要可达后端/前端环境 | 待执行（网络中断） | 前端任务 WFO-19/22/24/27/30 仍需实现与真实验证 |
 | 生产恢复演练 | 生产维护窗口 | 待执行 | 使用 `production-backup-restore-drill-template.md` |

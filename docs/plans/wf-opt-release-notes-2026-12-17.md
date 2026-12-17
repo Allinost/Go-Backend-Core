@@ -18,6 +18,7 @@
 | WFO-14/16 | 统一 marketdata Provider 注册表/FXResolver（历史/反向/传递/最近/GBp-GBX） | 无 | `2328b46` |
 | WFO-15 | 资产 canonical ticker/MIC/asset_class/region/provider_symbols、Provider symbol override、手动 FX 优先 | `035_ia_asset_canonical.sql` | `8ba9a01` |
 | WFO-17 | 成本批次 FIFO、`GET /lots`、`POST /tasks/backfill-lots`（PG 已通过 58.06s） | `038_ia_lot.sql` | `809cb01`、`44b12e7` |
+| WFO-19（本地） | 批次 API 返回账户/标的名称与筛选 summary；前端新增「成本批次」Tab（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 后端本次增强提交、前端 `2e0da37` |
 | WFO-18 | LIFO/HIFO/WAC、拆股/送转/DRIP、账户间证券转移 `POST /transfers` | `039_ia_transfer.sql` | `ce858fe` |
 | WFO-20/21 | Goals 目标/账户份额估值、三情景投影、里程碑、CSV 导出 | `040_goals.sql` | `969d240` |
 | WFO-23 | 统一财富总览聚合、关联 IA 包装账户去重、对账差异、dataquality | 无 | `d7905c8` |

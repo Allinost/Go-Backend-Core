@@ -11,6 +11,10 @@ const (
 	lotCols   = `id, account_id, asset_id, open_transaction_id, method, status, currency,
 		original_shares, remaining_shares, unit_cost, original_cost, remaining_cost, realized_pnl,
 		to_char(opened_at, 'YYYY-MM-DD'), COALESCE(to_char(closed_at, 'YYYY-MM-DD'), ''), created_at, updated_at`
+	lotListCols = `l.id, l.account_id, l.asset_id, l.open_transaction_id, l.method, l.status, l.currency,
+		l.original_shares, l.remaining_shares, l.unit_cost, l.original_cost, l.remaining_cost, l.realized_pnl,
+		to_char(l.opened_at, 'YYYY-MM-DD'), COALESCE(to_char(l.closed_at, 'YYYY-MM-DD'), ''), l.created_at, l.updated_at,
+		COALESCE(ac.name, ''), COALESCE(ast.code, ''), COALESCE(ast.name, '')`
 )
 
 // ReplaceLots 重建某账户/标的的批次记录；WA 或清仓时也会清理旧批次。
@@ -70,41 +74,67 @@ func scanLots(rows interface {
 	return items, rows.Err()
 }
 
+func scanLotsWithExtra(rows interface {
+	Next() bool
+	Scan(dest ...any) error
+	Err() error
+}) ([]Lot, error) {
+	items := make([]Lot, 0)
+	for rows.Next() {
+		var l Lot
+		if err := rows.Scan(&l.ID, &l.AccountID, &l.AssetID, &l.OpenTransactionID, &l.Method, &l.Status,
+			&l.Currency, &l.OriginalShares, &l.RemainingShares, &l.UnitCost, &l.OriginalCost,
+			&l.RemainingCost, &l.RealizedPnL, &l.OpenedAt, &l.ClosedAt, &l.CreatedAt, &l.UpdatedAt,
+			&l.AccountName, &l.AssetCode, &l.AssetName); err != nil {
+			return nil, err
+		}
+		items = append(items, l)
+	}
+	return items, rows.Err()
+}
+
+func lotFilterConds(req *ListLotsReq) (string, []any) {
+	conds := []string{"1=1"}
+	args := []any{}
+	if req != nil && strings.TrimSpace(req.AccountID) != "" {
+		conds = append(conds, "l.account_id = ?")
+		args = append(args, strings.TrimSpace(req.AccountID))
+	}
+	if req != nil && strings.TrimSpace(req.AssetID) != "" {
+		conds = append(conds, "l.asset_id = ?")
+		args = append(args, strings.TrimSpace(req.AssetID))
+	}
+	if req != nil && strings.TrimSpace(req.Method) != "" {
+		conds = append(conds, "l.method = ?")
+		args = append(args, strings.ToLower(strings.TrimSpace(req.Method)))
+	}
+	if req != nil && strings.TrimSpace(req.Status) != "" {
+		conds = append(conds, "l.status = ?")
+		args = append(args, strings.ToLower(strings.TrimSpace(req.Status)))
+	}
+	return strings.Join(conds, " AND "), args
+}
+
 func (r *Repository) ListLots(ctx context.Context, req *ListLotsReq) ([]Lot, bool, int, error) {
 	if req == nil {
 		req = &ListLotsReq{}
 	}
 	req.Normalize()
-	conds := []string{"1=1"}
-	args := []any{}
-	if strings.TrimSpace(req.AccountID) != "" {
-		conds = append(conds, "account_id = ?")
-		args = append(args, strings.TrimSpace(req.AccountID))
-	}
-	if strings.TrimSpace(req.AssetID) != "" {
-		conds = append(conds, "asset_id = ?")
-		args = append(args, strings.TrimSpace(req.AssetID))
-	}
-	if strings.TrimSpace(req.Method) != "" {
-		conds = append(conds, "method = ?")
-		args = append(args, strings.ToLower(strings.TrimSpace(req.Method)))
-	}
-	if strings.TrimSpace(req.Status) != "" {
-		conds = append(conds, "status = ?")
-		args = append(args, strings.ToLower(strings.TrimSpace(req.Status)))
-	}
-	where := strings.Join(conds, " AND ")
+	where, args := lotFilterConds(req)
 	var total int
-	if err := r.queryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableLots, where), args...).Scan(&total); err != nil {
+	if err := r.queryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s l WHERE %s`, tableLots, where), args...).Scan(&total); err != nil {
 		return nil, false, 0, err
 	}
-	rows, err := r.query(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE %s ORDER BY id DESC LIMIT ? OFFSET ?`,
-		lotCols, tableLots, where), append(args, req.PageSize+1, req.Offset())...)
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT %s FROM %s l
+		LEFT JOIN zzz_ia_accounts ac ON ac.id = l.account_id
+		LEFT JOIN zzz_ia_assets ast ON ast.id = l.asset_id
+		WHERE %s ORDER BY l.id DESC LIMIT ? OFFSET ?`,
+		lotListCols, tableLots, where), append(args, req.PageSize+1, req.Offset())...)
 	if err != nil {
 		return nil, false, 0, err
 	}
 	defer rows.Close()
-	items, err := scanLots(rows)
+	items, err := scanLotsWithExtra(rows)
 	if err != nil {
 		return nil, false, 0, err
 	}
@@ -127,27 +157,22 @@ func (r *Repository) OpenLotsByAccountAsset(ctx context.Context, accountID, asse
 	return scanLots(rows)
 }
 
-func (r *Repository) LotSummary(ctx context.Context, accountID, assetID string) (*LotSummary, error) {
-	conds := []string{"1=1"}
-	args := []any{}
-	if strings.TrimSpace(accountID) != "" {
-		conds = append(conds, "account_id = ?")
-		args = append(args, strings.TrimSpace(accountID))
-	}
-	if strings.TrimSpace(assetID) != "" {
-		conds = append(conds, "asset_id = ?")
-		args = append(args, strings.TrimSpace(assetID))
-	}
+func (r *Repository) LotSummaryFiltered(ctx context.Context, req *ListLotsReq) (*LotSummary, error) {
+	where, args := lotFilterConds(req)
 	q := fmt.Sprintf(`SELECT
-		COUNT(*) FILTER (WHERE status = 'open'),
-		COUNT(*) FILTER (WHERE status = 'closed'),
-		COALESCE(SUM(remaining_shares) FILTER (WHERE status = 'open'), 0),
-		COALESCE(SUM(remaining_cost) FILTER (WHERE status = 'open'), 0),
-		COALESCE(SUM(realized_pnl), 0)
-		FROM %s WHERE %s`, tableLots, strings.Join(conds, " AND "))
+		COUNT(*) FILTER (WHERE l.status = 'open'),
+		COUNT(*) FILTER (WHERE l.status = 'closed'),
+		COALESCE(SUM(l.remaining_shares) FILTER (WHERE l.status = 'open'), 0),
+		COALESCE(SUM(l.remaining_cost) FILTER (WHERE l.status = 'open'), 0),
+		COALESCE(SUM(l.realized_pnl), 0)
+		FROM %s l WHERE %s`, tableLots, where)
 	var sum LotSummary
 	if err := r.queryRow(ctx, q, args...).Scan(&sum.OpenLots, &sum.ClosedLots, &sum.OpenShares, &sum.OpenCost, &sum.RealizedPnL); err != nil {
 		return nil, err
 	}
 	return &sum, nil
+}
+
+func (r *Repository) LotSummary(ctx context.Context, accountID, assetID string) (*LotSummary, error) {
+	return r.LotSummaryFiltered(ctx, &ListLotsReq{AccountID: accountID, AssetID: assetID})
 }

@@ -30,7 +30,7 @@
 | WFO-15 | doing | 新增 035 迁移：资产 canonical_ticker/MIC/asset_class/region/provider_symbols；创建/更新自动派生并保留自定义；行情 Provider 支持 symbol override；手动汇率优先已落地；短测通过，2026-12-16 `./zzz/ia` PG 套件（含 035 迁移重放，399.2s）通过，生产与前端编辑页待后续。 |
 | WFO-17 | review | 新增 038 迁移（环境库已存在并行 036/037，顺延为 038）与 zzz_ia_lot：FIFO 重放生成/平仓批次、剩余份额/成本/已实现收益；新增 /lots 与 /tasks/backfill-lots 回填校验 API；短测与构建通过，2026-12-17 `TestFIFOLotsAndBackfillPostgres` PG 通过（58.06s），开发库已应用 038；生产部署/回填待后续。 |
 | WFO-18 | doing | 扩展成本法 wa/wac/fifo/lifo/hifo 与批次消耗顺序；送转/拆股按比例调整批次份额与单位成本；DRIP 批次；新增 039 迁移与 `POST /zzz-ia/transfers` 账户间证券转移（配对流水、结转成本、无已实现收益、删除配对恢复）；短测与构建通过，PG 定点测试已编写，待网络恢复后执行并应用 039；生产待部署。 |
-| WFO-19 | todo | 后端基础 `GET /zzz-ia/lots` 与 `/tasks/backfill-lots` 已随 WFO-17/18 实现；前端成本批次 Tab 与真实页面回归待实现（需网络恢复后进行真实页面验证）。 |
+| WFO-19 | doing | 后端 `GET /zzz-ia/lots` 增强：LEFT JOIN 返回 `account_name/asset_code/asset_name`，summary 按 account/asset/method/status 过滤统计；前端 `Go-Frontend-Core` 新增「成本批次」Tab（`LotsView.vue`、类型与 API 封装，含筛选/汇总/分页/回填按钮权限隐藏）；本地后端 `go build`/`go test -short ./zzz/ia` 通过，前端 typecheck/build 通过；真实页面回归与 PG 待网络恢复后执行。 |
 | WFO-20 | doing | 新增 `zzz-goals` 模块与 040 迁移：`zzz_goal` / `zzz_goal_account_share`；目标 CRUD、账户份额全量替换、资产与 IA 账户当前价值 CNY 估值（含汇率缺失告警、跨目标 100% 份额校验）、RBAC 权限 seed 与主体成员访问范围；本地单测/构建通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
 | WFO-21 | doing | Goals 三情景储蓄投影（保守/基准/乐观）、所需每月投入、25/50/75/100% 里程碑与基准月度曲线、`GET /zzz-goals/:id/projection` 与 `/export.csv` CSV 导出；本地单测通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
 | WFO-23 | doing | 新增 `zzz-wealth` 模块与 `GET /zzz-wealth/overview`：资产账户/独立条目与投资分析账户统一 CNY 聚合，关联 IA 包装账户去重与余额差异对账（ok/diff/missing），缺汇率告警，统一 dataquality 指标；本地单测/构建通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
