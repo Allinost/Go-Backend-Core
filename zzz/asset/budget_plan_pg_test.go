@@ -48,7 +48,9 @@ func TestBudgetGroupPlanAndInsightsPostgres(t *testing.T) {
 	planAfterDelete, err := svc.DeleteBudgetMonthOverrides(ctx, group.ID, "2027-01")
 	require.NoError(t, err)
 	require.False(t, planAfterDelete.Items[0].HasOverride)
-	require.Equal(t, "1000.0000", planAfterDelete.Items[0].EffectiveBudget)
+	// rollover=true：2026-12 有效预算 1200 未支出全额结转到 2027-01，故有效预算=1000+1200=2200
+	require.Equal(t, "1200.0000", planAfterDelete.Items[0].RolloverCarryIn)
+	require.Equal(t, "2200.0000", planAfterDelete.Items[0].EffectiveBudget)
 
 	insights, err := svc.SpendingInsights(ctx, &SpendingInsightsReq{AsOfMonth: "2026-12", Months: 3})
 	require.NoError(t, err)

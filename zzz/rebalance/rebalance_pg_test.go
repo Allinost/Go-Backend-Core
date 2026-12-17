@@ -26,7 +26,7 @@ func TestRebalanceProfilesAndTargetsPostgres(t *testing.T) {
 	var subjectID int64
 	require.NoError(t, db.QueryRowContext(ctx, `INSERT INTO zzz_fin_subject (name, subject_type, owner_user_id, status)
 		VALUES ('再平衡主体', 'person', 1, 'active') RETURNING id`).Scan(&subjectID))
-	_, err := db.ExecContext(ctx, `INSERT INTO zzz_fin_subject_member (subject_id, user_id, role) VALUES (?, 99, 'viewer')`, subjectID)
+	_, err := db.ExecContext(ctx, `INSERT INTO zzz_fin_subject_member (subject_id, user_id, role) VALUES ($1, 99, 'viewer')`, subjectID)
 	require.NoError(t, err)
 
 	threshold := 5.0

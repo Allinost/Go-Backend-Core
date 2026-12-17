@@ -15,7 +15,7 @@ func (r *Repository) LatestFullSnapshotBefore(ctx context.Context, accountID, da
 	}
 	args = append(args, date)
 	q := fmt.Sprintf(`SELECT snap_date, COALESCE(account_id, ''), COALESCE(total_cost,0), COALESCE(total_value,0),
-		COALESCE(total_pnl,0), COALESCE(cash_amount,0), COALESCE(by_type, ''), COALESCE(by_currency, '')
+		COALESCE(total_pnl,0), COALESCE(cash_amount,0), COALESCE(by_type::text, ''), COALESCE(by_currency::text, '')
 		FROM %s WHERE %s AND snap_date <= ? ORDER BY snap_date DESC, id DESC LIMIT 1`, tableSnaps, cond)
 	var s PortfolioSnapshot
 	err := r.queryRow(ctx, q, args...).Scan(

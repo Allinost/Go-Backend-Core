@@ -28,29 +28,29 @@ func TestGoalsCRUDValuationProjectionPostgres(t *testing.T) {
 	require.NoError(t, db.QueryRowContext(ctx, `INSERT INTO zzz_fin_subject (name, subject_type, owner_user_id, status)
 		VALUES ('目标测试主体', 'person', 1, 'active') RETURNING id`).Scan(&subjectID))
 	_, err := db.ExecContext(ctx, `INSERT INTO zzz_fin_subject_member (subject_id, user_id, role)
-		VALUES (?, 99, 'viewer')`, subjectID)
+		VALUES ($1, 99, 'viewer')`, subjectID)
 	require.NoError(t, err)
 
 	var assetAccountID int64
 	require.NoError(t, db.QueryRowContext(ctx, `INSERT INTO zzz_asset_account
 		(name, account_type, currency, balance, status, deleted, subject_id)
-		VALUES ('目标资产账户', 'bank_card', 'CNY', 100000, 'active', false, ?) RETURNING id`, subjectID).Scan(&assetAccountID))
+		VALUES ('目标资产账户', 'bank_card', 'CNY', 100000, 'active', false, $1) RETURNING id`, subjectID).Scan(&assetAccountID))
 
 	iaAccountID := "ia-goal-test-account"
 	_, err = db.ExecContext(ctx, `INSERT INTO zzz_ia_accounts
-		(id, name, type, broker, currency, cost_method, status) VALUES (?, '目标投资账户', 'broker', '', 'CNY', 'fifo', 'active')`, iaAccountID)
+		(id, name, type, broker, currency, cost_method, status) VALUES ($1, '目标投资账户', 'broker', '', 'CNY', 'fifo', 'active')`, iaAccountID)
 	require.NoError(t, err)
 	iaAssetID := "ia-goal-test-asset"
 	_, err = db.ExecContext(ctx, `INSERT INTO zzz_ia_assets
-		(id, code, name, asset_type, market, currency) VALUES (?, 'GOAL-001', '目标测试标的', 'stock', 'CN-SH', 'CNY')`, iaAssetID)
+		(id, code, name, asset_type, market, currency) VALUES ($1, 'GOAL-001', '目标测试标的', 'stock', 'CN-SH', 'CNY')`, iaAssetID)
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `INSERT INTO zzz_ia_positions
 		(account_id, asset_id, shares, available_shares, locked_shares, avg_cost, cost_amount, last_price, currency, status)
-		VALUES (?, ?, 100, 100, 0, 40, 4000, 50, 'CNY', 'holding')`, iaAccountID, iaAssetID)
+		VALUES ($1, $2, 100, 100, 0, 40, 4000, 50, 'CNY', 'holding')`, iaAccountID, iaAssetID)
 	require.NoError(t, err)
 	// 现金净额 = 入金 500 - 出金 200 = 300，账户总价值 = 5000 + 300 = 5300
 	_, err = db.ExecContext(ctx, `INSERT INTO zzz_ia_cash_flows (account_id, flow_type, amount, currency, flow_date)
-		VALUES (?, 'deposit', 500, 'CNY', CURRENT_DATE), (?, 'withdraw', 200, 'CNY', CURRENT_DATE)`, iaAccountID, iaAccountID)
+		VALUES ($1, 'deposit', 500, 'CNY', CURRENT_DATE), ($2, 'withdraw', 200, 'CNY', CURRENT_DATE)`, iaAccountID, iaAccountID)
 	require.NoError(t, err)
 
 	targetDate := time.Now().AddDate(5, 0, 0).Format(goalDateLayout)

@@ -51,7 +51,7 @@ func TestWealthOverviewAggregationPostgres(t *testing.T) {
 	iaAccountID := "ia-wealth-test"
 	_, err = db.ExecContext(ctx, `INSERT INTO zzz_ia_accounts
 		(id, name, type, broker, currency, cost_method, status)
-		VALUES (?, '财富投资账户', 'broker', '', 'CNY', 'fifo', 'active')`, iaAccountID)
+		VALUES ($1, '财富投资账户', 'broker', '', 'CNY', 'fifo', 'active')`, iaAccountID)
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `INSERT INTO zzz_ia_assets
 		(id, code, name, asset_type, market, currency)
@@ -59,10 +59,10 @@ func TestWealthOverviewAggregationPostgres(t *testing.T) {
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `INSERT INTO zzz_ia_positions
 		(account_id, asset_id, shares, available_shares, locked_shares, avg_cost, cost_amount, last_price, currency, status)
-		VALUES (?, 'ia-wealth-asset', 100, 100, 0, 40, 4000, 50, 'CNY', 'holding')`, iaAccountID)
+		VALUES ($1, 'ia-wealth-asset', 100, 100, 0, 40, 4000, 50, 'CNY', 'holding')`, iaAccountID)
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `INSERT INTO zzz_ia_cash_flows (account_id, flow_type, amount, currency, flow_date)
-		VALUES (?, 'deposit', 100, 'CNY', CURRENT_DATE), (?, 'withdraw', 20, 'CNY', CURRENT_DATE)`,
+		VALUES ($1, 'deposit', 100, 'CNY', CURRENT_DATE), ($2, 'withdraw', 20, 'CNY', CURRENT_DATE)`,
 		iaAccountID, iaAccountID)
 	require.NoError(t, err)
 

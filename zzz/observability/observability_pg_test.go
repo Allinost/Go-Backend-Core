@@ -35,10 +35,10 @@ func TestObservabilitySnapshotPostgres(t *testing.T) {
 	require.NoError(t, db.QueryRowContext(ctx, `INSERT INTO scheduler_tasks (name, type, handler, status)
 		VALUES ('observability_test_task', 'interval', 'x', 'active') RETURNING id`).Scan(&taskID))
 	_, err = db.ExecContext(ctx, `INSERT INTO scheduler_task_logs (task_id, task_name, status, error, created_at)
-		VALUES (?, 'observability_test_task', 'failed', 'boom', ?)`, taskID, fixed.Add(-time.Hour))
+		VALUES ($1, 'observability_test_task', 'failed', 'boom', $2)`, taskID, fixed.Add(-time.Hour))
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `INSERT INTO zzz_backup_job (type, status, error, created_at, finished_at)
-		VALUES ('export', 'failed', 'storage down', ?, ?)`, fixed.Add(-time.Hour), fixed.Add(-time.Hour))
+		VALUES ('export', 'failed', 'storage down', $1, $2)`, fixed.Add(-time.Hour), fixed.Add(-time.Hour))
 	require.NoError(t, err)
 	require.NoError(t, repo.SaveAlertState(ctx, &AlertState{
 		AlertKey: "finance_health:test", DataHash: "hash1", Severity: "error", Title: "测试告警", Message: "内容",
