@@ -528,6 +528,13 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-68 | `/zzz-ia/lots` 返回账户/标的名称与筛选汇总 | 通过（短测/编译） | `Lot` 增加 `account_name/asset_code/asset_name`；`ListLots` LEFT JOIN `zzz_ia_accounts`/`zzz_ia_assets`；新增 `LotSummaryFiltered` 使 summary 按 `account_id/asset_id/method/status` 过滤；`go build ./...`、`go test -short ./zzz/ia` 通过；PG 需网络恢复后回归（含 `TestFIFOLotsAndBackfillPostgres`） |
 | WFO-BE-69 | 前端成本批次 Tab | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 新增 `LotsView.vue`、类型/API 封装并注册 IA「成本批次」导航；支持筛选/汇总/分页/回填（按 `ia.lots.update` 权限显示，管理员可见）；`npm run typecheck`、`npm run build` 通过；真实页面联调与 `UATPROD` 验证待网络恢复后执行 |
 
+### 5.39 2026-12-17 WFO-13 导入待复核前端页签（本地可执行部分）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-70 | 导入结果 `batch_id/pending_review` 与跳转 | 通过（本地构建/类型检查）；真实页面待执行 | `ImportResult` 类型补充 `batch_id/pending_review`；`ImportView` 展示待复核数量与批次号，提供「去复核」按钮切换到复核页签 |
+| WFO-BE-71 | 导入待复核页签与处理流程 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `631c348` 新增 `ImportReviewView.vue`、类型/API 封装与「导入待复核」Tab（`review` 路由兼容）；支持批次/状态/账户筛选分页、复核明细展示、确认/忽略备注、修正重导编辑解析字段、`duplicate` 提示；`npm run typecheck`、`npm run build`（12.31s，1567 modules）通过；真实页面联调与 `UATPROD`/测试数据验证待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

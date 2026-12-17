@@ -1,8 +1,8 @@
 # 生产更新执行手册（WF-OPT 第一阶段，2026-12-16）
 
 > 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
-> 代码提交基线：`4d350cc`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01`、`ce858fe`、`969d240`、`d7905c8`、`eb1afd4`、`09a4547`、`4ee55a6`、`5288a0a`、`8e8d132`、`4d350cc` 及后续文档提交）
-> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab（`2e0da37`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 仍为 `f5ecf4c`，无需重新构建 NKUI。部署前端前需确认后端 `4d350cc` 已上线（lots 返回 `account_name/asset_code/asset_name` 与筛选 summary）。
+> 代码提交基线：`c25cd73`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01`、`ce858fe`、`969d240`、`d7905c8`、`eb1afd4`、`09a4547`、`4ee55a6`、`5288a0a`、`8e8d132`、`4d350cc`、`c25cd73` 及后续文档提交）
+> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab 与 WFO-13「导入待复核」Tab（`2e0da37`、`631c348`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 仍为 `f5ecf4c`，无需重新构建 NKUI。部署前端前需确认后端 `c25cd73` 已上线（lots 返回 `account_name/asset_code/asset_name` 与筛选 summary，导入复核 API 及前端页签配套）。
 > 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
 > 发布说明与风险登记：[wf-opt-release-notes-2026-12-17.md](wf-opt-release-notes-2026-12-17.md)
 > 本地离线验证脚本：`scripts/wfopt-local-verify.sh`；本地回归记录：[wf-opt-local-regression-2026-12-17.md](wf-opt-local-regression-2026-12-17.md)
@@ -28,6 +28,7 @@
 | 预算组月度计划与支出洞察 | `043_budget_plan.sql` | 新增预算组/分类项/单月覆盖表；`/zzz-asset/budget-groups*` 预算组 CRUD、分类项、单月覆盖、月度计划结转、复制月份；`GET /zzz-asset/spending-insights` 支出洞察；复用 `asset.budget.*` 权限 |
 | 可观测性与告警 | `044_observability.sql` | 新增 `zzz_observability_alert_state` 与 `zzz/observability` 模块（路由 `/api/v1/zzz-observability`）：`GET /status`、`GET /alerts`、`POST /alerts/scan`、`GET /metrics`；告警 Webhook 标签 `observability`、12h 冷却去重；注册 `observability_alert_scan` 15m 调度任务与 `observability.status/scan` 集成动作 |
 | IA 成本批次 API 增强 + 前端成本批次 Tab（WFO-19） | 无 | `GET /zzz-ia/lots` 增加 `account_name/asset_code/asset_name`，summary 按筛选条件统计；前端 `Go-Frontend-Core` `2e0da37` 新增 IA「成本批次」Tab（筛选/汇总/分页/回填按钮），typecheck/build 通过，真实页面操作联调验收待执行 |
+| IA 导入待复核前端页签（WFO-13） | 无 | 前端 `Go-Frontend-Core` `631c348` 在「数据与任务」新增「导入待复核」Tab（批次/状态/账户筛选、复核明细、确认/忽略/修正重导、`duplicate` 提示），导入结果展示 `batch_id/pending_review` 并支持跳转；typecheck/build 通过，真实页面操作联调验收待执行 |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -208,6 +209,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - WFO-28/29 验收：`GET /zzz-asset/budget-groups` 与 `GET /zzz-asset/spending-insights` 返回 200；使用 `UATPROD-` 前缀预算组验证分类项替换、`GET /budget-groups/:id/plan?period_key=YYYY-MM`（覆盖/结转/支出/使用率）、`PUT/DELETE .../overrides/:period_key`、`POST .../copy` 并对测试数据清理；不得使用非测试前缀写入生产业务数据。
 - WFO-32 验收：`GET /zzz-observability/status` 返回 200 且 `status/status fields` 正常；`GET /zzz-observability/metrics` 返回 Prometheus 文本并包含 `go_backend_core_observability_*` 指标；调度任务列表应出现 `observability_alert_scan`（active，15m）；`/auth/me` 权限含 `observability.read`（editor 另含 `observability.update`）；如需验证告警投递，配置标签 `observability` 的 Webhook 后调用 `POST /zzz-observability/alerts/scan`，确认返回 `alerts_sent` 与 `/zzz-observability/alerts` 中 `webhook_sent/last_sent_at`，并注意 12h 冷却去重。
 - WFO-19 验收：`GET /zzz-ia/lots?page=1&page_size=5` 的 `items[]` 包含 `account_name/asset_code/asset_name`，且带 `method`/`status` 筛选时 `summary` 按筛选统计；部署前端 `2e0da37` 后真实页面打开 IA →「成本批次」Tab，验证筛选/分页/汇总与回填按钮权限显隐（回填写验收仅用测试数据）。
+- WFO-13 验收：`GET /zzz-ia/import/review/batches` 与 `/rows` 返回 200；导入响应包含 `batch_id/pending_review`；部署前端 `631c348` 后真实页面打开 IA →「数据与任务」→「导入待复核」，验证批次/状态/账户筛选、确认导入（含 `duplicate` 提示）、忽略备注与修正重导，导入结果页「去复核」跳转可用；写入验收仅使用测试数据并清理。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）

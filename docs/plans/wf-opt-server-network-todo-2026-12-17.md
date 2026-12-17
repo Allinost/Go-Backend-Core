@@ -109,7 +109,7 @@ $env:TEST_DATABASE_URL='postgres://GoBackendCoreDev:GoBackendCoreDev@10.144.144.
 | 任务 | 内容 | 依赖接口 |
 |---|---|---|
 | WFO-05 | 健康中心前端页面与总览健康卡片 | `/financehealth/findings`、`/run`、`/dismissals`、`/dismiss`、`/fix` |
-| WFO-13 | 导入待复核前端页签与处理流程 | `/zzz-ia/import/review/*`、导入响应 `batch_id/pending_review` |
+| WFO-13 | 导入待复核前端页签与处理流程（前端本地已实现 `631c348`，待真实页面验收） | `/zzz-ia/import/review/*`、导入响应 `batch_id/pending_review` |
 | WFO-19 | 批次 API 前端成本批次 Tab | `/zzz-ia/lots`、`/zzz-ia/tasks/backfill-lots` |
 | WFO-22 | Goals 前端页面与资产/退休联动 | `/zzz-goals/*`、`/projection`、`/export.csv` |
 | WFO-24 | 统一财富总览 Dashboard 与下钻 | `/zzz-wealth/overview` |
@@ -117,6 +117,8 @@ $env:TEST_DATABASE_URL='postgres://GoBackendCoreDev:GoBackendCoreDev@10.144.144.
 | WFO-30 | 预算与支出洞察前端升级 | `/zzz-asset/budget-groups*`、`/spending-insights` |
 
 前端页面完成后需重新 `npm run typecheck`、`npm run build`，部署前端并按真实页面操作验收，记录结果与截图/日志。
+
+本地进展：WFO-13 导入待复核页签（`Go-Frontend-Core` `631c348`）与 WFO-19 成本批次 Tab（`2e0da37`）已完成本地实现与 typecheck/build，真实页面验收仍待网络恢复后执行；其余 WFO-05/22/24/27/30 待继续本地实现。
 
 ---
 
