@@ -50,5 +50,5 @@
 - 已通过：`go test -short ./zzz/ia`、`go build ./...`。
 - 已通过（PG）：`TestFIFOLotsAndBackfillPostgres`（FIFO 两次买入 100@10/100@20，卖出 150@30；校验 2 个批次、1 open/1 closed、未平份额 50、未平成本 1000、累计已实现 2500；校验 `BackfillLots` validated=true 且重放幂等），2026-12-17 执行通过 58.06s。
 - 开发库结构检查：`gobackendcore._migrations` 已应用至 38，其中 036_ia_account_fee_rates.sql、037_ia_position_import_and_cash_link.sql 为环境并行迁移，本任务迁移顺延为 038_ia_lot.sql 并已成功应用；`zzz_ia_lot` 表已创建。
-- 生产状态：通过管理 API 检查，生产已有并行 036/037 对应结构，但 `zzz_ia_lot` 尚不存在；038 迁移、`POST /zzz-ia/tasks/backfill-lots` 回填与 `GET /zzz-ia/lots` 验收待按生产更新手册执行。
-- 前端成本批次 Tab（WFO-19）：`Go-Frontend-Core` 新增 `src/views/modules/zzz/ia/views/LotsView.vue`、类型/API 封装与 IA 导航入口；支持账户/成本法/状态筛选、批次汇总卡片、明细分页与管理员回填按钮；本地 `npm run typecheck`、`npm run build`（10.32s）通过；真实页面操作回归待网络恢复后与生产/开发库联调验证。
+- 生产状态（2026-12-17 验收通过）：生产已运行最新后端且数据库 applied=44（038–044 生效）；`POST /zzz-ia/tasks/backfill-lots` 返回 `validated=true, errors=[]`（当前无批次法账户，accounts_processed=0）；`GET /zzz-ia/lots` 200 且 summary 正常；管理员与 viewer 生产页面成本批次 Tab 回归通过。
+- 前端成本批次 Tab（WFO-19）：`Go-Frontend-Core` 新增 `src/views/modules/zzz/ia/views/LotsView.vue`、类型/API 封装与 IA 导航入口；支持账户/成本法/状态筛选、批次汇总卡片、明细分页与管理员回填按钮；本地 typecheck/build 通过；2026-12-17 本地与生产真实页面（390/1366/3840 管理员 + viewer 权限）回归通过。

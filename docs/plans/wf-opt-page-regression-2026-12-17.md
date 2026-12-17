@@ -47,7 +47,19 @@
   - 回归测试：新增 `zzz/ia/attribution_pg_test.go` 的 `TestAttributionLatestFullSnapshotNullJSONBPostgres`（开发库 53.0s 通过）；修复后本地真实页面回归全通过。
 - 首次脚本中的 3 个断言/点击误差（成本批次卡文案、标的表格无 MIC 列、资产预算 Tab 名称为「预算规则」）已修正为页面实际文案，非产品缺陷。
 
-## 3. 未覆盖/待生产环境执行
+## 3. 生产前端真实页面回归（2026-12-17 完成）
 
-- 生产前端部署后的真实页面回归（含管理员/viewer 权限显隐、`UATPROD-` 创建/清理流程、截图与生产接口数据一致性）。
-- 生产环境备份导出 + 恢复 dry-run 演练、真实券商对账单导入、SQL/XSS 专项扫描。
+生产环境：`https://go.hailong.site:8408`（Chrome Headless 通过 `--host-resolver-rules="MAP go.hailong.site 10.144.144.10"` + `--ignore-certificate-errors` 连接）。
+
+- **管理员 `goodser-integration`**：16 个页面 × 390×844 / 1366×768 / 3840×2160 = 48 次检查全部通过：无缺失文案、无控制台错误、无接口 4xx/5xx、无页面横向溢出。覆盖页面与本地回归一致。
+- **viewer 权限**：临时用户 `UATPROD-VIEWER-86930725`（角色 viewer，34 个只读权限；缺失只读权限 0、意外写权限 0）：
+  - 写接口（Goal/Budget/Account/Profile 创建）全部返回 403；
+  - 10 个页面检查全部无控制台/接口错误：财务健康/理财目标/资产再平衡/可观测性/市场数据源/财富总览/IA 成本批次/资产预算规则/集成动作目录/备份管理员路由；写操作按钮（立即检查、新建目标、新建配置模型、立即扫描告警、调整、新建预算组、回填并校验批次）均不显示；`/modules/zzz/backup` 自动重定向 `/dashboard`；
+  - 验收后 `DELETE /auth/users/11` 返回 200，`/auth/users?search=UATPROD` 总数 0。
+- 证据输出：`.tmp/wfopt-prod-page-verify/`（管理员截图与 result.json）、`.tmp/wfopt-prod-viewer/`（viewer 截图与 result.json）。
+
+## 4. 仍待补做/非阻塞项
+
+- 真实券商对账单（同花顺/渤海/中金）导入验证：缺少真实脱敏文件。
+- 专用 SQL/XSS 扫描器未接入（已做代码审查、构建与 viewer 权限回归，建议后续接入专用扫描）。
+- 生产全量导出（`modules:[]`）建议在维护窗口执行；本次已完成 auth 模块导出+恢复 dry-run 演练。

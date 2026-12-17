@@ -117,5 +117,5 @@
 
 - 单元测试（`zzz/rebalance/rebalance_test.go`）：模型默认值与非法币种/阈值/状态校验、目标比例合计 100% 与重复分类校验、RBAC 权限播种（保留其他模块权限，viewer 只读，editor 全量）、工作表计算（去重关联 IA 包装账户、分类聚合、超阈值买卖建议、容忍区间 hold、缺汇率告警与 `partial` 指标质量、CSV 列与数值）全部通过；`go build ./...`、`go test -short ./zzz/rebalance`、`go test -short ./zzz/asset` 通过。
 - PG 测试（`zzz/rebalance/rebalance_pg_test.go`）：`TestRebalanceProfilesAndTargetsPostgres`、`TestRebalanceWorksheetDraftPostgres` 覆盖配置模型 CRUD/目标替换/访问范围、工作表计算与 CSV、草案创建/列表/详情/删除及迁移 041 的 `asset_class` 列；2026-12-17 开发库应用迁移 041/042 后两个用例均通过（完整 `./zzz/rebalance` PG 包 106.9s；修正测试中 raw SQL 占位符为 `$1`）。本地真实页面回归 `/modules/zzz/rebalance`（390/1366/3840）通过；生产待部署验收。
-- 生产：迁移 `041_rebalance.sql`、`042_rebalance_draft.sql` 与 `zzz-rebalance` 模块尚未部署，待按生产更新手册验收。
+- 生产（2026-12-17 验收通过）：数据库 applied=44，`/zzz-rebalance/profiles` 200；使用 `UATPROD-20261217-1282` 配置模型完成创建→目标 60/40→工作表（3 行、total_value_cny=140354.6）→CSV→草案保存/列表/详情→删除草案与配置，清理残留 0；管理员/viewer 生产页面回归通过，viewer 仅只读且写接口 403。
 - 前端页面（WFO-27，本地实现）：`Go-Frontend-Core` `547f7eb` 新增「资产再平衡」三步工作区（路由 `/modules/zzz/rebalance`，侧边栏配置迁移至 v8）：步骤1 配置模型列表/筛选/分页与 CRUD；步骤2 目标权重编辑（资产分类/目标比例/容忍阈值、合计 100% 校验）；步骤3 工作表（`as_of` 计算、总资产/触发数/建议交易总额/数据质量与警告、偏离/触发/买卖建议表、CSV 导出）与草案（保存、列表、详情快照、删除）；按 `rebalance.*` 权限控制操作；本地 `npm run typecheck`、`npm run build`（13.82s，1590 modules）通过；真实页面联调与权限验收待网络恢复后执行。

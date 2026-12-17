@@ -80,4 +80,4 @@ Content-Type: application/json
   - 账户间证券转移的结转成本、无已实现收益、两端持仓与批次一致、转入后卖出收益；
   - 全量批次回填校验通过且幂等；
   - 删除转移流水时配对删除并恢复两端持仓。
-- 开发库迁移 039 与 PG 定点测试结果见 `docs/testing/finance-uat/README.md` 与 WF-OPT 进度文档。
+- 2026-12-17 开发库已应用 039，`TestCostMethodsCorporateActionsTransferPostgres` 与 FIFO 回归通过（170.3s），完整 `./zzz/ia` PG 套件 567.0s 通过；生产已运行最新版本且数据库 applied=44（039 生效）；生产 IA 成本法/转移写入验收未执行（PG 已覆盖），见生产验收记录。

@@ -75,5 +75,5 @@
   - `TestRegisterActionsObservability`：集成动作注册/作用域/写标记
   - 全部通过；`go build ./...`、`go test -short ./zzz/observability` 通过
 - PG 测试（`zzz/observability/observability_pg_test.go`）：`TestObservabilitySnapshotPostgres` 覆盖无财务健康服务告警快照、调度任务/失败日志、失败备份任务、告警状态保存与快照统计；2026-12-17 开发库应用迁移 044 后执行通过（完整 `./zzz/observability` PG 包 51.7s；修正测试中 raw SQL 占位符为 `$1/$2`）。本地真实页面回归 `/modules/zzz/observability`（390/1366/3840）通过；生产待部署验收。
-- 生产：迁移 `044_observability.sql`、模块路由与 `observability_alert_scan` 调度任务尚未部署；告警 Webhook 需配置标签 `observability` 的活跃配置（当前生产无相关标签配置，上线后按验收步骤检查）。
+- 生产（2026-12-17 验收通过）：数据库 applied=44；`/zzz-observability/status` 200（status=ok）、`/alerts` 200、`/metrics` 含 `go_backend_core_observability_*`；调度任务含 `observability_alert_scan`（15m active）；`POST /alerts/scan` 执行成功（当前无告警）；已将生产 `Gogs` 飞书 Webhook 配置标签 `["scheduler","observability"]` 并通过 `POST /webhook/send` 实测 `success=1`（投递日志 id=120 success）；管理员/viewer 生产页面回归通过（viewer 无立即扫描按钮）。
 - 前端页面（本地实现）：`Go-Frontend-Core` 新增「可观测性」页面（路由 `/modules/zzz/observability`，侧边栏配置迁移至 v10）：整体状态与警告、财务健康/调度/备份/导入待复核/告警快照卡片、失败备份任务明细、告警状态列表（limit 20–200）、立即扫描告警（按 `observability.update` 显隐，展示 scanned/sent/skipped/failed/no_webhook_target 与错误）、Prometheus 指标文本查看与重新采集；`npm run typecheck`、`npm run build`（14.54s，1604 modules）通过；真实页面联调与权限验收待网络恢复后执行。

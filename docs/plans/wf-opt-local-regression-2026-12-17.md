@@ -72,11 +72,17 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 | `TestObservabilitySnapshotPostgres` | `zzz/observability` | 通过（完整包 51.7s） |
 | `TestAttributionLatestFullSnapshotNullJSONBPostgres`（新增回归） | `zzz/ia` | 通过（53.0s） |
 
-### 3.3 生产更新与验收（待服务器部署通道）
+### 3.3 生产更新与验收（2026-12-17 已完成）
 
-- 本机可访问生产 API（`10.144.144.10:8408`，需 SNI `go.hailong.site`）与开发/生产 PostgreSQL 端口，但生产 SSH 端口 `10.144.144.10:8222` 不可达，且本机无 1Panel/服务器 shell 凭据，无法执行热备份/拉取/编译/重启/迁移。
-- 生产仍运行旧版本：`/zzz-ia/lots`、`/zzz-goals`、`/zzz-wealth/overview`、`/zzz-rebalance/profiles`、`/zzz-asset/budget-groups`、`/zzz-asset/spending-insights`、`/zzz-observability/status|metrics` 均 404；迁移接口仍只列出 001–027 文件（applied=37）。
-- 待在获得服务器部署通道后按 `docs/plans/prod-update-runbook-2026-12-16.md` 执行冷备份、拉取、构建、迁移 038–044、重启、接口验收、FIFO 回填、Webhook 标签配置、前端部署、真实生产页面回归与 `UATPROD-` 清理；不提前标记生产完成。
+生产已运行最新代码（前后端含 NKUI），数据库迁移 applied=44；本轮通过生产 API 与真实页面完成全套验收，详细记录见 [`wf-opt-prod-acceptance-2026-12-17.md`](wf-opt-prod-acceptance-2026-12-17.md)：
+
+- 只读接口：`/auth/me`、financehealth/backup/returns/risk/attribution/import review/providers/fx resolve/assets/lots/goals/wealth/rebalance/budget/insights/observability/metrics/alerts/integration actions 全部 200；scheduler 含 `observability_alert_scan`。
+- FIFO 回填：`POST /zzz-ia/tasks/backfill-lots` 返回 `validated=true, errors=[]`（当前无批次法账户）。
+- `UATPROD-` 写入验收（前缀 `UATPROD-20261217-1282`）：Goals 创建/份额/投影/CSV/删除；再平衡配置/目标/工作表/CSV/草案/删除；预算分类/预算组/分类项/覆盖/复制/清除/删除；MCP owner:read Key tools/list 55 工具 + tools/call `wealth_overview` 成功；全部经 API 清理，残留 0。
+- 备份演练：auth 模块导出任务 id=1 success（6 表/323 行/58124 bytes），restore dry-run `ok=true / checksum_verified=true / migration_compatible=true`。
+- Webhook：Gogs 飞书配置添加标签 `["scheduler","observability"]`，`POST /webhook/send` 实测 `success=1`（投递日志 id=120 success）；`/zzz-observability/alerts/scan` 执行成功（当前无告警）。
+- 前端真实页面：管理员 16 页面 × 390/1366/3840 全通过；viewer 权限用户（UATPROD-VIEWER-86930725，已删除）10 页面只读/按钮隐藏/写接口 403/备份管理员路由重定向全部通过。
+- 遗留观察：`/migrate/schema/migrations` 因服务器迁移目录挂载仍只列出 001–027 文件（`total=27/applied=44/pending=-17`），不影响已应用 038–044，但后续新迁移前需修复；真实券商对账单与专用 SQL/XSS 扫描仍待补做；全量导出建议维护窗口执行。
 
 ---
 

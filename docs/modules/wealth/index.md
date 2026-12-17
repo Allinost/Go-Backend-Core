@@ -57,5 +57,5 @@ GET /api/v1/zzz-wealth/overview?subject_id=
 
 - 单元测试（`zzz/wealth/wealth_test.go`）：`TestBuildWealthOverviewConsistencyAndDedup` 覆盖资产/投资/关联包装账户去重、差异与缺失对账、独立条目与续费项过滤、缺汇率告警、指标质量 `partial`；`TestBuildWealthOverviewNoDoubleCountMatched` 覆盖关联账户匹配场景与口径一致性；`TestSeedPermissionsWealth` 覆盖权限 seed 与保留其他模块权限。`go build ./...`、`go test -short ./zzz/wealth` 通过。
 - PG 测试（`zzz/wealth/wealth_pg_test.go`）：`TestWealthOverviewAggregationPostgres` 覆盖真实表聚合、包装账户去重、对账差异与指标值；2026-12-17 执行通过（完整 `./zzz/wealth` PG 包 55.5s；修正测试中 raw SQL 占位符为 `$1/$2`）。本地真实页面回归 `/modules/zzz/wealth`（390/1366/3840）通过；生产待部署验收。
-- 生产：未部署；无需新迁移，随下次后端更新一并上线并验收 `GET /zzz-wealth/overview`。
+- 生产（2026-12-17 验收通过）：`GET /zzz-wealth/overview` 200，`total_assets=130354.6 = assets 50 + investments 130304.6`，`net_worth=130354.6`，`data_quality=good`；管理员/ viewer 生产页面与仪表盘卡片回归通过。
 - 前端页面（WFO-24，本地实现）：`Go-Frontend-Core` `820a309` 新增「财富总览」页面（路由 `/modules/zzz/wealth`，侧边栏配置迁移至 v6）与仪表盘财富总览卡片：主体筛选、总资产/总负债/净资产/流动资产/投资市值、资产流动性/账户类型/币种拆分与缺汇率提示、关联对账（ok/diff/missing）下钻、投资账户明细下钻、指标质量契约与推断详情、`data_quality`/warnings 展示；仪表盘卡片按 `wealth.read` 权限显隐；本地 `npm run typecheck`、`npm run build`（12.84s，1575 modules）通过；真实页面联调与权限显隐验收待网络恢复后执行。

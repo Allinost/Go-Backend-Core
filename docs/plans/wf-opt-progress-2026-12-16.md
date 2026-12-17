@@ -138,7 +138,8 @@
   - 主前端同步 NKUI 运行时主题变量（`src/styles/_tokens.scss`、`_theme.css`，修复 `$nk-blur-md` 等变量缺失导致的构建失败）并更新市场数据源页持久化提示；
   - 文档清理：IA 批次/成本法/公司行动、架构概览、导入待复核、asset 模块限制、FX 同步 Provider 行为、servicenav 前端状态等过期说明已更新。
   - `4452b37` fix(ia): handle null snapshot jsonb in attribution and fix pg test placeholders（真实页面回归发现的归因 500 修复；PG 测试占位符/预算结转预期修正；新增 `TestAttributionLatestFullSnapshotNullJSONBPostgres`）。
-  - 网络恢复后（2026-12-17）：开发库迁移 039–044 应用完成（max=44），全部待跑与受影响包 PG 回归通过；本地真实页面回归 16 页面 × 390/1366/3840 通过（记录 `wf-opt-page-regression-2026-12-17.md`）；生产 API 可达但版本未更新且本机无 SSH/部署通道（10.144.144.10:8222 不可达），生产部署/验收待执行；生产 PM 已按已验证结果补写日志（不提前标记 done）。
+  - 网络恢复后（2026-12-17）：开发库迁移 039–044 应用完成（max=44），全部待跑与受影响包 PG 回归通过；本地真实页面回归 16 页面 × 390/1366/3840 通过（记录 `wf-opt-page-regression-2026-12-17.md`）；生产 PM 已按已验证结果补写日志（不提前标记 done）。
+  - 生产验收完成（2026-12-17）：服务器拉取最新前后端（含 NKUI）并重启，生产数据库 applied=44；只读接口、FIFO 回填（validated=true/errors=[]）、`UATPROD-20261217-1282` Goals/再平衡/预算组 CRUD/投影/CSV/草案与清理残留 0、MCP owner:read Key tools/list 55 工具 + tools/call 成功、备份 auth 导出任务 id=1 + restore dry-run ok/checksum/migration 兼容通过、Webhook Gogs 标签 scheduler/observability + 实测发送 success=1、管理员 16 页面 ×3 视口与 viewer 10 页面权限回归全部通过；WFO-01..34 生产 PM 状态已推进 `done`。详见 [`wf-opt-prod-acceptance-2026-12-17.md`](wf-opt-prod-acceptance-2026-12-17.md)。遗留非阻塞：真实券商脱敏样本、专用 SQL/XSS 扫描、维护窗口全量导出、服务器迁移目录挂载修正（接口仅列 001–027 但 DB applied=44）。
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
