@@ -45,7 +45,7 @@
 | WFO-28 | doing | 新增 043 迁移（预算组/分类项/单月覆盖）与接口：预算组 CRUD、分类项全量替换、单月覆盖替换/清除、月度计划计算（默认月预算/单月 override/未用预算结转 12 个月上限/实际支出/剩余/使用率/超支）、源月覆盖复制到目标月；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 | WFO-29 | doing | 新增 `GET /zzz-asset/spending-insights`：窗口内总支出/月均/环比、Top 分类占比与环比、月度趋势（含每月最高分类）、最大单笔支出与摘要 highlights；复用已过账费用凭证口径；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 | WFO-30 | doing | 前端 `Go-Frontend-Core` `59c1d45` 预算 Tab 升级：默认「预算组月度计划」（预算组 CRUD、主体/状态、分类项配置、单月覆盖保存/清除、月度计划汇总与结转/使用率表、复制月份）、「支出洞察」（主体/月份/月数/TopN 筛选、汇总卡片、摘要、Top 分类、月度趋势条、最大单笔）、并保留「旧版预算与分类规则」按需加载；类型/API 封装对齐 043 接口；本地 typecheck/build 通过（12.39s，1582 modules）；真实页面回归待网络恢复。 |
-| WFO-32 | doing | 新增 044 迁移与 `zzz-observability` 模块：财务健康/调度/备份/导入待复核统一状态快照、Prometheus 指标、Webhook 告警扫描（critical/error findings + 近 24h 失败备份，tag=`observability`，12h 冷却去重）、`observability_alert_scan` 15m 调度任务、`observability.status/scan` 集成动作；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
+| WFO-32 | doing | 新增 044 迁移与 `zzz-observability` 模块：财务健康/调度/备份/导入待复核统一状态快照、Prometheus 指标、Webhook 告警扫描（critical/error findings + 近 24h 失败备份，tag=`observability`，12h 冷却去重）、`observability_alert_scan` 15m 调度任务、`observability.status/scan` 集成动作；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。前端 `Go-Frontend-Core` 新增「可观测性」页面（`/modules/zzz/observability`，侧边栏配置 v10 迁移）：整体状态/警告、财务健康/调度/备份/导入待复核/告警快照卡片、告警状态列表（limit 切换）、立即扫描（按 `observability.update` 显隐并展示扫描结果与无 Webhook 目标提示）、Prometheus 指标文本查看；本地 typecheck/build 通过（14.54s，1604 modules）；真实页面回归待网络恢复。 |
 | WFO-33 | doing | 本地可执行部分已完成：新增 `scripts/wfopt-local-verify.sh`/`.ps1` 与 `docs/plans/wf-opt-local-regression-2026-12-17.md`；最终复跑脚本确认后端 `go build ./...`、`go test -short -p 1 -timeout 600s ./...` 全仓库通过；前端 `npm run build` 通过（11.51s，1590 modules）；前端 `npm run typecheck` 在此前各提交均通过，但最终脚本复跑时被并行 `NKUI` 工作区未提交改动（`Tabs.vue` TS2345）阻塞，非本轮代码、未触碰 NKUI；PG 集成测试、真实页面回归、真实券商对账单与生产恢复演练仍待网络恢复/后续窗口执行。 |
 | WFO-34 | doing | 发布说明与风险登记：`docs/plans/wf-opt-release-notes-2026-12-17.md`（范围、提交/迁移清单、风险登记 R-01..R-08、回滚/发布检查、验收摘要）已完成本地收尾；生产项目管理状态回写清单已整理，待网络恢复后按实际验证结果同步。 |
 
@@ -122,6 +122,8 @@
   - 前端 `b42698a` feat(ia): show data quality contract in returns and risk views（Go-Frontend-Core）
   - `fa80367` feat(ia-docs): record data quality frontend display
   - 前端 `50b9fe1` feat(marketdata): add provider health and FX resolver page（Go-Frontend-Core）
+  - `e41882e` feat(marketdata-docs): record provider health and FX resolver frontend
+  - 前端 `7175d6f` feat(observability): add observability status alerts and metrics page（Go-Frontend-Core）
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
