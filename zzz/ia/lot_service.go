@@ -27,10 +27,10 @@ func (s *Service) ListLots(ctx context.Context, req *ListLotsReq) (*LotListResp,
 	}, nil
 }
 
-// BackfillLots 重放全部 FIFO 账户并重建 zzz_ia_lot，同时校验持仓份额/成本与未平仓批次合计一致。
+// BackfillLots 重放全部批次法账户（FIFO/LIFO/HIFO）并重建 zzz_ia_lot，同时校验持仓份额/成本与未平仓批次合计一致。
 func (s *Service) BackfillLots(ctx context.Context) (*LotBackfillResult, error) {
 	res := &LotBackfillResult{Errors: []string{}}
-	rows, err := s.repo.query(ctx, `SELECT id FROM zzz_ia_accounts WHERE LOWER(cost_method) = 'fifo' ORDER BY id`)
+	rows, err := s.repo.query(ctx, `SELECT id FROM zzz_ia_accounts WHERE LOWER(cost_method) IN ('fifo','lifo','hifo') ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -77,13 +77,13 @@ func (s *Service) BackfillLots(ctx context.Context) (*LotBackfillResult, error) 
 		}
 	}
 
-	// 校验 FIFO 持仓份额/成本与未平仓批次合计一致
+	// 校验批次法账户持仓份额/成本与未平仓批次合计一致（同时覆盖已平仓持仓，确保无残留未平批次）
 	vr, err := s.repo.query(ctx, `SELECT p.account_id, p.asset_id, p.shares, p.cost_amount,
 		COALESCE(SUM(l.remaining_shares), 0), COALESCE(SUM(l.remaining_cost), 0), COUNT(l.id)
 		FROM zzz_ia_positions p
-		JOIN zzz_ia_accounts a ON a.id = p.account_id AND LOWER(a.cost_method) = 'fifo'
-		LEFT JOIN zzz_ia_lot l ON l.account_id = p.account_id AND l.asset_id = p.asset_id AND l.status = 'open'
-		WHERE p.status = 'holding'
+		JOIN zzz_ia_accounts a ON a.id = p.account_id AND LOWER(a.cost_method) IN ('fifo','lifo','hifo')
+		LEFT JOIN zzz_ia_lot l ON l.account_id = p.account_id AND l.asset_id = p.asset_id
+			AND l.status = 'open' AND l.method = LOWER(a.cost_method)
 		GROUP BY p.account_id, p.asset_id, p.shares, p.cost_amount
 		ORDER BY p.account_id, p.asset_id`)
 	if err != nil {

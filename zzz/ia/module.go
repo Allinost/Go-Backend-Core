@@ -174,6 +174,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/transactions/:id", m.h.GetTransaction)
 	r.POST("/transactions/:id/confirm", m.h.ConfirmTransaction)
 	r.DELETE("/transactions/:id", m.h.DeleteTransaction)
+	r.POST("/transfers", m.h.TransferAsset)
 
 	// 持仓与总览
 	r.GET("/positions", m.h.ListPositions)
@@ -195,7 +196,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/tasks/maturity-check", m.h.TriggerMaturityCheck)
 	r.POST("/tasks/backfill-lots", m.h.BackfillLots)
 
-	// 成本批次（FIFO）
+	// 成本批次（FIFO/LIFO/HIFO）
 	r.GET("/lots", m.h.ListLots)
 
 	// 分析报表

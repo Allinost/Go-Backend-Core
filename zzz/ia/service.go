@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -42,7 +43,10 @@ func (s *Service) SetNotifier(n RoomNotifier) { s.notifier = n }
 // ============================================================================
 
 var validAccountTypes = map[string]bool{string(AccountTypeBroker): true, string(AccountTypeBank): true, string(AccountTypeFund): true, string(AccountTypeOther): true}
-var validCostMethods = map[string]bool{string(CostMethodWA): true, string(CostMethodFIFO): true}
+var validCostMethods = map[string]bool{
+	string(CostMethodWA): true, string(CostMethodWAC): true,
+	string(CostMethodFIFO): true, string(CostMethodLIFO): true, string(CostMethodHIFO): true,
+}
 
 // CreateAccount 创建账户
 func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq) (*Account, error) {
@@ -463,6 +467,7 @@ var validTradeTypes = map[string]bool{
 	string(TradeBuy): true, string(TradeSell): true,
 	string(TradeDividendCash): true, string(TradeDividendReinv): true,
 	string(TradeInterest): true, string(TradeBonusShares): true, string(TradeRightsIssue): true,
+	string(TradeSplit): true,
 }
 
 // CreateTransaction 创建交易并重放持仓。
@@ -570,6 +575,11 @@ func (s *Service) buildTx(ctx context.Context, req *CreateTransactionReq) (*Tran
 			return nil, NewIAError(ErrInvalidTradeType, "送转股需提供新增份额")
 		}
 		shares = round6(req.Shares)
+	case string(TradeSplit):
+		if req.Shares <= 0 || math.Abs(req.Shares-1) < 1e-9 {
+			return nil, NewIAError(ErrInvalidParams, "拆股比例需大于 0 且不等于 1")
+		}
+		shares = round6(req.Shares)
 	case string(TradeDividendCash):
 		if req.Amount <= 0 {
 			return nil, NewIAError(ErrInvalidTradeType, "现金分红需提供税前金额")
@@ -610,9 +620,9 @@ func checkTradeCompatibility(tradeType, assetType string) error {
 	switch tradeType {
 	case string(TradeBuy), string(TradeSell), string(TradeRightsIssue):
 		return nil // 各类资产均可买卖
-	case string(TradeDividendCash), string(TradeDividendReinv), string(TradeBonusShares):
+	case string(TradeDividendCash), string(TradeDividendReinv), string(TradeBonusShares), string(TradeSplit):
 		if !isSecurity {
-			return NewIAError(ErrInvalidTradeType, "分红/送转仅适用于股票、ETF、基金")
+			return NewIAError(ErrInvalidTradeType, "分红/送转/拆股仅适用于股票、ETF、基金")
 		}
 	case string(TradeInterest):
 		if !isDepositLike {
@@ -648,6 +658,9 @@ func (s *Service) DeleteTransaction(ctx context.Context, id int64) error {
 	}
 	if err != nil {
 		return err
+	}
+	if t.TransferGroupID != "" {
+		return s.deleteTransferGroupTx(ctx, t)
 	}
 	if err = s.repo.DeleteTransaction(ctx, id); err != nil {
 		return err
@@ -685,8 +698,8 @@ func (s *Service) GetTransaction(ctx context.Context, id int64) (*Transaction, e
 // 重放引擎
 // ----------------------------------------------------------------------------
 
-// fifoLot FIFO 成本批次（保留全部开仓/平仓信息用于生成 zzz_ia_lot）
-type fifoLot struct {
+// costLot 成本批次（FIFO/LIFO/HIFO 共用，保留全部开仓/平仓信息用于生成 zzz_ia_lot）
+type costLot struct {
 	txID           int64
 	shares         float64 // 剩余份额
 	unitCost       float64 // 含分摊买入费用的每股成本
@@ -695,6 +708,51 @@ type fifoLot struct {
 	realizedPnL    float64
 	openedAt       time.Time
 	closedAt       *time.Time
+}
+
+func isLotCostMethod(method CostMethod) bool {
+	return method == CostMethodFIFO || method == CostMethodLIFO || method == CostMethodHIFO
+}
+
+func newCostLot(txID int64, shares, cost float64, openedAt time.Time) *costLot {
+	return &costLot{
+		txID: txID, shares: shares, unitCost: safeDiv(cost, shares),
+		originalShares: shares, originalCost: cost, openedAt: openedAt,
+	}
+}
+
+// lotConsumptionOrder 返回卖出/转出时批次消耗顺序：FIFO 最早优先、LIFO 最新优先、HIFO 单位成本最高优先（同成本按最早优先）。
+func lotConsumptionOrder(lots []*costLot, method CostMethod) []int {
+	order := make([]int, len(lots))
+	for i := range order {
+		order[i] = i
+	}
+	switch method {
+	case CostMethodLIFO:
+		for i, j := 0, len(order)-1; i < j; i, j = i+1, j-1 {
+			order[i], order[j] = order[j], order[i]
+		}
+	case CostMethodHIFO:
+		sort.SliceStable(order, func(i, j int) bool {
+			return lots[order[i]].unitCost > lots[order[j]].unitCost
+		})
+	}
+	return order
+}
+
+// applySplitToLots 按拆股/送转比例调整未平仓批次：份额与原始份额同比例放大，单位成本反向缩放，总成本不变。
+func applySplitToLots(lots []*costLot, ratio float64) {
+	if ratio <= 0 || math.Abs(ratio-1) < 1e-12 {
+		return
+	}
+	for _, lot := range lots {
+		if lot.shares <= 1e-9 {
+			continue
+		}
+		lot.shares *= ratio
+		lot.originalShares *= ratio
+		lot.unitCost = safeDiv(lot.unitCost, ratio)
+	}
 }
 
 // ReplayAccountAll 重放某账户下全部标的持仓（成本法切换时调用）
@@ -741,8 +799,8 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 	}
 
 	method := CostMethod(acct.CostMethod)
-	var shares, costAmount float64        // 加权平均状态
-	var lots []*fifoLot                   // FIFO 批次列表（保留已平仓批次用于落库）
+	var shares, costAmount float64        // 加权平均/持仓总成本状态
+	var lots []*costLot                   // FIFO/LIFO/HIFO 批次列表（含已平仓批次）
 	var realizedLots []RealizedPnL        // 已实现收益台账重建结果
 	sellResults := make(map[int64][2]any) // txID → [method, net_pnl]
 	now := time.Now()
@@ -753,11 +811,8 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 		switch TradeType(t.TradeType) {
 		case TradeBuy, TradeRightsIssue:
 			totalCost := t.Amount + t.Fee // 买入费用资本化
-			if method == CostMethodFIFO {
-				lots = append(lots, &fifoLot{
-					txID: t.ID, shares: t.Shares, unitCost: safeDiv(totalCost, t.Shares),
-					originalShares: t.Shares, originalCost: totalCost, openedAt: t.TradeAt,
-				})
+			if isLotCostMethod(method) {
+				lots = append(lots, newCostLot(t.ID, t.Shares, totalCost, t.TradeAt))
 			}
 			shares += t.Shares
 			costAmount += totalCost
@@ -770,15 +825,15 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 			gross := t.Amount // price×shares
 			var costRemoved float64
 			var lotIDs []int64
-			if method == CostMethodFIFO {
+			if isLotCostMethod(method) {
 				remaining := qty
 				grossPerShare := safeDiv(gross, qty)
 				feePerShare := safeDiv(t.Fee+t.Tax, qty)
-				for i := range lots {
+				for _, idx := range lotConsumptionOrder(lots, method) {
 					if remaining <= 1e-9 {
 						break
 					}
-					lot := lots[i]
+					lot := lots[idx]
 					if lot.shares <= 1e-9 {
 						continue
 					}
@@ -816,15 +871,75 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 		case TradeDividendReinv:
 			shares += t.Shares
 			costAmount += t.Amount // 视同零费买入
-			if method == CostMethodFIFO {
-				lots = append(lots, &fifoLot{
-					txID: t.ID, shares: t.Shares, unitCost: safeDiv(t.Amount, t.Shares),
-					originalShares: t.Shares, originalCost: t.Amount, openedAt: t.TradeAt,
-				})
+			if isLotCostMethod(method) {
+				lots = append(lots, newCostLot(t.ID, t.Shares, t.Amount, t.TradeAt))
 			}
 
 		case TradeBonusShares:
+			hadPosition := shares > 1e-9
+			if hadPosition && t.Shares > 0 {
+				applySplitToLots(lots, (shares+t.Shares)/shares)
+			}
 			shares += t.Shares // 送转股：份额增加，成本不变
+			if isLotCostMethod(method) && !hadPosition && t.Shares > 1e-9 {
+				// 无历史持仓时送转份额以零成本建批，保证份额与批次合计一致
+				lots = append(lots, newCostLot(t.ID, t.Shares, 0, t.TradeAt))
+			}
+
+		case TradeSplit:
+			ratio := t.Shares // 拆股比例：每 1 股折算后的股数
+			if ratio <= 0 {
+				return NewIAError(ErrInvalidParams, "流水 #%d 拆股比例无效", t.ID)
+			}
+			if shares <= 1e-9 {
+				return NewIAError(ErrNegativeShares, "流水 #%d 拆股前无持仓", t.ID)
+			}
+			applySplitToLots(lots, ratio)
+			shares *= ratio
+
+		case TradeTransferOut:
+			qty := t.Shares
+			if shares+1e-6 < qty {
+				return NewIAError(ErrNegativeShares, "流水 #%d 转出超过当时持仓", t.ID)
+			}
+			var costRemoved float64
+			if isLotCostMethod(method) {
+				remaining := qty
+				for _, idx := range lotConsumptionOrder(lots, method) {
+					if remaining <= 1e-9 {
+						break
+					}
+					lot := lots[idx]
+					if lot.shares <= 1e-9 {
+						continue
+					}
+					use := math.Min(lot.shares, remaining)
+					costRemoved += use * lot.unitCost
+					lot.shares -= use
+					if lot.shares <= 1e-9 {
+						lot.shares = 0
+						at := t.TradeAt
+						lot.closedAt = &at
+					}
+					remaining -= use
+				}
+			} else {
+				avg := safeDiv(costAmount, shares)
+				costRemoved = avg * qty
+			}
+			shares -= qty
+			costAmount -= costRemoved
+
+		case TradeTransferIn:
+			cost := t.Amount
+			if cost <= 0 {
+				cost = t.Price * t.Shares
+			}
+			shares += t.Shares
+			costAmount += cost
+			if isLotCostMethod(method) {
+				lots = append(lots, newCostLot(t.ID, t.Shares, cost, t.TradeAt))
+			}
 
 		case TradeDividendCash, TradeInterest:
 			// 现金流收益，不影响持仓成本；统计走聚合查询
@@ -837,7 +952,7 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 		if math.Abs(costAmount) < 1e-4 {
 			costAmount = 0
 		}
-		if shares <= 0 && method == CostMethodWA {
+		if shares <= 0 {
 			costAmount = 0
 		}
 	}
@@ -860,7 +975,7 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 		return err
 	}
 	lotRows := make([]Lot, 0, len(lots))
-	if method == CostMethodFIFO {
+	if isLotCostMethod(method) {
 		for _, lot := range lots {
 			status := LotStatusOpen
 			remainingCost := lot.shares * lot.unitCost

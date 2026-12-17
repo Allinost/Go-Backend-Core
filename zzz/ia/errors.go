@@ -87,7 +87,7 @@ var errMsgs = map[int]string{
 	ErrSubjectNotFound:     "财务主体不存在",
 
 	ErrInvalidAccountType:  "无效的账户类型",
-	ErrInvalidCostMethod:   "无效的成本核算方法（wa/fifo）",
+	ErrInvalidCostMethod:   "无效的成本核算方法（wa/wac/fifo/lifo/hifo）",
 	ErrInvalidAssetType:    "无效的资产类型",
 	ErrInvalidMarket:       "无效的市场",
 	ErrInvalidTradeType:    "无效的交易类型",

@@ -475,16 +475,17 @@ func scanAssets(rows *sql.Rows) ([]Asset, error) {
 // ============================================================================
 
 const txCols = `id, account_id, asset_id, trade_type, shares, price, amount, fee, fee_detail, tax,
-	trade_at, settle_date, status, method, realized_pnl, remark, created_at, updated_at`
+	trade_at, settle_date, status, method, realized_pnl, counter_account_id, transfer_group_id, remark, created_at, updated_at`
 
 // CreateTransaction 创建交易流水
 func (r *Repository) CreateTransaction(ctx context.Context, t *Transaction) (*Transaction, error) {
 	var id int64
 	err := r.queryRow(ctx,
 		fmt.Sprintf(`INSERT INTO %s (account_id, asset_id, trade_type, shares, price, amount, fee, fee_detail, tax,
-			trade_at, settle_date, status, remark) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, tableTxs),
+			trade_at, settle_date, status, counter_account_id, transfer_group_id, remark)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, tableTxs),
 		t.AccountID, t.AssetID, t.TradeType, t.Shares, t.Price, t.Amount, t.Fee, nullStr(t.FeeDetail), t.Tax,
-		t.TradeAt, nullStr(t.SettleDate), t.Status, t.Remark).Scan(&id)
+		t.TradeAt, nullStr(t.SettleDate), t.Status, t.CounterAccountID, t.TransferGroupID, t.Remark).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -588,7 +589,8 @@ func scanTx(row *sql.Row) (*Transaction, error) {
 	var feeDetail, settleDate, method, remark sql.NullString
 	var realized sql.NullFloat64
 	err := row.Scan(&t.ID, &t.AccountID, &t.AssetID, &t.TradeType, &t.Shares, &t.Price, &t.Amount, &t.Fee,
-		&feeDetail, &t.Tax, &t.TradeAt, &settleDate, &t.Status, &method, &realized, &remark, &t.CreatedAt, &t.UpdatedAt)
+		&feeDetail, &t.Tax, &t.TradeAt, &settleDate, &t.Status, &method, &realized,
+		&t.CounterAccountID, &t.TransferGroupID, &remark, &t.CreatedAt, &t.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -608,7 +610,8 @@ func scanTxs(rows *sql.Rows) ([]Transaction, error) {
 		var feeDetail, settleDate, method, remark sql.NullString
 		var realized sql.NullFloat64
 		if err := rows.Scan(&t.ID, &t.AccountID, &t.AssetID, &t.TradeType, &t.Shares, &t.Price, &t.Amount, &t.Fee,
-			&feeDetail, &t.Tax, &t.TradeAt, &settleDate, &t.Status, &method, &realized, &remark, &t.CreatedAt, &t.UpdatedAt); err != nil {
+			&feeDetail, &t.Tax, &t.TradeAt, &settleDate, &t.Status, &method, &realized,
+			&t.CounterAccountID, &t.TransferGroupID, &remark, &t.CreatedAt, &t.UpdatedAt); err != nil {
 			return nil, err
 		}
 		t.FeeDetail = feeDetail.String
@@ -619,6 +622,28 @@ func scanTxs(rows *sql.Rows) ([]Transaction, error) {
 		items = append(items, t)
 	}
 	return items, rows.Err()
+}
+
+// ListTransactionsByTransferGroup 返回同一证券转移分组的配对流水。
+func (r *Repository) ListTransactionsByTransferGroup(ctx context.Context, groupID string) ([]Transaction, error) {
+	if strings.TrimSpace(groupID) == "" {
+		return nil, nil
+	}
+	q := fmt.Sprintf(`SELECT %s FROM %s WHERE transfer_group_id = ? ORDER BY id ASC`, txCols, tableTxs)
+	rows, err := r.query(ctx, q, groupID)
+	if err != nil {
+		return nil, err
+	}
+	return scanTxs(rows)
+}
+
+// DeleteTransactionsByTransferGroup 删除同一证券转移分组的配对流水。
+func (r *Repository) DeleteTransactionsByTransferGroup(ctx context.Context, groupID string) error {
+	if strings.TrimSpace(groupID) == "" {
+		return nil
+	}
+	_, err := r.exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE transfer_group_id = ?`, tableTxs), groupID)
+	return err
 }
 
 // ============================================================================

@@ -62,6 +62,9 @@ const (
 	TradeInterest      TradeType = "interest"          // 利息（存款到期/付息）
 	TradeBonusShares   TradeType = "bonus_shares"      // 送股/转增/基金折算（shares=新增份额）
 	TradeRightsIssue   TradeType = "rights_issue"      // 配股（缴款买入）
+	TradeSplit         TradeType = "stock_split"       // 拆股/并股（shares=每 1 股折算后的股数，如 1 拆 2 为 2、2 并 1 为 0.5）
+	TradeTransferIn    TradeType = "transfer_in"       // 账户间证券转入（由 POST /transfers 内部生成）
+	TradeTransferOut   TradeType = "transfer_out"      // 账户间证券转出（由 POST /transfers 内部生成）
 )
 
 // TxStatus 交易确认状态
@@ -86,8 +89,11 @@ const (
 type CostMethod string
 
 const (
-	CostMethodWA   CostMethod = "wa"   // 加权平均
+	CostMethodWA   CostMethod = "wa"   // 加权平均（兼容别名）
+	CostMethodWAC  CostMethod = "wac"  // 加权平均成本法
 	CostMethodFIFO CostMethod = "fifo" // 先进先出
+	CostMethodLIFO CostMethod = "lifo" // 后进先出
+	CostMethodHIFO CostMethod = "hifo" // 最高成本优先
 )
 
 // AccountType 账户类型
@@ -269,9 +275,12 @@ type Transaction struct {
 	Status      string    `json:"status" db:"status"`                       // pending / confirmed
 	Method      string    `json:"method,omitempty" db:"method"`             // 卖出结算成本法快照
 	RealizedPnL float64   `json:"realized_pnl,omitempty" db:"realized_pnl"` // 卖出已实现收益冗余
-	Remark      string    `json:"remark,omitempty" db:"remark"`
-	CreatedAt   time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
+	// 账户间证券转移（transfer_out / transfer_in）配对信息
+	CounterAccountID string    `json:"counter_account_id,omitempty" db:"counter_account_id"`
+	TransferGroupID  string    `json:"transfer_group_id,omitempty" db:"transfer_group_id"`
+	Remark           string    `json:"remark,omitempty" db:"remark"`
+	CreatedAt        time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // FeeRecord 独立费用记录，对应 zzz_ia_fees 表
@@ -509,7 +518,7 @@ func (r *ListCashFlowsReq) Offset() int { return (r.Page - 1) * r.PageSize }
 
 // CreateTransactionReq 创建交易流水请求。
 // buy/sell/rights_issue：price 与 shares 必填；dividend_cash：amount=税前分红额；dividend_reinvest：price=除息净值；bonus_shares：shares=新增份额；
-// interest：amount=利息额。status 缺省 confirmed，场外申购在途可传 pending。
+// stock_split：shares=拆股比例（每 1 股折算后的股数）；interest：amount=利息额。status 缺省 confirmed，场外申购在途可传 pending。
 // 买入时可携带 target_price/stop_loss_price 一并设置持仓追踪目标。
 type CreateTransactionReq struct {
 	AccountID     string             `json:"account_id" binding:"required"`
@@ -527,6 +536,24 @@ type CreateTransactionReq struct {
 	Remark        string             `json:"remark,omitempty"`
 	TargetPrice   float64            `json:"target_price,omitempty"`    // 买入追踪目标价（可选）
 	StopLossPrice float64            `json:"stop_loss_price,omitempty"` // 止损参考价（可选）
+}
+
+// TransferAssetReq 账户间证券转移请求（同标的、按份额转移，不产生已实现收益）
+type TransferAssetReq struct {
+	FromAccountID string  `json:"from_account_id" binding:"required"`
+	ToAccountID   string  `json:"to_account_id" binding:"required"`
+	AssetID       string  `json:"asset_id" binding:"required"`
+	Shares        float64 `json:"shares" binding:"required,gt=0"`
+	TradeAt       string  `json:"trade_at,omitempty"`
+	Remark        string  `json:"remark,omitempty"`
+}
+
+// TransferAssetResp 账户间证券转移结果（配对的两条流水）
+type TransferAssetResp struct {
+	TransferGroupID string       `json:"transfer_group_id"`
+	CarriedCost     float64      `json:"carried_cost"`
+	Out             *Transaction `json:"out"`
+	In              *Transaction `json:"in"`
 }
 
 // ListTransactionsReq 交易列表请求

@@ -115,6 +115,18 @@ func (r *Repository) ListLots(ctx context.Context, req *ListLotsReq) ([]Lot, boo
 	return items, hasMore, total, nil
 }
 
+// OpenLotsByAccountAsset 返回某账户某标的的未平仓批次（按开仓日期、ID 升序），用于证券转移计算结转成本。
+func (r *Repository) OpenLotsByAccountAsset(ctx context.Context, accountID, assetID string) ([]Lot, error) {
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT %s FROM %s
+		WHERE account_id = ? AND asset_id = ? AND status = 'open' AND remaining_shares > 0
+		ORDER BY opened_at ASC, id ASC`, lotCols, tableLots), accountID, assetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanLots(rows)
+}
+
 func (r *Repository) LotSummary(ctx context.Context, accountID, assetID string) (*LotSummary, error) {
 	conds := []string{"1=1"}
 	args := []any{}

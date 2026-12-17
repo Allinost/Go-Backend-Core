@@ -2,7 +2,7 @@
 
 > 迁移：`migrations/postgres/038_ia_lot.sql`（环境库已占用 036/037 并行迁移，本迁移顺延为 038）
 > 代码：`zzz/ia/lot_model.go`、`lot_repository.go`、`lot_service.go`、`lot_handler.go`；`service.go` replay 引擎
-> 目标：新增 `zzz_ia_lot` 表，FIFO 重放生成开仓/平仓批次并保存剩余份额/成本/已实现收益；提供 FIFO 账户批次回填与校验。
+> 目标：新增 `zzz_ia_lot` 表，FIFO/LIFO/HIFO 重放生成开仓/平仓批次并保存剩余份额/成本/已实现收益；提供批次法账户回填与校验。WFO-18 进一步支持 LIFO/HIFO/WAC、拆股/送转/DRIP 与账户间证券转移，见 [10-cost-methods-and-transfer.md](10-cost-methods-and-transfer.md)。
 
 ---
 
