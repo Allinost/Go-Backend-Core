@@ -136,6 +136,7 @@ $env:TEST_DATABASE_URL='postgres://GoBackendCoreDev:GoBackendCoreDev@10.144.144.
 
 ## 5. 其它待执行验证
 
+- 市场数据源真实环境验证：`PUT /zzz-asset/fx-rates/providers/:name` 后重启后端确认配置从 `system_config`（`marketdata.fx.providers`）加载保持（验收后还原默认优先级/启用状态）；IA 定投标的配置 `provider_symbols.eastmoney` 覆盖后验证定投模拟/MA 技术标志 K 线按覆盖 secid 拉取
 - 真实券商对账单导入（同花顺/渤海/中金，严格脱敏，不上传真实账号隐私）
 - 生产备份导出 + 恢复 dry-run 演练（模板 `docs/plans/production-backup-restore-drill-template.md`），记录 manifest/checksum/dry-run report
 - SQL/XSS 专项扫描与安全回归（如有真实附件文件引用一并验证）
