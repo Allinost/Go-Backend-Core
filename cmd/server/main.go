@@ -12,6 +12,7 @@ import (
 	"github.com/Allinost/go-backend-core/zzz/goodser"
 	"github.com/Allinost/go-backend-core/zzz/ia"
 	"github.com/Allinost/go-backend-core/zzz/login3rd"
+	"github.com/Allinost/go-backend-core/zzz/rebalance"
 	"github.com/Allinost/go-backend-core/zzz/shopchecker"
 	"github.com/Allinost/go-backend-core/zzz/wealth"
 	"html/template"
@@ -155,6 +156,9 @@ func main() {
 
 	// 统一财富总览：资产账户/独立条目与投资分析账户统一 CNY 聚合与去重对账。
 	modules.Register(wealth.NewModule())
+
+	// 资产配置再平衡：配置模型与目标权重模型。
+	modules.Register(rebalance.NewModule())
 
 	// ShopChecker 已迁到 V3 PostgreSQL，不再依赖 V2 MySQL。
 	modules.Register(&shopchecker.Module{})

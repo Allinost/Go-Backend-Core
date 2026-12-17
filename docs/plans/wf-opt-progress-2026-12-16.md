@@ -35,6 +35,8 @@
 | WFO-21 | doing | Goals 三情景储蓄投影（保守/基准/乐观）、所需每月投入、25/50/75/100% 里程碑与基准月度曲线、`GET /zzz-goals/:id/projection` 与 `/export.csv` CSV 导出；本地单测通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
 | WFO-23 | doing | 新增 `zzz-wealth` 模块与 `GET /zzz-wealth/overview`：资产账户/独立条目与投资分析账户统一 CNY 聚合，关联 IA 包装账户去重与余额差异对账（ok/diff/missing），缺汇率告警，统一 dataquality 指标；本地单测/构建通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
 | WFO-24 | todo | 统一财富总览前端 Dashboard 与下钻待实现（需网络恢复后进行真实页面验证）。 |
+| WFO-25 | doing | 新增 041 迁移与 `zzz-rebalance` 模块：资产账户/条目增加 `asset_class` 字段与 CRUD 透传；配置模型 CRUD、目标权重全量替换（合计 100%、重复分类/百分比校验、覆盖容忍阈值）、RBAC 与主体成员访问范围；本地单测/构建通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
+| WFO-26 | todo | 再平衡工作表计算/草案/CSV 导出待实现（将复用 WFO-25 配置模型与资产分类字段）。 |
 
 - 2026-12-16 网络恢复后已复测：开发库 PG 测试通过（financehealth 59.5s、backup 50.6s、ia 399.2s、asset fx sync 65.1s），生产 Web/API `go.hailong.site:8408` 可达，服务已部署至 `8ba9a01`/迁移 035，健康检查与全部新增只读接口（financehealth/backup/providers/attribution/assets/import review）返回 200。
 - 2026-12-17 已通过生产 API 补写项目任务状态与进度日志：WFO-01/02/03/04/06/08/09/10/11/12/14/15/16 → `review`；WFO-07、WFO-17 → `doing`；其余保持 `todo`。
@@ -44,6 +46,7 @@
 - 2026-12-17 执行开发库迁移 039 时开发库连接再次超时（10.144.144.10:58432），待恢复后补执行迁移与 PG 测试，文档不提前标记通过。
 - WFO-20/21 后端已实现：新增 `zzz/goals` 模块（路由 `/api/v1/zzz-goals`）与 `040_goals.sql`，覆盖目标 CRUD、账户份额、资产/IA 账户估值、三情景投影、里程碑与 CSV 导出；`go build ./...`、`go test -short ./zzz/goals` 通过（校验/默认值、零收益情景、里程碑、CSV、复利/所需月投、三情景顺序、RBAC 权限 seed）；已编写 `TestGoalsCRUDValuationProjectionPostgres`，迁移 040 与 PG 测试待开发库恢复后执行。生产 API 同步与部署仍待网络恢复。文档：`docs/modules/goals/index.md`。
 - WFO-23 后端已实现：新增 `zzz/wealth` 模块（路由 `/api/v1/zzz-wealth`，权限 `wealth.read`）与 `GET /overview`，统一资产账户/独立条目与投资分析账户 CNY 口径，关联 IA 包装账户去重并输出对账差异/缺失与 `dataquality` 指标；`go build ./...`、`go test -short ./zzz/wealth` 通过（聚合去重与一致性、匹配无差异、权限 seed）；已编写 `TestWealthOverviewAggregationPostgres`，PG 测试待开发库恢复后执行；生产待部署。文档：`docs/modules/wealth/index.md`。
+- WFO-25 后端已实现：新增 `041_rebalance.sql` 与 `zzz/rebalance` 模块（路由 `/api/v1/zzz-rebalance`，权限 `rebalance.read/create/update/delete`）：资产账户/条目增加 `asset_class` 字段并在创建/更新/查询透传；配置模型 CRUD 与目标权重全量替换（分类唯一、比例 0-100、合计必须 100%、默认偏离阈值与分类覆盖容忍阈值、主体成员访问范围）；`go build ./...`、`go test -short ./zzz/rebalance`、`go test -short ./zzz/asset` 通过；已编写 `TestRebalanceProfilesAndTargetsPostgres`，迁移 041 与 PG 测试待开发库恢复后执行；生产待部署。文档：`docs/modules/rebalance/index.md`。
 - 生产更新执行步骤、构建/迁移/重启/验收/回滚命令已保存到 [`docs/plans/prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)；生产直接拉取 `feature-V3` 后按该手册执行即可。
 
 ## 2. 明确不吸收的 Wealthfolio 部分

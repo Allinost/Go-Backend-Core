@@ -220,7 +220,7 @@ func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq, acto
 		Name: req.Name, AccountType: accountType, Institution: req.Institution, Currency: currency,
 		Last4: req.Last4, Balance: round4(balance), AvailableBalance: req.AvailableBalance,
 		CreditLimit: req.CreditLimit, BillDay: req.BillDay, RepayDay: req.RepayDay,
-		IncludeInAssets: include, LiquidityClass: liquidity, IAAccountID: req.IAAccountID,
+		IncludeInAssets: include, LiquidityClass: liquidity, AssetClass: normalizeAssetClass(req.AssetClass), IAAccountID: req.IAAccountID,
 		SubjectID: subjectID, Ownership: ownership, IncludeInStats: includeInStats,
 		ShareScope: shareScope, LinkedAccountID: linkedAccountID, BillCurrency: billCurrency,
 		Status: status, Note: req.Note, CreatedBy: actor, UpdatedBy: actor,
@@ -285,6 +285,9 @@ func (s *Service) UpdateAccount(ctx context.Context, id int64, req *UpdateAccoun
 			return nil, newErr(ErrInvalidType)
 		}
 		a.LiquidityClass = *req.LiquidityClass
+	}
+	if req.AssetClass != nil {
+		a.AssetClass = normalizeAssetClass(*req.AssetClass)
 	}
 	if req.IAAccountID != nil {
 		a.IAAccountID = req.IAAccountID
@@ -482,7 +485,7 @@ func (s *Service) CreateItem(ctx context.Context, req *CreateItemReq, actor stri
 		FoodCardID: req.FoodCardID, FundingType: req.FundingType, FundingID: req.FundingID,
 		Vendor: vendor, Amount: round4(amount), Balance: round4(balance), Cycle: cycle,
 		NextRenewAt: nextRenew, ExpireAt: expire, AutoRenew: auto, IncludeInAssets: include,
-		LiquidityClass: liquidity, SourceType: source, SourceRef: req.SourceRef, Note: req.Note,
+		LiquidityClass: liquidity, AssetClass: normalizeAssetClass(req.AssetClass), SourceType: source, SourceRef: req.SourceRef, Note: req.Note,
 		CreatedBy: actor, UpdatedBy: actor,
 	})
 }
@@ -606,6 +609,9 @@ func (s *Service) UpdateItem(ctx context.Context, id int64, req *UpdateItemReq, 
 			return nil, newErr(ErrInvalidType)
 		}
 		it.LiquidityClass = *req.LiquidityClass
+	}
+	if req.AssetClass != nil {
+		it.AssetClass = normalizeAssetClass(*req.AssetClass)
 	}
 	if req.SourceType != nil {
 		it.SourceType = *req.SourceType
@@ -1164,6 +1170,10 @@ func parseDateTime(value string) (time.Time, error) {
 }
 
 func round4(v float64) float64 { return math.Round(v*10000) / 10000 }
+
+func normalizeAssetClass(value string) string {
+	return strings.ToLower(strings.TrimSpace(value))
+}
 
 func toCNY(amount float64, currency string, fx map[string]float64) (float64, bool) {
 	if currency == "" || currency == "CNY" {

@@ -26,13 +26,13 @@ const (
 		deleted, deleted_at, created_at, updated_at`
 	accountColumns = `id, name, account_type, COALESCE(institution, ''), currency, COALESCE(last4, ''),
 		balance, available_balance, credit_limit, bill_day, repay_day, include_in_assets, liquidity_class,
-		ia_account_id, subject_id, COALESCE(ownership, 'own'), COALESCE(include_in_stats, true),
+		COALESCE(asset_class, ''), ia_account_id, subject_id, COALESCE(ownership, 'own'), COALESCE(include_in_stats, true),
 		COALESCE(share_scope, 'private'), linked_account_id, COALESCE(bill_currency, 'CNY'),
 		status, COALESCE(note, ''), deleted, deleted_at,
 		COALESCE(created_by, ''), COALESCE(updated_by, ''), created_at, updated_at`
 	itemColumns = `id, category_id, name, item_type, COALESCE(currency, 'CNY'), account_id, food_card_id,
 		COALESCE(funding_type, ''), funding_id, COALESCE(vendor, ''), amount, balance, cycle,
-		next_renew_at, expire_at, auto_renew, include_in_assets, liquidity_class, source_type, COALESCE(source_ref, ''),
+		next_renew_at, expire_at, auto_renew, include_in_assets, liquidity_class, COALESCE(asset_class, ''), source_type, COALESCE(source_ref, ''),
 		COALESCE(note, ''), deleted, deleted_at, COALESCE(created_by, ''), COALESCE(updated_by, ''), created_at, updated_at`
 	ledgerColumns = `id, account_id, item_id, entry_type, category_id, amount, currency, occurred_at,
 		COALESCE(source, ''), COALESCE(external_id, ''), COALESCE(note, ''), created_at`
@@ -212,7 +212,7 @@ func scanAccount(row rowScanner) (*Account, error) {
 	var subjectID, linkedID sql.NullInt64
 	var deletedAt sql.NullTime
 	if err := row.Scan(&a.ID, &a.Name, &a.AccountType, &a.Institution, &a.Currency, &a.Last4,
-		&a.Balance, &available, &limit, &billDay, &repayDay, &a.IncludeInAssets, &a.LiquidityClass,
+		&a.Balance, &available, &limit, &billDay, &repayDay, &a.IncludeInAssets, &a.LiquidityClass, &a.AssetClass,
 		&iaID, &subjectID, &a.Ownership, &a.IncludeInStats, &a.ShareScope, &linkedID, &a.BillCurrency,
 		&a.Status, &a.Note, &a.Deleted, &deletedAt, &a.CreatedBy, &a.UpdatedBy, &a.CreatedAt, &a.UpdatedAt); err != nil {
 		return nil, err
@@ -254,11 +254,11 @@ func (r *Repository) CreateAccount(ctx context.Context, a *Account) (*Account, e
 	var id int64
 	err := r.queryRow(ctx, `INSERT INTO `+tableAccount+`
 		(name, account_type, institution, currency, last4, balance, available_balance, credit_limit, bill_day, repay_day,
-		 include_in_assets, liquidity_class, ia_account_id, subject_id, ownership, include_in_stats, share_scope,
+		 include_in_assets, liquidity_class, asset_class, ia_account_id, subject_id, ownership, include_in_stats, share_scope,
 		 linked_account_id, bill_currency, status, note, created_by, updated_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		a.Name, a.AccountType, a.Institution, a.Currency, a.Last4, a.Balance, a.AvailableBalance, a.CreditLimit,
-		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.IAAccountID, a.SubjectID, a.Ownership,
+		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.AssetClass, a.IAAccountID, a.SubjectID, a.Ownership,
 		a.IncludeInStats, a.ShareScope, a.LinkedAccountID, a.BillCurrency, a.Status, a.Note, a.CreatedBy, a.UpdatedBy).Scan(&id)
 	if err != nil {
 		return nil, err
@@ -269,12 +269,12 @@ func (r *Repository) CreateAccount(ctx context.Context, a *Account) (*Account, e
 func (r *Repository) UpdateAccount(ctx context.Context, a *Account) error {
 	res, err := r.exec(ctx, `UPDATE `+tableAccount+`
 		SET name = ?, account_type = ?, institution = ?, currency = ?, last4 = ?, balance = ?, available_balance = ?,
-		    credit_limit = ?, bill_day = ?, repay_day = ?, include_in_assets = ?, liquidity_class = ?, ia_account_id = ?,
+		    credit_limit = ?, bill_day = ?, repay_day = ?, include_in_assets = ?, liquidity_class = ?, asset_class = ?, ia_account_id = ?,
 		    subject_id = ?, ownership = ?, include_in_stats = ?, share_scope = ?, linked_account_id = ?,
 		    bill_currency = ?, status = ?, note = ?, updated_by = ?, updated_at = now()
 		WHERE id = ? AND deleted = false`,
 		a.Name, a.AccountType, a.Institution, a.Currency, a.Last4, a.Balance, a.AvailableBalance, a.CreditLimit,
-		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.IAAccountID, a.SubjectID, a.Ownership,
+		a.BillDay, a.RepayDay, a.IncludeInAssets, a.LiquidityClass, a.AssetClass, a.IAAccountID, a.SubjectID, a.Ownership,
 		a.IncludeInStats, a.ShareScope, a.LinkedAccountID, a.BillCurrency, a.Status, a.Note, a.UpdatedBy, a.ID)
 	if err != nil {
 		return err
@@ -357,7 +357,7 @@ func scanItem(row rowScanner) (*Item, error) {
 	var nextRenew, expire, deletedAt sql.NullTime
 	if err := row.Scan(&it.ID, &categoryID, &it.Name, &it.ItemType, &it.Currency, &accountID, &foodCardID,
 		&it.FundingType, &fundingID, &it.Vendor, &it.Amount, &it.Balance,
-		&it.Cycle, &nextRenew, &expire, &it.AutoRenew, &it.IncludeInAssets, &it.LiquidityClass, &it.SourceType,
+		&it.Cycle, &nextRenew, &expire, &it.AutoRenew, &it.IncludeInAssets, &it.LiquidityClass, &it.AssetClass, &it.SourceType,
 		&it.SourceRef, &it.Note, &it.Deleted, &deletedAt, &it.CreatedBy, &it.UpdatedBy, &it.CreatedAt, &it.UpdatedAt); err != nil {
 		return nil, err
 	}
@@ -410,11 +410,11 @@ func (r *Repository) CreateItem(ctx context.Context, it *Item) (*Item, error) {
 	err := r.queryRow(ctx, `INSERT INTO `+tableItem+`
 		(category_id, name, item_type, currency, account_id, food_card_id, funding_type, funding_id,
 		 vendor, amount, balance, cycle, next_renew_at, expire_at, auto_renew, include_in_assets,
-		 liquidity_class, source_type, source_ref, note, created_by, updated_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		 liquidity_class, asset_class, source_type, source_ref, note, created_by, updated_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		it.CategoryID, it.Name, it.ItemType, it.Currency, it.AccountID, it.FoodCardID, it.FundingType, it.FundingID,
 		it.Vendor, it.Amount, it.Balance, it.Cycle, it.NextRenewAt, it.ExpireAt, it.AutoRenew, it.IncludeInAssets,
-		it.LiquidityClass, it.SourceType, it.SourceRef, it.Note, it.CreatedBy, it.UpdatedBy).Scan(&id)
+		it.LiquidityClass, it.AssetClass, it.SourceType, it.SourceRef, it.Note, it.CreatedBy, it.UpdatedBy).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -425,12 +425,12 @@ func (r *Repository) UpdateItem(ctx context.Context, it *Item) error {
 	res, err := r.exec(ctx, `UPDATE `+tableItem+`
 		SET category_id = ?, name = ?, item_type = ?, currency = ?, account_id = ?, food_card_id = ?,
 		    funding_type = ?, funding_id = ?, vendor = ?, amount = ?, balance = ?, cycle = ?,
-		    next_renew_at = ?, expire_at = ?, auto_renew = ?, include_in_assets = ?, liquidity_class = ?,
+		    next_renew_at = ?, expire_at = ?, auto_renew = ?, include_in_assets = ?, liquidity_class = ?, asset_class = ?,
 		    source_type = ?, source_ref = ?, note = ?, updated_by = ?, updated_at = now()
 		WHERE id = ? AND deleted = false`,
 		it.CategoryID, it.Name, it.ItemType, it.Currency, it.AccountID, it.FoodCardID,
 		it.FundingType, it.FundingID, it.Vendor, it.Amount, it.Balance, it.Cycle,
-		it.NextRenewAt, it.ExpireAt, it.AutoRenew, it.IncludeInAssets, it.LiquidityClass, it.SourceType,
+		it.NextRenewAt, it.ExpireAt, it.AutoRenew, it.IncludeInAssets, it.LiquidityClass, it.AssetClass, it.SourceType,
 		it.SourceRef, it.Note, it.UpdatedBy, it.ID)
 	if err != nil {
 		return err

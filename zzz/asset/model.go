@@ -99,6 +99,7 @@ type Account struct {
 	RepayDay         *int       `json:"repay_day,omitempty"`
 	IncludeInAssets  bool       `json:"include_in_assets"`
 	LiquidityClass   string     `json:"liquidity_class"`
+	AssetClass       string     `json:"asset_class"`
 	IAAccountID      *string    `json:"ia_account_id,omitempty"`
 	SubjectID        *int64     `json:"subject_id,omitempty"`
 	Ownership        string     `json:"ownership"`
@@ -136,6 +137,7 @@ type Item struct {
 	AutoRenew       bool       `json:"auto_renew"`
 	IncludeInAssets bool       `json:"include_in_assets"`
 	LiquidityClass  string     `json:"liquidity_class"`
+	AssetClass      string     `json:"asset_class"`
 	SourceType      string     `json:"source_type"`
 	SourceRef       string     `json:"source_ref"`
 	Note            string     `json:"note"`
@@ -367,6 +369,7 @@ type CreateAccountReq struct {
 	RepayDay         *int     `json:"repay_day"`
 	IncludeInAssets  *bool    `json:"include_in_assets"`
 	LiquidityClass   string   `json:"liquidity_class"`
+	AssetClass       string   `json:"asset_class"`
 	IAAccountID      *string  `json:"ia_account_id"`
 	SubjectID        *int64   `json:"subject_id"`
 	Ownership        string   `json:"ownership"`
@@ -391,6 +394,7 @@ type UpdateAccountReq struct {
 	RepayDay         *int     `json:"repay_day"`
 	IncludeInAssets  *bool    `json:"include_in_assets"`
 	LiquidityClass   *string  `json:"liquidity_class"`
+	AssetClass       *string  `json:"asset_class"`
 	IAAccountID      *string  `json:"ia_account_id"`
 	SubjectID        *int64   `json:"subject_id"`
 	Ownership        *string  `json:"ownership"`
@@ -427,6 +431,7 @@ type CreateItemReq struct {
 	AutoRenew       *bool    `json:"auto_renew"`
 	IncludeInAssets *bool    `json:"include_in_assets"`
 	LiquidityClass  string   `json:"liquidity_class"`
+	AssetClass      string   `json:"asset_class"`
 	SourceType      string   `json:"source_type"`
 	SourceRef       string   `json:"source_ref"`
 	Note            string   `json:"note"`
@@ -450,6 +455,7 @@ type UpdateItemReq struct {
 	AutoRenew       *bool    `json:"auto_renew"`
 	IncludeInAssets *bool    `json:"include_in_assets"`
 	LiquidityClass  *string  `json:"liquidity_class"`
+	AssetClass      *string  `json:"asset_class"`
 	SourceType      *string  `json:"source_type"`
 	SourceRef       *string  `json:"source_ref"`
 	Note            *string  `json:"note"`

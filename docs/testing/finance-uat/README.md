@@ -476,6 +476,14 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-51 | 对账差异/缺失与口径一致性/指标质量 | 通过（单测/编译） | 关联资产余额 vs IA 价值输出 `ok/diff/missing` 与差异；总资产/净资产/流动资产/投资价值合并口径断言通过；`metrics/data_quality/warnings` 使用 `dataquality` 契约（缺汇率等告警为 `partial`）；`TestBuildWealthOverviewNoDoubleCountMatched`、`TestSeedPermissionsWealth` 通过 |
 | WFO-BE-52 | 统一财富总览 PG/生产验证 | 待执行 | 已编写 `TestWealthOverviewAggregationPostgres`，开发库 PG 测试待网络恢复后执行；无新增迁移，生产部署后验收 `/zzz-wealth/overview` |
 
+### 5.32 2026-12-17 资产分类字段与配置再平衡模型（WF-OPT WFO-25）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-53 | 资产分类字段扩展 | 通过（编译/短测） | 041 迁移为 `zzz_asset_account` / `zzz_asset_item` 增加 `asset_class`；资产账户/条目创建、更新、列表、详情均透传 `asset_class`，服务层 trim+小写；`go test -short ./zzz/asset` 通过；PG 列校验用例已编写 |
+| WFO-BE-54 | 配置模型与目标权重 API | 通过（单测/编译） | 新增 `zzz/rebalance` 与 `/profiles`、`/profiles/:id/targets`：模型 CRUD/软删除、目标全量替换、分类唯一、比例 0-100、合计 100%、默认偏离阈值与覆盖容忍阈值、主体成员访问范围、`rebalance.*` RBAC seed（editor 全量/viewer 只读）；`TestValidateProfileDefaultsAndErrors`、`TestValidateTargetsSumAndDuplicates`、`TestSeedPermissionsRebalance` 通过；PG 用例已编写，开发库 041 迁移与 PG 测试待网络恢复后执行 |
+| WFO-BE-55 | WFO-25 PG/生产验证 | 待执行 | 已编写 `TestRebalanceProfilesAndTargetsPostgres`；开发库 041 迁移与 PG 测试待网络恢复后执行；生产 041 部署与验收待执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

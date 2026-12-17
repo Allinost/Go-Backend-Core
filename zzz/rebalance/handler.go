@@ -1,0 +1,164 @@
+package rebalance
+
+import (
+	"errors"
+	"strconv"
+
+	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
+	"github.com/Allinost/go-backend-core/internal/pkg/response"
+	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
+	"github.com/gin-gonic/gin"
+)
+
+type Handler struct {
+	svc  *Service
+	rbac *svcAuth.RBACService
+}
+
+func NewHandler(svc *Service, rbac *svcAuth.RBACService) *Handler {
+	return &Handler{svc: svc, rbac: rbac}
+}
+
+func actorName(c *gin.Context) string {
+	if v, ok := c.Get("username"); ok {
+		if s, ok := v.(string); ok {
+			return s
+		}
+	}
+	return ""
+}
+
+func (h *Handler) scope(c *gin.Context) AccessScope {
+	uid := int64(c.GetUint("user_id"))
+	all := h.rbac != nil && h.rbac.IsAdmin(uint(uid))
+	return AccessScope{UserID: uid, All: all}
+}
+
+func parseProfileID(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.ParamErr(c, "无效的配置模型 ID")
+		return 0, false
+	}
+	return id, true
+}
+
+func (h *Handler) ListProfiles(c *gin.Context) {
+	var req ListProfilesReq
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	resp, err := h.svc.ListProfiles(c.Request.Context(), &req, h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, resp)
+}
+
+func (h *Handler) CreateProfile(c *gin.Context) {
+	var req CreateProfileReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	view, err := h.svc.CreateProfile(c.Request.Context(), &req, actorName(c), h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, view)
+}
+
+func (h *Handler) GetProfile(c *gin.Context) {
+	id, ok := parseProfileID(c)
+	if !ok {
+		return
+	}
+	view, err := h.svc.GetProfile(c.Request.Context(), id, h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, view)
+}
+
+func (h *Handler) UpdateProfile(c *gin.Context) {
+	id, ok := parseProfileID(c)
+	if !ok {
+		return
+	}
+	var req UpdateProfileReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	view, err := h.svc.UpdateProfile(c.Request.Context(), id, &req, actorName(c), h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, view)
+}
+
+func (h *Handler) DeleteProfile(c *gin.Context) {
+	id, ok := parseProfileID(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteProfile(c.Request.Context(), id, actorName(c), h.scope(c)); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, gin.H{})
+}
+
+func (h *Handler) ListTargets(c *gin.Context) {
+	id, ok := parseProfileID(c)
+	if !ok {
+		return
+	}
+	resp, err := h.svc.ListTargets(c.Request.Context(), id, h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, resp)
+}
+
+func (h *Handler) ReplaceTargets(c *gin.Context) {
+	id, ok := parseProfileID(c)
+	if !ok {
+		return
+	}
+	var req ReplaceTargetsReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	view, err := h.svc.ReplaceTargets(c.Request.Context(), id, &req, h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, view)
+}
+
+func (h *Handler) fail(c *gin.Context, err error) {
+	var re *RebalanceError
+	if errors.As(err, &re) {
+		code := appErr.CodeParamErr
+		switch re.Code {
+		case ErrProfileNotFound, ErrSubjectNotFound:
+			code = appErr.CodeNotFound
+		case ErrProfileForbidden:
+			code = appErr.CodeForbidden
+		case ErrDuplicateTarget, ErrTargetSum:
+			code = appErr.CodeConflict
+		}
+		response.Fail(c, appErr.New(code, re.Message))
+		return
+	}
+	response.Fail(c, appErr.Wrap(appErr.CodeSystemErr, "资产配置再平衡服务错误", err))
+}
