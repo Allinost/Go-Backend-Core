@@ -77,6 +77,7 @@
   - `789c5f2` docs(deploy): update WFO-18 runbook and commit baseline
   - `969d240` feat(goals): add goals valuation projections and CSV export
   - `d7905c8` feat(wealth): add unified wealth overview with deduplication
+  - `eb1afd4` feat(rebalance): add asset class fields and allocation profile model
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
