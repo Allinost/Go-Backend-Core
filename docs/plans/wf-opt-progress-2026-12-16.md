@@ -86,6 +86,7 @@
   - `eb1afd4` feat(rebalance): add asset class fields and allocation profile model
   - `09a4547` feat(rebalance): add worksheet calculation drafts and CSV export
   - `4ee55a6` feat(integration): register finance MCP actions for new modules
+  - `5288a0a` feat(budget): add budget groups monthly rollover and spending insights
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
