@@ -100,21 +100,23 @@ func (s *Service) FxProviderHealth() []marketdata.ProviderHealth {
 	return s.fxProviders.List(marketdata.KindFX)
 }
 
-// UpdateFxProvider 调整 FX Provider 启用状态/优先级；返回是否找到并应用。
-func (s *Service) UpdateFxProvider(name string, enabled *bool, priority *int) ([]marketdata.ProviderHealth, bool) {
+// UpdateFxProvider 调整 FX Provider 启用状态/优先级；配置中心可用时持久化，保存失败回滚内存变更。
+// 返回是否找到并应用。
+func (s *Service) UpdateFxProvider(ctx context.Context, name string, enabled *bool, priority *int, operator string) ([]marketdata.ProviderHealth, bool, error) {
 	if s.fxProviders == nil {
-		return []marketdata.ProviderHealth{}, false
+		return []marketdata.ProviderHealth{}, false, nil
 	}
 	name = strings.TrimSpace(name)
-	found := false
+	var current *marketdata.ProviderHealth
 	for _, health := range s.fxProviders.List(marketdata.KindFX) {
 		if health.Name == name {
-			found = true
+			h := health
+			current = &h
 			break
 		}
 	}
-	if !found {
-		return s.fxProviders.List(marketdata.KindFX), false
+	if current == nil {
+		return s.fxProviders.List(marketdata.KindFX), false, nil
 	}
 	if enabled != nil {
 		s.fxProviders.SetEnabled(marketdata.KindFX, name, *enabled)
@@ -122,7 +124,12 @@ func (s *Service) UpdateFxProvider(name string, enabled *bool, priority *int) ([
 	if priority != nil {
 		s.fxProviders.SetPriority(marketdata.KindFX, name, *priority)
 	}
-	return s.fxProviders.List(marketdata.KindFX), true
+	if err := s.saveFxProviderConfig(ctx, operator); err != nil {
+		s.fxProviders.SetEnabled(marketdata.KindFX, name, current.Enabled)
+		s.fxProviders.SetPriority(marketdata.KindFX, name, current.Priority)
+		return s.fxProviders.List(marketdata.KindFX), true, err
+	}
+	return s.fxProviders.List(marketdata.KindFX), true, nil
 }
 
 // ResolveFxRate 历史/最新汇率解析：支持直接、反向、传递推导、最近可用日期、GBp/GBX 归一化与过期标记。

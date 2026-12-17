@@ -272,7 +272,7 @@ func (s *Service) techFlags(ctx context.Context, asset *Asset) (aboveMA20, above
 		if s.quotes == nil {
 			return false, false, false
 		}
-		points, err := s.fetchHistoryPoints(ctx, asset.Code, asset.Market, begForDays(90))
+		points, err := s.fetchHistoryPoints(ctx, asset, begForDays(90))
 		if err != nil || len(points) < 21 {
 			return false, false, false
 		}

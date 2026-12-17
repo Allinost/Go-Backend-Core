@@ -15,6 +15,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 	"github.com/Allinost/go-backend-core/internal/services/action"
 	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
+	"github.com/Allinost/go-backend-core/internal/services/configcenter"
 	"github.com/Allinost/go-backend-core/internal/services/outbox"
 	"github.com/gin-gonic/gin"
 )
@@ -48,6 +49,18 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.repo = NewRepository(pg.SQLDB)
 	m.svc = NewService(m.repo)
 	m.h = NewHandler(m.svc)
+	// FX Provider 启用/优先级持久化到配置中心 system_config；不可用时降级为进程内配置。
+	cfgCtx, cancelCfg := context.WithTimeout(context.Background(), 3*time.Second)
+	fxStore := configcenter.NewSQLStore(pg.SQLDB)
+	if err := fxStore.Init(cfgCtx); err != nil {
+		logger.Warn().Err(err).Msg("asset: system_config 不可用，FX Provider 配置仅生效于当前进程")
+	} else {
+		m.svc.SetFxProviderStore(fxStore)
+		if err := m.svc.LoadFxProviderConfig(cfgCtx); err != nil {
+			logger.Warn().Err(err).Msg("asset: 加载 FX Provider 配置失败，使用默认优先级/启用状态")
+		}
+	}
+	cancelCfg()
 	authMod := modules.Get("auth")
 	if authMod == nil {
 		return fmt.Errorf("asset: auth 模块未注册")

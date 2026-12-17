@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Allinost/go-backend-core/internal/services/configcenter"
 	"github.com/Allinost/go-backend-core/internal/services/marketdata"
 	"github.com/Allinost/go-backend-core/internal/services/outbox"
 )
@@ -18,11 +19,12 @@ type foodStoredValueBridge interface {
 }
 
 type Service struct {
-	repo        *Repository
-	events      outbox.Emitter
-	foodBridge  foodStoredValueBridge
-	fxProviders *marketdata.Registry
-	fxResolver  *marketdata.FXResolver
+	repo            *Repository
+	events          outbox.Emitter
+	foodBridge      foodStoredValueBridge
+	fxProviders     *marketdata.Registry
+	fxResolver      *marketdata.FXResolver
+	fxProviderStore configcenter.Store
 }
 
 func NewService(repo *Repository) *Service {

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/Allinost/go-backend-core/internal/pkg/dataquality"
@@ -626,7 +627,7 @@ func (s *Service) DCASimulate(ctx context.Context, req *DCASimulateReq) (*DCASim
 		}
 		return nil, err
 	}
-	points, err := s.fetchHistoryPoints(ctx, asset.Code, asset.Market, req.Start)
+	points, err := s.fetchHistoryPoints(ctx, asset, req.Start)
 	if err != nil {
 		if errors.Is(err, pkgNet.ErrCircuitOpen) {
 			return nil, NewIAError(ErrCircuitOpen)
@@ -638,16 +639,20 @@ func (s *Service) DCASimulate(ctx context.Context, req *DCASimulateReq) (*DCASim
 	return SimulateDCA(points, req.Cycle, req.ExecDay, req.Amount, st, et)
 }
 
-// fetchHistoryPoints 获取标的日K线历史（股票/ETF 走东财；场外基金暂不支持模拟并提示）
-func (s *Service) fetchHistoryPoints(ctx context.Context, code, market, beg string) ([]quote.KLinePoint, error) {
-	switch market {
-	case string(MarketCNSH), string(MarketCNSZ), string(MarketHK), string(MarketUS):
-	default:
-		return nil, NewIAError(ErrInsufficientData, "场外基金暂不支持K线模拟，可使用 ETF 对应标的")
+// fetchHistoryPoints 获取标的日K线历史（股票/ETF 走东财；场外基金暂不支持模拟并提示）。
+// 优先使用标的 eastmoney provider_symbols 覆盖 secid（支持逗号分隔多候选），再回退默认市场映射。
+func (s *Service) fetchHistoryPoints(ctx context.Context, asset *Asset, beg string) ([]quote.KLinePoint, error) {
+	if asset == nil {
+		return nil, NewIAError(ErrAssetNotFound)
 	}
-	secids := quote.SecidCandidates(market, code)
+	secids := klineSecidCandidates(asset)
 	if len(secids) == 0 {
-		return nil, NewIAError(ErrInvalidMarket)
+		switch asset.Market {
+		case string(MarketCNSH), string(MarketCNSZ), string(MarketHK), string(MarketUS):
+			return nil, NewIAError(ErrInvalidMarket)
+		default:
+			return nil, NewIAError(ErrInsufficientData, "场外基金暂不支持K线模拟，可使用 ETF 对应标的")
+		}
 	}
 	var lastErr error
 	for _, secid := range secids {
@@ -658,6 +663,39 @@ func (s *Service) fetchHistoryPoints(ctx context.Context, code, market, beg stri
 		lastErr = err
 	}
 	return nil, lastErr
+}
+
+// klineSecidCandidates 返回日K线东财 secid 候选：provider_symbols.eastmoney 覆盖在前，
+// 默认市场映射在后（去重且保持顺序）；非标准市场仅在存在覆盖时可用。
+func klineSecidCandidates(asset *Asset) []string {
+	if asset == nil {
+		return nil
+	}
+	out := make([]string, 0, 4)
+	seen := make(map[string]bool)
+	add := func(secid string) {
+		secid = strings.TrimSpace(secid)
+		if secid == "" || seen[secid] {
+			return
+		}
+		seen[secid] = true
+		out = append(out, secid)
+	}
+	for key, value := range asset.ProviderSymbols {
+		if !strings.EqualFold(strings.TrimSpace(key), "eastmoney") {
+			continue
+		}
+		for _, item := range strings.Split(value, ",") {
+			add(item)
+		}
+	}
+	switch asset.Market {
+	case string(MarketCNSH), string(MarketCNSZ), string(MarketHK), string(MarketUS):
+		for _, secid := range quote.SecidCandidates(asset.Market, asset.Code) {
+			add(secid)
+		}
+	}
+	return out
 }
 
 // ============================================================================

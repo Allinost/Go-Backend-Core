@@ -61,7 +61,11 @@ func (h *Handler) UpdateFxProvider(c *gin.Context) {
 		response.ParamErr(c, "参数错误: "+err.Error())
 		return
 	}
-	health, ok := h.svc.UpdateFxProvider(c.Param("name"), req.Enabled, req.Priority)
+	health, ok, err := h.svc.UpdateFxProvider(c.Request.Context(), c.Param("name"), req.Enabled, req.Priority, actorName(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
 	if !ok {
 		response.ParamErr(c, "未知 FX Provider: "+c.Param("name"))
 		return
