@@ -21,6 +21,7 @@
 | 理财目标 Goals | `040_goals.sql` | 新增 `zzz/goals` 模块（路由 `/api/v1/zzz-goals`）：目标 CRUD、账户份额与资产/IA 账户当前价值计算、三情景储蓄投影/里程碑、CSV 导出；`goals.read/create/update/delete` 权限 |
 | 统一财富总览 | 无 | 新增 `zzz/wealth` 模块（路由 `/api/v1/zzz-wealth`）：`GET /overview` 聚合资产账户/独立条目与投资分析账户统一 CNY 口径，关联 IA 包装账户去重、对账差异与 `dataquality` 指标；`wealth.read` 权限 |
 | 资产分类与配置再平衡模型 | `041_rebalance.sql` | 资产账户/条目增加 `asset_class`；新增 `zzz/rebalance` 模块（路由 `/api/v1/zzz-rebalance`）：配置模型 CRUD、目标权重全量替换与合计 100% 校验；`rebalance.read/create/update/delete` 权限 |
+| 再平衡工作表与草案 | `042_rebalance_draft.sql` | 新增 `zzz_rebalance_draft`；再平衡工作表计算（资产分类聚合/偏离/容忍/买卖建议）、工作表 CSV 导出与草案保存/列表/详情/删除接口 |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -98,7 +99,7 @@ curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations | head -c 500
 # 2026-12-17 检查发现生产该接口仅列出 001..027 文件，说明运行进程的 migrations 目录可能是旧挂载/旧工作目录；
 # 若 ls 已有 038 但接口仍只列到 027，先完成第 4 节重启让新二进制挂载/读取最新目录，再执行迁移接口。
 curl -fsS -X POST http://127.0.0.1:29090/api/v1/migrate/schema/migrate
-# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql、035_ia_asset_canonical.sql、038_ia_lot.sql、039_ia_transfer.sql、040_goals.sql、041_rebalance.sql
+# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql、035_ia_asset_canonical.sql、038_ia_lot.sql、039_ia_transfer.sql、040_goals.sql、041_rebalance.sql、042_rebalance_draft.sql
 curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations
 ```
 
@@ -120,7 +121,7 @@ docker compose logs --tail=120 backend | grep -E 'financehealth|backup:|资产|�
 - `financehealth: 财务健康中心模块初始化完成`
 - `backup: 使用 RustFS 存储导出产物`（若出现未初始化告警，先检查 RustFS 接线，再使用备份接口）
 - 健康检查返回 200，PostgreSQL/Redis/RustFS 均为 up。
-- 迁移校验：`_migrations` 最大版本不低于 41，且 032/033/034/035/038/039/040/041 均已应用；生产/开发库已存在并行迁移 036_ia_account_fee_rates.sql 与 037_ia_position_import_and_cash_link.sql，请勿覆盖或重复编号。
+- 迁移校验：`_migrations` 最大版本不低于 42，且 032/033/034/035/038/039/040/041/042 均已应用；生产/开发库已存在并行迁移 036_ia_account_fee_rates.sql 与 037_ia_position_import_and_cash_link.sql，请勿覆盖或重复编号。
 - WFO-17 上线后执行 FIFO 批次回填并确认校验无错误（如存在特殊公司行为导致校验失败，先记录 errors 再评估修复，不自动改流水）：
   ```bash
   curl -fsS -X POST -H "$AUTH" "$BASE/zzz-ia/tasks/backfill-lots" -o /tmp/ia-backfill-lots.json
@@ -187,6 +188,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - WFO-20/21 验收：`/zzz-goals` 返回 200 且包含 `items/total/summary`；`/auth/me` 权限含 `goals.read`（editor 另含 `goals.create/update/delete`）；可用 `UATPROD-` 前缀目标执行创建、`PUT /zzz-goals/:id/shares` 绑定账户份额、`GET /zzz-goals/:id/projection` 与 `GET /zzz-goals/:id/export.csv` 并核对 `Content-Type: text/csv`，验收后 `DELETE /zzz-goals/:id` 清理；不得使用非测试前缀写入生产业务数据。
 - WFO-23 验收：`/zzz-wealth/overview` 返回 200，`data` 含 `totals/assets/investments/reconciliation/metrics/data_quality/warnings`；关联 IA 包装账户不重复计入 `assets.total_assets`；`totals.total_assets = assets.total_assets + investments.total_value_cny`、`totals.net_worth = totals.total_assets - totals.total_liabilities`；`/auth/me` 权限含 `wealth.read`（editor/viewer）。
 - WFO-25 验收：`/zzz-rebalance/profiles` 返回 200；`/auth/me` 权限含 `rebalance.read`（editor 另含 `rebalance.create/update/delete`）；资产账户/条目接口返回 `asset_class`；如需写入验收仅使用 `UATPROD-` 前缀配置模型并 `PUT /profiles/:id/targets` 验证目标合计 100% 校验后 `DELETE /profiles/:id` 清理。
+- WFO-26 验收：使用 `UATPROD-` 配置模型与目标权重调用 `GET /zzz-rebalance/profiles/:id/worksheet?as_of=YYYY-MM-DD`，检查 `rows` 含 `current_percent/target_percent/deviation_percent/breach/action/trade_amount_cny` 且 `total_value_cny` 与 `metrics.total_value` 一致；`GET .../worksheet.csv` 返回 `Content-Type: text/csv` 且首行为约定表头；`POST .../drafts` 保存草案后 `GET .../drafts`、`GET /zzz-rebalance/drafts/:id` 可查、`DELETE /zzz-rebalance/drafts/:id` 可删，验收后清理测试配置模型。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）

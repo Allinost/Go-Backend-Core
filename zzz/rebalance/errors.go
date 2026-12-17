@@ -13,6 +13,8 @@ const (
 	ErrProfileNotFound  = "profile_not_found"
 	ErrProfileForbidden = "profile_forbidden"
 	ErrSubjectNotFound  = "subject_not_found"
+	ErrDraftNotFound    = "draft_not_found"
+	ErrInvalidDate      = "invalid_date"
 )
 
 type RebalanceError struct {

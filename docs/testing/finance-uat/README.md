@@ -484,6 +484,14 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-54 | 配置模型与目标权重 API | 通过（单测/编译） | 新增 `zzz/rebalance` 与 `/profiles`、`/profiles/:id/targets`：模型 CRUD/软删除、目标全量替换、分类唯一、比例 0-100、合计 100%、默认偏离阈值与覆盖容忍阈值、主体成员访问范围、`rebalance.*` RBAC seed（editor 全量/viewer 只读）；`TestValidateProfileDefaultsAndErrors`、`TestValidateTargetsSumAndDuplicates`、`TestSeedPermissionsRebalance` 通过；PG 用例已编写，开发库 041 迁移与 PG 测试待网络恢复后执行 |
 | WFO-BE-55 | WFO-25 PG/生产验证 | 待执行 | 已编写 `TestRebalanceProfilesAndTargetsPostgres`；开发库 041 迁移与 PG 测试待网络恢复后执行；生产 041 部署与验收待执行 |
 
+### 5.33 2026-12-17 再平衡工作表、草案与 CSV 导出（WF-OPT WFO-26）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-56 | 再平衡工作表计算与买卖建议 | 通过（单测/编译） | 按 `asset_class` 聚合资产账户/独立条目/IA 持仓与现金；关联 IA 包装账户去重；缺汇率跳过并告警；按目标权重计算偏离、容忍阈值（分类覆盖或模型默认）、`breach`、`action`（buy/sell/hold）、`difference_value_cny`、`trade_amount_cny`；`metrics/data_quality` 输出；`TestComputeWorksheetAndCSV`、`TestComputeWorksheetWithinToleranceNoWarnings` 通过 |
+| WFO-BE-57 | 工作表 CSV 与草案保存/查询/删除 | 通过（单测/编译） | 新增 `042_rebalance_draft.sql` 与 `GET /profiles/:id/worksheet`、`/worksheet.csv`、`POST/GET /profiles/:id/drafts`、`GET/DELETE /drafts/:id`；CSV 列与数值断言通过；草案保存完整 Worksheet JSON 快照、按配置模型访问范围控制；PG 用例 `TestRebalanceWorksheetDraftPostgres` 已编写待执行 |
+| WFO-BE-58 | WFO-26 PG/开发库迁移/生产验证 | 待执行 | 开发库 042 迁移与 PG 定测试待网络恢复后执行；生产 042 部署与验收待执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

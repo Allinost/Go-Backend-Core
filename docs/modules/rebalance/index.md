@@ -4,7 +4,7 @@
 > 路由：`/api/v1/zzz-rebalance`
 > 迁移：`migrations/postgres/041_rebalance.sql`
 > 权限：`rebalance.read`、`rebalance.create`、`rebalance.update`、`rebalance.delete`（editor 默认全量，viewer 仅只读；管理员通配权限可用）
-> 目标：为资产账户/条目增加统一的资产配置分类字段，并提供配置模型与目标权重模型（WFO-26 再平衡工作表/草案/CSV 导出将基于该模型实现）。
+> 目标：为资产账户/条目增加统一的资产配置分类字段，提供配置模型与目标权重模型，并实现再平衡工作表计算、草案保存与 CSV 导出（WFO-25 / WFO-26）。
 
 ---
 
@@ -35,6 +35,12 @@
 | DELETE | `/api/v1/zzz-rebalance/profiles/:id` | `rebalance.delete` | 软删除配置模型 |
 | GET | `/api/v1/zzz-rebalance/profiles/:id/targets` | `rebalance.read` | 返回 `{items:[target]}` |
 | PUT | `/api/v1/zzz-rebalance/profiles/:id/targets` | `rebalance.update` | 全量替换目标权重，返回配置模型详情 |
+| GET | `/api/v1/zzz-rebalance/profiles/:id/worksheet?as_of=` | `rebalance.read` | 计算并返回再平衡工作表（当前值/占比/目标/偏离/容忍/是否触发/买卖建议） |
+| GET | `/api/v1/zzz-rebalance/profiles/:id/worksheet.csv?as_of=` | `rebalance.read` | 导出工作表 CSV |
+| POST | `/api/v1/zzz-rebalance/profiles/:id/drafts` | `rebalance.update` | 按指定 `as_of` 计算并保存工作表草案（`{name, as_of}`） |
+| GET | `/api/v1/zzz-rebalance/profiles/:id/drafts` | `rebalance.read` | 查询配置模型的工作表草案列表 |
+| GET | `/api/v1/zzz-rebalance/drafts/:id` | `rebalance.read` | 查看单个工作表草案（含快照 `payload`） |
+| DELETE | `/api/v1/zzz-rebalance/drafts/:id` | `rebalance.update` | 删除工作表草案 |
 
 ### 2.1 配置模型字段
 
@@ -74,8 +80,41 @@
 
 ---
 
-## 3. 测试状态
+## 3. 再平衡工作表与草案（WFO-26）
 
-- 单元测试（`zzz/rebalance/rebalance_test.go`）：模型默认值与非法币种/阈值/状态校验、目标比例合计 100% 与重复分类校验、RBAC 权限播种（保留其他模块权限，viewer 只读，editor 全量）全部通过；`go build ./...`、`go test -short ./zzz/rebalance`、`go test -short ./zzz/asset` 通过。
-- PG 测试（`zzz/rebalance/rebalance_pg_test.go`）：`TestRebalanceProfilesAndTargetsPostgres` 已编写，覆盖配置模型 CRUD、目标替换、目标合计校验、主体成员访问范围、软删除及迁移 041 的 `asset_class` 列存在性；受开发库网络中断影响尚未执行，待网络恢复后补跑并回写结果。
-- 生产：迁移 `041_rebalance.sql` 与 `zzz-rebalance` 模块尚未部署；WFO-26 再平衡工作表计算/草案/CSV 导出待后续实现。
+### 3.1 计算口径
+
+`GET /profiles/:id/worksheet` 实时聚合（可选 `as_of=YYYY-MM-DD`，默认当日）：
+
+- 资产账户：仅计入 `include_in_assets=true` 且非费用/收入/信用卡/负债账户；关联到存在 IA 账户的包装账户不再计入，避免与 IA 持仓重复；资产分类优先取 `asset_class`，留空按账户类型推导（银行卡/现金/储值 -> `cash`，投资 -> `equity`，其他 -> `other`）。余额按 `zzz_asset_fx_rate` 折算 CNY，缺汇率跳过并告警。
+- 独立资产条目：仅计入未挂账户、`include_in_assets=true` 且非 `renewal` 的条目；分类优先 `asset_class`，否则 `stored_value -> cash`、其他 `-> other`；金额按资产汇率折算。
+- 投资分析持仓：按 `zzz_ia_assets.asset_class` 分类（空则按资产类型：stock->equity、etf->etf、fund->fund、deposit->cash、wealth->fixed_income），持仓价值按 `last_price` 回退 `avg_cost` 计算，并按 `zzz_ia_fx_rates` 折算 CNY。
+- 投资分析现金：按账户现金净额（`deposit/transfer_in` 为正，其余为负）折算 CNY 后计入 `cash`。
+- 按资产分类汇总后计算每行：
+  - `current_percent = current_value / total_value × 100`
+  - `deviation_percent = current_percent - target_percent`
+  - 容忍阈值：目标分类 `tolerance_percent > 0` 时使用，否则使用模型 `drift_threshold_percent`
+  - `breach = total_value > 0 且 |deviation_percent| > tolerance_percent`
+  - `difference_value_cny = total_value × target_percent / 100 - current_value`
+  - `action`：未触发为 `hold`；触发且 `difference>0` 为 `buy`，`difference<0` 为 `sell`；`trade_amount_cny` 在触发时为 `|difference|`，否则为 0。
+- 返回 `metrics`（`total_value`、`breach_count`、`trade_total`）、`data_quality` 与 `warnings`（缺汇率、未设置目标权重等）。
+
+### 3.2 草案与 CSV
+
+- `POST /profiles/:id/drafts`：按 `as_of` 计算工作表并将完整结果 JSON 存入 `zzz_rebalance_draft.payload`（JSONB 快照，后续行情变化不影响历史草案）；`name` 必填（≤120 字符），`as_of` 可空默认当日。
+- `GET /profiles/:id/drafts`、`GET /drafts/:id`、`DELETE /drafts/:id`：草案按配置模型访问范围控制，删除为硬删除。
+- `GET /profiles/:id/worksheet.csv`：UTF-8 CSV，列：
+
+`asset_class,current_value_cny,current_percent,target_percent,deviation_percent,tolerance_percent,breach,difference_value_cny,action,trade_amount_cny`
+
+### 3.3 迁移
+
+`migrations/postgres/042_rebalance_draft.sql` 新增 `zzz_rebalance_draft`（profile、owner、name、as_of、payload、created_by、created_at 及索引）。
+
+---
+
+## 4. 测试状态
+
+- 单元测试（`zzz/rebalance/rebalance_test.go`）：模型默认值与非法币种/阈值/状态校验、目标比例合计 100% 与重复分类校验、RBAC 权限播种（保留其他模块权限，viewer 只读，editor 全量）、工作表计算（去重关联 IA 包装账户、分类聚合、超阈值买卖建议、容忍区间 hold、缺汇率告警与 `partial` 指标质量、CSV 列与数值）全部通过；`go build ./...`、`go test -short ./zzz/rebalance`、`go test -short ./zzz/asset` 通过。
+- PG 测试（`zzz/rebalance/rebalance_pg_test.go`）：`TestRebalanceProfilesAndTargetsPostgres`、`TestRebalanceWorksheetDraftPostgres` 已编写，覆盖配置模型 CRUD/目标替换/访问范围、工作表计算与 CSV、草案创建/列表/详情/删除及迁移 041 的 `asset_class` 列；受开发库网络中断影响尚未执行，待网络恢复后补跑并回写结果。
+- 生产：迁移 `041_rebalance.sql`、`042_rebalance_draft.sql` 与 `zzz-rebalance` 模块尚未部署，待按生产更新手册验收。

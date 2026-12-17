@@ -64,6 +64,12 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.DELETE("/profiles/:id", need("rebalance", "delete"), m.h.DeleteProfile)
 	r.GET("/profiles/:id/targets", need("rebalance", "read"), m.h.ListTargets)
 	r.PUT("/profiles/:id/targets", need("rebalance", "update"), m.h.ReplaceTargets)
+	r.GET("/profiles/:id/worksheet", need("rebalance", "read"), m.h.Worksheet)
+	r.GET("/profiles/:id/worksheet.csv", need("rebalance", "read"), m.h.ExportWorksheetCSV)
+	r.GET("/profiles/:id/drafts", need("rebalance", "read"), m.h.ListDrafts)
+	r.POST("/profiles/:id/drafts", need("rebalance", "update"), m.h.CreateDraft)
+	r.GET("/drafts/:id", need("rebalance", "read"), m.h.GetDraft)
+	r.DELETE("/drafts/:id", need("rebalance", "update"), m.h.DeleteDraft)
 }
 
 var _ interface {

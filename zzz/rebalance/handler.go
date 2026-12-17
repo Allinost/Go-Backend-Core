@@ -2,6 +2,7 @@ package rebalance
 
 import (
 	"errors"
+	"net/http"
 	"strconv"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
@@ -145,12 +146,105 @@ func (h *Handler) ReplaceTargets(c *gin.Context) {
 	response.Success(c, view)
 }
 
+func (h *Handler) Worksheet(c *gin.Context) {
+	id, ok := parseProfileID(c)
+	if !ok {
+		return
+	}
+	ws, err := h.svc.Worksheet(c.Request.Context(), id, h.scope(c), c.Query("as_of"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, ws)
+}
+
+func (h *Handler) ExportWorksheetCSV(c *gin.Context) {
+	id, ok := parseProfileID(c)
+	if !ok {
+		return
+	}
+	data, err := h.svc.ExportWorksheetCSV(c.Request.Context(), id, h.scope(c), c.Query("as_of"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	filename := "rebalance-" + strconv.FormatInt(id, 10) + "-worksheet.csv"
+	c.Header("Content-Disposition", "attachment; filename="+filename)
+	c.Data(http.StatusOK, "text/csv; charset=utf-8", data)
+}
+
+func (h *Handler) CreateDraft(c *gin.Context) {
+	id, ok := parseProfileID(c)
+	if !ok {
+		return
+	}
+	var req CreateDraftReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	draft, err := h.svc.CreateDraft(c.Request.Context(), id, &req, actorName(c), h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, draft)
+}
+
+func (h *Handler) ListDrafts(c *gin.Context) {
+	id, ok := parseProfileID(c)
+	if !ok {
+		return
+	}
+	resp, err := h.svc.ListDrafts(c.Request.Context(), id, h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, resp)
+}
+
+func parseDraftID(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.ParamErr(c, "无效的草案 ID")
+		return 0, false
+	}
+	return id, true
+}
+
+func (h *Handler) GetDraft(c *gin.Context) {
+	id, ok := parseDraftID(c)
+	if !ok {
+		return
+	}
+	draft, err := h.svc.GetDraft(c.Request.Context(), id, h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, draft)
+}
+
+func (h *Handler) DeleteDraft(c *gin.Context) {
+	id, ok := parseDraftID(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteDraft(c.Request.Context(), id, h.scope(c)); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, gin.H{})
+}
+
 func (h *Handler) fail(c *gin.Context, err error) {
 	var re *RebalanceError
 	if errors.As(err, &re) {
 		code := appErr.CodeParamErr
 		switch re.Code {
-		case ErrProfileNotFound, ErrSubjectNotFound:
+		case ErrProfileNotFound, ErrSubjectNotFound, ErrDraftNotFound:
 			code = appErr.CodeNotFound
 		case ErrProfileForbidden:
 			code = appErr.CodeForbidden

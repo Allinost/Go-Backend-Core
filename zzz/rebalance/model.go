@@ -1,6 +1,11 @@
 package rebalance
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/Allinost/go-backend-core/internal/pkg/dataquality"
+)
 
 const (
 	ProfileStatusActive   = "active"
@@ -104,4 +109,104 @@ type TargetItem struct {
 
 type ReplaceTargetsReq struct {
 	Items []TargetItem `json:"items" binding:"required"`
+}
+
+// WorksheetRow 单个资产分类的再平衡工作表行。
+type WorksheetRow struct {
+	AssetClass         string  `json:"asset_class"`
+	CurrentValueCNY    float64 `json:"current_value_cny"`
+	CurrentPercent     float64 `json:"current_percent"`
+	TargetPercent      float64 `json:"target_percent"`
+	DeviationPercent   float64 `json:"deviation_percent"`
+	TolerancePercent   float64 `json:"tolerance_percent"`
+	Breach             bool    `json:"breach"`
+	DifferenceValueCNY float64 `json:"difference_value_cny"`
+	Action             string  `json:"action"` // buy / sell / hold
+	TradeAmountCNY     float64 `json:"trade_amount_cny"`
+}
+
+// WorksheetResp 再平衡工作表计算结果。
+type WorksheetResp struct {
+	ProfileID             int64                               `json:"profile_id"`
+	ProfileName           string                              `json:"profile_name"`
+	AsOf                  string                              `json:"as_of"`
+	Currency              string                              `json:"currency"`
+	DriftThresholdPercent float64                             `json:"drift_threshold_percent"`
+	TotalValueCNY         float64                             `json:"total_value_cny"`
+	Rows                  []WorksheetRow                      `json:"rows"`
+	Metrics               map[string]dataquality.MetricResult `json:"metrics,omitempty"`
+	DataQuality           string                              `json:"data_quality,omitempty"`
+	Warnings              []string                            `json:"warnings,omitempty"`
+	Method                string                              `json:"method,omitempty"`
+}
+
+// Draft 再平衡工作表草案。
+type Draft struct {
+	ID          int64           `json:"id"`
+	ProfileID   int64           `json:"profile_id"`
+	OwnerUserID int64           `json:"owner_user_id"`
+	Name        string          `json:"name"`
+	AsOf        string          `json:"as_of"`
+	Payload     json.RawMessage `json:"payload"`
+	CreatedBy   string          `json:"created_by,omitempty"`
+	CreatedAt   time.Time       `json:"created_at"`
+}
+
+type DraftListResp struct {
+	Items []Draft `json:"items"`
+}
+
+type CreateDraftReq struct {
+	Name string `json:"name" binding:"required,max=120"`
+	AsOf string `json:"as_of"`
+}
+
+// 工作表内部聚合输入行（仅包内使用）。
+type worksheetAssetAccount struct {
+	ID              int64
+	Name            string
+	AccountType     string
+	Currency        string
+	LiquidityClass  string
+	AssetClass      string
+	IAAccountID     string
+	Balance         float64
+	IncludeInAssets bool
+}
+
+type worksheetAssetItem struct {
+	Name            string
+	ItemType        string
+	Currency        string
+	AssetClass      string
+	Amount          float64
+	Balance         float64
+	IncludeInAssets bool
+}
+
+type worksheetIAHolding struct {
+	AccountID  string
+	Currency   string
+	AssetClass string
+	AssetType  string
+	Value      float64
+}
+
+type worksheetIACash struct {
+	AccountID string
+	Currency  string
+	Balance   float64
+}
+
+type worksheetInput struct {
+	Profile    *Profile
+	Targets    []Target
+	AsOf       time.Time
+	Accounts   []worksheetAssetAccount
+	Items      []worksheetAssetItem
+	AssetFx    map[string]float64
+	IAExists   map[string]bool
+	IAHoldings []worksheetIAHolding
+	IACash     []worksheetIACash
+	IAFx       map[string]float64
 }

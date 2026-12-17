@@ -3,6 +3,7 @@ package rebalance
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -179,6 +180,243 @@ func (r *Repository) ReplaceTargets(ctx context.Context, profileID int64, items 
 		}
 	}
 	return tx.Commit()
+}
+
+func (r *Repository) ListWorksheetAccounts(ctx context.Context, subjectID *int64) ([]worksheetAssetAccount, error) {
+	q := `SELECT id, name, COALESCE(account_type, ''), COALESCE(currency, 'CNY'),
+		COALESCE(liquidity_class, 'liquid'), COALESCE(asset_class, ''), COALESCE(ia_account_id, ''),
+		COALESCE(balance, 0), COALESCE(include_in_assets, true)
+		FROM zzz_asset_account WHERE deleted = false`
+	args := []any{}
+	if subjectID != nil && *subjectID > 0 {
+		q += ` AND subject_id = ?`
+		args = append(args, *subjectID)
+	}
+	q += ` ORDER BY id ASC`
+	rows, err := r.query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]worksheetAssetAccount, 0)
+	for rows.Next() {
+		var a worksheetAssetAccount
+		if err := rows.Scan(&a.ID, &a.Name, &a.AccountType, &a.Currency, &a.LiquidityClass,
+			&a.AssetClass, &a.IAAccountID, &a.Balance, &a.IncludeInAssets); err != nil {
+			return nil, err
+		}
+		items = append(items, a)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) ListWorksheetItems(ctx context.Context, subjectID *int64) ([]worksheetAssetItem, error) {
+	if subjectID != nil && *subjectID > 0 {
+		// 独立条目无主体归属，按主体过滤时不纳入工作表。
+		return []worksheetAssetItem{}, nil
+	}
+	rows, err := r.query(ctx, `SELECT name, COALESCE(item_type, ''), COALESCE(currency, 'CNY'),
+		COALESCE(asset_class, ''), COALESCE(amount, 0), COALESCE(balance, 0), COALESCE(include_in_assets, true)
+		FROM zzz_asset_item WHERE deleted = false AND account_id IS NULL ORDER BY id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]worksheetAssetItem, 0)
+	for rows.Next() {
+		var it worksheetAssetItem
+		if err := rows.Scan(&it.Name, &it.ItemType, &it.Currency, &it.AssetClass,
+			&it.Amount, &it.Balance, &it.IncludeInAssets); err != nil {
+			return nil, err
+		}
+		items = append(items, it)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) WorksheetAssetFx(ctx context.Context) (map[string]float64, error) {
+	rows, err := r.query(ctx, `SELECT DISTINCT ON (currency) currency, rate_to_cny
+		FROM zzz_asset_fx_rate ORDER BY currency, rate_date DESC, id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]float64{}
+	for rows.Next() {
+		var ccy string
+		var rate float64
+		if err := rows.Scan(&ccy, &rate); err != nil {
+			return nil, err
+		}
+		out[strings.ToUpper(ccy)] = rate
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) WorksheetIAExists(ctx context.Context, subjectID *int64) (map[string]bool, error) {
+	q := `SELECT id FROM zzz_ia_accounts WHERE 1=1`
+	args := []any{}
+	if subjectID != nil && *subjectID > 0 {
+		q += ` AND subject_id = ?`
+		args = append(args, *subjectID)
+	}
+	rows, err := r.query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) WorksheetIAHoldings(ctx context.Context, subjectID *int64) ([]worksheetIAHolding, error) {
+	q := `SELECT p.account_id, COALESCE(p.currency, 'CNY'), COALESCE(a.asset_class, ''), COALESCE(a.asset_type, ''),
+		COALESCE(SUM(p.shares * CASE WHEN COALESCE(p.last_price, 0) > 0 THEN p.last_price ELSE COALESCE(p.avg_cost, 0) END), 0)
+		FROM zzz_ia_positions p
+		JOIN zzz_ia_accounts ac ON ac.id = p.account_id
+		LEFT JOIN zzz_ia_assets a ON a.id = p.asset_id
+		WHERE p.status = 'holding'`
+	args := []any{}
+	if subjectID != nil && *subjectID > 0 {
+		q += ` AND ac.subject_id = ?`
+		args = append(args, *subjectID)
+	}
+	q += ` GROUP BY p.account_id, COALESCE(p.currency, 'CNY'), COALESCE(a.asset_class, ''), COALESCE(a.asset_type, '')
+		ORDER BY p.account_id, COALESCE(p.currency, 'CNY'), COALESCE(a.asset_class, ''), COALESCE(a.asset_type, '')`
+	rows, err := r.query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]worksheetIAHolding, 0)
+	for rows.Next() {
+		var h worksheetIAHolding
+		if err := rows.Scan(&h.AccountID, &h.Currency, &h.AssetClass, &h.AssetType, &h.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, h)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) WorksheetIACash(ctx context.Context, subjectID *int64) ([]worksheetIACash, error) {
+	q := `SELECT c.account_id, COALESCE(c.currency, 'CNY'),
+		COALESCE(SUM(CASE WHEN c.flow_type IN ('deposit', 'transfer_in') THEN c.amount ELSE -c.amount END), 0)
+		FROM zzz_ia_cash_flows c
+		JOIN zzz_ia_accounts ac ON ac.id = c.account_id
+		WHERE 1 = 1`
+	args := []any{}
+	if subjectID != nil && *subjectID > 0 {
+		q += ` AND ac.subject_id = ?`
+		args = append(args, *subjectID)
+	}
+	q += ` GROUP BY c.account_id, COALESCE(c.currency, 'CNY')
+		ORDER BY c.account_id, COALESCE(c.currency, 'CNY')`
+	rows, err := r.query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]worksheetIACash, 0)
+	for rows.Next() {
+		var c worksheetIACash
+		if err := rows.Scan(&c.AccountID, &c.Currency, &c.Balance); err != nil {
+			return nil, err
+		}
+		items = append(items, c)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) WorksheetIAFx(ctx context.Context) (map[string]float64, error) {
+	rows, err := r.query(ctx, `SELECT f.base_ccy, f.quote_ccy, f.rate FROM zzz_ia_fx_rates f
+		JOIN (
+			SELECT base_ccy, quote_ccy, MAX(CONCAT(rate_date, LPAD(id::text, 10, '0'))) AS mk
+			FROM zzz_ia_fx_rates GROUP BY base_ccy, quote_ccy
+		) m ON f.base_ccy = m.base_ccy AND f.quote_ccy = m.quote_ccy
+			AND CONCAT(f.rate_date, LPAD(f.id::text, 10, '0')) = m.mk`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]float64{}
+	for rows.Next() {
+		var base, quote string
+		var rate float64
+		if err := rows.Scan(&base, &quote, &rate); err != nil {
+			return nil, err
+		}
+		out[strings.ToUpper(base)+"->"+strings.ToUpper(quote)] = rate
+	}
+	return out, rows.Err()
+}
+
+const draftCols = `id, profile_id, owner_user_id, name, to_char(as_of, 'YYYY-MM-DD'), payload, created_by, created_at`
+
+func scanDraft(scanner interface{ Scan(dest ...any) error }) (*Draft, error) {
+	var d Draft
+	var payload []byte
+	if err := scanner.Scan(&d.ID, &d.ProfileID, &d.OwnerUserID, &d.Name, &d.AsOf, &payload, &d.CreatedBy, &d.CreatedAt); err != nil {
+		return nil, err
+	}
+	if len(payload) == 0 {
+		payload = []byte("{}")
+	}
+	d.Payload = json.RawMessage(payload)
+	return &d, nil
+}
+
+func (r *Repository) CreateDraft(ctx context.Context, d *Draft, payload []byte) (*Draft, error) {
+	var id int64
+	err := r.queryRow(ctx, `INSERT INTO zzz_rebalance_draft
+		(profile_id, owner_user_id, name, as_of, payload, created_by)
+		VALUES (?, ?, ?, ?::date, ?::jsonb, ?) RETURNING id`,
+		d.ProfileID, d.OwnerUserID, d.Name, d.AsOf, string(payload), d.CreatedBy).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	return r.GetDraft(ctx, id)
+}
+
+func (r *Repository) GetDraft(ctx context.Context, id int64) (*Draft, error) {
+	row := r.queryRow(ctx, fmt.Sprintf(`SELECT %s FROM zzz_rebalance_draft WHERE id = ?`, draftCols), id)
+	return scanDraft(row)
+}
+
+func (r *Repository) ListDrafts(ctx context.Context, profileID int64) ([]Draft, error) {
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT %s FROM zzz_rebalance_draft
+		WHERE profile_id = ? ORDER BY created_at DESC, id DESC`, draftCols), profileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]Draft, 0)
+	for rows.Next() {
+		d, err := scanDraft(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, *d)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) DeleteDraft(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `DELETE FROM zzz_rebalance_draft WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (r *Repository) SubjectAccessible(ctx context.Context, subjectID, userID int64, all bool) (bool, bool, error) {
