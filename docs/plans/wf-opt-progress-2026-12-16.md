@@ -42,6 +42,7 @@
 | WFO-31 | doing | 新增 financehealth/goals/wealth/rebalance/backup 25 个 MCP/OpenClaw 集成动作；只读 `owner:read`、写动作 `owner:write` + `Mutating=true` 复用幂等与集成审计日志；单测/构建通过，生产 API Key/MCP 调用与审计验收待网络恢复后执行。 |
 | WFO-28 | doing | 新增 043 迁移（预算组/分类项/单月覆盖）与接口：预算组 CRUD、分类项全量替换、单月覆盖替换/清除、月度计划计算（默认月预算/单月 override/未用预算结转 12 个月上限/实际支出/剩余/使用率/超支）、源月覆盖复制到目标月；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 | WFO-29 | doing | 新增 `GET /zzz-asset/spending-insights`：窗口内总支出/月均/环比、Top 分类占比与环比、月度趋势（含每月最高分类）、最大单笔支出与摘要 highlights；复用已过账费用凭证口径；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
+| WFO-30 | doing | 前端 `Go-Frontend-Core` `59c1d45` 预算 Tab 升级：默认「预算组月度计划」（预算组 CRUD、主体/状态、分类项配置、单月覆盖保存/清除、月度计划汇总与结转/使用率表、复制月份）、「支出洞察」（主体/月份/月数/TopN 筛选、汇总卡片、摘要、Top 分类、月度趋势条、最大单笔）、并保留「旧版预算与分类规则」按需加载；类型/API 封装对齐 043 接口；本地 typecheck/build 通过（12.39s，1582 modules）；真实页面回归待网络恢复。 |
 | WFO-32 | doing | 新增 044 迁移与 `zzz-observability` 模块：财务健康/调度/备份/导入待复核统一状态快照、Prometheus 指标、Webhook 告警扫描（critical/error findings + 近 24h 失败备份，tag=`observability`，12h 冷却去重）、`observability_alert_scan` 15m 调度任务、`observability.status/scan` 集成动作；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 | WFO-33 | doing | 本地可执行部分已完成：新增 `scripts/wfopt-local-verify.sh`/`.ps1` 与 `docs/plans/wf-opt-local-regression-2026-12-17.md`；后端 `go build ./...`、`go test -short -p 1 -timeout 600s ./...` 全仓库通过；前端 `npm run typecheck`、`npm run build`（22.16s）通过；PG 集成测试、真实页面回归、真实券商对账单与生产恢复演练仍待网络恢复/后续窗口执行。 |
 | WFO-34 | doing | 发布说明与风险登记：`docs/plans/wf-opt-release-notes-2026-12-17.md`（范围、提交/迁移清单、风险登记 R-01..R-08、回滚/发布检查、验收摘要）已完成本地收尾；生产项目管理状态回写清单已整理，待网络恢复后按实际验证结果同步。 |
@@ -103,6 +104,8 @@
   - 前端 `c823df7` feat(goals): add goals page with shares and projection（Go-Frontend-Core）
   - `1b4652a` docs(progress): record WFO-22 goals frontend implementation
   - 前端 `820a309` feat(wealth): add unified wealth overview page and dashboard card（Go-Frontend-Core）
+  - `b0cbf0b` docs(progress): record WFO-24 wealth frontend implementation
+  - 前端 `59c1d45` feat(asset): add budget groups plan and spending insights UI（Go-Frontend-Core）
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run

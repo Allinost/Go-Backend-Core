@@ -547,6 +547,12 @@ npm run dev -- --host 127.0.0.1 --port 3000
 |---|---|---|---|
 | WFO-BE-73 | 财富总览页面与仪表盘卡片下钻 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `820a309` 新增 `/modules/zzz/wealth` 页面、`types/wealth.ts`、`api/wealth.ts` 与仪表盘财富总览卡片；侧边栏配置 v6 迁移；支持主体筛选、汇总指标、资产维度拆分与缺汇率提示、关联对账下钻、投资账户下钻、指标质量契约与详情；仪表盘卡片按 `wealth.read` 权限显隐；`npm run typecheck`、`npm run build`（12.84s，1575 modules）通过；真实页面联调与权限验收待网络恢复后执行 |
 
+### 5.42 2026-12-17 WFO-30 预算组/支出洞察前端升级（本地可执行部分）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-74 | 资产预算 Tab 升级（预算组计划/支出洞察/旧版） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `59c1d45` 新增 `BudgetGroupsPanel.vue`、`SpendingInsightsPanel.vue` 与 `types/asset.ts`/`api/asset.ts` 预算组/洞察封装；预算 Tab 默认展示预算组月度计划（组 CRUD、分类项配置、单月覆盖/清除、结转/使用率计划、复制月份），支出洞察支持主体/月份/月数/TopN 与趋势/分类/大额明细，旧版预算与规则按需加载；`npm run typecheck`、`npm run build`（12.39s，1582 modules）通过；真实页面联调与 `UATPROD-` 验收待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

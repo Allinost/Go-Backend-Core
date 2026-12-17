@@ -27,6 +27,7 @@
 | WFO-24（本地） | 前端财富总览页面与仪表盘卡片、关联对账/投资账户/指标质量下钻（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `820a309` |
 | WFO-25/26 | 资产分类字段、配置模型与目标权重、再平衡工作表/草案/CSV | `041_rebalance.sql`、`042_rebalance_draft.sql` | `eb1afd4`、`09a4547` |
 | WFO-28/29 | 预算组/默认月度计划/单月覆盖/rollover/复制、支出洞察 API | `043_budget_plan.sql` | `5288a0a` |
+| WFO-30（本地） | 前端预算 Tab 升级：预算组月度计划/分类项/单月覆盖/复制月份与支出洞察页签（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `59c1d45` |
 | WFO-31 | 25 个 MCP/OpenClaw 集成动作（health/goals/wealth/rebalance/backup），复用作用域/幂等/审计 | 无 | `4ee55a6` |
 | WFO-32 | 可观测性状态/指标/告警扫描（Webhook tag=`observability`，12h 冷却）、15m 调度任务 | `044_observability.sql` | `8e8d132` |
 | WFO-33（本地） | 本地构建/short 全量回归、前端 typecheck/build、验收清单与脚本 | 无 | 本次收尾提交 |
