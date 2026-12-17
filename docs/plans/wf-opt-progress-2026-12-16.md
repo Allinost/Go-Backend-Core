@@ -23,7 +23,7 @@
 | WFO-07 | doing | 已编写检查器注册/hash/汇总/权限播种单测与 TestFinanceHealthCheckersPostgres；短测和 go build 通过；2026-12-16 网络恢复后 PG 测试 `./zzz/financehealth`（-p 1）通过 59.5s；真实页面待后续。 |
 | WFO-08 | doing | 新增 internal/modules/backup、033_backup_job.sql、模块化导出 manifest/表与模块 checksum/RustFS(及 MinIO/内存降级)存储/异步任务 API；单测通过，PG/生产待验证。 |
 | WFO-09 | doing | 实现只读恢复 dry-run（manifest/大小/SHA256/逐表校验/迁移版本/表字段兼容性报告），新增演练报告模板；单测通过，真实生产演练未执行。 |
-| WFO-10 | doing | 新增 internal/pkg/dataquality 统一契约；IA 收益/风险与资产-IA 对账结果增加 metrics/data_quality/warnings/as_of/method/na_reason、xirr_window、annualized_window、drawdown_detail；短测与构建通过，生产验收待执行。 |
+| WFO-10 | doing | 新增 internal/pkg/dataquality 统一契约；IA 收益/风险与资产-IA 对账结果增加 metrics/data_quality/warnings/as_of/method/na_reason、xirr_window、annualized_window、drawdown_detail；短测与构建通过，生产验收待执行。前端 `Go-Frontend-Core` 收益率/风险指标页展示指标质量契约（统一 `MetricQualityPanel`：data_quality/警告/N/A 原因/口径表）、XIRR 窗口、回撤与年化窗口明细；风险卡片对 N/A 指标显示原因而非 0 值；本地 typecheck/build 通过（11.95s，1596 modules）；真实页面回归待网络恢复。 |
 | WFO-11 | doing | 新增 `/zzz-ia/analytics/attribution`：投入/取出/划转/净外部流、分红/已实现/未实现/FX/费用/税/残差分项、分币种敞口与汇率明细、统一 metrics 质量契约、残差容差超限 partial 警告；短测通过，PG/生产待验证。前端 `Go-Frontend-Core` 新增「绩效归因」解释面板（收益与风险 → 绩效归因，`AttributionView.vue`：期初/期末资产、净外部流、总损益、残差校验、分项卡片与恒等式校验、分币种敞口/汇率/FX 明细表、指标质量契约表；本地 typecheck/build 通过（15.44s，1593 modules）；真实页面回归待网络恢复）。 |
 | WFO-12 | doing | 新增 034 迁移与导入批次/逐行待复核表；CSV/JSON 行级宽松解析，问题行入待复核队列；新增批次/行列表、确认、忽略、修正重导 API；短测通过，2026-12-16 PG 套件 `./zzz/ia`（399.2s）通过，生产待部署。 |
 | WFO-13 | doing | 前端 `Go-Frontend-Core` `631c348` 新增「导入待复核」页签（`ImportReviewView.vue`，支持批次/状态/账户筛选分页、复核明细、确认/忽略带备注、修正重导编辑解析字段、`duplicate` 提示）；`ImportView` 结果增加 `batch_id/pending_review` 展示与「去复核」跳转；本地 typecheck/build 通过（12.31s，1567 modules）；真实页面回归与 `UATPROD-` 联调验收待网络恢复后执行。 |
@@ -118,6 +118,8 @@
   - 前端 `34da102` feat(ia): add performance attribution explanation panel（Go-Frontend-Core）
   - `90cee87` feat(ia-docs): record performance attribution frontend panel
   - 前端 `546ca0f` feat(ia): add canonical asset metadata and provider override editing（Go-Frontend-Core）
+  - `629068a` feat(ia-docs): record canonical asset editing frontend
+  - 前端 `b42698a` feat(ia): show data quality contract in returns and risk views（Go-Frontend-Core）
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
