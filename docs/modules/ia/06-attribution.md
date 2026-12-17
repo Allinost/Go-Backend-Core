@@ -82,4 +82,5 @@
   - `CNY->USD` 与 `USD->CNY` 键兼容、CNY 恒为 1、未知币种缺汇率；
   - 缺期末/期初汇率回退警告与 `fallback` 标记；
   - 残差容差 `max(1, 0.1%)`。
-- PG 端到端：2026-12-16 网络恢复后 `./zzz/ia` PG 套件（`-p 1`）399.2s 全通过；生产接口与前端解释面板待执行；状态记录在 `docs/testing/finance-uat/README.md`。
+- PG 端到端：2026-12-16 网络恢复后 `./zzz/ia` PG 套件（`-p 1`）399.2s 全通过；生产接口待验收；状态记录在 `docs/testing/finance-uat/README.md`。
+- 前端解释面板（本地实现）：`Go-Frontend-Core` 在「收益与风险」新增「绩效归因」Tab（`AttributionView.vue`，支持账户/日期区间筛选）：展示数据质量/区间/口径、期初/期末资产、净外部资金流（投入/取出/划转净额）、总损益、残差容差与超限标识、分项卡片及恒等式校验、分币种敞口/本地损益/汇率/FX 与各分项 CNY 明细表、指标质量契约（warnings/na_reason/method）；IA 旧链接 `?tab=attribution` 兼容映射到 `performance/attribution`；本地 `npm run typecheck`、`npm run build`（15.44s，1593 modules）通过；真实页面联调待网络恢复后执行。

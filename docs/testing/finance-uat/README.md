@@ -565,6 +565,13 @@ npm run dev -- --host 127.0.0.1 --port 3000
 |---|---|---|---|
 | WFO-BE-76 | 资产再平衡三步工作区（配置模型/目标权重/工作表与草案） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `547f7eb` 新增 `/modules/zzz/rebalance` 页面、`types/rebalance.ts`、`api/rebalance.ts`，侧边栏配置 v8 迁移加入「资产再平衡」；支持配置模型 CRUD 与筛选分页、目标权重编辑与 100% 校验、工作表计算与指标/警告/建议表、CSV 导出、草案保存/列表/快照详情/删除，按 `rebalance.*` 权限控制写操作；`npm run typecheck`、`npm run build`（13.82s，1590 modules）通过；真实页面联调与 `UATPROD-` 验收待网络恢复后执行 |
 
+### 5.45 2026-12-17 WFO-11 绩效归因前端解释面板（本地可执行部分）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-77 | 财务健康旧短路径跳转映射与前端旧路径重定向 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `eb10b6f` 将 finding `navigate_to` 的 `/asset`、`/ia` 等后端短路径映射到 `/modules/zzz/*` 路由，并添加 `/asset`、`/ia`、`/financehealth`、`/goals`、`/wealth`、`/rebalance` 兼容重定向；`npm run typecheck`、`npm run build`（17.13s，1590 modules）通过 |
+| WFO-BE-78 | 绩效归因解释面板（分项/币种/指标质量） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 在收益与风险新增「绩效归因」Tab（`AttributionView.vue`、`types/ia.ts`、`api/ia.ts`），支持账户/区间筛选、期初/期末资产与净外部流/总损益/残差校验、分项卡片与恒等式校验、分币种敞口/汇率/FX 明细表、指标质量契约表及 IA 旧链接 `?tab=attribution` 映射；`npm run typecheck`、`npm run build`（15.44s，1593 modules）通过；真实页面联调与生产验收待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

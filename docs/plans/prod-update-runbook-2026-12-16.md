@@ -2,7 +2,7 @@
 
 > 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
 > 代码提交基线：`c25cd73`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01`、`ce858fe`、`969d240`、`d7905c8`、`eb1afd4`、`09a4547`、`4ee55a6`、`5288a0a`、`8e8d132`、`4d350cc`、`c25cd73` 及后续文档提交）
-> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab、WFO-13「导入待复核」Tab、WFO-22「理财目标」页面、WFO-24「财富总览」页面/仪表盘卡片、WFO-30 预算组/支出洞察升级、WFO-05「财务健康」页面/仪表盘健康卡片与 WFO-27「资产再平衡」三步工作区（`2e0da37`、`631c348`、`c823df7`、`820a309`、`59c1d45`、`971c02e`、`547f7eb`、跳转修复 `eb10b6f`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 基线 `f5ecf4c`（以最终提交为准），无需重新构建 NKUI。部署前端前需确认后端 `c25cd73` 已上线（lots/import review/Goals/Wealth/预算组与支出洞察/financehealth/rebalance 接口与前端页面配套）；前端侧边栏配置版本升至 v8，旧配置会自动迁移并加入「理财目标」「财富总览」「财务健康」「资产再平衡」菜单。
+> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab、WFO-13「导入待复核」Tab、WFO-22「理财目标」页面、WFO-24「财富总览」页面/仪表盘卡片、WFO-30 预算组/支出洞察升级、WFO-05「财务健康」页面/仪表盘健康卡片、WFO-27「资产再平衡」三步工作区与 WFO-11「绩效归因」解释面板（`2e0da37`、`631c348`、`c823df7`、`820a309`、`59c1d45`、`971c02e`、`547f7eb`、跳转修复 `eb10b6f`、绩效归因 `34da102`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 基线 `f5ecf4c`（以最终提交为准），无需重新构建 NKUI。部署前端前需确认后端 `c25cd73` 已上线（lots/import review/Goals/Wealth/预算组与支出洞察/financehealth/rebalance/attribution 接口与前端页面配套）；前端侧边栏配置版本升至 v8，旧配置会自动迁移并加入「理财目标」「财富总览」「财务健康」「资产再平衡」菜单。
 > 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
 > 发布说明与风险登记：[wf-opt-release-notes-2026-12-17.md](wf-opt-release-notes-2026-12-17.md)
 > 本地离线验证脚本：`scripts/wfopt-local-verify.sh`；本地回归记录：[wf-opt-local-regression-2026-12-17.md](wf-opt-local-regression-2026-12-17.md)
@@ -220,6 +220,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - WFO-30 验收：部署前端 `59c1d45` 后真实页面打开资产 →「预算」，验证预算组月度计划页签（`UATPROD-` 预算组创建/编辑/分类项/单月覆盖/复制月份/删除、计划表结转与使用率）、支出洞察页签（主体/月份/月数/TopN 筛选与数据展示）及旧版页签按需加载；写入验收仅使用 `UATPROD-` 前缀测试数据并清理。
 - WFO-05 验收：部署前端 `971c02e` 后真实页面仪表盘显示财务健康摘要卡片（`finance.health.read` 权限），点击进入「财务健康」验证分类/级别筛选、显示已忽略、立即检查、忽略备注、自动修复按钮与忽略记录，以及无 `finance.health.update` 用户不显示写操作按钮；生产写操作仅针对测试数据并清理。
 - WFO-27 验收：部署前端 `547f7eb` 后真实页面打开侧边栏「资产再平衡」，验证三步：创建/编辑/删除 `UATPROD-` 配置模型；编辑目标权重并验证合计 100% 校验与保存；计算工作表（含 `as_of`）、检查偏离/触发/买卖建议、导出 CSV、保存草案/查看快照/删除草案；核对 viewer 仅只读、editor 可写，验收后清理 `UATPROD-` 数据。
+- WFO-11 验收：真实页面打开 IA →「收益与风险」→「绩效归因」，验证账户/日期筛选、期初/期末资产与净外部流/总损益/残差容差、分项卡片与恒等式校验、分币种表格与 FX 影响、指标质量契约及 warnings/na_reason；核对页面数值与 `GET /zzz-ia/analytics/attribution` 一致；同时验证财务健康 finding「跳转处理」能进入对应模块页面。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）

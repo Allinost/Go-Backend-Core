@@ -14,7 +14,7 @@
 | WFO-05（本地） | 前端财务健康中心页面与仪表盘健康摘要卡片（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `971c02e` |
 | WFO-08/09 | 备份导出 manifest/checksum/异步任务、只读恢复 dry-run、演练模板 | `033_backup_job.sql` | `8e6dae1` |
 | WFO-10 | 统一指标质量契约 `MetricResult`（value/data_quality/warnings/na_reason/as_of/method） | 无 | `03aa3cd` |
-| WFO-11 | 绩效归因与多币种 FX 拆分、残差容差警告 | 无 | `0e0311d` |
+| WFO-11 | 绩效归因与多币种 FX 拆分、残差容差警告；前端「绩效归因」解释面板（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | `0e0311d`、前端 `34da102` |
 | WFO-12 | IA 导入待复核队列、逐行宽松解析、确认/忽略/修正重导 API | `034_ia_import_review.sql` | `8ac6157` |
 | WFO-13（本地） | 前端「导入待复核」页签、复核操作（确认/忽略/修正重导）、导入结果 `batch_id/pending_review` 与跳转（本地 typecheck/build 通过，真实页面待网络恢复） | 无 | 前端 `631c348` |
 | WFO-14/16 | 统一 marketdata Provider 注册表/FXResolver（历史/反向/传递/最近/GBp-GBX） | 无 | `2328b46` |
