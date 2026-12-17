@@ -94,7 +94,7 @@ curl -fsS -H "$AUTH" "$BASE/integration/actions"
 | R-06 | 生产备份恢复演练与真实恢复未执行 | 备份策略有效性未实证 | 使用模板与 `/backup` API 在测试窗口执行导出 + dry-run，记录报告与清理结果 | WFO-33 |
 | R-07 | 原 code 仓库存在无关未提交状态（删除 OpenResty 配置、IA 两个文件行尾、`.tmp/`、`easytier-panic.log`） | 误提交会污染发布内容 | 所有提交均显式指定路径；发布前 `git status --short` 核对，避免 `git add -A` | 发布前 |
 | R-08 | 新模块接口未经过生产真实页面回归，前端依赖字段可能与最终响应存在细节差异 | 页面接入返工 | 新接口响应结构均有文档与单测；生产只读验收先用 API 校验字段后再接前端 | 前端联调 |
-| R-09 | 并行工作区 `NKUI` 仍有大量未提交文件改动，期间曾因 `Vue3/src/components/Tabs.vue` 类型错误导致 `npm run typecheck` 失败 | 最终发布基线不确定，需 NKUI 收敛后才能确认前端验证 | 非本轮改动，未触碰/回退该仓库；NKUI 修复有进展后已复跑 `npm run typecheck`、`npm run build` 通过（17.13s，1590 modules）；发布前需等待 NKUI 最终提交并重跑 `scripts/wfopt-local-verify.ps1` | 前端本地验证 |
+| R-09 | 并行工作区 `NKUI` 仍有未提交文件改动，期间曾因 `Vue3/src/components/Tabs.vue` 类型错误导致 `npm run typecheck` 失败 | 最终发布基线不确定，需 NKUI 收敛后才能确认前端验证 | 非本轮改动，未触碰/回退该仓库；NKUI 修复后已复跑 `npm run typecheck`、`npm run build` 及完整 `scripts/wfopt-local-verify.ps1` 通过（前端 build 11.82s，1608 modules）；发布前需等待 NKUI 最终提交并重跑脚本确认 | 前端本地验证 |
 
 ---
 

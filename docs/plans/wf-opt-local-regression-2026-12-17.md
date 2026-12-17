@@ -36,7 +36,7 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 | 后端 `zzz/ia` 短测 | `go test -short ./zzz/ia` | 通过 | WFO-19 批次 API 增强（账户/标的名称、筛选 summary）后复跑 |
 | 后端静态检查 | `go vet ./...` | 通过 | 本轮全仓库无 vet 告警；本轮新增/修改模块 `gofmt -l` 无输出（`zzz/asset` 既有文件未格式化未触碰） |
 | 前端 WFO-05/13/19/22/24/27/30 页面 | 真实页面操作 | 待执行（网络中断） | 本地仅完成 typecheck/build，未做真实页面验证与 PG 联调 |
-| 本地验证脚本（复跑） | `powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1` | 后端通过；前端后续复跑通过 | 脚本内 `go build ./...` 与 `go test -short -count=1 -p 1 -timeout 600s ./...` 全部包通过；脚本执行时曾遇并行 `NKUI` 未提交改动导致 `Tabs.vue(112,26) TS2345`，未触碰 NKUI；随后 NKUI 并行修复有进展，明确复跑 `npm run typecheck`、`npm run build` 均通过（17.13s，1590 modules）。NKUI 仍有未提交修改，发布前需以其最终提交重跑本地验证脚本确认。 |
+| 本地验证脚本（最终复跑） | `powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1` | 通过（`wfopt local verify ok`） | 脚本内 `go build ./...` 与 `go test -short -count=1 -p 1 -timeout 600s ./...` 全部包通过；前端 `npm run typecheck` 通过；前端 `npm run build` 通过（11.82s，1608 modules）。此前曾因并行 `NKUI` 未提交改动报 `Tabs.vue(112,26) TS2345`，未触碰 NKUI；NKUI 修复进展后全链路已恢复通过，发布前仍需以其最终提交再跑一次脚本确认。 |
 | PG 集成测试 | 需要 `TEST_DATABASE_URL` | 待执行（网络中断） | 待执行清单见第 3 节 |
 | 真实页面回归 | 需要可达后端/前端环境 | 待执行（网络中断） | 前端任务 WFO-05/13/19/22/24/27/30、WFO-11 绩效归因面板、WFO-15 标的规范化编辑、WFO-10 指标质量展示、WFO-14/16 市场数据源页面、WFO-32 可观测性页面及 WFO-08/09 备份与恢复演练页面已完成本地实现，仍需真实页面验证与 PG 联调 |
 | 生产恢复演练 | 生产维护窗口 | 待执行 | 使用 `production-backup-restore-drill-template.md` |
