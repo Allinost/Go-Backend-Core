@@ -446,9 +446,9 @@ npm run dev -- --host 127.0.0.1 --port 3000
 
 | ID | 用例 | 状态 | 备注 |
 |---|---|---|---|
-| WFO-BE-39 | Lot 表与 replay 生成/平仓 | 通过 | 新增 `036_ia_lot.sql` 与 `Lot` 模型/仓储；FIFO replay 生成买/配股/红利再投资批次，卖出按 FIFO 扣减并累计批次已实现净收益，重放幂等重建批次 |
+| WFO-BE-39 | Lot 表与 replay 生成/平仓 | 通过 | 新增 `038_ia_lot.sql`（环境库已有并行 036/037，顺延为 038）与 `Lot` 模型/仓储；FIFO replay 生成买/配股/红利再投资批次，卖出按 FIFO 扣减并累计批次已实现净收益，重放幂等重建批次 |
 | WFO-BE-40 | 批次查询与回填校验 API | 通过 | 新增 `GET /lots`（分页+summary）与 `POST /tasks/backfill-lots`（遍历 FIFO 账户重放并校验持仓份额/成本与未平仓批次合计） |
-| WFO-BE-41 | 批次 PG/生产验证 | 待执行 | 已编写 `TestFIFOLotsAndBackfillPostgres`；PG 定点测试运行中/待记录结果，生产部署 036 与回填接口待执行 |
+| WFO-BE-41 | 批次 PG/生产验证 | 通过（PG）；生产待执行 | 2026-12-17 开发库已应用 038 迁移，`TestFIFOLotsAndBackfillPostgres` 定点测试通过（58.06s）；生产已有并行 036/037 结构但无 `zzz_ia_lot`，生产 038 部署、`POST /tasks/backfill-lots` 与 `/lots` 验收待执行 |
 
 ## 6. 缺陷记录
 

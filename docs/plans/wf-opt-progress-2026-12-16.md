@@ -28,11 +28,12 @@
 | WFO-14 | doing | 新增 internal/services/marketdata Provider 注册表（优先级/启用/独立断路器/健康快照）；资产 FX 同步与 IA quote Registry 接入并按优先级 fallback；新增 FX Provider 健康/更新 API 与 IA quote Provider 健康 API；短测通过，2026-12-16 `TestSyncFxRatesPostgres` PG 通过（65.1s），生产待验证。 |
 | WFO-16 | doing | 新增 FXResolver：历史日期最近可用、直接/反向/传递推导、多日期合成告警、过期标记、GBp/GBX 归一化；新增 /zzz-asset/fx-rates/resolve 并接入记账/保险汇率查询；短测通过，PG/生产待验证。 |
 | WFO-15 | doing | 新增 035 迁移：资产 canonical_ticker/MIC/asset_class/region/provider_symbols；创建/更新自动派生并保留自定义；行情 Provider 支持 symbol override；手动汇率优先已落地；短测通过，2026-12-16 `./zzz/ia` PG 套件（含 035 迁移重放，399.2s）通过，生产与前端编辑页待后续。 |
-| WFO-17 | doing | 新增 036 迁移与 zzz_ia_lot：FIFO 重放生成/平仓批次、剩余份额/成本/已实现收益；新增 /lots 与 /tasks/backfill-lots 回填校验 API；短测通过，PG 定点测试与生产部署/回填待后续。 |
+| WFO-17 | review | 新增 038 迁移（环境库已存在并行 036/037，顺延为 038）与 zzz_ia_lot：FIFO 重放生成/平仓批次、剩余份额/成本/已实现收益；新增 /lots 与 /tasks/backfill-lots 回填校验 API；短测与构建通过，2026-12-17 `TestFIFOLotsAndBackfillPostgres` PG 通过（58.06s），开发库已应用 038；生产部署/回填待后续。 |
 
 - 2026-12-16 网络恢复后已复测：开发库 PG 测试通过（financehealth 59.5s、backup 50.6s、ia 399.2s、asset fx sync 65.1s），生产 Web/API `go.hailong.site:8408` 可达，服务已部署至 `8ba9a01`/迁移 035，健康检查与全部新增只读接口（financehealth/backup/providers/attribution/assets/import review）返回 200。
 - 2026-12-17 已通过生产 API 补写项目任务状态与进度日志：WFO-01/02/03/04/06/08/09/10/11/12/14/15/16 → `review`；WFO-07、WFO-17 → `doing`；其余保持 `todo`。
-- WFO-17 本地短测与构建通过；PG 定点 Lot 测试执行时开发库连接超时（21s），待网络恢复后复测；尚未部署生产 036 与执行生产回填。
+- WFO-17 本地短测与构建通过；2026-12-17 开发库 `_migrations` 检查确认已应用至 38（并行 036_ia_account_fee_rates、037_ia_position_import_and_cash_link，加 038_ia_lot），并已执行 `TestFIFOLotsAndBackfillPostgres` 通过（58.06s）；尚未部署生产 038 与执行生产回填。
+- 2026-12-17 结构与迁移检查：生产管理 API `/migrate/tables` 显示已有 `zzz_ia_opening_positions`、`zzz_ia_position_snapshots` 与账户 `etf_commission_rate/extra_fee_rate`（对应并行 036/037），但 `zzz_ia_lot` 尚不存在（038 未应用）；生产 `/migrate/schema/migrations` 当前只列出 001–027 文件，部署时需确认服务器迁移目录完整并包含 038 后再执行迁移与校验。
 - 生产更新执行步骤、构建/迁移/重启/验收/回滚命令已保存到 [`docs/plans/prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)；生产直接拉取 `feature-V3` 后按该手册执行即可。
 
 ## 2. 明确不吸收的 Wealthfolio 部分

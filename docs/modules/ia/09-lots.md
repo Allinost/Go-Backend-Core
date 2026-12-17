@@ -1,6 +1,6 @@
 # IA 成本批次（FIFO Lot）与回填（WFO-17）
 
-> 迁移：`migrations/postgres/036_ia_lot.sql`
+> 迁移：`migrations/postgres/038_ia_lot.sql`（环境库已占用 036/037 并行迁移，本迁移顺延为 038）
 > 代码：`zzz/ia/lot_model.go`、`lot_repository.go`、`lot_service.go`、`lot_handler.go`；`service.go` replay 引擎
 > 目标：新增 `zzz_ia_lot` 表，FIFO 重放生成开仓/平仓批次并保存剩余份额/成本/已实现收益；提供 FIFO 账户批次回填与校验。
 
@@ -46,5 +46,6 @@
 ## 3. 测试状态（2026-12-17）
 
 - 已通过：`go test -short ./zzz/ia`、`go build ./...`。
-- 已编写：`TestFIFOLotsAndBackfillPostgres`（FIFO 两次买入 100@10/100@20，卖出 150@30；校验 2 个批次、1 open/1 closed、未平份额 50、未平成本 1000、累计已实现 2500；校验 `BackfillLots` validated=true 且重放幂等）。PG 执行结果待网络返回后记录。
-- 生产状态：未部署 036 迁移；生产更新手册将加入 `POST /zzz-ia/tasks/backfill-lots` 执行步骤。
+- 已通过（PG）：`TestFIFOLotsAndBackfillPostgres`（FIFO 两次买入 100@10/100@20，卖出 150@30；校验 2 个批次、1 open/1 closed、未平份额 50、未平成本 1000、累计已实现 2500；校验 `BackfillLots` validated=true 且重放幂等），2026-12-17 执行通过 58.06s。
+- 开发库结构检查：`gobackendcore._migrations` 已应用至 38，其中 036_ia_account_fee_rates.sql、037_ia_position_import_and_cash_link.sql 为环境并行迁移，本任务迁移顺延为 038_ia_lot.sql 并已成功应用；`zzz_ia_lot` 表已创建。
+- 生产状态：通过管理 API 检查，生产已有并行 036/037 对应结构，但 `zzz_ia_lot` 尚不存在；038 迁移、`POST /zzz-ia/tasks/backfill-lots` 回填与 `GET /zzz-ia/lots` 验收待按生产更新手册执行。

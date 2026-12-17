@@ -16,7 +16,7 @@
 | IA 导入待复核 `zzz/ia/import_review` | `034_ia_import_review.sql` | CSV/JSON 导入行级宽松解析，批次与逐行状态落库（原始行/解析告警/复核状态）；新增批次/行查询、确认、忽略、修正重导 API |
 | 统一市场数据 `marketdata` + FX 解析 | 无 | 共享 Provider 注册表（优先级/启用/独立断路器/健康状态）；FX 同步与 IA 行情接入 fallback；手动汇率优先；FX 历史/反向/传递/最近可用/GBp/GBX 归一化与过期标记；新增 Provider 健康/更新与汇率解析 API |
 | IA 资产主数据规范化 | `035_ia_asset_canonical.sql` | `zzz_ia_assets` 增加 canonical_ticker/MIC/asset_class/region/provider_symbols 并回填；创建/更新自动派生并保留自定义；行情 Provider 支持 symbol override |
-| IA 成本批次 Lot | `036_ia_lot.sql` | 新增 `zzz_ia_lot`；FIFO 重放生成/平仓批次与已实现收益；`GET /lots` 与 `POST /tasks/backfill-lots` 回填校验 |
+| IA 成本批次 Lot | `038_ia_lot.sql` | 新增 `zzz_ia_lot`；FIFO 重放生成/平仓批次与已实现收益；`GET /lots` 与 `POST /tasks/backfill-lots` 回填校验（环境库已有并行 036/037，顺延为 038） |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -84,8 +84,13 @@ ls -lh /opt/allinost/Go-Backend-Core/bin/server /opt/allinost/Go-Backend-Core/bi
 优先在**重启新二进制前**由现有后端调用迁移接口（现有进程按挂载目录读取新迁移文件，032/033 均为新增表/权限结构，低风险）：
 
 ```bash
+# 先确认服务器仓库迁移目录完整（至少应包含 001..038）
+ls migrations/postgres | tail -n 8
+curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations | head -c 500
+# 2026-12-17 检查发现生产该接口仅列出 001..027 文件，说明运行进程的 migrations 目录可能是旧挂载/旧工作目录；
+# 若 ls 已有 038 但接口仍只列到 027，先完成第 4 节重启让新二进制挂载/读取最新目录，再执行迁移接口。
 curl -fsS -X POST http://127.0.0.1:29090/api/v1/migrate/schema/migrate
-# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql、035_ia_asset_canonical.sql、036_ia_lot.sql
+# 期望 files 包含 032_finance_health.sql、033_backup_job.sql、034_ia_import_review.sql、035_ia_asset_canonical.sql、038_ia_lot.sql
 curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations
 ```
 
@@ -107,7 +112,7 @@ docker compose logs --tail=120 backend | grep -E 'financehealth|backup:|资产|�
 - `financehealth: 财务健康中心模块初始化完成`
 - `backup: 使用 RustFS 存储导出产物`（若出现未初始化告警，先检查 RustFS 接线，再使用备份接口）
 - 健康检查返回 200，PostgreSQL/Redis/RustFS 均为 up。
-- 迁移校验：`_migrations` 最大版本不低于 36，且 032/033/034/035/036 均已应用。
+- 迁移校验：`_migrations` 最大版本不低于 38，且 032/033/034/035/038 均已应用；生产/开发库已存在并行迁移 036_ia_account_fee_rates.sql 与 037_ia_position_import_and_cash_link.sql，请勿覆盖或重复编号。
 - WFO-17 上线后执行 FIFO 批次回填并确认校验无错误（如存在特殊公司行为导致校验失败，先记录 errors 再评估修复，不自动改流水）：
   ```bash
   curl -fsS -X POST -H "$AUTH" "$BASE/zzz-ia/tasks/backfill-lots" -o /tmp/ia-backfill-lots.json
