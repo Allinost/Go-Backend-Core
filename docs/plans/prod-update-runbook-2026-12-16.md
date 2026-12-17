@@ -2,7 +2,7 @@
 
 > 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
 > 代码提交基线：`c25cd73`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01`、`ce858fe`、`969d240`、`d7905c8`、`eb1afd4`、`09a4547`、`4ee55a6`、`5288a0a`、`8e8d132`、`4d350cc`、`c25cd73` 及后续文档提交）
-> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab、WFO-13「导入待复核」Tab 与 WFO-22「理财目标」页面（`2e0da37`、`631c348`、`c823df7`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 仍为 `f5ecf4c`，无需重新构建 NKUI。部署前端前需确认后端 `c25cd73` 已上线（lots 返回 `account_name/asset_code/asset_name` 与筛选 summary，导入复核接口、Goals 接口与前端页面配套）；前端侧边栏配置版本升至 v5，旧配置会自动迁移并加入「理财目标」菜单。
+> 前端：`Go-Frontend-Core` 已包含本地 WFO-19「成本批次」Tab、WFO-13「导入待复核」Tab、WFO-22「理财目标」页面与 WFO-24「财富总览」页面/仪表盘卡片（`2e0da37`、`631c348`、`c823df7`、`820a309`，typecheck/build 通过；页面真实操作待联调验收）；`NKUI` 仍为 `f5ecf4c`，无需重新构建 NKUI。部署前端前需确认后端 `c25cd73` 已上线（lots/import review/Goals/Wealth 接口与前端页面配套）；前端侧边栏配置版本升至 v6，旧配置会自动迁移并加入「理财目标」「财富总览」菜单。
 > 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
 > 发布说明与风险登记：[wf-opt-release-notes-2026-12-17.md](wf-opt-release-notes-2026-12-17.md)
 > 本地离线验证脚本：`scripts/wfopt-local-verify.sh`；本地回归记录：[wf-opt-local-regression-2026-12-17.md](wf-opt-local-regression-2026-12-17.md)
@@ -30,6 +30,7 @@
 | IA 成本批次 API 增强 + 前端成本批次 Tab（WFO-19） | 无 | `GET /zzz-ia/lots` 增加 `account_name/asset_code/asset_name`，summary 按筛选条件统计；前端 `Go-Frontend-Core` `2e0da37` 新增 IA「成本批次」Tab（筛选/汇总/分页/回填按钮），typecheck/build 通过，真实页面操作联调验收待执行 |
 | IA 导入待复核前端页签（WFO-13） | 无 | 前端 `Go-Frontend-Core` `631c348` 在「数据与任务」新增「导入待复核」Tab（批次/状态/账户筛选、复核明细、确认/忽略/修正重导、`duplicate` 提示），导入结果展示 `batch_id/pending_review` 并支持跳转；typecheck/build 通过，真实页面操作联调验收待执行 |
 | 理财目标前端页面（WFO-22） | 无 | 前端 `Go-Frontend-Core` `c823df7` 新增 `/modules/zzz/goals` 页面（侧边栏配置 v5 迁移）：目标列表/CRUD/份额估值编辑、三情景投影曲线与里程碑、CSV 导出；typecheck/build 通过，真实页面操作联调验收待执行 |
+| 财富总览前端页面与仪表盘卡片（WFO-24） | 无 | 前端 `Go-Frontend-Core` `820a309` 新增 `/modules/zzz/wealth` 页面与仪表盘财富总览卡片（侧边栏配置 v6 迁移）：主体筛选、汇总/拆分、关联对账/投资账户/指标质量下钻；typecheck/build 通过，真实页面操作联调验收待执行 |
 
 > 本次更新不涉及 Wealthfolio 不建议部分：无 SQLite/Tauri/本地优先、无 Activity 替代复式账本、无 Addon SDK、无自建云端券商聚合。
 
@@ -212,6 +213,7 @@ curl -fsS -H "$AUTH" "$BASE/zzz-asset/reconciliation" -o /tmp/asset-reconciliati
 - WFO-19 验收：`GET /zzz-ia/lots?page=1&page_size=5` 的 `items[]` 包含 `account_name/asset_code/asset_name`，且带 `method`/`status` 筛选时 `summary` 按筛选统计；部署前端 `2e0da37` 后真实页面打开 IA →「成本批次」Tab，验证筛选/分页/汇总与回填按钮权限显隐（回填写验收仅用测试数据）。
 - WFO-13 验收：`GET /zzz-ia/import/review/batches` 与 `/rows` 返回 200；导入响应包含 `batch_id/pending_review`；部署前端 `631c348` 后真实页面打开 IA →「数据与任务」→「导入待复核」，验证批次/状态/账户筛选、确认导入（含 `duplicate` 提示）、忽略备注与修正重导，导入结果页「去复核」跳转可用；写入验收仅使用测试数据并清理。
 - WFO-22 验收：部署前端 `c823df7` 后真实页面打开侧边栏「理财目标」，验证列表汇总/筛选、`UATPROD-` 目标创建/编辑/删除、账户份额编辑与估值明细、三情景投影（含里程碑/曲线/月度表与 `as_of/months`）、CSV 导出下载，以及 admin 与 viewer/editor 权限按钮显隐；验收后清理 `UATPROD-` 目标并在 API 确认无残留。
+- WFO-24 验收：部署前端 `820a309` 后真实页面仪表盘显示统一财富总览卡片（`wealth.read` 权限），点击进入「财富总览」验证主体筛选、汇总指标与一致性、资产维度拆分/缺汇率提示、关联对账/投资账户/指标质量下钻，以及无 `wealth.read` 用户卡片与菜单隐藏；核对页面数值与 `GET /zzz-wealth/overview` 一致。
 - `/zzz-asset/reconciliation` 响应新增 `metrics`（含 `difference`）与顶层质量字段。
 
 ### 5.3 模块化导出与恢复 dry-run（可作为恢复演练证据）

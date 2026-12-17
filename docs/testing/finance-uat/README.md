@@ -541,6 +541,12 @@ npm run dev -- --host 127.0.0.1 --port 3000
 |---|---|---|---|
 | WFO-BE-72 | 理财目标页面（列表/份额/投影/CSV） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `c823df7` 新增 `/modules/zzz/goals` 页面与 `types/goals.ts`、`api/goals.ts`，侧边栏配置 v5 迁移加入「理财目标」；支持列表汇总筛选分页、CRUD、详情份额估值与编辑、三情景投影曲线/里程碑/月度表、`as_of/months` 参数、CSV 导出，按 `goals.*` 权限控制按钮；`npm run typecheck`、`npm run build`（13.61s，1571 modules）通过；真实页面联调与 `UATPROD-` 验收待网络恢复后执行 |
 
+### 5.41 2026-12-17 WFO-24 财富总览前端页面与仪表盘卡片（本地可执行部分）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-73 | 财富总览页面与仪表盘卡片下钻 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `820a309` 新增 `/modules/zzz/wealth` 页面、`types/wealth.ts`、`api/wealth.ts` 与仪表盘财富总览卡片；侧边栏配置 v6 迁移；支持主体筛选、汇总指标、资产维度拆分与缺汇率提示、关联对账下钻、投资账户下钻、指标质量契约与详情；仪表盘卡片按 `wealth.read` 权限显隐；`npm run typecheck`、`npm run build`（12.84s，1575 modules）通过；真实页面联调与权限验收待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

@@ -36,7 +36,7 @@
 | WFO-21 | doing | Goals 三情景储蓄投影（保守/基准/乐观）、所需每月投入、25/50/75/100% 里程碑与基准月度曲线、`GET /zzz-goals/:id/projection` 与 `/export.csv` CSV 导出；本地单测通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
 | WFO-23 | doing | 新增 `zzz-wealth` 模块与 `GET /zzz-wealth/overview`：资产账户/独立条目与投资分析账户统一 CNY 聚合，关联 IA 包装账户去重与余额差异对账（ok/diff/missing），缺汇率告警，统一 dataquality 指标；本地单测/构建通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
 | WFO-22 | doing | 前端 `Go-Frontend-Core` `c823df7` 新增「理财目标」页面（`/modules/zzz/goals`，侧边栏默认配置 v5 迁移）：列表汇总/筛选/分页、新建/编辑/删除、目标详情（份额估值与账户份额编辑：资产账户/投资账户）、三情景投影（基准所需月投、里程碑、SVG 曲线、月度数据表、`as_of/months` 参数）、CSV 导出；按 `goals.read/create/update/delete` 控制按钮；本地 typecheck/build 通过（13.61s，1571 modules）；真实页面回归与 `UATPROD-` 联调待网络恢复。 |
-| WFO-24 | todo | 统一财富总览前端 Dashboard 与下钻待实现（需网络恢复后进行真实页面验证）。 |
+| WFO-24 | doing | 前端 `Go-Frontend-Core` `820a309` 新增「财富总览」页面（`/modules/zzz/wealth`，侧边栏配置 v6 迁移）与仪表盘卡片：总资产/总负债/净资产/流动资产/投资市值，主体筛选，资产流动性/账户类型/币种拆分，关联对账（ok/diff/missing）与投资账户/指标质量下钻弹窗，`data_quality`/warnings 展示；仪表盘卡片按 `wealth.read` 权限显隐并链接详情；本地 typecheck/build 通过（12.84s，1575 modules）；真实页面回归待网络恢复。 |
 | WFO-25 | doing | 新增 041 迁移与 `zzz-rebalance` 模块：资产账户/条目增加 `asset_class` 字段与 CRUD 透传；配置模型 CRUD、目标权重全量替换（合计 100%、重复分类/百分比校验、覆盖容忍阈值）、RBAC 与主体成员访问范围；本地单测/构建通过，PG 用例已编写，待网络恢复后执行；生产待部署。 |
 | WFO-26 | doing | 新增 042 迁移 `zzz_rebalance_draft` 与再平衡工作表：按资产分类聚合资产账户/独立条目/IA 持仓与现金（关联 IA 包装账户去重、缺汇率告警），对比目标权重输出当前占比/偏离/容忍阈值/是否触发/买卖建议/交易金额；新增 `GET /profiles/:id/worksheet`、`/worksheet.csv`、`POST/GET /profiles/:id/drafts`、`GET/DELETE /drafts/:id`；单测/构建通过，PG 用例已编写待网络恢复后执行；生产待部署。 |
 | WFO-31 | doing | 新增 financehealth/goals/wealth/rebalance/backup 25 个 MCP/OpenClaw 集成动作；只读 `owner:read`、写动作 `owner:write` + `Mutating=true` 复用幂等与集成审计日志；单测/构建通过，生产 API Key/MCP 调用与审计验收待网络恢复后执行。 |
@@ -101,6 +101,8 @@
   - `c25cd73` docs(deploy): record server-network todo and WFO-19 local changes
   - `608e84c` docs(progress): record WFO-13 frontend import review implementation
   - 前端 `c823df7` feat(goals): add goals page with shares and projection（Go-Frontend-Core）
+  - `1b4652a` docs(progress): record WFO-22 goals frontend implementation
+  - 前端 `820a309` feat(wealth): add unified wealth overview page and dashboard card（Go-Frontend-Core）
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
