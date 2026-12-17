@@ -193,6 +193,10 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/tasks/accrue", m.h.TriggerAccrue)
 	r.POST("/tasks/snapshot", m.h.TriggerSnapshot)
 	r.POST("/tasks/maturity-check", m.h.TriggerMaturityCheck)
+	r.POST("/tasks/backfill-lots", m.h.BackfillLots)
+
+	// 成本批次（FIFO）
+	r.GET("/lots", m.h.ListLots)
 
 	// 分析报表
 	r.GET("/analytics/equity-curve", m.h.AnalyticsEquityCurve)

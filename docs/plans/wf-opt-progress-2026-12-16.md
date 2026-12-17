@@ -28,6 +28,7 @@
 | WFO-14 | doing | 新增 internal/services/marketdata Provider 注册表（优先级/启用/独立断路器/健康快照）；资产 FX 同步与 IA quote Registry 接入并按优先级 fallback；新增 FX Provider 健康/更新 API 与 IA quote Provider 健康 API；短测通过，2026-12-16 `TestSyncFxRatesPostgres` PG 通过（65.1s），生产待验证。 |
 | WFO-16 | doing | 新增 FXResolver：历史日期最近可用、直接/反向/传递推导、多日期合成告警、过期标记、GBp/GBX 归一化；新增 /zzz-asset/fx-rates/resolve 并接入记账/保险汇率查询；短测通过，PG/生产待验证。 |
 | WFO-15 | doing | 新增 035 迁移：资产 canonical_ticker/MIC/asset_class/region/provider_symbols；创建/更新自动派生并保留自定义；行情 Provider 支持 symbol override；手动汇率优先已落地；短测通过，2026-12-16 `./zzz/ia` PG 套件（含 035 迁移重放，399.2s）通过，生产与前端编辑页待后续。 |
+| WFO-17 | doing | 新增 036 迁移与 zzz_ia_lot：FIFO 重放生成/平仓批次、剩余份额/成本/已实现收益；新增 /lots 与 /tasks/backfill-lots 回填校验 API；短测通过，PG 定点测试与生产部署/回填待后续。 |
 
 - 生产环境当前无法访问，也未执行任何 `UATPROD-` 写入；网络恢复后按上表补写并继续验证。
 - 生产更新执行步骤、构建/迁移/重启/验收/回滚命令已保存到 [`docs/plans/prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)；生产直接拉取 `feature-V3` 后按该手册执行即可。

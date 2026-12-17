@@ -1,0 +1,50 @@
+# IA 成本批次（FIFO Lot）与回填（WFO-17）
+
+> 迁移：`migrations/postgres/036_ia_lot.sql`
+> 代码：`zzz/ia/lot_model.go`、`lot_repository.go`、`lot_service.go`、`lot_handler.go`；`service.go` replay 引擎
+> 目标：新增 `zzz_ia_lot` 表，FIFO 重放生成开仓/平仓批次并保存剩余份额/成本/已实现收益；提供 FIFO 账户批次回填与校验。
+
+---
+
+## 1. 数据表 `zzz_ia_lot`
+
+| 字段 | 说明 |
+|---|---|
+| `account_id` / `asset_id` / `open_transaction_id` / `method` | 账户、标的、开仓交易 ID、成本法 |
+| `status` | `open`（未平仓）/ `closed`（已平仓） |
+| `currency` | 标的币种 |
+| `original_shares` / `remaining_shares` | 原始份额 / 剩余份额 |
+| `unit_cost` | 单位成本（含买入费用分摊） |
+| `original_cost` / `remaining_cost` | 原始成本 / 剩余成本 |
+| `realized_pnl` | 该批次累计已实现净收益（按份额分摊卖出手续费/税） |
+| `opened_at` / `closed_at` | 开仓日期 / 全部平仓日期 |
+| `created_at` / `updated_at` | 审计时间 |
+
+唯一索引：`(account_id, asset_id, open_transaction_id, method)`；普通索引覆盖账户/标的状态与成本法状态。
+
+---
+
+## 2. 重放引擎与接口
+
+重放规则（`replay`）：
+
+- `FIFO`：`buy` / `rights_issue` 生成批次（`unit_cost=(amount+fee)/shares`，`original_cost=amount+fee`）；`dividend_reinvest` 生成零费批次（`original_cost=amount`）；`sell` 按批次 FIFO 消耗，累计批次 `realized_pnl += use × (卖出均价 - 批次单位成本 - 卖出费用税费/卖出份额)`；剩余份额为 0 置 `closed` 并记录 `closed_at`。
+- 重放后按账户/标的删除并重建 `zzz_ia_lot`（`ReplaceLots` 事务），同时仍重建 `zzz_ia_realized_pnl`、`zzz_ia_positions` 与卖出交易结果，保持幂等。
+- 非 FIFO（当前 `wa`）：不生成批次并清理该账户/标的旧批次记录；成本法后续切换由重放刷新。
+
+新增 API（`/api/v1/zzz-ia`）：
+
+| 方法 | 路径 | 参数/响应 |
+|---|---|---|
+| GET | `/lots?account_id=&asset_id=&method=&status=&page=&page_size=` | 返回 `{items,has_more,total,page,page_size,summary}`；`summary` 含未平/已平批次数量、未平份额、未平成本、累计已实现净收益 |
+| POST | `/tasks/backfill-lots` | 遍历全部 `cost_method=fifo` 账户并按确认流水重放，返回 `{accounts_processed,assets_processed,lots,validated,errors}`；同时校验 FIFO 持仓 `shares/cost_amount` 与未平仓批次 `remaining_shares/remaining_cost` 合计一致 |
+
+回填校验失败会写入 `errors` 且 `validated=false`（例如送转股等特殊公司行为尚未纳入批次模型）；不自动修改业务流水。
+
+---
+
+## 3. 测试状态（2026-12-17）
+
+- 已通过：`go test -short ./zzz/ia`、`go build ./...`。
+- 已编写：`TestFIFOLotsAndBackfillPostgres`（FIFO 两次买入 100@10/100@20，卖出 150@30；校验 2 个批次、1 open/1 closed、未平份额 50、未平成本 1000、累计已实现 2500；校验 `BackfillLots` validated=true 且重放幂等）。PG 执行结果待网络返回后记录。
+- 生产状态：未部署 036 迁移；生产更新手册将加入 `POST /zzz-ia/tasks/backfill-lots` 执行步骤。

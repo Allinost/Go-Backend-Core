@@ -442,6 +442,14 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-37 | 手动 FX 优先与 resolver 集成 | 通过 | 手动汇率 `manual` 标记且自动同步不覆盖；账务/保险汇率走 FXResolver；短测与构建通过 |
 | WFO-BE-38 | WFO-15 PG/生产验证 | 通过（PG） | 2026-12-16 网络恢复后 `./zzz/ia` PG 套件（含迁移 035 重放与全部 IA PG 测试，399.2s）通过；生产 035 迁移/接口验收待执行 |
 
+### 5.28 2026-12-17 IA 成本批次（FIFO Lot）与回填（WF-OPT WFO-17）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-39 | Lot 表与 replay 生成/平仓 | 通过 | 新增 `036_ia_lot.sql` 与 `Lot` 模型/仓储；FIFO replay 生成买/配股/红利再投资批次，卖出按 FIFO 扣减并累计批次已实现净收益，重放幂等重建批次 |
+| WFO-BE-40 | 批次查询与回填校验 API | 通过 | 新增 `GET /lots`（分页+summary）与 `POST /tasks/backfill-lots`（遍历 FIFO 账户重放并校验持仓份额/成本与未平仓批次合计） |
+| WFO-BE-41 | 批次 PG/生产验证 | 待执行 | 已编写 `TestFIFOLotsAndBackfillPostgres`；PG 定点测试运行中/待记录结果，生产部署 036 与回填接口待执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

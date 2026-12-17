@@ -685,11 +685,16 @@ func (s *Service) GetTransaction(ctx context.Context, id int64) (*Transaction, e
 // 重放引擎
 // ----------------------------------------------------------------------------
 
-// fifoLot FIFO 成本批次
+// fifoLot FIFO 成本批次（保留全部开仓/平仓信息用于生成 zzz_ia_lot）
 type fifoLot struct {
-	txID     int64
-	shares   float64
-	unitCost float64 // 含分摊买入费用的每股成本
+	txID           int64
+	shares         float64 // 剩余份额
+	unitCost       float64 // 含分摊买入费用的每股成本
+	originalShares float64
+	originalCost   float64
+	realizedPnL    float64
+	openedAt       time.Time
+	closedAt       *time.Time
 }
 
 // ReplayAccountAll 重放某账户下全部标的持仓（成本法切换时调用）
@@ -737,7 +742,7 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 
 	method := CostMethod(acct.CostMethod)
 	var shares, costAmount float64        // 加权平均状态
-	var lots []fifoLot                    // FIFO 批次队列
+	var lots []*fifoLot                   // FIFO 批次列表（保留已平仓批次用于落库）
 	var realizedLots []RealizedPnL        // 已实现收益台账重建结果
 	sellResults := make(map[int64][2]any) // txID → [method, net_pnl]
 	now := time.Now()
@@ -749,7 +754,10 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 		case TradeBuy, TradeRightsIssue:
 			totalCost := t.Amount + t.Fee // 买入费用资本化
 			if method == CostMethodFIFO {
-				lots = append(lots, fifoLot{txID: t.ID, shares: t.Shares, unitCost: safeDiv(totalCost, t.Shares)})
+				lots = append(lots, &fifoLot{
+					txID: t.ID, shares: t.Shares, unitCost: safeDiv(totalCost, t.Shares),
+					originalShares: t.Shares, originalCost: totalCost, openedAt: t.TradeAt,
+				})
 			}
 			shares += t.Shares
 			costAmount += totalCost
@@ -764,16 +772,25 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 			var lotIDs []int64
 			if method == CostMethodFIFO {
 				remaining := qty
-				for remaining > 1e-9 && len(lots) > 0 {
-					lot := &lots[0]
+				grossPerShare := safeDiv(gross, qty)
+				feePerShare := safeDiv(t.Fee+t.Tax, qty)
+				for i := range lots {
+					if remaining <= 1e-9 {
+						break
+					}
+					lot := lots[i]
+					if lot.shares <= 1e-9 {
+						continue
+					}
 					use := math.Min(lot.shares, remaining)
 					costRemoved += use * lot.unitCost
-					if use >= lot.shares-1e-9 {
-						lotIDs = append(lotIDs, lot.txID)
-						lots = lots[1:]
-					} else {
-						lot.shares -= use
-						lotIDs = append(lotIDs, lot.txID)
+					lot.realizedPnL += use * (grossPerShare - lot.unitCost - feePerShare)
+					lotIDs = append(lotIDs, lot.txID)
+					lot.shares -= use
+					if lot.shares <= 1e-9 {
+						lot.shares = 0
+						at := t.TradeAt
+						lot.closedAt = &at
 					}
 					remaining -= use
 				}
@@ -800,7 +817,10 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 			shares += t.Shares
 			costAmount += t.Amount // 视同零费买入
 			if method == CostMethodFIFO {
-				lots = append(lots, fifoLot{txID: t.ID, shares: t.Shares, unitCost: safeDiv(t.Amount, t.Shares)})
+				lots = append(lots, &fifoLot{
+					txID: t.ID, shares: t.Shares, unitCost: safeDiv(t.Amount, t.Shares),
+					originalShares: t.Shares, originalCost: t.Amount, openedAt: t.TradeAt,
+				})
 			}
 
 		case TradeBonusShares:
@@ -837,6 +857,31 @@ func (s *Service) replay(ctx context.Context, accountID, assetID string) error {
 		return err
 	}
 	if err = s.repo.ReplaceRealizedPnL(ctx, accountID, assetID, realizedLots); err != nil {
+		return err
+	}
+	lotRows := make([]Lot, 0, len(lots))
+	if method == CostMethodFIFO {
+		for _, lot := range lots {
+			status := LotStatusOpen
+			remainingCost := lot.shares * lot.unitCost
+			closedAt := ""
+			if lot.shares <= 1e-9 {
+				status = LotStatusClosed
+				remainingCost = 0
+				if lot.closedAt != nil {
+					closedAt = lot.closedAt.Format(dateLayout)
+				}
+			}
+			lotRows = append(lotRows, Lot{
+				AccountID: accountID, AssetID: assetID, OpenTransactionID: lot.txID,
+				Method: string(method), Status: status, Currency: asset.Currency,
+				OriginalShares: lot.originalShares, RemainingShares: lot.shares, UnitCost: lot.unitCost,
+				OriginalCost: lot.originalCost, RemainingCost: remainingCost, RealizedPnL: lot.realizedPnL,
+				OpenedAt: lot.openedAt.Format(dateLayout), ClosedAt: closedAt,
+			})
+		}
+	}
+	if err = s.repo.ReplaceLots(ctx, accountID, assetID, string(method), asset.Currency, lotRows); err != nil {
 		return err
 	}
 	for txID, res := range sellResults {
