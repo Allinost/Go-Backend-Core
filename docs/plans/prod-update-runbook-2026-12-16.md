@@ -1,7 +1,7 @@
 # 生产更新执行手册（WF-OPT 第一阶段，2026-12-16）
 
 > 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
-> 代码提交基线：`809cb01`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01` 及后续文档提交）
+> 代码提交基线：`ce858fe`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01`、`ce858fe` 及后续文档提交）
 > 前端：本次更新**不包含前端代码变更**，`Go-Frontend-Core` 仍为 `b3f0865`，`NKUI` 仍为 `f5ecf4c`；无需重新构建前端。
 > 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
 
@@ -62,8 +62,9 @@ cd /opt/allinost/Go-Backend-Core
 git fetch origin feature-V3
 git checkout feature-V3
 git pull --ff-only origin feature-V3
-git log --oneline -16
-# 应包含：809cb01 feat(ia): add FIFO cost lots and backfill validation
+git log --oneline -20
+# 应包含：ce858fe feat(ia): add LIFO/HIFO/WAC costs, corporate actions and transfers
+#         809cb01 feat(ia): add FIFO cost lots and backfill validation
 #         8ba9a01 feat(ia): add canonical asset metadata and provider symbol overrides
 #         2328b46 feat(marketdata): add shared provider registry and FX resolver
 #         8ac6157 feat(ia): add import batch review queue and reimport APIs
@@ -85,7 +86,7 @@ ls -lh /opt/allinost/Go-Backend-Core/bin/server /opt/allinost/Go-Backend-Core/bi
 优先在**重启新二进制前**由现有后端调用迁移接口（现有进程按挂载目录读取新迁移文件，032/033 均为新增表/权限结构，低风险）：
 
 ```bash
-# 先确认服务器仓库迁移目录完整（至少应包含 001..038）
+# 先确认服务器仓库迁移目录完整（至少应包含 001..035、038、039；环境已占用 036/037 并行编号）
 ls migrations/postgres | tail -n 8
 curl -fsS http://127.0.0.1:29090/api/v1/migrate/schema/migrations | head -c 500
 # 2026-12-17 检查发现生产该接口仅列出 001..027 文件，说明运行进程的 migrations 目录可能是旧挂载/旧工作目录；

@@ -457,7 +457,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-42 | FIFO/LIFO/HIFO/WAC 成本法重放与批次 | 通过（单测/编译） | 成本法白名单扩展 wa/wac/fifo/lifo/hifo；批次消耗顺序 FIFO 最早、LIFO 最新、HIFO 单位成本最高（同成本最早优先）；批次法均生成 `zzz_ia_lot`；单测 `TestLotConsumptionOrder` 通过 |
 | WFO-BE-43 | DRIP/送转/拆股批次与持仓一致 | 通过（单测/编译） | `stock_split` 比例事件与 `bonus_shares` 按比例调整未平仓批次份额/原始份额/单位成本，总成本不变；`dividend_reinvest` 生成零费批次；`TestApplySplitToLotsPreservesCost` 通过；PG 用例已编写 |
 | WFO-BE-44 | 账户间证券转移 API 与配对删除 | 通过（短测/编译） | 新增 039 迁移（counter_account_id/transfer_group_id）与 `POST /zzz-ia/transfers`：配对 transfer_out/transfer_in、按源成本法结转成本、不产生已实现收益、失败回滚；删除任一流水配对删除并恢复；PG 用例已编写 |
-| WFO-BE-45 | WFO-18 PG/开发库迁移/生产验证 | 待执行 | 已编写 `TestCostMethodsAndCorporateActionsTransferPostgres`；开发库 039 迁移与 PG 定点测试执行时开发库连接超时，待网络恢复后补执行；生产 039 部署与验收待执行 |
+| WFO-BE-45 | WFO-18 PG/开发库迁移/生产验证 | 待执行 | 已编写 `TestCostMethodsCorporateActionsTransferPostgres`；开发库 039 迁移与 PG 定点测试执行时开发库连接超时，待网络恢复后补执行；生产 039 部署与验收待执行 |
 
 ## 6. 缺陷记录
 

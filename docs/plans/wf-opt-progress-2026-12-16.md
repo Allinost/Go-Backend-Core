@@ -35,7 +35,7 @@
 - 2026-12-17 已通过生产 API 补写项目任务状态与进度日志：WFO-01/02/03/04/06/08/09/10/11/12/14/15/16 → `review`；WFO-07、WFO-17 → `doing`；其余保持 `todo`。
 - WFO-17 本地短测与构建通过；2026-12-17 开发库 `_migrations` 检查确认已应用至 38（并行 036_ia_account_fee_rates、037_ia_position_import_and_cash_link，加 038_ia_lot），并已执行 `TestFIFOLotsAndBackfillPostgres` 通过（58.06s）；尚未部署生产 038 与执行生产回填。
 - 2026-12-17 结构与迁移检查：生产管理 API `/migrate/tables` 显示已有 `zzz_ia_opening_positions`、`zzz_ia_position_snapshots` 与账户 `etf_commission_rate/extra_fee_rate`（对应并行 036/037），但 `zzz_ia_lot` 尚不存在（038 未应用）；生产 `/migrate/schema/migrations` 当前只列出 001–027 文件，部署时需确认服务器迁移目录完整并包含 038/039 后再执行迁移与校验。
-- WFO-18 本地短测（`go build ./...`、`go test -short ./zzz/ia`、批次顺序/拆股成本不变/成本法白名单单测）通过；已编写 `TestCostMethodsAndCorporateActionsTransferPostgres`，开发库迁移 039 与 PG 定点测试待开发库网络恢复后执行；尚未部署生产。
+- WFO-18 本地短测（`go build ./...`、`go test -short ./zzz/ia`、批次顺序/拆股成本不变/成本法白名单/转移成本单测）通过；已编写 `TestCostMethodsCorporateActionsTransferPostgres`，开发库迁移 039 与 PG 定点测试待开发库网络恢复后执行；尚未部署生产。
 - 2026-12-17 执行开发库迁移 039 时开发库连接再次超时（10.144.144.10:58432），待恢复后补执行迁移与 PG 测试，文档不提前标记通过。
 - 生产更新执行步骤、构建/迁移/重启/验收/回滚命令已保存到 [`docs/plans/prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)；生产直接拉取 `feature-V3` 后按该手册执行即可。
 
@@ -61,6 +61,9 @@
   - `2328b46` feat(marketdata): add shared provider registry and FX resolver
   - `8ba9a01` feat(ia): add canonical asset metadata and provider symbol overrides
   - `809cb01` feat(ia): add FIFO cost lots and backfill validation
+- 2026-12-17 提交：
+  - `44b12e7` docs(ia): record FIFO lot migration 038 and PG verification
+  - `ce858fe` feat(ia): add LIFO/HIFO/WAC costs, corporate actions and transfers
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
