@@ -103,7 +103,8 @@
   - 资产 FX Provider 默认列表、健康与更新接口（服务层）；
   - IA quote Provider 优先级/fallback/健康。
 - 已更新 `TestSyncFxRatesPostgres` 的模拟主源覆盖默认币种，避免部分覆盖时触发真实外部源请求；2026-12-16 网络恢复后该 PG 测试通过（65.1s，含三源全部失败保留旧汇率与 Provider fallback 场景）。
-- 未完成/后续：WFO-15 canonical ticker/MIC、资产分类与 provider symbol override；FX 解析结果当前未配置缓存与持久化来源表（按请求实时读取）。
+- 未完成/后续：FX 解析结果当前未配置缓存与持久化来源表（按请求实时读取）。
+- 前端页面（本地实现）：`Go-Frontend-Core` 新增「市场数据源」页面（路由 `/modules/zzz/marketdata`，侧边栏配置迁移至 v9）：FX Provider 健康/熔断/成功失败统计展示与启用/优先级调整（按 `asset.fx.update` 显隐）、IA 行情 Provider 健康只读展示、FX 解析器表单与结果解释（请求/归一化币种、推导方式、路径、来源、汇率日期、过期与最大过期天数、警告）；IA 汇率页新增「数据源与解析」入口；本地 `npm run typecheck`、`npm run build`（14.91s，1600 modules）通过；真实页面联调与权限验收待网络恢复后执行。
 
 ## 4. 说明
 

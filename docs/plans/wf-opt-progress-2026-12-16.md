@@ -27,8 +27,8 @@
 | WFO-11 | doing | 新增 `/zzz-ia/analytics/attribution`：投入/取出/划转/净外部流、分红/已实现/未实现/FX/费用/税/残差分项、分币种敞口与汇率明细、统一 metrics 质量契约、残差容差超限 partial 警告；短测通过，PG/生产待验证。前端 `Go-Frontend-Core` 新增「绩效归因」解释面板（收益与风险 → 绩效归因，`AttributionView.vue`：期初/期末资产、净外部流、总损益、残差校验、分项卡片与恒等式校验、分币种敞口/汇率/FX 明细表、指标质量契约表；本地 typecheck/build 通过（15.44s，1593 modules）；真实页面回归待网络恢复）。 |
 | WFO-12 | doing | 新增 034 迁移与导入批次/逐行待复核表；CSV/JSON 行级宽松解析，问题行入待复核队列；新增批次/行列表、确认、忽略、修正重导 API；短测通过，2026-12-16 PG 套件 `./zzz/ia`（399.2s）通过，生产待部署。 |
 | WFO-13 | doing | 前端 `Go-Frontend-Core` `631c348` 新增「导入待复核」页签（`ImportReviewView.vue`，支持批次/状态/账户筛选分页、复核明细、确认/忽略带备注、修正重导编辑解析字段、`duplicate` 提示）；`ImportView` 结果增加 `batch_id/pending_review` 展示与「去复核」跳转；本地 typecheck/build 通过（12.31s，1567 modules）；真实页面回归与 `UATPROD-` 联调验收待网络恢复后执行。 |
-| WFO-14 | doing | 新增 internal/services/marketdata Provider 注册表（优先级/启用/独立断路器/健康快照）；资产 FX 同步与 IA quote Registry 接入并按优先级 fallback；新增 FX Provider 健康/更新 API 与 IA quote Provider 健康 API；短测通过，2026-12-16 `TestSyncFxRatesPostgres` PG 通过（65.1s），生产待验证。 |
-| WFO-16 | doing | 新增 FXResolver：历史日期最近可用、直接/反向/传递推导、多日期合成告警、过期标记、GBp/GBX 归一化；新增 /zzz-asset/fx-rates/resolve 并接入记账/保险汇率查询；短测通过，PG/生产待验证。 |
+| WFO-14 | doing | 新增 internal/services/marketdata Provider 注册表（优先级/启用/独立断路器/健康快照）；资产 FX 同步与 IA quote Registry 接入并按优先级 fallback；新增 FX Provider 健康/更新 API 与 IA quote Provider 健康 API；短测通过，2026-12-16 `TestSyncFxRatesPostgres` PG 通过（65.1s），生产待验证。前端 `Go-Frontend-Core` 新增「市场数据源」页面（侧边栏配置 v9 迁移）：FX Provider 健康/熔断/统计展示与启用/优先级调整、IA 行情 Provider 健康展示、FX 解析器表单与结果解释（推导/路径/来源/过期/警告），汇率页提供入口；本地 typecheck/build 通过（14.91s，1600 modules）；真实页面回归待网络恢复。 |
+| WFO-16 | doing | 新增 FXResolver：历史日期最近可用、直接/反向/传递推导、多日期合成告警、过期标记、GBp/GBX 归一化；新增 /zzz-asset/fx-rates/resolve 并接入记账/保险汇率查询；短测通过，PG/生产待验证。前端「市场数据源」页面提供 FX 解析器交互（base/quote/date/max_stale_days）并展示归一化结果、推导路径、来源、过期标记与警告；本地 typecheck/build 通过（14.91s，1600 modules）；真实页面回归待网络恢复。 |
 | WFO-15 | doing | 新增 035 迁移：资产 canonical_ticker/MIC/asset_class/region/provider_symbols；创建/更新自动派生并保留自定义；行情 Provider 支持 symbol override；手动汇率优先已落地；短测通过，2026-12-16 `./zzz/ia` PG 套件（含 035 迁移重放，399.2s）通过，生产待验证。前端 `Go-Frontend-Core` 标的编辑页新增规范标识/交易场所 MIC/统一资产分类/地区/Provider Symbol 覆盖编辑与列表展示，解析标的时自动回填规范化字段（仅空值回填、不覆盖自定义），保存时空值不发送以保留后端自动派生/自定义逻辑；本地 typecheck/build 通过（11.72s，1593 modules）；真实页面回归待网络恢复。 |
 | WFO-17 | review | 新增 038 迁移（环境库已存在并行 036/037，顺延为 038）与 zzz_ia_lot：FIFO 重放生成/平仓批次、剩余份额/成本/已实现收益；新增 /lots 与 /tasks/backfill-lots 回填校验 API；短测与构建通过，2026-12-17 `TestFIFOLotsAndBackfillPostgres` PG 通过（58.06s），开发库已应用 038；生产部署/回填待后续。 |
 | WFO-18 | doing | 扩展成本法 wa/wac/fifo/lifo/hifo 与批次消耗顺序；送转/拆股按比例调整批次份额与单位成本；DRIP 批次；新增 039 迁移与 `POST /zzz-ia/transfers` 账户间证券转移（配对流水、结转成本、无已实现收益、删除配对恢复）；短测与构建通过，PG 定点测试已编写，待网络恢复后执行并应用 039；生产待部署。 |
@@ -120,6 +120,8 @@
   - 前端 `546ca0f` feat(ia): add canonical asset metadata and provider override editing（Go-Frontend-Core）
   - `629068a` feat(ia-docs): record canonical asset editing frontend
   - 前端 `b42698a` feat(ia): show data quality contract in returns and risk views（Go-Frontend-Core）
+  - `fa80367` feat(ia-docs): record data quality frontend display
+  - 前端 `50b9fe1` feat(marketdata): add provider health and FX resolver page（Go-Frontend-Core）
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run

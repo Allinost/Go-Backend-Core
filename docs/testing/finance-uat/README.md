@@ -573,6 +573,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-78 | 绩效归因解释面板（分项/币种/指标质量） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 在收益与风险新增「绩效归因」Tab（`AttributionView.vue`、`types/ia.ts`、`api/ia.ts`），支持账户/区间筛选、期初/期末资产与净外部流/总损益/残差校验、分项卡片与恒等式校验、分币种敞口/汇率/FX 明细表、指标质量契约表及 IA 旧链接 `?tab=attribution` 映射；`npm run typecheck`、`npm run build`（15.44s，1593 modules）通过；真实页面联调与生产验收待网络恢复后执行 |
 | WFO-BE-79 | 标的 canonical 元数据与 Provider Symbol 覆盖编辑 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 标的页面新增规范标识/MIC/统一分类/地区/Provider Symbol 覆盖编辑与列表展示；解析标的仅回填空字段，保存留空字段不发送（避免覆盖后端自动派生/自定义值），`provider_symbols` 支持清除覆盖；`npm run typecheck`、`npm run build`（11.72s，1593 modules）通过；真实页面联调待网络恢复后执行 |
 | WFO-BE-80 | IA 收益率/风险指标质量契约与窗口/回撤明细展示 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 新增通用 `MetricQualityPanel.vue`，收益率页展示 metrics/data_quality/warnings/as_of/method 与 XIRR 窗口，风险页展示质量表、最大回撤恢复明细与年化窗口，并对 N/A 指标显示原因而非 0 值；`npm run typecheck`、`npm run build`（11.95s，1596 modules）通过；真实页面联调待网络恢复后执行 |
+| WFO-BE-81 | 市场数据源页面（FX/Quote Provider 健康与 FX 解析） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 新增 `/modules/zzz/marketdata` 页面、`types/marketdata.ts`、`api/marketdata.ts`，侧边栏配置 v9 迁移；支持 FX Provider 健康/熔断/统计展示与启用/优先级调整（`asset.fx.update`）、IA 行情 Provider 健康展示、FX 解析器交互与结果解释，IA 汇率页增加入口；`npm run typecheck`、`npm run build`（14.91s，1600 modules）通过；真实页面联调与权限验收待网络恢复后执行 |
 
 ## 6. 缺陷记录
 
