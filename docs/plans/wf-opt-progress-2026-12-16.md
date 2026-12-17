@@ -18,6 +18,7 @@
 | WFO-02 | doing | 已实现 financehealth 模块与 GET /findings、POST /run、GET /dismissals、POST /findings/dismiss、POST /findings/fix；RBAC 权限播种、主体过滤与管理员专属检查隔离已完成；短测通过，PG/生产待验证。 |
 | WFO-03 | doing | 已实现账务/汇率/账户检查器：凭证分录不足、同币种或跨币种不平衡、账户余额与已过账分录不一致、流水外部幂等键重复、缺汇率与超过 7 天过期汇率；短测通过，PG 待重试。 |
 | WFO-04 | doing | 已实现扩展检查器：IA 负持仓与已确认流水重放不一致、美食储值桥接不一致、保险待缴保费逾期、调度最近一次失败、API Key 已过期/7 天内即将过期；短测通过，PG 待重试。 |
+| WFO-05 | doing | 前端 `Go-Frontend-Core` `971c02e` 新增「财务健康」页面（`/modules/zzz/financehealth`，侧边栏配置 v7 迁移）与仪表盘健康摘要卡片：汇总/严重级别计数、分类/级别筛选、显示已忽略、findings 列表（详情/实体/忽略信息/跳转）、立即检查、忽略备注、自动修复按钮（按 `finance.health.update` 显隐）、忽略记录列表；仪表盘卡片按 `finance.health.read` 显隐；本地 typecheck/build 通过（13.27s，1586 modules）；真实页面回归待网络恢复。 |
 | WFO-06 | doing | 已实现忽略项（finding_key + data_hash 绑定，数据变化自动失效）、fetch_fx 安全自动修复与修复日志表；dismiss/fix 重新校验当前 finding；短测通过，PG/真实修复待验证。 |
 | WFO-07 | doing | 已编写检查器注册/hash/汇总/权限播种单测与 TestFinanceHealthCheckersPostgres；短测和 go build 通过；2026-12-16 网络恢复后 PG 测试 `./zzz/financehealth`（-p 1）通过 59.5s；真实页面待后续。 |
 | WFO-08 | doing | 新增 internal/modules/backup、033_backup_job.sql、模块化导出 manifest/表与模块 checksum/RustFS(及 MinIO/内存降级)存储/异步任务 API；单测通过，PG/生产待验证。 |
@@ -106,6 +107,8 @@
   - 前端 `820a309` feat(wealth): add unified wealth overview page and dashboard card（Go-Frontend-Core）
   - `b0cbf0b` docs(progress): record WFO-24 wealth frontend implementation
   - 前端 `59c1d45` feat(asset): add budget groups plan and spending insights UI（Go-Frontend-Core）
+  - `07706b1` docs(progress): record WFO-30 budget UI implementation
+  - 前端 `971c02e` feat(financehealth): add health center page and dashboard card（Go-Frontend-Core）
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run

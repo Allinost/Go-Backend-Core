@@ -118,7 +118,7 @@ $env:TEST_DATABASE_URL='postgres://GoBackendCoreDev:GoBackendCoreDev@10.144.144.
 
 前端页面完成后需重新 `npm run typecheck`、`npm run build`，部署前端并按真实页面操作验收，记录结果与截图/日志。
 
-本地进展：WFO-13 导入待复核页签（`Go-Frontend-Core` `631c348`）、WFO-19 成本批次 Tab（`2e0da37`）、WFO-22 理财目标页面（`c823df7`）、WFO-24 财富总览页面/仪表盘卡片（`820a309`）与 WFO-30 预算组/支出洞察升级（`59c1d45`）已完成本地实现与 typecheck/build，真实页面验收仍待网络恢复后执行；其余 WFO-05/27 待继续本地实现。
+本地进展：WFO-13 导入待复核页签（`Go-Frontend-Core` `631c348`）、WFO-19 成本批次 Tab（`2e0da37`）、WFO-22 理财目标页面（`c823df7`）、WFO-24 财富总览页面/仪表盘卡片（`820a309`）、WFO-30 预算组/支出洞察升级（`59c1d45`）与 WFO-05 财务健康页面/仪表盘健康卡片（`971c02e`）已完成本地实现与 typecheck/build，真实页面验收仍待网络恢复后执行；其余 WFO-27 待继续本地实现。
 
 ---
 

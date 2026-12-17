@@ -553,6 +553,12 @@ npm run dev -- --host 127.0.0.1 --port 3000
 |---|---|---|---|
 | WFO-BE-74 | 资产预算 Tab 升级（预算组计划/支出洞察/旧版） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `59c1d45` 新增 `BudgetGroupsPanel.vue`、`SpendingInsightsPanel.vue` 与 `types/asset.ts`/`api/asset.ts` 预算组/洞察封装；预算 Tab 默认展示预算组月度计划（组 CRUD、分类项配置、单月覆盖/清除、结转/使用率计划、复制月份），支出洞察支持主体/月份/月数/TopN 与趋势/分类/大额明细，旧版预算与规则按需加载；`npm run typecheck`、`npm run build`（12.39s，1582 modules）通过；真实页面联调与 `UATPROD-` 验收待网络恢复后执行 |
 
+### 5.43 2026-12-17 WFO-05 财务健康前端页面与仪表盘健康卡片（本地可执行部分）
+
+| ID | 用例 | 状态 | 备注 |
+|---|---|---|---|
+| WFO-BE-75 | 财务健康中心页面与仪表盘健康摘要 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `971c02e` 新增 `/modules/zzz/financehealth` 页面、`types/financehealth.ts`、`api/financehealth.ts` 与仪表盘健康摘要卡片；侧边栏配置 v7 迁移；支持分类/级别筛选、显示已忽略、findings 列表与忽略记录、忽略备注弹窗、立即检查与自动修复、跳转处理；操作按 `finance.health.update` 显隐，仪表盘卡片按 `finance.health.read` 显隐；`npm run typecheck`、`npm run build`（13.27s，1586 modules）通过；真实页面联调与权限验收待网络恢复后执行 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |
