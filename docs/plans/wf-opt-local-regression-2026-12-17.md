@@ -35,6 +35,7 @@ powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1
 | 前端构建 | `npm run build` | 通过（13.82s） | WFO-27 修改后 1590 modules transformed；WFO-05 修改后 13.27s/1586 modules；WFO-30 修改后 12.39s/1582 modules；WFO-24 修改后 12.84s/1575 modules；WFO-22 修改后 13.61s/1571 modules；WFO-13 修改后 12.31s/1567 modules；WFO-19 修改后 10.32s/1564 modules；基础基线 22.16s/1561 modules；仅既有 chunk >500kB 提示，无构建失败 |
 | 后端 `zzz/ia` 短测 | `go test -short ./zzz/ia` | 通过 | WFO-19 批次 API 增强（账户/标的名称、筛选 summary）后复跑 |
 | 前端 WFO-05/13/19/22/24/27/30 页面 | 真实页面操作 | 待执行（网络中断） | 本地仅完成 typecheck/build，未做真实页面验证与 PG 联调 |
+| 本地验证脚本（最终复跑） | `powershell -ExecutionPolicy Bypass -File scripts/wfopt-local-verify.ps1` | 后端通过；前端 typecheck 被外部 NKUI 未提交改动阻塞；前端 build 通过（11.51s） | 脚本 `go build ./...` 与 `go test -short -count=1 -p 1 -timeout 600s ./...` 全部包通过；到达前端 typecheck 时，并行工作区 `NKUI` 出现 16 个未提交文件改动（含 `Vue3/src/components/Tabs.vue` 的 `activeValue` 类型改动），`vue-tsc` 报 `Tabs.vue(112,26) TS2345`；该目录非本轮改动且未触碰。在 NKUI 改动出现前，`Go-Frontend-Core` 各提交（含 `547f7eb`）的 `npm run typecheck` 均已通过；随后 `npm run build` 复跑通过（1590 modules，11.51s）。需待 NKUI 并发改动提交/修复后重跑 `npm run typecheck` 确认。 |
 | PG 集成测试 | 需要 `TEST_DATABASE_URL` | 待执行（网络中断） | 待执行清单见第 3 节 |
 | 真实页面回归 | 需要可达后端/前端环境 | 待执行（网络中断） | 前端任务 WFO-19/22/24/27/30 仍需实现与真实验证 |
 | 生产恢复演练 | 生产维护窗口 | 待执行 | 使用 `production-backup-restore-drill-template.md` |
