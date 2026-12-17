@@ -1,7 +1,7 @@
 # 生产更新执行手册（WF-OPT 第一阶段，2026-12-16）
 
 > 适用仓库：`Go-Backend-Core`（分支 `feature-V3`）
-> 代码提交基线：`5288a0a`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01`、`ce858fe`、`969d240`、`d7905c8`、`eb1afd4`、`09a4547`、`4ee55a6`、`5288a0a` 及后续文档提交）
+> 代码提交基线：`8e8d132`（本次更新包含 `9d3eb8b`、`8e6dae1`、`03aa3cd`、`0e0311d`、`8ac6157`、`2328b46`、`8ba9a01`、`809cb01`、`ce858fe`、`969d240`、`d7905c8`、`eb1afd4`、`09a4547`、`4ee55a6`、`5288a0a`、`8e8d132` 及后续文档提交）
 > 前端：本次更新**不包含前端代码变更**，`Go-Frontend-Core` 仍为 `b3f0865`，`NKUI` 仍为 `f5ecf4c`；无需重新构建前端。
 > 说明：以下步骤按 `deploy/runtime` 无镜像 Compose 编排编写；如生产使用 `release/` 预编译编排，可将构建产物替换为对应挂载目录，迁移与验收命令相同。
 
@@ -69,8 +69,9 @@ cd /opt/allinost/Go-Backend-Core
 git fetch origin feature-V3
 git checkout feature-V3
 git pull --ff-only origin feature-V3
-git log --oneline -32
-# 应包含：5288a0a feat(budget): add budget groups monthly rollover and spending insights
+git log --oneline -34
+# 应包含：8e8d132 feat(observability): add unified status metrics and webhook alerts
+#         5288a0a feat(budget): add budget groups monthly rollover and spending insights
 #         4ee55a6 feat(integration): register finance MCP actions for new modules
 #         09a4547 feat(rebalance): add worksheet calculation drafts and CSV export
 #         eb1afd4 feat(rebalance): add asset class fields and allocation profile model
