@@ -5,6 +5,7 @@
 > 迁移：`migrations/postgres/044_observability.sql`
 > 权限：`observability.read`、`observability.update`（editor 默认全量，viewer 只读，管理员通配权限可用）
 > 目标：统一汇总财务健康、调度任务、备份任务、IA 导入待复核与告警状态，提供 Prometheus 指标、Webhook 告警扫描及 MCP/OpenClaw 工具。
+> 前端入口（2026-12-17）：已融入 `/ops/status?tab=observability`（系统状态 → 可观测性与告警），旧 `/modules/zzz/observability` 路由重定向；后端路由与权限不变。
 
 ---
 

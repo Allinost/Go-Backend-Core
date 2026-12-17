@@ -584,6 +584,10 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-89 | 绩效归因历史快照 JSONB 空值 500 修复 | 通过（PG/本地真实页面）；生产待部署 | 开发库历史快照 `by_type/by_currency` 为 NULL 时 `COALESCE(jsonb, '')` 触发 `invalid input syntax for type json`；`zzz/ia/attribution_repository.go` 改为显式 `::text`；新增 `TestAttributionLatestFullSnapshotNullJSONBPostgres`（53.0s）通过，`/modules/zzz/ia?tab=performance&sub=attribution` 本地 390/1366/3840 视口无接口/控制台错误 |
 | WFO-BE-90 | 本地真实页面回归（dev 后端 + dev 前端 + Chrome CDP） | 通过（本地真实页面）；生产已复验 | 16 个页面（财务健康、成本批次、导入待复核、绩效归因、标的规范化、指标质量、理财目标、财富总览、再平衡、市场数据源及 provider 调整弹窗持久化提示、可观测性、备份恢复演练、资产 IA 对账、预算规则/预算组/支出洞察、集成动作目录、仪表盘卡片）× 390×844 / 1366×768 / 3840×2160 全部无缺失文案、无控制台错误、无接口 4xx/5xx、无页面横向溢出；结果与截图 `.tmp/wfopt-page-verify/`，详细报告 `docs/plans/wf-opt-page-regression-2026-12-17.md`；生产已复验通过 |
 | WFO-BE-91 | 生产发布验收（最新代码 + 迁移 44） | 通过（生产） | 2026-12-17 生产健康检查/只读接口全部 200；`/migrate/schema/migrations` applied=44（文件目录仅列 001–027 的遗留观察）；FIFO 回填 `validated=true/errors=[]`；`UATPROD-20261217-1282` Goals/再平衡/预算组 CRUD/投影/CSV/草案/清理全部通过，残留 0；MCP owner:read Key tools/list 55 工具、tools/call `wealth_overview` 成功；备份导出任务 id=1 + restore dry-run `ok=true/checksum=true/migration_compatible=true`；Webhook Gogs 标签 `scheduler/observability` 已配置并发送 success=1；管理员 16 页面 ×3 视口与 viewer 10 页面权限回归通过；详见 `docs/plans/wf-opt-prod-acceptance-2026-12-17.md` |
+| WFO-BE-92 | 业务模块融合与子 Tab 重组（资产/IA/运维） | 通过（本地真实页面）；生产待部署 | 后端 `2c9e98c`、前端 `65a5f4c`；Goals/Wealth/FinanceHealth/Rebalance 嵌入资产管理 Tab（4 组导航），MarketData 嵌入 IA「数据与任务」子页签，可观测性嵌入 `/ops/status?tab=observability`，备份恢复嵌入 `/ops/maintenance?tab=backup`，主机台账增加联动入口；侧边栏 `CONFIG_VERSION=12`、旧路径重定向、Dashboard/financehealth 跳转同步；前端同步 NKUI 新增 token 修复 build；`node .tmp/wfopt_refactor_verify.js` 14 用例 ×390/1366/3840 全部无缺失/无控制台错误/无接口错误/无横向溢出，详见 `docs/plans/wf-opt-restructure-and-insight-cache-2026-12-17.md` |
+| WFO-BE-93 | IA 选股/指数/买卖建议定时快照缓存 | 通过（本地 PG/调度/真实页面）；生产待部署 | 迁移 `045_ia_insight_snapshot.sql` 已应用开发库（45/45）；`TestInsightSnapshotRoundTripPostgres` PG 60.0s 通过；中心调度任务 `zzz_ia_insight_refresh`（cron `0 50 16 * * *`，timeout 600s，active）；本地 16:50 自然触发 `success=4 failed=0`；手动 `POST /zzz-ia/tasks/refresh-insights` 64.5s 返回 success=2 failed=2 且失败 kind 保留既有成功快照；页面待生成提示（每日 16:50）与快照时间状态均实测；选股/质量股共用 3 页快照缓存、买卖建议按 asset 缓存技术面；全仓 `go vet ./...` 与 `go test -short -p 1 ./...` 通过 |
+| WFO-BE-94 | Webhook 通知路由审计与标签修复 | 通过（单测/全仓审计）；生产标签待配置 | 修复 `zzz/ia` 到期提醒/价格告警/风险巡检 3 处 `SendReq` 未带标签导致广播全部活跃 Webhook；新增 `internal/modules/webhook/routing.go` 常量，IA 使用 `ia` + `price_alert`/`maturity_alert`/`risk_alert`，调度/可观测性常量同步；全仓内部发送调用点审计（login3rd 按 IDs、shopchecker 按 IDs/Tags、管理员手动 broadcast 保留）；新增 `TestIAAlertSendReqTags`；详见 `docs/plans/wf-opt-notification-routing-2026-12-17.md` |
+| WFO-BE-95 | 业务/基础/底层能力整体规划文档 | 已入库（文档） | `docs/plans/gbc-module-architecture-plan-2026-12-17.md` 明确三层边界、财务域归位、新增功能准入规则、统一契约与复用点；本轮未在生产部署（生产仍运行上一版代码/迁移 44） |
 
 ## 6. 缺陷记录
 
@@ -623,6 +627,8 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | 32 | 储值操作弹窗缺少字段标签/取消按钮/loading，付款来源含费用科目 | P2 展示与易用性 | 统一 NkDialog footer、补 label、过滤费用/收入/期初科目（`da41417`） |
 | 33 | `POST /auth/api-keys` 的 `expires_in` 非法值被静默忽略，创建出永久 Key | P1 安全风险 | 显式解析 `never`/正时长，空串与非法值返回 400；新增回归测试（`ef4a9ac`） |
 | 34 | ShopChecker 创建页在 390px 移动端半宽字段超出视口 | P2 移动端溢出 | 640px 以下行纵向排列、半宽字段占满（`8b1483f`） |
+| 35 | IA 价格告警/到期提醒/风险巡检 Webhook 未带标签导致广播全部活跃 Webhook | P1 通知误发 | `2c9e98c` 新增 `webhook/routing.go` 标签常量，IA 通知带 `ia` + 事件标签，调度/可观测性常量同步；全仓内部发送审计，新增 `TestIAAlertSendReqTags`；生产需配置 IA 渠道标签 |
+| 36 | IA 快照页面待生成提示将 cron 分/时显示为 `50:16` | P2 展示错误 | `65a5f4c` 修复三处 `scheduleLabel` 为 `时:分`（实测显示 `每日 16:50`） |
 
 已完成体验优化：`/auth/me` 返回权限集合，前端按权限隐藏 viewer 写操作按钮（`27da8ef`、`b3f0865`）。
 

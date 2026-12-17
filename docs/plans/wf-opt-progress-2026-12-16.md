@@ -141,6 +141,13 @@
   - 网络恢复后（2026-12-17）：开发库迁移 039–044 应用完成（max=44），全部待跑与受影响包 PG 回归通过；本地真实页面回归 16 页面 × 390/1366/3840 通过（记录 `wf-opt-page-regression-2026-12-17.md`）；生产 PM 已按已验证结果补写日志（不提前标记 done）。
   - 生产验收完成（2026-12-17）：服务器拉取最新前后端（含 NKUI）并重启，生产数据库 applied=44；只读接口、FIFO 回填（validated=true/errors=[]）、`UATPROD-20261217-1282` Goals/再平衡/预算组 CRUD/投影/CSV/草案与清理残留 0、MCP owner:read Key tools/list 55 工具 + tools/call 成功、备份 auth 导出任务 id=1 + restore dry-run ok/checksum/migration 兼容通过、Webhook Gogs 标签 scheduler/observability + 实测发送 success=1、管理员 16 页面 ×3 视口与 viewer 10 页面权限回归全部通过；WFO-01..34 生产 PM 状态已推进 `done`。详见 [`wf-opt-prod-acceptance-2026-12-17.md`](wf-opt-prod-acceptance-2026-12-17.md)。遗留非阻塞：真实券商脱敏样本、专用 SQL/XSS 扫描、维护窗口全量导出、服务器迁移目录挂载修正（接口仅列 001–027 但 DB applied=44）。
 - 生产更新执行手册：[`prod-update-runbook-2026-12-16.md`](prod-update-runbook-2026-12-16.md)。
+- 2026-12-17 第二轮（本地完成、生产待部署）：
+  - 后端 `2c9e98c` feat(ia): add scheduled insight snapshots and fix webhook routing tags；前端 `65a5f4c` feat(nav): merge finance modules into asset/ia/ops tabs and cache IA insights。
+  - 导航融合：资产管理页 4 组导航嵌入 Goals/Wealth/FinanceHealth/Rebalance；IA 5 组导航 + 数据与任务子页签嵌入 MarketData；系统状态嵌入 Observability、系统维护嵌入 Backup、主机台账增加联动入口；侧边栏 v12、旧路径重定向。
+  - IA 定时快照：迁移 045、快照服务与中心调度 `zzz_ia_insight_refresh`（cron `0 50 16 * * *`），GET 只读缓存 / POST 手动刷新 / 失败保留成功快照；前端三页本地筛选无刷新按钮。
+  - Webhook 路由：修复 IA 3 处空标签广播；新增 `internal/modules/webhook/routing.go` 标签常量，全仓调用点审计。
+  - 本地验证：`go vet ./...`、`go test -short -p 1 ./...`、PG `TestInsightSnapshotRoundTripPostgres`（60.0s）、开发库迁移 45/45、本地 16:50 调度 success=4/4、手动刷新 2/2 失败保留、真实页面 14 用例 × 390/1366/3840 全通过。
+  - 文档：`gbc-module-architecture-plan-2026-12-17.md`、`wf-opt-restructure-and-insight-cache-2026-12-17.md`、`wf-opt-notification-routing-2026-12-17.md`；测试矩阵 WFO-BE-92..95。
 
 ### 3.1 WFO-08 / WFO-09 备份导出与恢复 dry-run
 

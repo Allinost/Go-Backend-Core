@@ -7,6 +7,7 @@
 > 汇率同步：[05-fx-sync.md](05-fx-sync.md)
 > 券商导入：[07-broker-import.md](07-broker-import.md)
 > 定位：资产总账 + 储值/续费 + 收支账单 + 资产统计；投资交易/持仓真值仍在 `zzz/ia`。
+> 前端入口（2026-12-17）：`/modules/zzz/asset` 左侧分组导航融合总览与规划（资产总览/财富总览/财务健康/理财目标/资产再平衡）、账户与资产、账务与预算、保障与提醒；旧 `goals`/`wealth`/`financehealth`/`rebalance` 路径重定向到对应 `?tab=`。
 
 ---
 

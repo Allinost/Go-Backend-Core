@@ -15,8 +15,16 @@
 2. **双法已实现收益**：`zzz_ia_realized_pnl` 记录每笔卖出的已实现收益，FIFO 记录批次来源（`lot_transaction_id`）。
 3. **统一迁移**：13 张 `zzz_ia_*` 表已收敛到 `migrations/postgres/014_ia.sql`，模块启动不再自建表；运行时只依赖 PostgreSQL `main`。
 4. **原生 SQL 而非 GORM**：repository 层使用 `database/sql` + 手写 SQL，model 用 `db:`/`json:` tag（无 gorm tag）；`?` 占位符在仓库内统一 rebind 为 `$N`。
-5. **前端工作台**：`Go-Frontend-Core/src/views/modules/zzz/ia` 提供 22 个页面，按概览/账户与资产/交易与流水/分析报告/工具分组侧边导航，支持 `?tab=` 深链。
-5. **行情源可插拔**：`quote.Provider` 接口 + `Registry` 注册表，东方财富/天天基金/免费汇率三类上游，全部经 `pkg/net` 带**重试与断路器**的 HTTP 客户端；主行情与全市场筛选使用**独立断路器**（互不拖累）。
-6. **内部调度器 + 集中调度注册**：实际任务由模块内 ticker 驱动（工作日行情 30min、每日计息/快照/到期/风险巡检），同时向 centralized scheduler 注册占位任务，仅保证管理面可见性。
-7. **可选依赖降级**：webhook、WebSocket Hub 未注册时不致命（仅告警日志），模块可独立运行。
-8. **at-most-once 每日任务**：内存 `dailyDone` 标记当日已执行，任务 5 分钟超时 + panic recover，失败次日重试或手动触发（`/tasks/*` 接口）。
+5. **前端工作台**：`Go-Frontend-Core/src/views/modules/zzz/ia` 按「资产与持仓 / 决策与洞察 / 交易与成本 / 分析报告 / 数据与工具」分组导航，支持 `?tab=`/`?sub=` 深链；原独立市场数据源页面已融入「数据与工具 → 市场数据源」子页签（旧路径重定向）。
+6. **行情源可插拔**：`quote.Provider` 接口 + `Registry` 注册表，东方财富/天天基金/免费汇率三类上游，全部经 `pkg/net` 带**重试与断路器**的 HTTP 客户端；主行情与全市场筛选使用**独立断路器**（互不拖累）。
+7. **内部调度器 + 集中调度注册**：实际任务由模块内 ticker 驱动（工作日行情 30min、每日计息/快照/到期/风险巡检），同时向 centralized scheduler 注册占位任务；选股/指数/买卖建议由中心调度任务 `zzz_ia_insight_refresh`（cron `0 50 16 * * *`）生成快照，管理面可见并可手动刷新。
+8. **可选依赖降级**：webhook、WebSocket Hub 未注册时不致命（仅告警日志），模块可独立运行。
+9. **at-most-once 每日任务**：内存 `dailyDone` 标记当日已执行，任务 5 分钟超时 + panic recover，失败次日重试或手动触发（`/tasks/*` 接口）。
+
+## 选股 / 指数 / 买卖建议定时快照
+
+- 表：`zzz_ia_insight_snapshot(kind, scope_key, payload JSONB, status, error, generated_at, updated_at)`（迁移 `045_ia_insight_snapshot.sql`）。
+- kind：`screen_potential`（潜力股 top50）、`screen_quality`（默认质量过滤 top100）、`index_analysis`（10 个内置指数近 3 年）、`advice`（全局买卖建议，接口可按 `account_id` 内存过滤）。
+- 调度：`zzz_ia_insight_refresh`，cron `0 50 16 * * *`，timeout 600s；手动 `POST /api/v1/zzz-ia/tasks/refresh-insights`。
+- `GET /zzz-ia/screen/dynamic-potential`、`/screen/quality-stocks`、`/analytics/index-analysis`、`/advice` 只读快照；无快照返回 `status=pending`、空列表、`schedule`，不触发外部行情请求；失败时保留已有成功快照。
+- 前端 `ScreenView.vue`/`IndexAnalysisView.vue`/`AdviceView.vue` 只拉一次缓存，数量/阈值/指数/账户/动作均为本地筛选，页面显示快照时间或待生成提示。

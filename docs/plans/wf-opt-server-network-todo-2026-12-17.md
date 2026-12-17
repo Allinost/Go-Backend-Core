@@ -6,6 +6,20 @@
 
 ---
 
+## 2026-12-17 第二轮：业务融合与 Webhook 路由修复（本地完成，生产待部署）
+
+> 后端 `2c9e98c`、前端 `65a5f4c`。本轮生产**尚未部署**，不要在生产验收中标记为已上线。
+
+- 业务模块融合与子 Tab 重组：Goals/Wealth/FinanceHealth/Rebalance 嵌入资产管理页 4 组导航 Tab；MarketData 嵌入投资分析「数据与任务 → 市场数据源」；Observability 嵌入 `/ops/status?tab=observability`；Backup 嵌入 `/ops/maintenance?tab=backup`；Hosts 增加系统可观测性/备份恢复快捷入口；侧边栏 `CONFIG_VERSION=12`，旧独立路由全部重定向。
+- IA 定时快照：新增迁移 `045_ia_insight_snapshot.sql` 与 `zzz_ia_insight_refresh`（cron `0 50 16 * * *`，timeout 600s）；选股/指数/买卖建议 GET 只读缓存（pending/快照时间/错误），`POST /zzz-ia/tasks/refresh-insights` 手动刷新，失败保留既有成功快照；前端三页仅首次加载缓存，筛选全本地，无刷新按钮。
+- Webhook 路由修复：新增 `internal/modules/webhook/routing.go` 标签常量；IA 到期/价格/风险告警分别带 `ia` + `maturity_alert`/`price_alert`/`risk_alert`，不再空 Tags 广播全部活跃 Webhook；调度/可观测性同步常量；全仓内部发送调用点审计通过。
+- 前端主题兼容：同步 NKUI `0923df8` 新增 `_tokens.scss`/`_theme.css` 变量，未修改 NKUI 仓库。
+- 本地验证：`go vet ./...`、`go test -short -count=1 -p 1 ./...` 通过；`TestInsightSnapshotRoundTripPostgres` PG 60.0s 通过；开发库迁移 45/45；本地 16:50 自然调度成功（4/4），手动刷新失败保留快照行为通过；真实页面 14 用例 × 390/1366/3840 全通过（`.tmp/wfopt-refactor-verify/`）；前端 typecheck/build 通过（1634 modules，16.72s）。
+- 文档：`docs/plans/gbc-module-architecture-plan-2026-12-17.md`、`docs/plans/wf-opt-restructure-and-insight-cache-2026-12-17.md`、`docs/plans/wf-opt-notification-routing-2026-12-17.md`；测试矩阵 WFO-BE-92..95。
+- 生产待办：部署代码、修正迁移目录并应用 045、确认 `zzz_ia_insight_refresh` 任务、配置 IA Webhook 标签、生产真实页面（含 viewer 权限）复验。详见 `wf-opt-restructure-and-insight-cache-2026-12-17.md` 第 4 节。
+
+---
+
 ## 0. 执行顺序总览
 
 > 2026-12-17 最终进度：开发库迁移 039–044、全部 PG 用例/完整包回归、本机真实页面回归均通过；服务器已拉取最新前后端（含 NKUI）并重启，生产数据库 applied=44，生产 API 与真实页面全套验收通过（详见 `docs/plans/wf-opt-prod-acceptance-2026-12-17.md`）。剩余非阻塞项：真实券商对账单（缺真实脱敏文件）、专用 SQL/XSS 扫描、生产全量导出（维护窗口）、服务器迁移目录挂载修正（当前接口仅列 001–027 文件但 DB applied=44）。

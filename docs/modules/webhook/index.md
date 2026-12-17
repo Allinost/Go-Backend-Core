@@ -17,6 +17,8 @@
 4. **频率控制**：Redis 滑动窗口限流 + 内容去重，防止重复投递和 Webhook 被封
 5. **白名单过滤**：关键词匹配，只有满足条件的消息才投递
 6. **模块间集成**：通过 `modules.Get("webhook")` 获取 Service 实例，或通过 EventBus 异步解耦
+7. **自动通知路由约定（2026-12-17）**：内部自动通知必须显式指定 `WebhookIDs` 或 `Tags`，禁止空目标广播；`resolveWebhooks` 空 IDs+Tags 仅保留给管理员手动 `/webhook/send` 显式广播。标签常量在 `internal/modules/webhook/routing.go`：`scheduler`、`observability`、`ia` + `price_alert`/`maturity_alert`/`risk_alert`、`shopchecker`。标签匹配当前为 OR 语义，渠道按需配置；完整审计见 `docs/plans/wf-opt-notification-routing-2026-12-17.md`。
+8. **页面入口整合**：Webhook 仍为独立基础模块页面，告警事件来源模块（调度/可观测性/IA 等）各自负责生成消息并显式指定路由标签。
 
 ## 对 ShopChecker 的影响
 

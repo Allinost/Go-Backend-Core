@@ -5,6 +5,7 @@
 > 迁移：`migrations/postgres/033_backup_job.sql`
 > 权限：`ops.backup.read`、`ops.backup.execute`
 > 定位：在 Go-Core 既有 PostgreSQL + RustFS 架构上提供模块化导出包、manifest/checksum、异步任务与只读恢复 dry-run；不引入 SQLite/Tauri/本地优先架构。
+> 前端入口（2026-12-17）：已融入 `/ops/maintenance?tab=backup`（系统维护 → 备份与恢复演练），旧 `/modules/zzz/backup` 路由重定向；管理员权限要求不变。
 
 ---
 
