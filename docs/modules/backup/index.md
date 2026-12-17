@@ -128,3 +128,4 @@
   - 全量导出、任务幂等与分页查询、权限播种幂等。
 - 已通过（2026-12-16 网络恢复后复测）：`TestPostgresJobStoreCRUD`（PG，`-p 1`，约 50.6s；修正 JSONB 报告断言为反序列化校验）。
 - 尚未部署生产、未在生产执行导出/dry-run/真实页面验收。
+- 前端页面（本地实现）：`Go-Frontend-Core` 新增「备份与恢复演练」页面（路由 `/modules/zzz/backup`，路由与侧边栏仅管理员可见，侧边栏配置迁移至 v11）：模块目录与模块选择（空=全量）创建导出任务、任务列表 type/status 筛选与分页、任务详情与 report JSON、manifest/data 临时产物地址获取与复制、将导出任务 manifest_key 填入只读恢复 dry-run 并展示校验报告（ok/checksum/migration 兼容/表行/大小/缺失表/字段差异/警告/问题）；按 `ops.backup.read`/`ops.backup.execute` 控制操作；本地 `npm run typecheck`、`npm run build`（17.99s，1608 modules）通过；真实页面联调与生产演练待网络恢复后执行。
