@@ -124,3 +124,4 @@
 - RET-10 已完成：`routing.go` 新增 `TagRetirement`/`TagWellness` 与单测；生产 `Gogs` Webhook 标签更新为 `["scheduler","observability","ia","price_alert","maturity_alert","risk_alert"]` 并回读确认；未发送外部测试消息（Feishu 出网 DNS 历史偶发失败）。
 - 2026-12-18 生产再次更新（迁移 047 已应用）后复验：旧迁移方案 id=1 `simulate` 200（4 情景，engine=retirement-engine-1.0.0）、`compare` 200（2 情景），不再报阶段日期重叠；生产方案列表仅含旧迁移方案；RET-01 生产验收闭环完成，迁移接口目录挂载显示问题新建 RET-13 跟踪。
 - RET-07 已完成：前端 `RetirementTab.vue` 增加数据质量标签、`curve_meta` 采样分页提示、健康适配器来源/质量展示、页签 ARIA tablist/tab/tabpanel 与可选方案 aria-label、导出 CSV loading；`npm run typecheck`/`build` 通过。
+- RET-13 代码修复：`internal/services/migrate/schema.go` 的 `Status` 改为合并迁移文件与数据库已应用记录（缺失文件的已应用版本也纳入列表并标记 `file_missing:true`），`Pending` 按未应用文件数计算，修复 `applied_at` 解析；新增 `TestSchemaStatusIncludesAppliedEntriesMissingFromDisk` 通过。待生产部署后复验 `/migrate/schema/migrations` 显示 total=47/applied=47/pending=0（或包含新增文件后的准确值）。

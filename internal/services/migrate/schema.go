@@ -88,8 +88,9 @@ func (m *SchemaMigrator) Applied(ctx context.Context) ([]SchemaEntry, error) {
 				entry.Checksum = fmt.Sprintf("%v", v)
 			}
 			if v, ok := row["applied_at"]; ok {
-				entry.AppliedAt = time.Now()
-				_ = v
+				if t, ok := asTime(v); ok {
+					entry.AppliedAt = t
+				}
 			}
 			entries[entry.Version] = entry
 		}
@@ -106,6 +107,35 @@ func (m *SchemaMigrator) Applied(ctx context.Context) ([]SchemaEntry, error) {
 		return result[i].Version < result[j].Version
 	})
 	return result, nil
+}
+
+func asTime(value any) (time.Time, bool) {
+	switch v := value.(type) {
+	case time.Time:
+		return v, true
+	case *time.Time:
+		if v != nil {
+			return *v, true
+		}
+	case []byte:
+		return parseTimeValue(string(v))
+	case string:
+		return parseTimeValue(v)
+	}
+	return time.Time{}, false
+}
+
+func parseTimeValue(raw string) (time.Time, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}, false
+	}
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999-07:00", "2006-01-02 15:04:05.999999999", "2006-01-02 15:04:05"} {
+		if t, err := time.Parse(layout, raw); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
 }
 
 // asInt 兼容 database/sql 与 pgx 返回的整数类型，避免 PG INT 被 int32 丢弃。
@@ -228,31 +258,53 @@ func (m *SchemaMigrator) Status(ctx context.Context) (*MigrateStatus, error) {
 		return nil, err
 	}
 
-	appliedMap := make(map[int]*SchemaEntry)
-	for i, a := range applied {
-		appliedMap[a.Version] = &applied[i]
+	byVersion := make(map[int]MigrationStatus, len(allFiles)+len(applied))
+	appliedCount := 0
+	for i := range applied {
+		entry := applied[i]
+		appliedCount++
+		byVersion[entry.Version] = MigrationStatus{
+			Version:     entry.Version,
+			Filename:    entry.Name,
+			Description: entry.Description,
+			Applied:     true,
+			AppliedAt:   entry.AppliedAt,
+			Checksum:    entry.Checksum,
+			FileMissing: true,
+		}
 	}
-
-	status := &MigrateStatus{
-		Total:      len(allFiles),
-		Applied:    len(applied),
-		Pending:    len(allFiles) - len(applied),
-		Migrations: make([]MigrationStatus, len(allFiles)),
-	}
-
-	for i, f := range allFiles {
-		entry, isApplied := appliedMap[f.Version]
-		s := MigrationStatus{
+	pendingCount := 0
+	for _, f := range allFiles {
+		if s, ok := byVersion[f.Version]; ok {
+			s.Filename = f.Filename
+			s.Description = f.Description
+			s.FileMissing = false
+			byVersion[f.Version] = s
+			continue
+		}
+		pendingCount++
+		byVersion[f.Version] = MigrationStatus{
 			Version:     f.Version,
 			Filename:    f.Filename,
 			Description: f.Description,
-			Applied:     isApplied,
+			Applied:     false,
 		}
-		if isApplied && entry != nil {
-			s.AppliedAt = entry.AppliedAt
-			s.Checksum = entry.Checksum
-		}
-		status.Migrations[i] = s
+	}
+	versions := make([]int, 0, len(byVersion))
+	for v := range byVersion {
+		versions = append(versions, v)
+	}
+	sort.Ints(versions)
+	migrations := make([]MigrationStatus, 0, len(versions))
+	for _, v := range versions {
+		migrations = append(migrations, byVersion[v])
+	}
+
+	status := &MigrateStatus{
+		Total:      len(byVersion),
+		Applied:    appliedCount,
+		Pending:    pendingCount,
+		Migrations: migrations,
 	}
 
 	return status, nil
@@ -279,6 +331,7 @@ type MigrationStatus struct {
 	Applied     bool      `json:"applied"`
 	AppliedAt   time.Time `json:"applied_at,omitempty"`
 	Checksum    string    `json:"checksum,omitempty"`
+	FileMissing bool      `json:"file_missing,omitempty"`
 }
 
 func (m *SchemaMigrator) loadMigrations() ([]MigrationFile, error) {
