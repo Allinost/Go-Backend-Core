@@ -435,11 +435,23 @@ type SimulationResult struct {
 	Assumptions        AssumptionSummary  `json:"assumptions"`
 	Summary            Summary            `json:"summary"`
 	MonthlyCurve       []MonthPoint       `json:"monthly_curve"`
+	CurveMeta          *CurveMeta         `json:"curve_meta,omitempty"`
 	Milestones         []Milestone        `json:"milestones"`
 	ScenarioComparison []ScenarioResult   `json:"scenario_comparison,omitempty"`
 	MonteCarlo         *MonteCarloResult  `json:"monte_carlo,omitempty"`
 	Sensitivity        []SensitivityItem  `json:"sensitivity,omitempty"`
 	Methods            []string           `json:"methods,omitempty"`
+}
+
+// CurveMeta 描述按月明细曲线的采样与分页结果（默认不采样、不分页时省略）。
+type CurveMeta struct {
+	Sampling       string `json:"sampling"`
+	OriginalMonths int    `json:"original_months"`
+	SampledMonths  int    `json:"sampled_months"`
+	Page           int    `json:"page"`
+	PageSize       int    `json:"page_size"`
+	ReturnedMonths int    `json:"returned_months"`
+	HasMore        bool   `json:"has_more"`
 }
 
 // InputHash 稳定输入哈希（map 键由 encoding/json 排序）。

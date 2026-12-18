@@ -1,5 +1,22 @@
 basePath: /api/v1
 definitions:
+  github_com_Allinost_go-backend-core_internal_pkg_dataquality.MetricResult:
+    properties:
+      as_of:
+        type: string
+      data_quality:
+        type: string
+      method:
+        type: string
+      na_reason:
+        type: string
+      value:
+        type: number
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
   github_com_Allinost_go-backend-core_internal_pkg_response.Response:
     properties:
       code:
@@ -176,6 +193,154 @@ definitions:
       total_references:
         type: integer
     type: object
+  github_com_Allinost_go-backend-core_internal_services_geo.Distance:
+    properties:
+      dest_index:
+        type: integer
+      distance_meters:
+        type: integer
+      duration_seconds:
+        type: integer
+      origin_index:
+        type: integer
+      source:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_internal_services_geo.GeocodeResult:
+    properties:
+      address:
+        type: string
+      city:
+        type: string
+      district:
+        type: string
+      formatted_address:
+        type: string
+      level:
+        type: string
+      location:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point'
+      provider:
+        type: string
+      province:
+        type: string
+      street:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_internal_services_geo.MetricsSnapshot:
+    properties:
+      distance_cache_hits:
+        type: integer
+      distance_fallback:
+        type: integer
+      distance_total:
+        type: integer
+      geocode_cache_hits:
+        type: integer
+      geocode_total:
+        type: integer
+      poi_cache_hits:
+        type: integer
+      poi_total:
+        type: integer
+      provider:
+        type: string
+      provider_calls:
+        type: integer
+      provider_errors:
+        type: integer
+      reverse_cache_hits:
+        type: integer
+      reverse_total:
+        type: integer
+      route_cache_hits:
+        type: integer
+      route_fallback:
+        type: integer
+      route_total:
+        type: integer
+      started_at:
+        type: string
+      uptime_seconds:
+        type: integer
+    type: object
+  github_com_Allinost_go-backend-core_internal_services_geo.Navigation:
+    properties:
+      links:
+        additionalProperties:
+          type: string
+        type: object
+      platform:
+        type: string
+      provider:
+        type: string
+      url:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_internal_services_geo.Place:
+    properties:
+      address:
+        type: string
+      city:
+        type: string
+      district:
+        type: string
+      id:
+        type: string
+      location:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point'
+      name:
+        type: string
+      provider:
+        type: string
+      type:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_internal_services_geo.Point:
+    properties:
+      lat:
+        type: number
+      lng:
+        type: number
+    type: object
+  github_com_Allinost_go-backend-core_internal_services_geo.Region:
+    properties:
+      code:
+        type: string
+      has_children:
+        type: boolean
+      level:
+        description: province / city / district
+        type: string
+      name:
+        type: string
+      parent_code:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_internal_services_geo.Route:
+    properties:
+      distance_meters:
+        type: integer
+      duration_seconds:
+        type: integer
+      mode:
+        type: string
+      source:
+        type: string
+      steps:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.RouteStep'
+        type: array
+    type: object
+  github_com_Allinost_go-backend-core_internal_services_geo.RouteStep:
+    properties:
+      distance_meters:
+        type: integer
+      duration_seconds:
+        type: integer
+      instruction:
+        type: string
+    type: object
   github_com_Allinost_go-backend-core_internal_services_outbox.EmitInput:
     properties:
       aggregateID:
@@ -196,18 +361,735 @@ definitions:
         type: string
       last_modified:
         type: string
+      metadata:
+        additionalProperties:
+          type: string
+        type: object
       name:
         type: string
       path:
         type: string
       size:
         type: integer
+      staged:
+        description: Staged 表示对象暂存在 Redis，尚未同步到对象存储。
+        type: boolean
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink:
+    properties:
+      account_id:
+        type: string
+      account_kind:
+        type: string
+      asset_class:
+        type: string
+      currency:
+        type: string
+      id:
+        type: integer
+      include_in_retirement_principal:
+        type: boolean
+      liquidity_class:
+        type: string
+      note:
+        type: string
+      override_value:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      plan_id:
+        type: integer
+      share_percent:
+        type: number
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.AssumptionSummary:
+    properties:
+      base_date:
+        type: string
+      base_inflation_rate:
+        type: number
+      birth_date:
+        type: string
+      bridge_discount_rate:
+        type: number
+      cash_buffer_months:
+        type: integer
+      cashflow_order:
+        items:
+          type: string
+        type: array
+      life_expectancy_age:
+        type: integer
+      rebalance_strategy:
+        type: string
+      rebalance_threshold:
+        type: number
+      return_assumptions:
+        additionalProperties:
+          format: float64
+          type: number
+        type: object
+      safe_withdrawal_rate:
+        type: number
+      scenario_inflation:
+        type: number
+      scenario_name:
+        type: string
+      simplified_return_model:
+        type: boolean
+      target_mode:
+        type: string
+      units:
+        additionalProperties:
+          type: string
+        type: object
+      withdrawal_strategy:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.Benefit:
+    properties:
+      available_age:
+        type: integer
+      available_date:
+        type: string
+      benefit_type:
+        type: string
+      current_balance:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      data_quality:
+        type: string
+      employer_contribution:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      growth_rate:
+        type: number
+      id:
+        type: integer
+      include_in_fi_principal:
+        type: boolean
+      indexation_rate:
+        type: number
+      monthly_contribution:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      name:
+        type: string
+      note:
+        type: string
+      payout_amount:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      payout_mode:
+        type: string
+      plan_id:
+        type: integer
+      source:
+        type: string
+      source_ref:
+        type: string
+      tax_rate:
+        type: number
+      verified_at:
+        type: string
+      vesting_date:
+        type: string
+      vesting_percent:
+        type: number
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent:
+    properties:
+      amount:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      direction:
+        type: string
+      end_date:
+        type: string
+      essential:
+        type: boolean
+      event_type:
+        type: string
+      frequency:
+        type: string
+      funding_source:
+        type: string
+      growth_rate:
+        type: number
+      id:
+        type: integer
+      linked_goal_id:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+      plan_id:
+        type: integer
+      start_date:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.CurveMeta:
+    properties:
+      has_more:
+        type: boolean
+      original_months:
+        type: integer
+      page:
+        type: integer
+      page_size:
+        type: integer
+      returned_months:
+        type: integer
+      sampled_months:
+        type: integer
+      sampling:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.DataGap:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+      severity:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.DataSourceStatus:
+    properties:
+      as_of:
+        type: string
+      data_quality:
+        type: string
+      details:
+        additionalProperties:
+          type: string
+        type: object
+      item_count:
+        type: integer
+      source:
+        type: string
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.FIMetrics:
+    properties:
+      bridge_discount_rate:
+        type: number
+      bridge_months:
+        type: integer
+      bridge_target:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      bridge_target_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      cash_buffer_target:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      cash_buffer_target_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      essential_monthly_expense_at_retire:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      funded_ratio:
+        type: number
+      gap:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      liquid_assets_at_target_date:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      liquid_assets_at_target_date_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      locked_assets_at_target_date:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      locked_assets_at_target_date_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      one_off_item_count:
+        type: integer
+      one_off_reserve:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      one_off_reserve_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      status_notes:
+        items:
+          type: string
+        type: array
+      swr_target:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      swr_target_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      target_date:
+        type: string
+      total_fi_target:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      total_fi_target_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.Liability:
+    properties:
+      balance:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      end_date:
+        type: string
+      id:
+        type: integer
+      interest_rate:
+        type: number
+      monthly_payment:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      name:
+        type: string
+      note:
+        type: string
+      plan_id:
+        type: integer
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.Milestone:
+    properties:
+      age_years:
+        type: number
+      assets:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      code:
+        type: string
+      date:
+        type: string
+      funded:
+        type: boolean
+      gap:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      name:
+        type: string
+      note:
+        type: string
+      status:
+        type: string
+      target:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.Money:
+    enum:
+    - 9000000000000000
+    format: int64
+    type: integer
+    x-enum-comments:
+      MoneyMax: 9e11 元
+    x-enum-descriptions:
+    - 9e11 元
+    x-enum-varnames:
+    - MoneyMax
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloBucket:
+    properties:
+      count:
+        type: integer
+      label:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloResult:
+    properties:
+      correlation_status:
+        type: string
+      depletion_age_distribution:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloBucket'
+        type: array
+      elapsed_ms:
+        type: integer
+      enabled:
+        type: boolean
+      ending_assets_p10:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      ending_assets_p50:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      ending_assets_p90:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      max_drawdown_p10:
+        type: number
+      max_drawdown_p50:
+        type: number
+      max_drawdown_p90:
+        type: number
+      paths:
+        type: integer
+      retirement_assets_p10:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      retirement_assets_p50:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      retirement_assets_p90:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      seed:
+        type: integer
+      success_rate:
+        type: number
+      success_threshold:
+        type: number
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.MonthPoint:
+    properties:
+      age_months:
+        type: integer
+      age_years:
+        type: number
+      benefit_balance:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      benefit_payout:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      depleted:
+        type: boolean
+      expense:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      fi_target:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      fi_target_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      income:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      liquid_assets:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      liquid_assets_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      locked_assets:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      month:
+        type: string
+      net_cashflow:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      shock_applied:
+        type: boolean
+      total_assets:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      withdrawal:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      year:
+        type: integer
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.RiskCheck:
+    properties:
+      actual:
+        type: string
+      code:
+        type: string
+      label:
+        type: string
+      message:
+        type: string
+      passed:
+        type: boolean
+      required:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.RiskGateResult:
+    properties:
+      checks:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.RiskCheck'
+        type: array
+      critical_data_gap_count:
+        type: integer
+      passed:
+        type: boolean
+      summary:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario:
+    properties:
+      code:
+        type: string
+      expense_multiplier:
+        type: number
+      id:
+        type: integer
+      income_haircut:
+        type: number
+      inflation_rate:
+        type: number
+      is_builtin:
+        type: boolean
+      market_shock_percent:
+        type: number
+      name:
+        type: string
+      overrides:
+        additionalProperties: {}
+        type: object
+      partner_income_mode:
+        type: string
+      plan_id:
+        type: integer
+      recovery_years:
+        type: number
+      return_assumptions:
+        additionalProperties:
+          format: float64
+          type: number
+        type: object
+      shock_at_retirement_month:
+        type: integer
+      shock_date:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.ScenarioResult:
+    properties:
+      assumptions:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssumptionSummary'
+      data_quality:
+        type: string
+      input_hash:
+        type: string
+      milestones:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Milestone'
+        type: array
+      monte_carlo:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloResult'
+      monthly_curve:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonthPoint'
+        type: array
+      scenario_code:
+        type: string
+      scenario_name:
+        type: string
+      sensitivity:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.SensitivityItem'
+        type: array
+      summary:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Summary'
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.SensitivityItem:
+    properties:
+      assets_at_retirement:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      change:
+        type: string
+      depleted:
+        type: boolean
+      impact_on_funded_ratio:
+        type: number
+      impact_on_gap:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      label:
+        type: string
+      parameter:
+        type: string
+      recommendation:
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.SimulationResult:
+    properties:
+      as_of:
+        type: string
+      assumption_hash:
+        type: string
+      assumption_version:
+        type: string
+      assumptions:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssumptionSummary'
+      curve_meta:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CurveMeta'
+      data_gaps:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.DataGap'
+        type: array
+      data_quality:
+        type: string
+      data_sources:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.DataSourceStatus'
+        type: array
+      engine_version:
+        type: string
+      input_hash:
+        type: string
+      methods:
+        items:
+          type: string
+        type: array
+      milestones:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Milestone'
+        type: array
+      monte_carlo:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloResult'
+      monthly_curve:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonthPoint'
+        type: array
+      scenario_code:
+        type: string
+      scenario_comparison:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.ScenarioResult'
+        type: array
+      scenario_name:
+        type: string
+      sensitivity:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.SensitivityItem'
+        type: array
+      summary:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Summary'
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.Stage:
+    properties:
+      end_date:
+        type: string
+      expense_growth_mode:
+        type: string
+      expense_growth_rate:
+        type: number
+      id:
+        type: integer
+      income_growth_rate:
+        type: number
+      monthly_employment_income:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      monthly_living_expense:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      monthly_other_expense:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      monthly_side_income:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      monthly_social_insurance:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      name:
+        type: string
+      note:
+        type: string
+      plan_id:
+        type: integer
+      sort_order:
+        type: integer
+      stage_type:
+        type: string
+      start_date:
+        type: string
+      work_required:
+        type: boolean
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.StatusState:
+    properties:
+      code:
+        type: string
+      date:
+        type: string
+      funded:
+        type: boolean
+      liquid_assets:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      monthly_expense:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      monthly_income:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      name:
+        type: string
+      net_cashflow:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      note:
+        type: string
+      status:
+        description: planned/funded/not_funded/not_applicable
+        type: string
+    type: object
+  github_com_Allinost_go-backend-core_zzz_retirement_engine.Summary:
+    properties:
+      as_of:
+        type: string
+      career_transition:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.StatusState'
+      current_age_months:
+        type: integer
+      depleted:
+        type: boolean
+      depletion_age:
+        type: number
+      depletion_month:
+        type: string
+      failure_reasons:
+        items:
+          type: string
+        type: array
+      fi_metrics:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.FIMetrics'
+      fi_target:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      fi_target_real:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      full_fi:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.StatusState'
+      funded_ratio:
+        type: number
+      gap:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      horizon_months:
+        type: integer
+      life_expectancy_age:
+        type: integer
+      liquid_assets_at_base:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      liquid_assets_at_retirement:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      locked_assets_at_base:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      locked_assets_at_retirement:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      method:
+        type: string
+      risk_gate:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.RiskGateResult'
+      semi_retirement:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.StatusState'
+      total_net_worth_at_base:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
     type: object
   http.Header:
     additionalProperties:
       items:
         type: string
       type: array
+    type: object
+  internal_modules_geo.AuditRow:
+    properties:
+      created_at:
+        type: string
+      error:
+        type: string
+      id:
+        type: integer
+      latency_ms:
+        type: integer
+      operation:
+        type: string
+      provider:
+        type: string
+      status:
+        type: string
+    type: object
+  internal_modules_geo.DistanceReq:
+    properties:
+      destination:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point'
+      mode:
+        type: string
+      origins:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point'
+        type: array
+    required:
+    - origins
+    type: object
+  internal_modules_geo.RouteReq:
+    properties:
+      destination:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point'
+      mode:
+        type: string
+      origin:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point'
     type: object
   internal_modules_integration.ConnectorDTO:
     properties:
@@ -302,15 +1184,21 @@ definitions:
     type: object
   internal_modules_ops.ComponentStatus:
     properties:
+      database:
+        type: string
       file_ref_service:
         type: string
       file_references_table:
         type: string
-      mysql:
-        type: string
       s3_backend:
         type: string
       scan_targets_table:
+        type: string
+      staged_files:
+        type: integer
+      storage_error:
+        type: string
+      storage_mode:
         type: string
     type: object
   internal_modules_ops.FileInfoDetail:
@@ -321,6 +1209,10 @@ definitions:
         type: string
       last_modified:
         type: string
+      metadata:
+        additionalProperties:
+          type: string
+        type: object
       name:
         type: string
       path:
@@ -328,6 +1220,20 @@ definitions:
       signed_url:
         type: string
       size:
+        type: integer
+      staged:
+        description: Staged 表示对象暂存在 Redis，尚未同步到对象存储。
+        type: boolean
+    type: object
+  internal_modules_ops.ModuleUsage:
+    properties:
+      module_name:
+        type: string
+      referenced_files:
+        type: integer
+      referenced_size:
+        type: integer
+      references:
         type: integer
     type: object
   internal_modules_ops.PrefixStat:
@@ -339,19 +1245,52 @@ definitions:
       size:
         type: integer
     type: object
+  internal_modules_ops.PrefixUsage:
+    properties:
+      orphan_files:
+        type: integer
+      orphan_size:
+        type: integer
+      prefix:
+        type: string
+      referenced_files:
+        type: integer
+      referenced_size:
+        type: integer
+      total_files:
+        type: integer
+      total_size:
+        type: integer
+    type: object
   internal_modules_ops.ScanResult:
     properties:
       all_referenced:
         items:
           $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_storage.FileInfo'
         type: array
+      generated_at:
+        type: string
+      modules:
+        items:
+          $ref: '#/definitions/internal_modules_ops.ModuleUsage'
+        type: array
       orphan_files:
         type: integer
+      orphan_size:
+        type: integer
+      orphan_size_percent:
+        type: number
       orphans:
         items:
           $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_storage.FileInfo'
         type: array
+      prefixes:
+        items:
+          $ref: '#/definitions/internal_modules_ops.PrefixUsage'
+        type: array
       referenced_files:
+        type: integer
+      referenced_size:
         type: integer
       scan_targets:
         items:
@@ -1217,6 +2156,946 @@ definitions:
     - TaskTypeCron
     - TaskTypeOnce
     - TaskTypeInterval
+  zzz_asset.AccountShare:
+    properties:
+      account_id:
+        type: integer
+      created_at:
+        type: string
+      expire_at:
+        type: string
+      granted_by:
+        type: integer
+      id:
+        type: integer
+      permission:
+        type: string
+      subject_id:
+        type: integer
+    type: object
+  zzz_asset.AddInsuredReq:
+    properties:
+      name:
+        type: string
+      note:
+        type: string
+      relation:
+        type: string
+      user_id:
+        type: integer
+    required:
+    - name
+    type: object
+  zzz_asset.AddSubjectMemberReq:
+    properties:
+      role:
+        type: string
+      user_id:
+        type: integer
+    required:
+    - user_id
+    type: object
+  zzz_asset.AnnualReport:
+    properties:
+      categories:
+        items:
+          $ref: '#/definitions/zzz_asset.ReportCategory'
+        type: array
+      expense:
+        type: string
+      income:
+        type: string
+      months:
+        items:
+          $ref: '#/definitions/zzz_asset.ReportMonth'
+        type: array
+      net:
+        type: string
+      subject_id:
+        type: integer
+      year:
+        type: integer
+    type: object
+  zzz_asset.ArchiveReportReq:
+    properties:
+      subject_id:
+        type: integer
+      year:
+        type: integer
+    type: object
+  zzz_asset.Budget:
+    properties:
+      amount:
+        type: string
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: string
+      currency:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      include_in_stats:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+      period_key:
+        type: string
+      period_type:
+        type: string
+      rollover:
+        type: boolean
+      status:
+        type: string
+      subject_id:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  zzz_asset.BudgetProgress:
+    properties:
+      budget:
+        type: string
+      budget_id:
+        type: integer
+      category_id:
+        type: integer
+      category_name:
+        type: string
+      exceeded:
+        type: boolean
+      name:
+        type: string
+      period_key:
+        type: string
+      period_type:
+        type: string
+      remaining:
+        type: string
+      spent:
+        type: string
+      usage_percent:
+        type: string
+    type: object
+  zzz_asset.CategoryRule:
+    properties:
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      enabled:
+        type: boolean
+      entry_type:
+        type: string
+      hit_count:
+        type: integer
+      id:
+        type: integer
+      keyword:
+        type: string
+      last_hit_at:
+        type: string
+      match_field:
+        type: string
+      max_amount:
+        type: string
+      min_amount:
+        type: string
+      mode:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      priority:
+        type: integer
+      source:
+        type: string
+      subject_id:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  zzz_asset.CreateAccountShareReq:
+    properties:
+      expire_at:
+        type: string
+      permission:
+        type: string
+      subject_id:
+        type: integer
+    required:
+    - subject_id
+    type: object
+  zzz_asset.CreateBudgetReq:
+    properties:
+      amount:
+        type: string
+      category_id:
+        type: integer
+      currency:
+        type: string
+      include_in_stats:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+      period_key:
+        type: string
+      period_type:
+        type: string
+      rollover:
+        type: boolean
+      status:
+        type: string
+      subject_id:
+        type: integer
+    required:
+    - amount
+    - name
+    - period_key
+    type: object
+  zzz_asset.CreateCategoryRuleReq:
+    properties:
+      category_id:
+        type: integer
+      enabled:
+        type: boolean
+      entry_type:
+        type: string
+      keyword:
+        type: string
+      match_field:
+        type: string
+      max_amount:
+        type: string
+      min_amount:
+        type: string
+      mode:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      priority:
+        type: integer
+      source:
+        type: string
+      subject_id:
+        type: integer
+    required:
+    - category_id
+    - name
+    type: object
+  zzz_asset.CreateInsurancePolicyReq:
+    properties:
+      attachments:
+        items:
+          type: integer
+        type: array
+      beneficiary:
+        type: string
+      count_mode:
+        type: string
+      coverage_amount:
+        type: string
+      currency:
+        type: string
+      end_date:
+        type: string
+      include_in_net_worth:
+        type: boolean
+      insured_name:
+        type: string
+      insured_user_id:
+        type: integer
+      insurer:
+        type: string
+      name:
+        type: string
+      next_payment_date:
+        type: string
+      note:
+        type: string
+      payment_frequency:
+        type: string
+      policy_no:
+        type: string
+      policy_type:
+        type: string
+      premium_amount:
+        type: string
+      reminder_days:
+        type: integer
+      start_date:
+        type: string
+      status:
+        type: string
+      subject_id:
+        type: integer
+    required:
+    - name
+    type: object
+  zzz_asset.CreateJournalReq:
+    properties:
+      category_id:
+        type: integer
+      entry_type:
+        type: string
+      external_id:
+        type: string
+      note:
+        type: string
+      occurred_at:
+        type: string
+      posted_at:
+        type: string
+      postings:
+        items:
+          $ref: '#/definitions/zzz_asset.PostingReq'
+        type: array
+      source:
+        type: string
+      subject_id:
+        type: integer
+      tags:
+        items:
+          type: string
+        type: array
+      vendor:
+        type: string
+    required:
+    - entry_type
+    - postings
+    type: object
+  zzz_asset.CreateSubjectReq:
+    properties:
+      currency:
+        type: string
+      include_in_stats:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+      owner_user_id:
+        type: integer
+      parent_id:
+        type: integer
+      sort_order:
+        type: integer
+      status:
+        type: string
+      subject_type:
+        type: string
+    required:
+    - name
+    type: object
+  zzz_asset.CreateTransferReq:
+    properties:
+      amount:
+        type: string
+      currency:
+        type: string
+      external_id:
+        type: string
+      from_account_id:
+        type: integer
+      note:
+        type: string
+      occurred_at:
+        type: string
+      source:
+        type: string
+      subject_id:
+        type: integer
+      to_account_id:
+        type: integer
+      to_amount:
+        type: string
+    required:
+    - amount
+    - from_account_id
+    - to_account_id
+    type: object
+  zzz_asset.FinanceArchive:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      id:
+        type: integer
+      row_count:
+        type: integer
+      scope:
+        type: string
+      subject_id:
+        type: integer
+      summary:
+        items:
+          type: integer
+        type: array
+      year:
+        type: integer
+    type: object
+  zzz_asset.FxRateStatus:
+    properties:
+      age_hours:
+        type: number
+      currency:
+        type: string
+      note:
+        type: string
+      rate_date:
+        type: string
+      rate_to_cny:
+        type: number
+      stale:
+        type: boolean
+    type: object
+  zzz_asset.FxSyncResult:
+    properties:
+      currency:
+        type: string
+      rate_date:
+        type: string
+      rate_to_cny:
+        type: number
+      source:
+        type: string
+      status:
+        type: string
+    type: object
+  zzz_asset.GeneratePremiumsReq:
+    properties:
+      count:
+        type: integer
+      start_date:
+        type: string
+    type: object
+  zzz_asset.InsurancePolicy:
+    properties:
+      attachments:
+        items:
+          type: integer
+        type: array
+      beneficiary:
+        type: string
+      count_mode:
+        type: string
+      coverage_amount:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      currency:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      end_date:
+        type: string
+      id:
+        type: integer
+      include_in_net_worth:
+        type: boolean
+      insured_name:
+        type: string
+      insured_user_id:
+        type: integer
+      insurer:
+        type: string
+      name:
+        type: string
+      next_payment_date:
+        type: string
+      note:
+        type: string
+      payment_frequency:
+        type: string
+      policy_no:
+        type: string
+      policy_type:
+        type: string
+      premium_amount:
+        type: string
+      reminder_days:
+        type: integer
+      start_date:
+        type: string
+      status:
+        type: string
+      subject_id:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  zzz_asset.InsurancePremium:
+    properties:
+      amount:
+        type: string
+      created_at:
+        type: string
+      currency:
+        type: string
+      due_date:
+        type: string
+      id:
+        type: integer
+      journal_id:
+        type: integer
+      note:
+        type: string
+      paid_date:
+        type: string
+      period_no:
+        type: integer
+      policy_id:
+        type: integer
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  zzz_asset.Insured:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+      policy_id:
+        type: integer
+      relation:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  zzz_asset.Journal:
+    properties:
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: string
+      entry_type:
+        type: string
+      external_id:
+        type: string
+      id:
+        type: integer
+      note:
+        type: string
+      occurred_at:
+        type: string
+      posted_at:
+        type: string
+      postings:
+        items:
+          $ref: '#/definitions/zzz_asset.Posting'
+        type: array
+      source:
+        type: string
+      status:
+        type: string
+      subject_id:
+        type: integer
+      tags:
+        items:
+          type: string
+        type: array
+      vendor:
+        type: string
+      voided_at:
+        type: string
+    type: object
+  zzz_asset.JournalBillRow:
+    properties:
+      amount:
+        type: string
+      categoryID:
+        format: int64
+        type: integer
+      categoryName:
+        type: string
+      entryType:
+        type: string
+      source:
+        type: string
+    type: object
+  zzz_asset.MonthlyJournalBill:
+    properties:
+      expense:
+        type: string
+      from:
+        type: string
+      income:
+        type: string
+      net:
+        type: string
+      rows:
+        items:
+          $ref: '#/definitions/zzz_asset.JournalBillRow'
+        type: array
+      to:
+        type: string
+    type: object
+  zzz_asset.PayPremiumReq:
+    properties:
+      account_id:
+        type: integer
+      expense_account_id:
+        type: integer
+      note:
+        type: string
+      paid_date:
+        type: string
+    required:
+    - account_id
+    type: object
+  zzz_asset.Posting:
+    properties:
+      account_id:
+        type: integer
+      amount:
+        type: string
+      amount_cny:
+        type: string
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      currency:
+        type: string
+      id:
+        type: integer
+      journal_id:
+        type: integer
+      memo:
+        type: string
+    type: object
+  zzz_asset.PostingReq:
+    properties:
+      account_id:
+        type: integer
+      amount:
+        type: string
+      amount_cny:
+        type: string
+      category_id:
+        type: integer
+      currency:
+        type: string
+      memo:
+        type: string
+    required:
+    - account_id
+    - amount
+    type: object
+  zzz_asset.RefundReq:
+    properties:
+      external_id:
+        type: string
+      note:
+        type: string
+      occurred_at:
+        type: string
+      source:
+        type: string
+    type: object
+  zzz_asset.Reminder:
+    properties:
+      channel:
+        type: string
+      content:
+        type: string
+      created_at:
+        type: string
+      dedup_key:
+        type: string
+      due_date:
+        type: string
+      id:
+        type: integer
+      kind:
+        type: string
+      payload:
+        items:
+          type: integer
+        type: array
+      priority:
+        type: integer
+      read_at:
+        type: string
+      ref_id:
+        type: integer
+      ref_type:
+        type: string
+      status:
+        type: string
+      subject_id:
+        type: integer
+      title:
+        type: string
+    type: object
+  zzz_asset.ReminderScanResult:
+    properties:
+      created:
+        type: integer
+      skipped:
+        type: integer
+    type: object
+  zzz_asset.ReportCategory:
+    properties:
+      amount:
+        type: string
+      category_id:
+        type: integer
+      category_name:
+        type: string
+      entry_type:
+        type: string
+    type: object
+  zzz_asset.ReportMonth:
+    properties:
+      expense:
+        type: string
+      income:
+        type: string
+      month:
+        type: string
+      net:
+        type: string
+    type: object
+  zzz_asset.RuleMatchInput:
+    properties:
+      amount:
+        type: string
+      entry_type:
+        type: string
+      journal_id:
+        type: integer
+      memo:
+        type: string
+      note:
+        type: string
+      source:
+        type: string
+      subject_id:
+        type: integer
+      vendor:
+        type: string
+    type: object
+  zzz_asset.Subject:
+    properties:
+      created_at:
+        type: string
+      currency:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      include_in_stats:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+      owner_user_id:
+        type: integer
+      parent_id:
+        type: integer
+      sort_order:
+        type: integer
+      status:
+        type: string
+      subject_type:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  zzz_asset.SubjectMember:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      nickname:
+        type: string
+      role:
+        type: string
+      subject_id:
+        type: integer
+      user_id:
+        type: integer
+      username:
+        type: string
+    type: object
+  zzz_asset.SyncFxRatesReqBody:
+    properties:
+      currencies:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_asset.TrashEntry:
+    properties:
+      delete_reason:
+        type: string
+      deleted_at:
+        type: string
+      deleted_by:
+        type: string
+      id:
+        type: integer
+      journal_id:
+        type: integer
+      purge_after:
+        type: string
+    type: object
+  zzz_asset.UpdateBudgetReq:
+    properties:
+      amount:
+        type: string
+      category_id:
+        type: integer
+      currency:
+        type: string
+      include_in_stats:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+      period_key:
+        type: string
+      period_type:
+        type: string
+      rollover:
+        type: boolean
+      status:
+        type: string
+      subject_id:
+        type: integer
+    type: object
+  zzz_asset.UpdateCategoryRuleReq:
+    properties:
+      category_id:
+        type: integer
+      enabled:
+        type: boolean
+      entry_type:
+        type: string
+      keyword:
+        type: string
+      match_field:
+        type: string
+      max_amount:
+        type: string
+      min_amount:
+        type: string
+      mode:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      priority:
+        type: integer
+      source:
+        type: string
+      subject_id:
+        type: integer
+    type: object
+  zzz_asset.UpdateInsurancePolicyReq:
+    properties:
+      attachments:
+        items:
+          type: integer
+        type: array
+      beneficiary:
+        type: string
+      count_mode:
+        type: string
+      coverage_amount:
+        type: string
+      currency:
+        type: string
+      end_date:
+        type: string
+      include_in_net_worth:
+        type: boolean
+      insured_name:
+        type: string
+      insured_user_id:
+        type: integer
+      insurer:
+        type: string
+      name:
+        type: string
+      next_payment_date:
+        type: string
+      note:
+        type: string
+      payment_frequency:
+        type: string
+      policy_no:
+        type: string
+      policy_type:
+        type: string
+      premium_amount:
+        type: string
+      reminder_days:
+        type: integer
+      start_date:
+        type: string
+      status:
+        type: string
+      subject_id:
+        type: integer
+    type: object
+  zzz_asset.UpdateSubjectReq:
+    properties:
+      currency:
+        type: string
+      include_in_stats:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+      owner_user_id:
+        type: integer
+      parent_id:
+        type: integer
+      sort_order:
+        type: integer
+      status:
+        type: string
+      subject_type:
+        type: string
+    type: object
   zzz_developmentManager.AccessPoint:
     properties:
       container_id:
@@ -1967,6 +3846,8 @@ definitions:
     properties:
       assets_total:
         type: integer
+      milestones_active:
+        type: integer
       projects_by_status:
         additionalProperties:
           type: integer
@@ -1980,6 +3861,20 @@ definitions:
       projects_total:
         type: integer
       relations_active:
+        type: integer
+      releases_deployed:
+        type: integer
+      releases_total:
+        type: integer
+      risks_open:
+        type: integer
+      tasks_blocked:
+        type: integer
+      tasks_doing:
+        type: integer
+      tasks_done:
+        type: integer
+      tasks_total:
         type: integer
     type: object
   zzz_developmentManager.UpdateAccessPointReq:
@@ -3144,6 +5039,176 @@ definitions:
       updated_at:
         type: string
     type: object
+  zzz_goodser.EmbeddingRebuildResult:
+    properties:
+      dim:
+        type: integer
+      failed:
+        type: integer
+      indexed:
+        type: integer
+      model:
+        type: string
+      total:
+        type: integer
+    type: object
+  zzz_goodser.ExportBundleSelection:
+    properties:
+      main_product_id:
+        type: string
+      main_quantity:
+        type: integer
+      sub_items:
+        items:
+          $ref: '#/definitions/zzz_goodser.BundleOrderSubItem'
+        type: array
+    type: object
+  zzz_goodser.ExportComponent:
+    properties:
+      amount:
+        type: number
+      name:
+        type: string
+      quantity:
+        type: integer
+    type: object
+  zzz_goodser.ExportItemRequest:
+    properties:
+      bundle_selection:
+        $ref: '#/definitions/zzz_goodser.ExportBundleSelection'
+      id:
+        type: string
+      quantity:
+        type: integer
+      type:
+        type: string
+    type: object
+  zzz_goodser.ExportJob:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      error:
+        type: string
+      expires_at:
+        type: string
+      finished_at:
+        type: string
+      id:
+        type: string
+      inventory_id:
+        type: string
+      request:
+        items:
+          type: integer
+        type: array
+      result_url:
+        type: string
+      status:
+        type: string
+    type: object
+  zzz_goodser.ExportLine:
+    properties:
+      amount:
+        type: number
+      components:
+        items:
+          $ref: '#/definitions/zzz_goodser.ExportComponent'
+        type: array
+      id:
+        type: string
+      image_url:
+        type: string
+      name:
+        type: string
+      price_mode:
+        type: string
+      quantity:
+        type: integer
+      type:
+        type: string
+      unit_price:
+        type: number
+    type: object
+  zzz_goodser.ExportPreview:
+    properties:
+      background:
+        type: string
+      columns:
+        type: integer
+      format:
+        type: string
+      lines:
+        items:
+          $ref: '#/definitions/zzz_goodser.ExportLine'
+        type: array
+      total_amount:
+        type: number
+      total_quantity:
+        type: integer
+      width:
+        type: integer
+    type: object
+  zzz_goodser.ExportRequest:
+    properties:
+      background:
+        type: string
+      columns:
+        type: integer
+      format:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/zzz_goodser.ExportItemRequest'
+        type: array
+      price_display:
+        type: string
+      show_name:
+        type: boolean
+      show_price:
+        type: boolean
+      show_quantity:
+        type: boolean
+      text_color:
+        type: string
+      title:
+        type: string
+      width:
+        type: integer
+    type: object
+  zzz_goodser.ExportTemplate:
+    properties:
+      config:
+        items:
+          type: integer
+        type: array
+      created_at:
+        type: string
+      id:
+        type: string
+      inventory_id:
+        type: string
+      is_default:
+        type: boolean
+      name:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  zzz_goodser.ExportTemplateRequest:
+    properties:
+      config:
+        items:
+          type: integer
+        type: array
+      inventory_id:
+        type: string
+      is_default:
+        type: boolean
+      name:
+        type: string
+    type: object
   zzz_goodser.InboundBatchReq:
     properties:
       inventory_id:
@@ -3487,6 +5552,102 @@ definitions:
       total_quantity:
         type: integer
       updated_at:
+        type: string
+    type: object
+  zzz_goodser.RecognitionCleanupResult:
+    properties:
+      deleted_jobs:
+        type: integer
+      deleted_objects:
+        type: integer
+      failed_objects:
+        type: integer
+      failed_paths:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_goodser.RecognitionGroup:
+    properties:
+      code:
+        type: string
+      image_url:
+        type: string
+      item_ids:
+        items:
+          type: integer
+        type: array
+      name:
+        type: string
+      product_id:
+        type: string
+      quantity:
+        type: integer
+      score:
+        type: number
+    type: object
+  zzz_goodser.RecognitionItem:
+    properties:
+      alternatives:
+        items:
+          type: integer
+        type: array
+      box:
+        items:
+          type: integer
+        type: array
+      catalog_item_id:
+        type: string
+      confidence:
+        type: number
+      confirmed:
+        type: boolean
+      created_at:
+        type: string
+      crop_url:
+        type: string
+      id:
+        type: integer
+      job_id:
+        type: string
+      matched_by:
+        type: string
+      product_id:
+        type: string
+      quantity:
+        type: integer
+    type: object
+  zzz_goodser.RecognitionJob:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: integer
+      error:
+        type: string
+      finished_at:
+        type: string
+      groups:
+        items:
+          $ref: '#/definitions/zzz_goodser.RecognitionGroup'
+        type: array
+      id:
+        type: string
+      image_url:
+        type: string
+      inventory_id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/zzz_goodser.RecognitionItem'
+        type: array
+      mode:
+        type: string
+      result:
+        items:
+          type: integer
+        type: array
+      status:
         type: string
     type: object
   zzz_goodser.ReserveToOutboundReq:
@@ -3969,12 +6130,18 @@ definitions:
     properties:
       broker:
         type: string
+      commission_rate:
+        type: number
       cost_method:
         type: string
       created_at:
         type: string
       currency:
         type: string
+      etf_commission_rate:
+        type: number
+      extra_fee_rate:
+        type: number
       id:
         type: string
       name:
@@ -3983,6 +6150,8 @@ definitions:
         type: string
       status:
         type: string
+      subject_id:
+        type: integer
       type:
         type: string
       updated_at:
@@ -4094,12 +6263,27 @@ definitions:
           type: string
         type: array
     type: object
+  zzz_ia.AnnualizedWindow:
+    properties:
+      days:
+        type: integer
+      end_date:
+        type: string
+      sample_days:
+        type: integer
+      start_date:
+        type: string
+    type: object
   zzz_ia.Asset:
     properties:
       annual_rate:
         description: 约定年化利率（存款/理财），如 0.025
         type: number
+      asset_class:
+        type: string
       asset_type:
+        type: string
+      canonical_ticker:
         type: string
       code:
         type: string
@@ -4120,7 +6304,15 @@ definitions:
       maturity_date:
         description: 到期日 YYYY-MM-DD
         type: string
+      mic:
+        type: string
       name:
+        type: string
+      provider_symbols:
+        additionalProperties:
+          type: string
+        type: object
+      region:
         type: string
       remark:
         type: string
@@ -4143,8 +6335,14 @@ definitions:
     type: object
   zzz_ia.AssetResolveResp:
     properties:
+      asset_class:
+        description: 统一资产分类
+        type: string
       asset_type:
         description: stock / etf / fund
+        type: string
+      canonical_ticker:
+        description: 规范化标识
         type: string
       change_amt:
         description: 涨跌额
@@ -4176,6 +6374,9 @@ definitions:
       market:
         description: CN-SH / CN-SZ / HK / US
         type: string
+      mic:
+        description: ISO 10383 MIC
+        type: string
       name:
         description: 证券名称
         type: string
@@ -4197,6 +6398,9 @@ definitions:
       price:
         description: 行情数据
         type: number
+      region:
+        description: 资产地区
+        type: string
       sub_type:
         description: equity / index / qdii 等
         type: string
@@ -4236,6 +6440,78 @@ definitions:
       win_rate:
         type: number
     type: object
+  zzz_ia.AttributionComponents:
+    properties:
+      dividends:
+        type: number
+      fees:
+        type: number
+      fx:
+        type: number
+      realized:
+        type: number
+      residual:
+        type: number
+      taxes:
+        type: number
+      unrealized:
+        type: number
+    type: object
+  zzz_ia.AttributionResp:
+    properties:
+      as_of:
+        type: string
+      base_currency:
+        type: string
+      components:
+        $ref: '#/definitions/zzz_ia.AttributionComponents'
+      currencies:
+        items:
+          $ref: '#/definitions/zzz_ia.CurrencyAttribution'
+        type: array
+      data_quality:
+        type: string
+      deposits_cny:
+        type: number
+      end_date:
+        type: string
+      end_value_cny:
+        type: number
+      exposure_end_date:
+        type: string
+      exposure_start_date:
+        type: string
+      method:
+        type: string
+      metrics:
+        additionalProperties:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_dataquality.MetricResult'
+        type: object
+      net_external_flow_cny:
+        type: number
+      note:
+        type: string
+      residual_exceeded:
+        type: boolean
+      residual_tolerance_cny:
+        type: number
+      scope:
+        type: string
+      start_date:
+        type: string
+      start_value_cny:
+        type: number
+      total_pnl_cny:
+        type: number
+      transfers_net_cny:
+        type: number
+      warnings:
+        items:
+          type: string
+        type: array
+      withdrawals_cny:
+        type: number
+    type: object
   zzz_ia.BenchmarkPoint:
     properties:
       date:
@@ -4249,12 +6525,16 @@ definitions:
         type: string
       amount:
         type: number
+      asset_account_id:
+        type: integer
       counter_account_id:
         description: 划转对手方账户
         type: string
       created_at:
         type: string
       currency:
+        type: string
+      external_id:
         type: string
       flow_date:
         description: YYYY-MM-DD
@@ -4264,6 +6544,8 @@ definitions:
       id:
         type: integer
       remark:
+        type: string
+      source:
         type: string
     type: object
   zzz_ia.ConcentrationItem:
@@ -4285,17 +6567,28 @@ definitions:
     properties:
       broker:
         type: string
+      commission_rate:
+        description: 默认 0，0.0005 = 万5
+        type: number
       cost_method:
         description: 默认 wa
         type: string
       currency:
         description: 默认 CNY
         type: string
+      etf_commission_rate:
+        description: 默认 0，0 表示沿用 commission_rate
+        type: number
+      extra_fee_rate:
+        description: 额外费率，0.00005 = 万0.5
+        type: number
       name:
         maxLength: 100
         type: string
       remark:
         type: string
+      subject_id:
+        type: integer
       type:
         type: string
     required:
@@ -4341,7 +6634,11 @@ definitions:
     properties:
       annual_rate:
         type: number
+      asset_class:
+        type: string
       asset_type:
+        type: string
+      canonical_ticker:
         type: string
       code:
         maxLength: 32
@@ -4356,8 +6653,16 @@ definitions:
         type: string
       maturity_date:
         type: string
+      mic:
+        type: string
       name:
         maxLength: 100
+        type: string
+      provider_symbols:
+        additionalProperties:
+          type: string
+        type: object
+      region:
         type: string
       remark:
         type: string
@@ -4381,9 +6686,13 @@ definitions:
         type: string
       amount:
         type: number
+      asset_account_id:
+        type: integer
       counter_account_id:
         type: string
       currency:
+        type: string
+      external_id:
         type: string
       flow_date:
         description: 默认今天
@@ -4391,6 +6700,8 @@ definitions:
       flow_type:
         type: string
       remark:
+        type: string
+      source:
         type: string
     required:
     - account_id
@@ -4495,6 +6806,37 @@ definitions:
     - account_id
     - asset_id
     - trade_type
+    type: object
+  zzz_ia.CurrencyAttribution:
+    properties:
+      currency:
+        type: string
+      dividends_cny:
+        type: number
+      end_exposure_local:
+        type: number
+      end_fx_rate:
+        type: number
+      fees_cny:
+        type: number
+      fx_impact_cny:
+        type: number
+      gain_cny:
+        type: number
+      local_gain:
+        type: number
+      net_external_flow_local:
+        type: number
+      realized_cny:
+        type: number
+      start_exposure_local:
+        type: number
+      start_fx_rate:
+        type: number
+      taxes_cny:
+        type: number
+      unrealized_cny:
+        type: number
     type: object
   zzz_ia.DCAPlan:
     properties:
@@ -4611,17 +6953,44 @@ definitions:
         description: 近12月税后分红 / 当前持仓市值(CNY)
         type: number
     type: object
+  zzz_ia.DrawdownDetail:
+    properties:
+      decline_days:
+        type: integer
+      max_drawdown:
+        type: number
+      peak_date:
+        type: string
+      peak_value:
+        type: number
+      recovered:
+        type: boolean
+      recovery_date:
+        type: string
+      recovery_days:
+        type: integer
+      trough_date:
+        type: string
+      trough_value:
+        type: number
+    type: object
   zzz_ia.DynamicPotentialResp:
     properties:
       analyzed:
         description: 完成动量分析的候选数
         type: integer
+      error:
+        type: string
       generated_at:
         type: string
       items:
         items:
           $ref: '#/definitions/zzz_ia.PotentialStock'
         type: array
+      schedule:
+        type: string
+      status:
+        type: string
       universe:
         description: 快照池总数
         type: integer
@@ -4775,6 +7144,9 @@ definitions:
         items:
           type: string
         type: array
+      batch_id:
+        description: 导入批次 ID（可在待复核队列查询）
+        type: integer
       created:
         description: 新建交易数
         type: integer
@@ -4786,20 +7158,74 @@ definitions:
           type: string
         type: array
       failed:
-        description: 失败行数
+        description: 失败/待复核行数
+        type: integer
+      pending_review:
+        description: 进入待复核队列的行数
         type: integer
       total_rows:
         description: 数据行数（不含表头）
         type: integer
     type: object
+  zzz_ia.ImportTransactionItem:
+    properties:
+      amount:
+        type: number
+      asset_type:
+        type: string
+      code:
+        type: string
+      fee:
+        type: number
+      market:
+        type: string
+      name:
+        type: string
+      price:
+        type: number
+      remark:
+        type: string
+      settle_date:
+        type: string
+      shares:
+        type: number
+      tax:
+        type: number
+      trade_date:
+        type: string
+      trade_type:
+        type: string
+    type: object
+  zzz_ia.ImportTxJSONReq:
+    properties:
+      account_id:
+        type: string
+      auto_create:
+        type: boolean
+      default_type:
+        type: string
+      transactions:
+        items:
+          $ref: '#/definitions/zzz_ia.ImportTransactionItem'
+        type: array
+    required:
+    - account_id
+    - transactions
+    type: object
   zzz_ia.IndexAnalysisResp:
     properties:
+      error:
+        type: string
       generated_at:
         type: string
       items:
         items:
           $ref: '#/definitions/zzz_ia.IndexMetrics'
         type: array
+      schedule:
+        type: string
+      status:
+        type: string
       years:
         type: integer
     type: object
@@ -4854,6 +7280,30 @@ definitions:
         type: number
       window_low:
         type: number
+    type: object
+  zzz_ia.InsightRefreshItem:
+    properties:
+      error:
+        type: string
+      generated_at:
+        type: string
+      kind:
+        type: string
+      status:
+        type: string
+    type: object
+  zzz_ia.InsightRefreshResult:
+    properties:
+      failed:
+        type: integer
+      generated_at:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/zzz_ia.InsightRefreshItem'
+        type: array
+      success:
+        type: integer
     type: object
   zzz_ia.MaturingAssetView:
     properties:
@@ -5178,6 +7628,8 @@ definitions:
     type: object
   zzz_ia.QualityStockResp:
     properties:
+      error:
+        type: string
       filtered:
         description: 通过硬性过滤的数量
         type: integer
@@ -5187,6 +7639,10 @@ definitions:
         items:
           $ref: '#/definitions/zzz_ia.QualityStock'
         type: array
+      schedule:
+        type: string
+      status:
+        type: string
       universe:
         type: integer
     type: object
@@ -5208,6 +7664,10 @@ definitions:
     type: object
   zzz_ia.ReturnsResp:
     properties:
+      as_of:
+        type: string
+      data_quality:
+        type: string
       end_date:
         type: string
       end_value:
@@ -5215,6 +7675,12 @@ definitions:
         type: number
       flow_count:
         type: integer
+      method:
+        type: string
+      metrics:
+        additionalProperties:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_dataquality.MetricResult'
+        type: object
       money_weighted:
         description: Modified Dietz
         type: number
@@ -5233,20 +7699,34 @@ definitions:
         type: string
       start_value:
         type: number
+      warnings:
+        items:
+          type: string
+        type: array
       xirr:
         description: 年化资金加权收益率
         type: number
+      xirr_window:
+        $ref: '#/definitions/zzz_ia.XIRRWindow'
     type: object
   zzz_ia.RiskMetricsResp:
     properties:
       annual_volatility:
         type: number
+      annualized_window:
+        $ref: '#/definitions/zzz_ia.AnnualizedWindow'
+      as_of:
+        type: string
       concentration:
         items:
           $ref: '#/definitions/zzz_ia.ConcentrationItem'
         type: array
       concentration_threshold:
         type: number
+      data_quality:
+        type: string
+      drawdown_detail:
+        $ref: '#/definitions/zzz_ia.DrawdownDetail'
       end_date:
         type: string
       hhi:
@@ -5258,6 +7738,12 @@ definitions:
         type: string
       mdd_trough_date:
         type: string
+      method:
+        type: string
+      metrics:
+        additionalProperties:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_dataquality.MetricResult'
+        type: object
       note:
         type: string
       sample_days:
@@ -5272,6 +7758,10 @@ definitions:
         type: number
       total_value:
         type: number
+      warnings:
+        items:
+          type: string
+        type: array
     type: object
   zzz_ia.SetPositionTargetReq:
     properties:
@@ -5351,6 +7841,8 @@ definitions:
     properties:
       buy_count:
         type: integer
+      error:
+        type: string
       generated_at:
         type: string
       hold_count:
@@ -5361,10 +7853,14 @@ definitions:
         type: array
       reduce_count:
         type: integer
+      schedule:
+        type: string
       scope:
         type: string
       sell_count:
         type: integer
+      status:
+        type: string
     type: object
   zzz_ia.TradeReviewBuy:
     properties:
@@ -5451,6 +7947,9 @@ definitions:
         type: number
       asset_id:
         type: string
+      counter_account_id:
+        description: 账户间证券转移（transfer_out / transfer_in）配对信息
+        type: string
       created_at:
         type: string
       fee:
@@ -5484,23 +7983,64 @@ definitions:
         type: string
       trade_type:
         type: string
+      transfer_group_id:
+        type: string
       updated_at:
+        type: string
+    type: object
+  zzz_ia.TransferAssetReq:
+    properties:
+      asset_id:
+        type: string
+      from_account_id:
+        type: string
+      remark:
+        type: string
+      shares:
+        type: number
+      to_account_id:
+        type: string
+      trade_at:
+        type: string
+    required:
+    - asset_id
+    - from_account_id
+    - shares
+    - to_account_id
+    type: object
+  zzz_ia.TransferAssetResp:
+    properties:
+      carried_cost:
+        type: number
+      in:
+        $ref: '#/definitions/zzz_ia.Transaction'
+      out:
+        $ref: '#/definitions/zzz_ia.Transaction'
+      transfer_group_id:
         type: string
     type: object
   zzz_ia.UpdateAccountReq:
     properties:
       broker:
         type: string
+      commission_rate:
+        type: number
       cost_method:
         type: string
       currency:
         type: string
+      etf_commission_rate:
+        type: number
+      extra_fee_rate:
+        type: number
       name:
         type: string
       remark:
         type: string
       status:
         type: string
+      subject_id:
+        type: integer
       type:
         type: string
     type: object
@@ -5529,7 +8069,11 @@ definitions:
     properties:
       annual_rate:
         type: number
+      asset_class:
+        type: string
       asset_type:
+        type: string
+      canonical_ticker:
         type: string
       code:
         type: string
@@ -5543,7 +8087,15 @@ definitions:
         type: string
       maturity_date:
         type: string
+      mic:
+        type: string
       name:
+        type: string
+      provider_symbols:
+        additionalProperties:
+          type: string
+        type: object
+      region:
         type: string
       remark:
         type: string
@@ -5595,6 +8147,17 @@ definitions:
     - base_ccy
     - quote_ccy
     - rate
+    type: object
+  zzz_ia.XIRRWindow:
+    properties:
+      cash_flow_count:
+        type: integer
+      days:
+        type: integer
+      end_date:
+        type: string
+      start_date:
+        type: string
     type: object
   zzz_login3rd.Account:
     properties:
@@ -5799,6 +8362,708 @@ definitions:
       username:
         type: string
       webhook_ids:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_retirement.BaselineResp:
+    properties:
+      as_of:
+        type: string
+      data_quality:
+        type: string
+      data_sources:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.DataSourceStatus'
+        type: array
+      goals:
+        $ref: '#/definitions/zzz_retirement.GoalsSnapshot'
+      health_risk:
+        $ref: '#/definitions/zzz_retirement.HealthRiskProfile'
+      insurance:
+        $ref: '#/definitions/zzz_retirement.InsuranceSnapshot'
+      investment:
+        $ref: '#/definitions/zzz_retirement.InvestmentSnapshot'
+      note:
+        type: string
+      plan_id:
+        type: integer
+      spending:
+        $ref: '#/definitions/zzz_retirement.SpendingBaseline'
+      suggested_asset_links:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink'
+        type: array
+      suggested_expense:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent'
+      suggested_scenarios:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario'
+        type: array
+      warnings:
+        items:
+          type: string
+        type: array
+      wealth:
+        $ref: '#/definitions/zzz_retirement.WealthSnapshot'
+    type: object
+  zzz_retirement.CategoryExpense:
+    properties:
+      amount:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      category_id:
+        type: integer
+      category_name:
+        type: string
+      share_percent:
+        type: number
+    type: object
+  zzz_retirement.CompareReq:
+    properties:
+      curve_page:
+        description: 从 1 开始，默认 1
+        type: integer
+      curve_page_size:
+        description: 默认不分页；启用分页且未传时为 240，最大 1200
+        type: integer
+      curve_sampling:
+        description: monthly（默认）| yearly
+        type: string
+      include_curve:
+        type: boolean
+      include_monte_carlo:
+        type: boolean
+      monte_carlo:
+        $ref: '#/definitions/zzz_retirement.SimulateMonteCarloReq'
+      scenario_codes:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_retirement.CreatePlanReq:
+    properties:
+      asset_links:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink'
+        type: array
+      base_currency:
+        type: string
+      base_date:
+        type: string
+      base_inflation_rate:
+        type: number
+      benefits:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Benefit'
+        type: array
+      birth_date:
+        type: string
+      cash_buffer_months:
+        type: integer
+      child_plan:
+        type: string
+      description:
+        type: string
+      events:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent'
+        type: array
+      expense_includes_insurance:
+        type: boolean
+      housing_mode:
+        type: string
+      liabilities:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Liability'
+        type: array
+      life_expectancy_age:
+        type: integer
+      mc_success_threshold:
+        type: number
+      name:
+        maxLength: 120
+        type: string
+      note:
+        type: string
+      planned_full_retirement_date:
+        type: string
+      planned_transition_date:
+        type: string
+      rebalance_strategy:
+        type: string
+      rebalance_threshold:
+        type: number
+      safe_withdrawal_rate:
+        type: number
+      scenarios:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario'
+        type: array
+      stages:
+        description: 可选：创建时一并写子资源
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Stage'
+        type: array
+      status:
+        type: string
+      subject_id:
+        type: integer
+      target_mode:
+        type: string
+      withdrawal_strategy:
+        type: string
+    required:
+    - name
+    type: object
+  zzz_retirement.ExportJSONResp:
+    properties:
+      assumption_version:
+        type: string
+      engine_version:
+        type: string
+      exported_at:
+        type: string
+      plan:
+        $ref: '#/definitions/zzz_retirement.PlanDetail'
+      simulation:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.SimulationResult'
+    type: object
+  zzz_retirement.GoalSummary:
+    properties:
+      current_value:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      goal_type:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      target_amount:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      target_date:
+        type: string
+    type: object
+  zzz_retirement.GoalsSnapshot:
+    properties:
+      as_of:
+        type: string
+      goals:
+        items:
+          $ref: '#/definitions/zzz_retirement.GoalSummary'
+        type: array
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_retirement.HealthRiskProfile:
+    properties:
+      as_of:
+        type: string
+      data_quality:
+        type: string
+      health_span_years:
+        type: integer
+      long_term_care_monthly:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      long_term_care_start_age:
+        type: integer
+      medical_expense_monthly:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      source:
+        type: string
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_retirement.InsurancePremiumCashflow:
+    properties:
+      amount:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      currency:
+        type: string
+      end_date:
+        type: string
+      frequency:
+        type: string
+      policy_id:
+        type: integer
+      policy_name:
+        type: string
+      start_date:
+        type: string
+    type: object
+  zzz_retirement.InsuranceSnapshot:
+    properties:
+      annual_premiums:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      as_of:
+        type: string
+      cash_value_included:
+        type: boolean
+      data_quality:
+        type: string
+      policy_count:
+        type: integer
+      premiums:
+        items:
+          $ref: '#/definitions/zzz_retirement.InsurancePremiumCashflow'
+        type: array
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_retirement.InvestmentSnapshot:
+    properties:
+      allocation:
+        additionalProperties:
+          format: float64
+          type: number
+        type: object
+      as_of:
+        type: string
+      concentration:
+        type: number
+      data_quality:
+        type: string
+      missing_quotes:
+        type: integer
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_retirement.MonthExpense:
+    properties:
+      covered:
+        type: boolean
+      expense:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      month:
+        type: string
+      transaction_count:
+        type: integer
+    type: object
+  zzz_retirement.Plan:
+    properties:
+      assumption_version:
+        type: string
+      base_currency:
+        type: string
+      base_date:
+        type: string
+      base_inflation_rate:
+        type: number
+      birth_date:
+        type: string
+      cash_buffer_months:
+        type: integer
+      child_plan:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      description:
+        type: string
+      engine_version:
+        type: string
+      expense_includes_insurance:
+        type: boolean
+      housing_mode:
+        type: string
+      id:
+        type: integer
+      insurance_premiums_handled:
+        type: boolean
+      life_expectancy_age:
+        type: integer
+      mc_success_threshold:
+        type: number
+      name:
+        type: string
+      note:
+        type: string
+      owner_user_id:
+        type: integer
+      planned_full_retirement_date:
+        type: string
+      planned_transition_date:
+        type: string
+      rebalance_strategy:
+        type: string
+      rebalance_threshold:
+        type: number
+      safe_withdrawal_rate:
+        type: number
+      status:
+        type: string
+      subject_id:
+        type: integer
+      target_mode:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      withdrawal_strategy:
+        type: string
+    type: object
+  zzz_retirement.PlanDetail:
+    properties:
+      asset_links:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink'
+        type: array
+      assumption_version:
+        type: string
+      base_currency:
+        type: string
+      base_date:
+        type: string
+      base_inflation_rate:
+        type: number
+      benefits:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Benefit'
+        type: array
+      birth_date:
+        type: string
+      cash_buffer_months:
+        type: integer
+      child_plan:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      data_sources:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.DataSourceStatus'
+        type: array
+      description:
+        type: string
+      engine_version:
+        type: string
+      events:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent'
+        type: array
+      expense_includes_insurance:
+        type: boolean
+      housing_mode:
+        type: string
+      id:
+        type: integer
+      insurance_premiums_handled:
+        type: boolean
+      liabilities:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Liability'
+        type: array
+      life_expectancy_age:
+        type: integer
+      mc_success_threshold:
+        type: number
+      name:
+        type: string
+      note:
+        type: string
+      owner_user_id:
+        type: integer
+      planned_full_retirement_date:
+        type: string
+      planned_transition_date:
+        type: string
+      rebalance_strategy:
+        type: string
+      rebalance_threshold:
+        type: number
+      safe_withdrawal_rate:
+        type: number
+      scenarios:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario'
+        type: array
+      stages:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Stage'
+        type: array
+      status:
+        type: string
+      subject_id:
+        type: integer
+      target_mode:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      warnings:
+        items:
+          type: string
+        type: array
+      withdrawal_strategy:
+        type: string
+    type: object
+  zzz_retirement.ReplaceAssetLinksReq:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink'
+        type: array
+    required:
+    - items
+    type: object
+  zzz_retirement.ReplaceBenefitsReq:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Benefit'
+        type: array
+    required:
+    - items
+    type: object
+  zzz_retirement.ReplaceEventsReq:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent'
+        type: array
+    required:
+    - items
+    type: object
+  zzz_retirement.ReplaceLiabilitiesReq:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Liability'
+        type: array
+    required:
+    - items
+    type: object
+  zzz_retirement.ReplaceScenariosReq:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario'
+        type: array
+    required:
+    - items
+    type: object
+  zzz_retirement.ReplaceStagesReq:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Stage'
+        type: array
+    required:
+    - items
+    type: object
+  zzz_retirement.RunView:
+    properties:
+      assumption_hash:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      current_input_hash:
+        type: string
+      engine_version:
+        type: string
+      id:
+        type: integer
+      input_hash:
+        type: string
+      input_snapshot:
+        items:
+          type: integer
+        type: array
+      plan_id:
+        type: integer
+      result_summary:
+        items:
+          type: integer
+        type: array
+      scenario_code:
+        type: string
+      scenario_id:
+        type: integer
+      source_snapshot:
+        items:
+          type: integer
+        type: array
+      stale:
+        type: boolean
+    type: object
+  zzz_retirement.SimulateMonteCarloReq:
+    properties:
+      enabled:
+        type: boolean
+      paths:
+        type: integer
+      seed:
+        type: integer
+      success_threshold:
+        type: number
+    type: object
+  zzz_retirement.SimulateReq:
+    properties:
+      curve_page:
+        description: 从 1 开始，默认 1
+        type: integer
+      curve_page_size:
+        description: 默认不分页；启用分页且未传时为 240，最大 1200
+        type: integer
+      curve_sampling:
+        description: monthly（默认）| yearly
+        type: string
+      include_curve:
+        type: boolean
+      include_monte_carlo:
+        type: boolean
+      include_sensitivity:
+        type: boolean
+      monte_carlo:
+        $ref: '#/definitions/zzz_retirement.SimulateMonteCarloReq'
+      save_run:
+        type: boolean
+      scenario_code:
+        type: string
+    type: object
+  zzz_retirement.SpendingBaseline:
+    properties:
+      as_of_month:
+        type: string
+      covered_months:
+        type: integer
+      from_month:
+        type: string
+      method:
+        type: string
+      monthly_average:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      monthly_median:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      monthly_p75:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      monthly_series:
+        items:
+          $ref: '#/definitions/zzz_retirement.MonthExpense'
+        type: array
+      months:
+        type: integer
+      to_month:
+        type: string
+      top_categories:
+        items:
+          $ref: '#/definitions/zzz_retirement.CategoryExpense'
+        type: array
+      total_expense:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_retirement.UpdatePlanReq:
+    properties:
+      base_currency:
+        type: string
+      base_date:
+        type: string
+      base_inflation_rate:
+        type: number
+      birth_date:
+        type: string
+      cash_buffer_months:
+        type: integer
+      child_plan:
+        type: string
+      description:
+        type: string
+      expense_includes_insurance:
+        type: boolean
+      housing_mode:
+        type: string
+      life_expectancy_age:
+        type: integer
+      mc_success_threshold:
+        type: number
+      name:
+        type: string
+      note:
+        type: string
+      planned_full_retirement_date:
+        type: string
+      planned_transition_date:
+        type: string
+      rebalance_strategy:
+        type: string
+      rebalance_threshold:
+        type: number
+      safe_withdrawal_rate:
+        type: number
+      status:
+        type: string
+      subject_id:
+        type: integer
+      target_mode:
+        type: string
+      withdrawal_strategy:
+        type: string
+    type: object
+  zzz_retirement.WealthAccountValue:
+    properties:
+      account_id:
+        type: string
+      account_kind:
+        type: string
+      asset_class:
+        type: string
+      currency:
+        type: string
+      linked:
+        type: boolean
+      liquidity_class:
+        type: string
+      name:
+        type: string
+      suggested_include:
+        type: boolean
+      value_cny:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      warning:
+        type: string
+    type: object
+  zzz_retirement.WealthSnapshot:
+    properties:
+      accounts:
+        items:
+          $ref: '#/definitions/zzz_retirement.WealthAccountValue'
+        type: array
+      as_of:
+        type: string
+      data_quality:
+        type: string
+      liabilities:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      liquid_assets:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      locked_assets:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      method:
+        type: string
+      missing_fx:
+        items:
+          type: string
+        type: array
+      total_net_worth:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      warnings:
         items:
           type: string
         type: array
@@ -7042,6 +10307,21 @@ paths:
       security:
       - BearerAuth: []
       summary: 获取用户列表
+      tags:
+      - auth-管理
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 管理员创建用户
       tags:
       - auth-管理
   /auth/users/{id}:
@@ -9359,6 +12639,293 @@ paths:
       summary: 移除白名单成员
       tags:
       - developmentManager
+  /geo/audit:
+    get:
+      parameters:
+      - description: 条数，默认 50
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/internal_modules_geo.AuditRow'
+                  type: array
+              type: object
+      summary: 地图调用审计
+      tags:
+      - geo
+  /geo/distance:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 起点/终点
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_geo.DistanceReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Distance'
+                  type: array
+              type: object
+      summary: 距离测量
+      tags:
+      - geo
+  /geo/geocode:
+    get:
+      parameters:
+      - description: 地址
+        in: query
+        name: address
+        required: true
+        type: string
+      - description: 城市
+        in: query
+        name: city
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.GeocodeResult'
+                  type: array
+              type: object
+      summary: 地理编码
+      tags:
+      - geo
+  /geo/metrics:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.MetricsSnapshot'
+              type: object
+      summary: 地图服务指标
+      tags:
+      - geo
+  /geo/navigation-url:
+    get:
+      parameters:
+      - description: 终点纬度
+        in: query
+        name: to_lat
+        type: number
+      - description: 终点经度
+        in: query
+        name: to_lng
+        type: number
+      - description: 起点纬度
+        in: query
+        name: from_lat
+        type: number
+      - description: 起点经度
+        in: query
+        name: from_lng
+        type: number
+      - description: 地址（无坐标时使用）
+        in: query
+        name: address
+        type: string
+      - description: 城市（无坐标时使用）
+        in: query
+        name: city
+        type: string
+      - description: 终点名称
+        in: query
+        name: name
+        type: string
+      - description: driving/walking/bicycling
+        in: query
+        name: mode
+        type: string
+      - description: amap/baidu/apple/google，默认 amap
+        in: query
+        name: platform
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Navigation'
+              type: object
+      summary: 导航链接（坐标或地址）
+      tags:
+      - geo
+  /geo/poi/search:
+    get:
+      parameters:
+      - description: 关键词
+        in: query
+        name: keyword
+        required: true
+        type: string
+      - description: 城市
+        in: query
+        name: city
+        type: string
+      - description: 数量，默认 10，最大 50
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Place'
+                  type: array
+              type: object
+      summary: POI 搜索
+      tags:
+      - geo
+  /geo/provider:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 地图 provider 状态
+      tags:
+      - geo
+  /geo/regions:
+    get:
+      parameters:
+      - description: 父级代码；空=省级，根 86
+        in: query
+        name: parent
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Region'
+                  type: array
+              type: object
+      summary: 行政区划
+      tags:
+      - geo
+  /geo/reverse:
+    get:
+      parameters:
+      - description: 纬度
+        in: query
+        name: lat
+        required: true
+        type: number
+      - description: 经度
+        in: query
+        name: lng
+        required: true
+        type: number
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.GeocodeResult'
+              type: object
+      summary: 逆地理编码
+      tags:
+      - geo
+  /geo/route:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 起点/终点/模式
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_geo.RouteReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Route'
+              type: object
+      summary: 路线规划
+      tags:
+      - geo
+  /geo/tile-status:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 瓦片状态
+      tags:
+      - geo
   /health/echo:
     get:
       description: 返回请求的详细信息，包括方法、路径、查询参数、请求头和客户端 IP
@@ -10411,9 +13978,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: 将数据从当前数据库迁移到另一个数据库
+      description: V3 仅支持迁移到 PostgreSQL；MySQL 源数据请使用 cmd/v3migrate 离线迁移
       parameters:
-      - description: 迁移选项
+      - description: 迁移选项（target_db_type 仅支持 postgres）
         in: body
         name: body
         required: true
@@ -11033,6 +14600,20 @@ paths:
       summary: 列出 S3 文件
       tags:
       - ops-S3
+  /ops/rustfs/flush:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 提交暂存文件
+      tags:
+      - ops-S3
   /ops/rustfs/info:
     get:
       description: 获取 S3 文件的元信息，含 ContentType、ETag 等
@@ -11096,6 +14677,20 @@ paths:
       summary: 扫描文件引用
       tags:
       - ops-扫描
+  /ops/rustfs/staged:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 列出暂存文件
+      tags:
+      - ops-S3
   /ops/rustfs/stats:
     get:
       description: 获取 S3 存储桶的统计信息（文件总数、总大小、按前缀分布）
@@ -12031,7 +15626,7 @@ paths:
         name: page_size
         type: integer
       - description: 筛选平台：jd（京东桌面版）/ jdm（京东移动版）/ taobao（淘宝）/ tmall（天猫）/ pdd（拼多多）/
-          qixian（七鲜）
+          qixian（七鲜）/ meituan（美团团购）/ meituan_hotel（美团酒店）
         in: query
         name: platform
         type: string
@@ -12063,8 +15658,8 @@ paths:
       - application/json
       description: |-
         创建一个新的商品价格监控任务。支持以下平台和 URL 格式：
-        - platform: jd（京东桌面版）、jdm（京东移动版）、taobao（淘宝）、tmall（天猫，与淘宝共享登录）、pdd（拼多多）、qixian（七鲜）
-        - url: 商品页完整 URL、分享短链接（如 e.tb.cn/xxx）、或含 ID 的链接均可自动识别
+        - platform: jd（京东桌面版）、jdm（京东移动版）、taobao（淘宝）、tmall（天猫，与淘宝共享登录）、pdd（拼多多）、qixian（七鲜）、meituan（美团团购）、meituan_hotel（美团酒店）
+        - url: 商品页完整 URL、美团团购/酒店页 URL、分享短链接（如 e.tb.cn/xxx）、或含 ID 的链接均可自动识别
         - check_interval: 检查间隔，如 "1h"（1小时）、"30m"（30分钟）、"24h"（24小时），默认 "1h"
         - target_price: 目标价格，当到手价低于此值时触发通知（京东/淘宝/天猫支持国补后的到手价对比）
         - price_drop_ratio: 降价百分比阈值，降幅达到此比例时触发通知
@@ -12637,6 +16232,1834 @@ paths:
       summary: 全局统计概览
       tags:
       - webhook
+  /zzz-asset/accounts/{id}/shares:
+    get:
+      parameters:
+      - description: 账户 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.AccountShare'
+                  type: array
+              type: object
+      summary: 列出账户共享
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 账户 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 共享授权
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.CreateAccountShareReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.AccountShare'
+              type: object
+      summary: 添加账户共享
+      tags:
+      - zzz-asset
+  /zzz-asset/accounts/{id}/shares/{subject_id}:
+    delete:
+      parameters:
+      - description: 账户 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 主体 ID
+        in: path
+        name: subject_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 移除账户共享
+      tags:
+      - zzz-asset
+  /zzz-asset/budgets:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.Budget'
+                  type: array
+              type: object
+      summary: 预算列表
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 预算
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.CreateBudgetReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Budget'
+              type: object
+      summary: 创建预算
+      tags:
+      - zzz-asset
+  /zzz-asset/budgets/{id}:
+    delete:
+      parameters:
+      - description: 预算 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 删除预算
+      tags:
+      - zzz-asset
+    get:
+      parameters:
+      - description: 预算 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Budget'
+              type: object
+      summary: 预算详情
+      tags:
+      - zzz-asset
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 预算 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 预算
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.UpdateBudgetReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Budget'
+              type: object
+      summary: 更新预算
+      tags:
+      - zzz-asset
+  /zzz-asset/budgets/progress:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.BudgetProgress'
+                  type: array
+              type: object
+      summary: 预算执行
+      tags:
+      - zzz-asset
+  /zzz-asset/fx-rates/status:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.FxRateStatus'
+                  type: array
+              type: object
+      summary: 汇率状态
+      tags:
+      - zzz-asset
+  /zzz-asset/fx-rates/sync:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 指定币种，默认同步账户币种与常用币种
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/zzz_asset.SyncFxRatesReqBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.FxSyncResult'
+                  type: array
+              type: object
+      summary: 同步汇率
+      tags:
+      - zzz-asset
+  /zzz-asset/insurance/policies:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.InsurancePolicy'
+                  type: array
+              type: object
+      summary: 保单列表
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 保单
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.CreateInsurancePolicyReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.InsurancePolicy'
+              type: object
+      summary: 创建保单
+      tags:
+      - zzz-asset
+  /zzz-asset/insurance/policies/{id}:
+    delete:
+      parameters:
+      - description: 保单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 删除保单
+      tags:
+      - zzz-asset
+    get:
+      parameters:
+      - description: 保单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.InsurancePolicy'
+              type: object
+      summary: 保单详情
+      tags:
+      - zzz-asset
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 保单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 保单
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.UpdateInsurancePolicyReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.InsurancePolicy'
+              type: object
+      summary: 更新保单
+      tags:
+      - zzz-asset
+  /zzz-asset/insurance/policies/{id}/insureds:
+    get:
+      parameters:
+      - description: 保单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.Insured'
+                  type: array
+              type: object
+      summary: 被保人列表
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 保单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 被保人
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.AddInsuredReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Insured'
+              type: object
+      summary: 添加被保人
+      tags:
+      - zzz-asset
+  /zzz-asset/insurance/policies/{id}/insureds/{insured_id}:
+    delete:
+      parameters:
+      - description: 保单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 被保人 ID
+        in: path
+        name: insured_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 移除被保人
+      tags:
+      - zzz-asset
+  /zzz-asset/insurance/policies/{id}/premiums:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 保单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 生成参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.GeneratePremiumsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.InsurancePremium'
+                  type: array
+              type: object
+      summary: 生成缴费计划
+      tags:
+      - zzz-asset
+  /zzz-asset/insurance/premiums:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.InsurancePremium'
+                  type: array
+              type: object
+      summary: 缴费期次列表
+      tags:
+      - zzz-asset
+  /zzz-asset/insurance/premiums/{id}/pay:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 缴费期次 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 付款账户
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.PayPremiumReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Journal'
+              type: object
+      summary: 缴纳保费
+      tags:
+      - zzz-asset
+  /zzz-asset/journals:
+    get:
+      parameters:
+      - description: 主体 ID
+        in: query
+        name: subject_id
+        type: integer
+      - description: 凭证类型
+        in: query
+        name: entry_type
+        type: string
+      - description: 开始日期
+        in: query
+        name: from
+        type: string
+      - description: 结束日期
+        in: query
+        name: to
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 凭证列表
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 凭证
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.CreateJournalReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Journal'
+              type: object
+      summary: 创建凭证
+      tags:
+      - zzz-asset
+  /zzz-asset/journals/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 凭证 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 删除原因
+        in: body
+        name: body
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 删除凭证到回收站
+      tags:
+      - zzz-asset
+    get:
+      parameters:
+      - description: 凭证 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Journal'
+              type: object
+      summary: 凭证详情
+      tags:
+      - zzz-asset
+  /zzz-asset/journals/{id}/apply-rules:
+    post:
+      parameters:
+      - description: 凭证 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Journal'
+              type: object
+      summary: 应用分类规则
+      tags:
+      - zzz-asset
+  /zzz-asset/journals/{id}/refund:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 原凭证 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 退款
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/zzz_asset.RefundReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Journal'
+              type: object
+      summary: 凭证退款冲销
+      tags:
+      - zzz-asset
+  /zzz-asset/journals/bills/monthly:
+    get:
+      parameters:
+      - description: 年
+        in: query
+        name: year
+        type: integer
+      - description: 月
+        in: query
+        name: month
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.MonthlyJournalBill'
+              type: object
+      summary: 复式月度账单
+      tags:
+      - zzz-asset
+  /zzz-asset/journals/reconciliation:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 复式对账
+      tags:
+      - zzz-asset
+  /zzz-asset/journals/transfer:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 转账
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.CreateTransferReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Journal'
+              type: object
+      summary: 账户互转
+      tags:
+      - zzz-asset
+  /zzz-asset/journals/trash:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.TrashEntry'
+                  type: array
+              type: object
+      summary: 凭证回收站
+      tags:
+      - zzz-asset
+  /zzz-asset/journals/trash/{id}/restore:
+    post:
+      parameters:
+      - description: 回收站条目 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Journal'
+              type: object
+      summary: 恢复凭证
+      tags:
+      - zzz-asset
+  /zzz-asset/journals/trash/purge:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 清理过期回收站
+      tags:
+      - zzz-asset
+  /zzz-asset/reminders:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.Reminder'
+                  type: array
+              type: object
+      summary: 财务提醒列表
+      tags:
+      - zzz-asset
+  /zzz-asset/reminders/{id}/read:
+    post:
+      parameters:
+      - description: 提醒 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 提醒已读
+      tags:
+      - zzz-asset
+  /zzz-asset/reminders/scan:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.ReminderScanResult'
+              type: object
+      summary: 扫描提醒
+      tags:
+      - zzz-asset
+  /zzz-asset/reports/annual:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.AnnualReport'
+              type: object
+      summary: 年度报表
+      tags:
+      - zzz-asset
+  /zzz-asset/reports/archive:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 归档参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.ArchiveReportReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.FinanceArchive'
+              type: object
+      summary: 归档年度报表
+      tags:
+      - zzz-asset
+  /zzz-asset/reports/archives:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.FinanceArchive'
+                  type: array
+              type: object
+      summary: 归档列表
+      tags:
+      - zzz-asset
+  /zzz-asset/reports/tax/export:
+    get:
+      produces:
+      - text/csv
+      responses: {}
+      summary: 税务导出
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans:
+    get:
+      parameters:
+      - description: 财务主体 ID
+        in: query
+        name: subject_id
+        type: integer
+      - description: 方案状态 draft/active/archived
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_retirement.Plan'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 退休规划方案列表
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案及可选子资源
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_retirement.CreatePlanReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.PlanDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 创建退休规划方案
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}:
+    delete:
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 软删除退休规划方案
+      tags:
+      - zzz-asset
+    get:
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.PlanDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取退休规划方案详情
+      tags:
+      - zzz-asset
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_retirement.UpdatePlanReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.PlanDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 更新退休规划方案参数
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/asset-links:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 资产关联列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_retirement.ReplaceAssetLinksReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.PlanDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 批量替换退休方案资产关联（份额约束）
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/benefits:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 福利列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_retirement.ReplaceBenefitsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.PlanDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 批量替换退休方案延迟福利
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/compare:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 对比参数（scenario_codes、curve_*）
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/zzz_retirement.CompareReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.SimulationResult'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 退休方案多情景对比
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/derive-baseline:
+    post:
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 统计月数 6/12/24，默认 12
+        in: query
+        name: months
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.BaselineResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 只读派生退休方案数据基线（不自动写入）
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/events:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 事件列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_retirement.ReplaceEventsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.PlanDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 批量替换退休方案现金流事件
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/export.csv:
+    get:
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      security:
+      - BearerAuth: []
+      summary: 导出退休方案月度模拟曲线 CSV
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/export.json:
+    get:
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.ExportJSONResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 导出退休方案与模拟结果 JSON
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/liabilities:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 负债列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_retirement.ReplaceLiabilitiesReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.PlanDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 批量替换退休方案负债
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/runs:
+    get:
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 返回条数，默认 20
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_retirement.RunView'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 退休方案模拟快照列表（含 stale 标记）
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/runs/{run_id}:
+    get:
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 快照 ID
+        in: path
+        name: run_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.RunView'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 退休方案模拟快照详情
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/scenarios:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 情景列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_retirement.ReplaceScenariosReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.PlanDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 批量替换退休方案情景
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/simulate:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 模拟参数（支持 save_run、curve_sampling、curve_page、curve_page_size）
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/zzz_retirement.SimulateReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 模拟退休方案（月度多情景 + MC + 敏感性 + 风险门禁）
+      tags:
+      - zzz-asset
+  /zzz-asset/retirement/plans/{id}/stages:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 方案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 阶段列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_retirement.ReplaceStagesReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_retirement.PlanDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 批量替换退休方案阶段
+      tags:
+      - zzz-asset
+  /zzz-asset/rules:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.CategoryRule'
+                  type: array
+              type: object
+      summary: 分类规则列表
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 规则
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.CreateCategoryRuleReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.CategoryRule'
+              type: object
+      summary: 创建分类规则
+      tags:
+      - zzz-asset
+  /zzz-asset/rules/{id}:
+    delete:
+      parameters:
+      - description: 规则 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 删除分类规则
+      tags:
+      - zzz-asset
+    get:
+      parameters:
+      - description: 规则 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.CategoryRule'
+              type: object
+      summary: 分类规则详情
+      tags:
+      - zzz-asset
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 规则 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 规则
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.UpdateCategoryRuleReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.CategoryRule'
+              type: object
+      summary: 更新分类规则
+      tags:
+      - zzz-asset
+  /zzz-asset/rules/dry-run:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 匹配输入
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.RuleMatchInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.CategoryRule'
+                  type: array
+              type: object
+      summary: 规则 dry_run
+      tags:
+      - zzz-asset
+  /zzz-asset/subjects:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.Subject'
+                  type: array
+              type: object
+      summary: 列出财务主体
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.CreateSubjectReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Subject'
+              type: object
+      summary: 创建财务主体
+      tags:
+      - zzz-asset
+  /zzz-asset/subjects/{id}:
+    delete:
+      parameters:
+      - description: 主体 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 删除财务主体
+      tags:
+      - zzz-asset
+    get:
+      parameters:
+      - description: 主体 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Subject'
+              type: object
+      summary: 查询财务主体
+      tags:
+      - zzz-asset
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主体 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 主体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.UpdateSubjectReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.Subject'
+              type: object
+      summary: 更新财务主体
+      tags:
+      - zzz-asset
+  /zzz-asset/subjects/{id}/members:
+    get:
+      parameters:
+      - description: 主体 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_asset.SubjectMember'
+                  type: array
+              type: object
+      summary: 列出主体成员
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主体 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 成员
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.AddSubjectMemberReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.SubjectMember'
+              type: object
+      summary: 添加主体成员
+      tags:
+      - zzz-asset
+  /zzz-asset/subjects/{id}/members/{user_id}:
+    delete:
+      parameters:
+      - description: 主体 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 用户 ID
+        in: path
+        name: user_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 移除主体成员
+      tags:
+      - zzz-asset
+  /zzz-food/merchants:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      - description: 名称/备注/地址
+        in: query
+        name: keyword
+        type: string
+      - description: 省
+        in: query
+        name: province
+        type: string
+      - description: 市
+        in: query
+        name: city
+        type: string
+      - description: 区
+        in: query
+        name: district
+        type: string
+      produces:
+      - application/json
+      responses: {}
+      summary: 店铺列表
+      tags:
+      - food
   /zzz-goodser/bundle-pools:
     get:
       parameters:
@@ -13002,6 +18425,143 @@ paths:
       summary: 客户库存查询
       tags:
       - zzz-goodser-customer
+  /zzz-goodser/export-templates:
+    get:
+      parameters:
+      - description: 库存目录 ID；为空返回全部
+        in: query
+        name: inventory_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_goodser.ExportTemplate'
+                  type: array
+              type: object
+      summary: 导出模板列表
+      tags:
+      - zzz-goodser
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 模板
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_goodser.ExportTemplateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.ExportTemplate'
+              type: object
+      summary: 新建导出模板
+      tags:
+      - zzz-goodser
+  /zzz-goodser/export-templates/{tid}:
+    delete:
+      parameters:
+      - description: 模板 ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 删除导出模板
+      tags:
+      - zzz-goodser
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 模板 ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      - description: 模板
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_goodser.ExportTemplateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.ExportTemplate'
+              type: object
+      summary: 更新导出模板
+      tags:
+      - zzz-goodser
+  /zzz-goodser/exports/{eid}:
+    delete:
+      parameters:
+      - description: 导出 ID
+        in: path
+        name: eid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 删除导出记录
+      tags:
+      - zzz-goodser
+    get:
+      parameters:
+      - description: 导出 ID
+        in: path
+        name: eid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.ExportJob'
+              type: object
+      summary: 查询导出任务
+      tags:
+      - zzz-goodser
   /zzz-goodser/inventories:
     get:
       produces:
@@ -13246,6 +18806,137 @@ paths:
                   $ref: '#/definitions/zzz_goodser.Combo'
               type: object
       summary: 创建组合包
+      tags:
+      - zzz-goodser
+  /zzz-goodser/inventories/{id}/embeddings/rebuild:
+    post:
+      parameters:
+      - description: 目录 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.EmbeddingRebuildResult'
+              type: object
+      summary: 重建向量索引
+      tags:
+      - zzz-goodser
+  /zzz-goodser/inventories/{id}/embeddings/stats:
+    get:
+      parameters:
+      - description: 目录 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      summary: 向量索引统计
+      tags:
+      - zzz-goodser
+  /zzz-goodser/inventories/{id}/exports:
+    get:
+      parameters:
+      - description: 目录 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 条数，默认 20
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_goodser.ExportJob'
+                  type: array
+              type: object
+      summary: 导出历史
+      tags:
+      - zzz-goodser
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 目录 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 导出参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_goodser.ExportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.ExportJob'
+              type: object
+      summary: 创建平铺图导出
+      tags:
+      - zzz-goodser
+  /zzz-goodser/inventories/{id}/exports/preview:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 目录 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 导出参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_goodser.ExportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.ExportPreview'
+              type: object
+      summary: 平铺图导出预览
       tags:
       - zzz-goodser
   /zzz-goodser/inventories/{id}/inbound-logs:
@@ -13606,6 +19297,39 @@ paths:
       summary: 创建商品
       tags:
       - zzz-goodser-legacy
+  /zzz-goodser/inventories/{id}/recognitions:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: 目录 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 图片
+        in: formData
+        name: image
+        type: file
+      - description: multi | similarity
+        in: formData
+        name: mode
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.RecognitionJob'
+              type: object
+      summary: 图片识别
+      tags:
+      - zzz-goodser
   /zzz-goodser/inventories/{id}/reserves:
     post:
       consumes:
@@ -14829,6 +20553,101 @@ paths:
       summary: 更新商品
       tags:
       - zzz-goodser
+  /zzz-goodser/recognitions:
+    delete:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.RecognitionCleanupResult'
+              type: object
+      summary: 清理识别历史
+      tags:
+      - zzz-goodser
+  /zzz-goodser/recognitions/{rid}:
+    get:
+      parameters:
+      - description: 识别 ID
+        in: path
+        name: rid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.RecognitionJob'
+              type: object
+      summary: 查询识别任务
+      tags:
+      - zzz-goodser
+  /zzz-goodser/recognitions/{rid}/apply:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 识别 ID
+        in: path
+        name: rid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.RecognitionJob'
+              type: object
+      summary: 提交识别结果
+      tags:
+      - zzz-goodser
+  /zzz-goodser/recognitions/{rid}/items/{iid}/confirm:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 识别 ID
+        in: path
+        name: rid
+        required: true
+        type: string
+      - description: 识别项 ID
+        in: path
+        name: iid
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_goodser.RecognitionJob'
+              type: object
+      summary: 确认识别项
+      tags:
+      - zzz-goodser
   /zzz-goodser/settings/dictionaries:
     get:
       parameters:
@@ -15378,6 +21197,36 @@ paths:
                   $ref: '#/definitions/zzz_ia.AllocationReviewResp'
               type: object
       summary: 实际配比 vs 目标配置对比（含偏差预警）
+      tags:
+      - zzz-ia
+  /zzz-ia/analytics/attribution:
+    get:
+      parameters:
+      - description: 账户 ID（空=全局）
+        in: query
+        name: account_id
+        type: string
+      - description: 开始日期（默认回溯一年）
+        in: query
+        name: start
+        type: string
+      - description: 结束日期（默认今天）
+        in: query
+        name: end
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_ia.AttributionResp'
+              type: object
+      summary: 期间绩效归因与多币种汇率影响拆分
       tags:
       - zzz-ia
   /zzz-ia/analytics/dca-simulate:
@@ -16156,6 +22005,32 @@ paths:
       summary: 导入券商对账单 CSV（multipart 文件 file 或 JSON csv 字段二选一）
       tags:
       - zzz-ia
+  /zzz-ia/import/transactions/json:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 交易列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_ia.ImportTxJSONReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_ia.ImportResult'
+              type: object
+      summary: 导入 JSON 交易列表（OpenClaw/券商只读适配）
+      tags:
+      - zzz-ia
   /zzz-ia/overview:
     get:
       produces:
@@ -16457,6 +22332,23 @@ paths:
       summary: 拉取 CNY→USD/HKD 最新汇率写入 fx_rates（每日 08:10 自动）
       tags:
       - zzz-ia
+  /zzz-ia/tasks/refresh-insights:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_ia.InsightRefreshResult'
+              type: object
+      summary: 重新计算并保存投资分析定时快照（通常由每日 16:50 调度任务触发）
+      tags:
+      - zzz-ia
   /zzz-ia/tasks/snapshot:
     post:
       produces:
@@ -16597,6 +22489,32 @@ paths:
           schema:
             $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
       summary: 确认在途交易（场外申购到账）
+      tags:
+      - zzz-ia
+  /zzz-ia/transfers:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 转移信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_ia.TransferAssetReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_ia.TransferAssetResp'
+              type: object
+      summary: 账户间证券转移
       tags:
       - zzz-ia
 schemes:

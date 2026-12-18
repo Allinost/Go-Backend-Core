@@ -155,6 +155,13 @@ type SimulateMonteCarloReq struct {
 	SuccessThreshold *float64 `json:"success_threshold"`
 }
 
+// CurveOptions 控制月度明细曲线采样/分页；未传时保持完整月曲线以兼容既有调用。
+type CurveOptions struct {
+	CurveSampling string `json:"curve_sampling"`  // monthly（默认）| yearly
+	CurvePage     int    `json:"curve_page"`      // 从 1 开始，默认 1
+	CurvePageSize int    `json:"curve_page_size"` // 默认不分页；启用分页且未传时为 240，最大 1200
+}
+
 type SimulateReq struct {
 	ScenarioCode       string                 `json:"scenario_code"`
 	SaveRun            bool                   `json:"save_run"`
@@ -162,6 +169,7 @@ type SimulateReq struct {
 	IncludeMonteCarlo  *bool                  `json:"include_monte_carlo"`
 	IncludeSensitivity *bool                  `json:"include_sensitivity"`
 	MonteCarlo         *SimulateMonteCarloReq `json:"monte_carlo"`
+	CurveOptions
 }
 
 type CompareReq struct {
@@ -169,6 +177,7 @@ type CompareReq struct {
 	IncludeMonteCarlo *bool                  `json:"include_monte_carlo"`
 	IncludeCurve      *bool                  `json:"include_curve"`
 	MonteCarlo        *SimulateMonteCarloReq `json:"monte_carlo"`
+	CurveOptions
 }
 
 type RunView struct {

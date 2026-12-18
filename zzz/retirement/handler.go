@@ -1,6 +1,8 @@
 package retirement
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"strconv"
@@ -70,22 +72,26 @@ func (h *Handler) fail(c *gin.Context, err error) {
 		response.Fail(c, appErr.New(code, ee.Message).WithDetail(ee.Detail))
 		return
 	}
-	if strings.Contains(err.Error(), "no rows") {
+	if errors.Is(err, sql.ErrNoRows) {
 		response.Fail(c, appErr.New(appErr.CodeNotFound, "退休方案不存在"))
 		return
 	}
-	if errors.Is(err, contextCanceled()) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		response.Fail(c, appErr.New(appErr.CodeSystemErr, "请求已取消"))
 		return
 	}
 	response.Fail(c, appErr.Wrap(appErr.CodeSystemErr, "退休规划服务错误", err))
 }
 
-// contextCanceled 避免直接 import context 仅做错误匹配（在 handler 中保留简单错误映射）。
-func contextCanceled() error { return errContextCanceled }
-
-var errContextCanceled = errors.New("context canceled")
-
+// ListPlans 退休方案列表
+// @Summary      退休规划方案列表
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Produce      json
+// @Param        subject_id  query  int     false  "财务主体 ID"
+// @Param        status      query  string  false  "方案状态 draft/active/archived"
+// @Success      200  {object}  response.Response{data=[]Plan}
+// @Router       /zzz-asset/retirement/plans [get]
 func (h *Handler) ListPlans(c *gin.Context) {
 	var subjectID *int64
 	if raw := strings.TrimSpace(c.Query("subject_id")); raw != "" {
@@ -104,6 +110,15 @@ func (h *Handler) ListPlans(c *gin.Context) {
 	response.Success(c, items)
 }
 
+// CreatePlan 创建退休规划方案
+// @Summary      创建退休规划方案
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        body  body  CreatePlanReq  true  "方案及可选子资源"
+// @Success      200  {object}  response.Response{data=PlanDetail}
+// @Router       /zzz-asset/retirement/plans [post]
 func (h *Handler) CreatePlan(c *gin.Context) {
 	var req CreatePlanReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -118,6 +133,14 @@ func (h *Handler) CreatePlan(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// GetPlan 获取退休规划方案详情
+// @Summary      获取退休规划方案详情
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id  path  int  true  "方案 ID"
+// @Success      200  {object}  response.Response{data=PlanDetail}
+// @Router       /zzz-asset/retirement/plans/{id} [get]
 func (h *Handler) GetPlan(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -131,6 +154,16 @@ func (h *Handler) GetPlan(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// UpdatePlan 更新退休规划方案
+// @Summary      更新退休规划方案参数
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int              true  "方案 ID"
+// @Param        body  body  UpdatePlanReq    true  "更新字段"
+// @Success      200  {object}  response.Response{data=PlanDetail}
+// @Router       /zzz-asset/retirement/plans/{id} [put]
 func (h *Handler) UpdatePlan(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -149,6 +182,14 @@ func (h *Handler) UpdatePlan(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// DeletePlan 软删除退休规划方案
+// @Summary      软删除退休规划方案
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id  path  int  true  "方案 ID"
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/retirement/plans/{id} [delete]
 func (h *Handler) DeletePlan(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -161,6 +202,16 @@ func (h *Handler) DeletePlan(c *gin.Context) {
 	response.Success(c, gin.H{})
 }
 
+// ReplaceStages 批量替换方案阶段
+// @Summary      批量替换退休方案阶段
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                  true  "方案 ID"
+// @Param        body  body  ReplaceStagesReq     true  "阶段列表"
+// @Success      200  {object}  response.Response{data=PlanDetail}
+// @Router       /zzz-asset/retirement/plans/{id}/stages [put]
 func (h *Handler) ReplaceStages(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -179,6 +230,16 @@ func (h *Handler) ReplaceStages(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// ReplaceBenefits 批量替换延迟福利
+// @Summary      批量替换退休方案延迟福利
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                    true  "方案 ID"
+// @Param        body  body  ReplaceBenefitsReq     true  "福利列表"
+// @Success      200  {object}  response.Response{data=PlanDetail}
+// @Router       /zzz-asset/retirement/plans/{id}/benefits [put]
 func (h *Handler) ReplaceBenefits(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -197,6 +258,16 @@ func (h *Handler) ReplaceBenefits(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// ReplaceEvents 批量替换现金流事件
+// @Summary      批量替换退休方案现金流事件
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                  true  "方案 ID"
+// @Param        body  body  ReplaceEventsReq     true  "事件列表"
+// @Success      200  {object}  response.Response{data=PlanDetail}
+// @Router       /zzz-asset/retirement/plans/{id}/events [put]
 func (h *Handler) ReplaceEvents(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -215,6 +286,16 @@ func (h *Handler) ReplaceEvents(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// ReplaceAssetLinks 批量替换资产关联
+// @Summary      批量替换退休方案资产关联（份额约束）
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                      true  "方案 ID"
+// @Param        body  body  ReplaceAssetLinksReq     true  "资产关联列表"
+// @Success      200  {object}  response.Response{data=PlanDetail}
+// @Router       /zzz-asset/retirement/plans/{id}/asset-links [put]
 func (h *Handler) ReplaceAssetLinks(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -233,6 +314,16 @@ func (h *Handler) ReplaceAssetLinks(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// ReplaceLiabilities 批量替换负债
+// @Summary      批量替换退休方案负债
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                      true  "方案 ID"
+// @Param        body  body  ReplaceLiabilitiesReq    true  "负债列表"
+// @Success      200  {object}  response.Response{data=PlanDetail}
+// @Router       /zzz-asset/retirement/plans/{id}/liabilities [put]
 func (h *Handler) ReplaceLiabilities(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -251,6 +342,16 @@ func (h *Handler) ReplaceLiabilities(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// ReplaceScenarios 批量替换情景
+// @Summary      批量替换退休方案情景
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                      true  "方案 ID"
+// @Param        body  body  ReplaceScenariosReq      true  "情景列表"
+// @Success      200  {object}  response.Response{data=PlanDetail}
+// @Router       /zzz-asset/retirement/plans/{id}/scenarios [put]
 func (h *Handler) ReplaceScenarios(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -269,6 +370,15 @@ func (h *Handler) ReplaceScenarios(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// DeriveBaseline 只读派生跨模块数据基线
+// @Summary      只读派生退休方案数据基线（不自动写入）
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id      path   int  true   "方案 ID"
+// @Param        months  query  int  false  "统计月数 6/12/24，默认 12"
+// @Success      200  {object}  response.Response{data=BaselineResp}
+// @Router       /zzz-asset/retirement/plans/{id}/derive-baseline [post]
 func (h *Handler) DeriveBaseline(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -286,6 +396,16 @@ func (h *Handler) DeriveBaseline(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// SimulatePlan 模拟退休方案
+// @Summary      模拟退休方案（月度多情景 + MC + 敏感性 + 风险门禁）
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int          true  "方案 ID"
+// @Param        body  body  SimulateReq  false  "模拟参数（支持 save_run、curve_sampling、curve_page、curve_page_size）"
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/retirement/plans/{id}/simulate [post]
 func (h *Handler) SimulatePlan(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -317,6 +437,16 @@ func (h *Handler) SimulatePlan(c *gin.Context) {
 	response.Success(c, res)
 }
 
+// ComparePlans 退休方案多情景对比
+// @Summary      退休方案多情景对比
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int         true  "方案 ID"
+// @Param        body  body  CompareReq  false  "对比参数（scenario_codes、curve_*）"
+// @Success      200  {object}  response.Response{data=engine.SimulationResult}
+// @Router       /zzz-asset/retirement/plans/{id}/compare [post]
 func (h *Handler) ComparePlans(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -337,6 +467,15 @@ func (h *Handler) ComparePlans(c *gin.Context) {
 	response.Success(c, res)
 }
 
+// ListRuns 模拟快照列表
+// @Summary      退休方案模拟快照列表（含 stale 标记）
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id     path   int  true   "方案 ID"
+// @Param        limit  query  int  false  "返回条数，默认 20"
+// @Success      200  {object}  response.Response{data=[]RunView}
+// @Router       /zzz-asset/retirement/plans/{id}/runs [get]
 func (h *Handler) ListRuns(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -354,6 +493,15 @@ func (h *Handler) ListRuns(c *gin.Context) {
 	response.Success(c, runs)
 }
 
+// GetRun 模拟快照详情
+// @Summary      退休方案模拟快照详情
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id      path  int  true  "方案 ID"
+// @Param        run_id  path  int  true  "快照 ID"
+// @Success      200  {object}  response.Response{data=RunView}
+// @Router       /zzz-asset/retirement/plans/{id}/runs/{run_id} [get]
 func (h *Handler) GetRun(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -371,6 +519,14 @@ func (h *Handler) GetRun(c *gin.Context) {
 	response.Success(c, run)
 }
 
+// ExportJSON 导出方案与模拟结果 JSON
+// @Summary      导出退休方案与模拟结果 JSON
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id  path  int  true  "方案 ID"
+// @Success      200  {object}  response.Response{data=ExportJSONResp}
+// @Router       /zzz-asset/retirement/plans/{id}/export.json [get]
 func (h *Handler) ExportJSON(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {
@@ -384,6 +540,14 @@ func (h *Handler) ExportJSON(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// ExportCSV 导出月度模拟曲线 CSV
+// @Summary      导出退休方案月度模拟曲线 CSV
+// @Tags         zzz-asset
+// @Security     BearerAuth
+// @Produce      text/csv
+// @Param        id  path  int  true  "方案 ID"
+// @Success      200  {file}  file
+// @Router       /zzz-asset/retirement/plans/{id}/export.csv [get]
 func (h *Handler) ExportCSV(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {

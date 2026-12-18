@@ -1444,6 +1444,31 @@ const docTemplate = `{
                         }
                     }
                 }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth-管理"
+                ],
+                "summary": "管理员创建用户",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
             }
         },
         "/auth/users/{id}": {
@@ -5580,6 +5605,490 @@ const docTemplate = `{
                 }
             }
         },
+        "/geo/audit": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "地图调用审计",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "条数，默认 50",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/internal_modules_geo.AuditRow"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/distance": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "距离测量",
+                "parameters": [
+                    {
+                        "description": "起点/终点",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_modules_geo.DistanceReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Distance"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/geocode": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "地理编码",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "地址",
+                        "name": "address",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "城市",
+                        "name": "city",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.GeocodeResult"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/metrics": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "地图服务指标",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.MetricsSnapshot"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/navigation-url": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "导航链接（坐标或地址）",
+                "parameters": [
+                    {
+                        "type": "number",
+                        "description": "终点纬度",
+                        "name": "to_lat",
+                        "in": "query"
+                    },
+                    {
+                        "type": "number",
+                        "description": "终点经度",
+                        "name": "to_lng",
+                        "in": "query"
+                    },
+                    {
+                        "type": "number",
+                        "description": "起点纬度",
+                        "name": "from_lat",
+                        "in": "query"
+                    },
+                    {
+                        "type": "number",
+                        "description": "起点经度",
+                        "name": "from_lng",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "地址（无坐标时使用）",
+                        "name": "address",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "城市（无坐标时使用）",
+                        "name": "city",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "终点名称",
+                        "name": "name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "driving/walking/bicycling",
+                        "name": "mode",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "amap/baidu/apple/google，默认 amap",
+                        "name": "platform",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Navigation"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/poi/search": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "POI 搜索",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "关键词",
+                        "name": "keyword",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "城市",
+                        "name": "city",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "数量，默认 10，最大 50",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Place"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/provider": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "地图 provider 状态",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/regions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "行政区划",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "父级代码；空=省级，根 86",
+                        "name": "parent",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Region"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/reverse": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "逆地理编码",
+                "parameters": [
+                    {
+                        "type": "number",
+                        "description": "纬度",
+                        "name": "lat",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "number",
+                        "description": "经度",
+                        "name": "lng",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.GeocodeResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/route": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "路线规划",
+                "parameters": [
+                    {
+                        "description": "起点/终点/模式",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_modules_geo.RouteReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Route"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/geo/tile-status": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "geo"
+                ],
+                "summary": "瓦片状态",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/health/echo": {
             "get": {
                 "description": "返回请求的详细信息，包括方法、路径、查询参数、请求头和客户端 IP",
@@ -7267,7 +7776,7 @@ const docTemplate = `{
         },
         "/migrate/transfer": {
             "post": {
-                "description": "将数据从当前数据库迁移到另一个数据库",
+                "description": "V3 仅支持迁移到 PostgreSQL；MySQL 源数据请使用 cmd/v3migrate 离线迁移",
                 "consumes": [
                     "application/json"
                 ],
@@ -7280,7 +7789,7 @@ const docTemplate = `{
                 "summary": "跨数据库迁移数据",
                 "parameters": [
                     {
-                        "description": "迁移选项",
+                        "description": "迁移选项（target_db_type 仅支持 postgres）",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -8266,6 +8775,30 @@ const docTemplate = `{
                 }
             }
         },
+        "/ops/rustfs/flush": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ops-S3"
+                ],
+                "summary": "提交暂存文件",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/ops/rustfs/info": {
             "get": {
                 "description": "获取 S3 文件的元信息，含 ContentType、ETag 等",
@@ -8364,6 +8897,30 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/ops/rustfs/staged": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ops-S3"
+                ],
+                "summary": "列出暂存文件",
+                "responses": {
+                    "200": {
+                        "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
                         }
@@ -9907,7 +10464,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "筛选平台：jd（京东桌面版）/ jdm（京东移动版）/ taobao（淘宝）/ tmall（天猫）/ pdd（拼多多）/ qixian（七鲜）",
+                        "description": "筛选平台：jd（京东桌面版）/ jdm（京东移动版）/ taobao（淘宝）/ tmall（天猫）/ pdd（拼多多）/ qixian（七鲜）/ meituan（美团团购）/ meituan_hotel（美团酒店）",
                         "name": "platform",
                         "in": "query"
                     },
@@ -9946,7 +10503,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "创建一个新的商品价格监控任务。支持以下平台和 URL 格式：\n- platform: jd（京东桌面版）、jdm（京东移动版）、taobao（淘宝）、tmall（天猫，与淘宝共享登录）、pdd（拼多多）、qixian（七鲜）\n- url: 商品页完整 URL、分享短链接（如 e.tb.cn/xxx）、或含 ID 的链接均可自动识别\n- check_interval: 检查间隔，如 \"1h\"（1小时）、\"30m\"（30分钟）、\"24h\"（24小时），默认 \"1h\"\n- target_price: 目标价格，当到手价低于此值时触发通知（京东/淘宝/天猫支持国补后的到手价对比）\n- price_drop_ratio: 降价百分比阈值，降幅达到此比例时触发通知\n- cron_expr: cron 表达式，优先级高于 check_interval（如 \"0 9 * * *\" 表示每天 9 点检查）",
+                "description": "创建一个新的商品价格监控任务。支持以下平台和 URL 格式：\n- platform: jd（京东桌面版）、jdm（京东移动版）、taobao（淘宝）、tmall（天猫，与淘宝共享登录）、pdd（拼多多）、qixian（七鲜）、meituan（美团团购）、meituan_hotel（美团酒店）\n- url: 商品页完整 URL、美团团购/酒店页 URL、分享短链接（如 e.tb.cn/xxx）、或含 ID 的链接均可自动识别\n- check_interval: 检查间隔，如 \"1h\"（1小时）、\"30m\"（30分钟）、\"24h\"（24小时），默认 \"1h\"\n- target_price: 目标价格，当到手价低于此值时触发通知（京东/淘宝/天猫支持国补后的到手价对比）\n- price_drop_ratio: 降价百分比阈值，降幅达到此比例时触发通知\n- cron_expr: cron 表达式，优先级高于 check_interval（如 \"0 9 * * *\" 表示每天 9 点检查）",
                 "consumes": [
                     "application/json"
                 ],
@@ -10887,6 +11444,3110 @@ const docTemplate = `{
                 }
             }
         },
+        "/zzz-asset/accounts/{id}/shares": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "列出账户共享",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "账户 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.AccountShare"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "添加账户共享",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "账户 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "共享授权",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.CreateAccountShareReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.AccountShare"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/accounts/{id}/shares/{subject_id}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "移除账户共享",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "账户 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "主体 ID",
+                        "name": "subject_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/budgets": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "预算列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.Budget"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "创建预算",
+                "parameters": [
+                    {
+                        "description": "预算",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.CreateBudgetReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Budget"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/budgets/progress": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "预算执行",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.BudgetProgress"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/budgets/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "预算详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "预算 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Budget"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "更新预算",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "预算 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "预算",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.UpdateBudgetReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Budget"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "删除预算",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "预算 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/fx-rates/status": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "汇率状态",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.FxRateStatus"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/fx-rates/sync": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "同步汇率",
+                "parameters": [
+                    {
+                        "description": "指定币种，默认同步账户币种与常用币种",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.SyncFxRatesReqBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.FxSyncResult"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/insurance/policies": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "保单列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.InsurancePolicy"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "创建保单",
+                "parameters": [
+                    {
+                        "description": "保单",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.CreateInsurancePolicyReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.InsurancePolicy"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/insurance/policies/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "保单详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "保单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.InsurancePolicy"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "更新保单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "保单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "保单",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.UpdateInsurancePolicyReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.InsurancePolicy"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "删除保单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "保单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/insurance/policies/{id}/insureds": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "被保人列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "保单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.Insured"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "添加被保人",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "保单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "被保人",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.AddInsuredReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Insured"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/insurance/policies/{id}/insureds/{insured_id}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "移除被保人",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "保单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "被保人 ID",
+                        "name": "insured_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/insurance/policies/{id}/premiums": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "生成缴费计划",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "保单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "生成参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.GeneratePremiumsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.InsurancePremium"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/insurance/premiums": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "缴费期次列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.InsurancePremium"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/insurance/premiums/{id}/pay": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "缴纳保费",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "缴费期次 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "付款账户",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.PayPremiumReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Journal"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "凭证列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "主体 ID",
+                        "name": "subject_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "凭证类型",
+                        "name": "entry_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "开始日期",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "结束日期",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "创建凭证",
+                "parameters": [
+                    {
+                        "description": "凭证",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.CreateJournalReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Journal"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals/bills/monthly": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "复式月度账单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "年",
+                        "name": "year",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "月",
+                        "name": "month",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.MonthlyJournalBill"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals/reconciliation": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "复式对账",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals/transfer": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "账户互转",
+                "parameters": [
+                    {
+                        "description": "转账",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.CreateTransferReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Journal"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals/trash": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "凭证回收站",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.TrashEntry"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals/trash/purge": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "清理过期回收站",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals/trash/{id}/restore": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "恢复凭证",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "回收站条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Journal"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "凭证详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "凭证 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Journal"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "删除凭证到回收站",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "凭证 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "删除原因",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals/{id}/apply-rules": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "应用分类规则",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "凭证 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Journal"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/journals/{id}/refund": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "凭证退款冲销",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "原凭证 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "退款",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.RefundReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Journal"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/reminders": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "财务提醒列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.Reminder"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/reminders/scan": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "扫描提醒",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.ReminderScanResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/reminders/{id}/read": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "提醒已读",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "提醒 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/reports/annual": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "年度报表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.AnnualReport"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/reports/archive": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "归档年度报表",
+                "parameters": [
+                    {
+                        "description": "归档参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.ArchiveReportReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.FinanceArchive"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/reports/archives": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "归档列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.FinanceArchive"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/reports/tax/export": {
+            "get": {
+                "produces": [
+                    "text/csv"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "税务导出",
+                "responses": {}
+            }
+        },
+        "/zzz-asset/retirement/plans": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "退休规划方案列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "财务主体 ID",
+                        "name": "subject_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "方案状态 draft/active/archived",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_retirement.Plan"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "创建退休规划方案",
+                "parameters": [
+                    {
+                        "description": "方案及可选子资源",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.CreatePlanReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "获取退休规划方案详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "更新退休规划方案参数",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "更新字段",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.UpdatePlanReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "软删除退休规划方案",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/asset-links": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "批量替换退休方案资产关联（份额约束）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "资产关联列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.ReplaceAssetLinksReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/benefits": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "批量替换退休方案延迟福利",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "福利列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.ReplaceBenefitsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/compare": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "退休方案多情景对比",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "对比参数（scenario_codes、curve_*）",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.CompareReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.SimulationResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/derive-baseline": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "只读派生退休方案数据基线（不自动写入）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "统计月数 6/12/24，默认 12",
+                        "name": "months",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.BaselineResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/events": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "批量替换退休方案现金流事件",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "事件列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.ReplaceEventsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/export.csv": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/csv"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "导出退休方案月度模拟曲线 CSV",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/export.json": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "导出退休方案与模拟结果 JSON",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.ExportJSONResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/liabilities": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "批量替换退休方案负债",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "负债列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.ReplaceLiabilitiesReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/runs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "退休方案模拟快照列表（含 stale 标记）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "返回条数，默认 20",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_retirement.RunView"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/runs/{run_id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "退休方案模拟快照详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "快照 ID",
+                        "name": "run_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.RunView"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/scenarios": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "批量替换退休方案情景",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "情景列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.ReplaceScenariosReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/simulate": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "模拟退休方案（月度多情景 + MC + 敏感性 + 风险门禁）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "模拟参数（支持 save_run、curve_sampling、curve_page、curve_page_size）",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.SimulateReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/retirement/plans/{id}/stages": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "批量替换退休方案阶段",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "方案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "阶段列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_retirement.ReplaceStagesReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/rules": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "分类规则列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.CategoryRule"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "创建分类规则",
+                "parameters": [
+                    {
+                        "description": "规则",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.CreateCategoryRuleReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.CategoryRule"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/rules/dry-run": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "规则 dry_run",
+                "parameters": [
+                    {
+                        "description": "匹配输入",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.RuleMatchInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.CategoryRule"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/rules/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "分类规则详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "规则 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.CategoryRule"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "更新分类规则",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "规则 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "规则",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.UpdateCategoryRuleReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.CategoryRule"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "删除分类规则",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "规则 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/subjects": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "列出财务主体",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.Subject"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "创建财务主体",
+                "parameters": [
+                    {
+                        "description": "主体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.CreateSubjectReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Subject"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/subjects/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "查询财务主体",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "主体 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Subject"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "更新财务主体",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "主体 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "主体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.UpdateSubjectReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.Subject"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "删除财务主体",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "主体 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/subjects/{id}/members": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "列出主体成员",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "主体 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_asset.SubjectMember"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "添加主体成员",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "主体 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "成员",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_asset.AddSubjectMemberReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_asset.SubjectMember"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-asset/subjects/{id}/members/{user_id}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-asset"
+                ],
+                "summary": "移除主体成员",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "主体 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "用户 ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-food/merchants": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "food"
+                ],
+                "summary": "店铺列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "page_size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "名称/备注/地址",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "省",
+                        "name": "province",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "市",
+                        "name": "city",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "区",
+                        "name": "district",
+                        "in": "query"
+                    }
+                ],
+                "responses": {}
+            }
+        },
         "/zzz-goodser/bundle-pools": {
             "get": {
                 "tags": [
@@ -11506,6 +15167,235 @@ const docTemplate = `{
                 }
             }
         },
+        "/zzz-goodser/export-templates": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "导出模板列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "库存目录 ID；为空返回全部",
+                        "name": "inventory_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_goodser.ExportTemplate"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "新建导出模板",
+                "parameters": [
+                    {
+                        "description": "模板",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_goodser.ExportTemplateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.ExportTemplate"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/export-templates/{tid}": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "更新导出模板",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "模板 ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "模板",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_goodser.ExportTemplateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.ExportTemplate"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "删除导出模板",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "模板 ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/exports/{eid}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "查询导出任务",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "导出 ID",
+                        "name": "eid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.ExportJob"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "删除导出记录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "导出 ID",
+                        "name": "eid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/zzz-goodser/inventories": {
             "get": {
                 "produces": [
@@ -11915,6 +15805,225 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/zzz_goodser.Combo"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/inventories/{id}/embeddings/rebuild": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "重建向量索引",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.EmbeddingRebuildResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/inventories/{id}/embeddings/stats": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "向量索引统计",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/inventories/{id}/exports": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "导出历史",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "条数，默认 20",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/zzz_goodser.ExportJob"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "创建平铺图导出",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "导出参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_goodser.ExportRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.ExportJob"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/inventories/{id}/exports/preview": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "平铺图导出预览",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "导出参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_goodser.ExportRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.ExportPreview"
                                         }
                                     }
                                 }
@@ -12519,6 +16628,61 @@ const docTemplate = `{
                         "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/inventories/{id}/recognitions": {
+            "post": {
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "图片识别",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "图片",
+                        "name": "image",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "multi | similarity",
+                        "name": "mode",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.RecognitionJob"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -14593,6 +18757,170 @@ const docTemplate = `{
                 }
             }
         },
+        "/zzz-goodser/recognitions": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "清理识别历史",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.RecognitionCleanupResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/recognitions/{rid}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "查询识别任务",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "识别 ID",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.RecognitionJob"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/recognitions/{rid}/apply": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "提交识别结果",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "识别 ID",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.RecognitionJob"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-goodser/recognitions/{rid}/items/{iid}/confirm": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-goodser"
+                ],
+                "summary": "确认识别项",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "识别 ID",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "识别项 ID",
+                        "name": "iid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_goodser.RecognitionJob"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/zzz-goodser/settings/dictionaries": {
             "get": {
                 "tags": [
@@ -15522,6 +19850,57 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/zzz-ia/analytics/attribution": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-ia"
+                ],
+                "summary": "期间绩效归因与多币种汇率影响拆分",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "账户 ID（空=全局）",
+                        "name": "account_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "开始日期（默认回溯一年）",
+                        "name": "start",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "结束日期（默认今天）",
+                        "name": "end",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_ia.AttributionResp"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -16823,6 +21202,51 @@ const docTemplate = `{
                 }
             }
         },
+        "/zzz-ia/import/transactions/json": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-ia"
+                ],
+                "summary": "导入 JSON 交易列表（OpenClaw/券商只读适配）",
+                "parameters": [
+                    {
+                        "description": "交易列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_ia.ImportTxJSONReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_ia.ImportResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/zzz-ia/overview": {
             "get": {
                 "produces": [
@@ -17340,6 +21764,37 @@ const docTemplate = `{
                 }
             }
         },
+        "/zzz-ia/tasks/refresh-insights": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-ia"
+                ],
+                "summary": "重新计算并保存投资分析定时快照（通常由每日 16:50 调度任务触发）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_ia.InsightRefreshResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/zzz-ia/tasks/snapshot": {
             "post": {
                 "produces": [
@@ -17576,9 +22031,80 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/zzz-ia/transfers": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-ia"
+                ],
+                "summary": "账户间证券转移",
+                "parameters": [
+                    {
+                        "description": "转移信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/zzz_ia.TransferAssetReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_ia.TransferAssetResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
+        "github_com_Allinost_go-backend-core_internal_pkg_dataquality.MetricResult": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "na_reason": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "number"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "github_com_Allinost_go-backend-core_internal_pkg_response.Response": {
             "type": "object",
             "properties": {
@@ -17843,6 +22369,232 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_Allinost_go-backend-core_internal_services_geo.Distance": {
+            "type": "object",
+            "properties": {
+                "dest_index": {
+                    "type": "integer"
+                },
+                "distance_meters": {
+                    "type": "integer"
+                },
+                "duration_seconds": {
+                    "type": "integer"
+                },
+                "origin_index": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_internal_services_geo.GeocodeResult": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "city": {
+                    "type": "string"
+                },
+                "district": {
+                    "type": "string"
+                },
+                "formatted_address": {
+                    "type": "string"
+                },
+                "level": {
+                    "type": "string"
+                },
+                "location": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "province": {
+                    "type": "string"
+                },
+                "street": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_internal_services_geo.MetricsSnapshot": {
+            "type": "object",
+            "properties": {
+                "distance_cache_hits": {
+                    "type": "integer"
+                },
+                "distance_fallback": {
+                    "type": "integer"
+                },
+                "distance_total": {
+                    "type": "integer"
+                },
+                "geocode_cache_hits": {
+                    "type": "integer"
+                },
+                "geocode_total": {
+                    "type": "integer"
+                },
+                "poi_cache_hits": {
+                    "type": "integer"
+                },
+                "poi_total": {
+                    "type": "integer"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "provider_calls": {
+                    "type": "integer"
+                },
+                "provider_errors": {
+                    "type": "integer"
+                },
+                "reverse_cache_hits": {
+                    "type": "integer"
+                },
+                "reverse_total": {
+                    "type": "integer"
+                },
+                "route_cache_hits": {
+                    "type": "integer"
+                },
+                "route_fallback": {
+                    "type": "integer"
+                },
+                "route_total": {
+                    "type": "integer"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "uptime_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_internal_services_geo.Navigation": {
+            "type": "object",
+            "properties": {
+                "links": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "platform": {
+                    "type": "string"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_internal_services_geo.Place": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "city": {
+                    "type": "string"
+                },
+                "district": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "location": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_internal_services_geo.Point": {
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_internal_services_geo.Region": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "has_children": {
+                    "type": "boolean"
+                },
+                "level": {
+                    "description": "province / city / district",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "parent_code": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_internal_services_geo.Route": {
+            "type": "object",
+            "properties": {
+                "distance_meters": {
+                    "type": "integer"
+                },
+                "duration_seconds": {
+                    "type": "integer"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.RouteStep"
+                    }
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_internal_services_geo.RouteStep": {
+            "type": "object",
+            "properties": {
+                "distance_meters": {
+                    "type": "integer"
+                },
+                "duration_seconds": {
+                    "type": "integer"
+                },
+                "instruction": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_Allinost_go-backend-core_internal_services_outbox.EmitInput": {
             "type": "object",
             "properties": {
@@ -17873,6 +22625,12 @@ const docTemplate = `{
                 "last_modified": {
                     "type": "string"
                 },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "name": {
                     "type": "string"
                 },
@@ -17881,6 +22639,1025 @@ const docTemplate = `{
                 },
                 "size": {
                     "type": "integer"
+                },
+                "staged": {
+                    "description": "Staged 表示对象暂存在 Redis，尚未同步到对象存储。",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "string"
+                },
+                "account_kind": {
+                    "type": "string"
+                },
+                "asset_class": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "include_in_retirement_principal": {
+                    "type": "boolean"
+                },
+                "liquidity_class": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "override_value": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "plan_id": {
+                    "type": "integer"
+                },
+                "share_percent": {
+                    "type": "number"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.AssumptionSummary": {
+            "type": "object",
+            "properties": {
+                "base_date": {
+                    "type": "string"
+                },
+                "base_inflation_rate": {
+                    "type": "number"
+                },
+                "birth_date": {
+                    "type": "string"
+                },
+                "bridge_discount_rate": {
+                    "type": "number"
+                },
+                "cash_buffer_months": {
+                    "type": "integer"
+                },
+                "cashflow_order": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "life_expectancy_age": {
+                    "type": "integer"
+                },
+                "rebalance_strategy": {
+                    "type": "string"
+                },
+                "rebalance_threshold": {
+                    "type": "number"
+                },
+                "return_assumptions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "number",
+                        "format": "float64"
+                    }
+                },
+                "safe_withdrawal_rate": {
+                    "type": "number"
+                },
+                "scenario_inflation": {
+                    "type": "number"
+                },
+                "scenario_name": {
+                    "type": "string"
+                },
+                "simplified_return_model": {
+                    "type": "boolean"
+                },
+                "target_mode": {
+                    "type": "string"
+                },
+                "units": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "withdrawal_strategy": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.Benefit": {
+            "type": "object",
+            "properties": {
+                "available_age": {
+                    "type": "integer"
+                },
+                "available_date": {
+                    "type": "string"
+                },
+                "benefit_type": {
+                    "type": "string"
+                },
+                "current_balance": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "employer_contribution": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "growth_rate": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "include_in_fi_principal": {
+                    "type": "boolean"
+                },
+                "indexation_rate": {
+                    "type": "number"
+                },
+                "monthly_contribution": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "payout_amount": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "payout_mode": {
+                    "type": "string"
+                },
+                "plan_id": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "source_ref": {
+                    "type": "string"
+                },
+                "tax_rate": {
+                    "type": "number"
+                },
+                "verified_at": {
+                    "type": "string"
+                },
+                "vesting_date": {
+                    "type": "string"
+                },
+                "vesting_percent": {
+                    "type": "number"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "direction": {
+                    "type": "string"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "essential": {
+                    "type": "boolean"
+                },
+                "event_type": {
+                    "type": "string"
+                },
+                "frequency": {
+                    "type": "string"
+                },
+                "funding_source": {
+                    "type": "string"
+                },
+                "growth_rate": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "linked_goal_id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "plan_id": {
+                    "type": "integer"
+                },
+                "start_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.CurveMeta": {
+            "type": "object",
+            "properties": {
+                "has_more": {
+                    "type": "boolean"
+                },
+                "original_months": {
+                    "type": "integer"
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "page_size": {
+                    "type": "integer"
+                },
+                "returned_months": {
+                    "type": "integer"
+                },
+                "sampled_months": {
+                    "type": "integer"
+                },
+                "sampling": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.DataGap": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.DataSourceStatus": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "details": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "item_count": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.FIMetrics": {
+            "type": "object",
+            "properties": {
+                "bridge_discount_rate": {
+                    "type": "number"
+                },
+                "bridge_months": {
+                    "type": "integer"
+                },
+                "bridge_target": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "bridge_target_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "cash_buffer_target": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "cash_buffer_target_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "essential_monthly_expense_at_retire": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "funded_ratio": {
+                    "type": "number"
+                },
+                "gap": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "liquid_assets_at_target_date": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "liquid_assets_at_target_date_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "locked_assets_at_target_date": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "locked_assets_at_target_date_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "one_off_item_count": {
+                    "type": "integer"
+                },
+                "one_off_reserve": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "one_off_reserve_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "status_notes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "swr_target": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "swr_target_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "target_date": {
+                    "type": "string"
+                },
+                "total_fi_target": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "total_fi_target_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.Liability": {
+            "type": "object",
+            "properties": {
+                "balance": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "interest_rate": {
+                    "type": "number"
+                },
+                "monthly_payment": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "plan_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.Milestone": {
+            "type": "object",
+            "properties": {
+                "age_years": {
+                    "type": "number"
+                },
+                "assets": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "funded": {
+                    "type": "boolean"
+                },
+                "gap": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "target": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.Money": {
+            "type": "integer",
+            "format": "int64",
+            "enum": [
+                9000000000000000
+            ],
+            "x-enum-comments": {
+                "MoneyMax": "9e11 元"
+            },
+            "x-enum-descriptions": [
+                "9e11 元"
+            ],
+            "x-enum-varnames": [
+                "MoneyMax"
+            ]
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloBucket": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloResult": {
+            "type": "object",
+            "properties": {
+                "correlation_status": {
+                    "type": "string"
+                },
+                "depletion_age_distribution": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloBucket"
+                    }
+                },
+                "elapsed_ms": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "ending_assets_p10": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "ending_assets_p50": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "ending_assets_p90": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "max_drawdown_p10": {
+                    "type": "number"
+                },
+                "max_drawdown_p50": {
+                    "type": "number"
+                },
+                "max_drawdown_p90": {
+                    "type": "number"
+                },
+                "paths": {
+                    "type": "integer"
+                },
+                "retirement_assets_p10": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "retirement_assets_p50": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "retirement_assets_p90": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "seed": {
+                    "type": "integer"
+                },
+                "success_rate": {
+                    "type": "number"
+                },
+                "success_threshold": {
+                    "type": "number"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.MonthPoint": {
+            "type": "object",
+            "properties": {
+                "age_months": {
+                    "type": "integer"
+                },
+                "age_years": {
+                    "type": "number"
+                },
+                "benefit_balance": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "benefit_payout": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "depleted": {
+                    "type": "boolean"
+                },
+                "expense": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "fi_target": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "fi_target_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "income": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "liquid_assets": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "liquid_assets_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "locked_assets": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "month": {
+                    "type": "string"
+                },
+                "net_cashflow": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "shock_applied": {
+                    "type": "boolean"
+                },
+                "total_assets": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "withdrawal": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "year": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.RiskCheck": {
+            "type": "object",
+            "properties": {
+                "actual": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "passed": {
+                    "type": "boolean"
+                },
+                "required": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.RiskGateResult": {
+            "type": "object",
+            "properties": {
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.RiskCheck"
+                    }
+                },
+                "critical_data_gap_count": {
+                    "type": "integer"
+                },
+                "passed": {
+                    "type": "boolean"
+                },
+                "summary": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "expense_multiplier": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "income_haircut": {
+                    "type": "number"
+                },
+                "inflation_rate": {
+                    "type": "number"
+                },
+                "is_builtin": {
+                    "type": "boolean"
+                },
+                "market_shock_percent": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "overrides": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "partner_income_mode": {
+                    "type": "string"
+                },
+                "plan_id": {
+                    "type": "integer"
+                },
+                "recovery_years": {
+                    "type": "number"
+                },
+                "return_assumptions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "number",
+                        "format": "float64"
+                    }
+                },
+                "shock_at_retirement_month": {
+                    "type": "integer"
+                },
+                "shock_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.ScenarioResult": {
+            "type": "object",
+            "properties": {
+                "assumptions": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssumptionSummary"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "input_hash": {
+                    "type": "string"
+                },
+                "milestones": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Milestone"
+                    }
+                },
+                "monte_carlo": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloResult"
+                },
+                "monthly_curve": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonthPoint"
+                    }
+                },
+                "scenario_code": {
+                    "type": "string"
+                },
+                "scenario_name": {
+                    "type": "string"
+                },
+                "sensitivity": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.SensitivityItem"
+                    }
+                },
+                "summary": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Summary"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.SensitivityItem": {
+            "type": "object",
+            "properties": {
+                "assets_at_retirement": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "change": {
+                    "type": "string"
+                },
+                "depleted": {
+                    "type": "boolean"
+                },
+                "impact_on_funded_ratio": {
+                    "type": "number"
+                },
+                "impact_on_gap": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "parameter": {
+                    "type": "string"
+                },
+                "recommendation": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.SimulationResult": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "assumption_hash": {
+                    "type": "string"
+                },
+                "assumption_version": {
+                    "type": "string"
+                },
+                "assumptions": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssumptionSummary"
+                },
+                "curve_meta": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CurveMeta"
+                },
+                "data_gaps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.DataGap"
+                    }
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "data_sources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.DataSourceStatus"
+                    }
+                },
+                "engine_version": {
+                    "type": "string"
+                },
+                "input_hash": {
+                    "type": "string"
+                },
+                "methods": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "milestones": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Milestone"
+                    }
+                },
+                "monte_carlo": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonteCarloResult"
+                },
+                "monthly_curve": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.MonthPoint"
+                    }
+                },
+                "scenario_code": {
+                    "type": "string"
+                },
+                "scenario_comparison": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.ScenarioResult"
+                    }
+                },
+                "scenario_name": {
+                    "type": "string"
+                },
+                "sensitivity": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.SensitivityItem"
+                    }
+                },
+                "summary": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Summary"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.Stage": {
+            "type": "object",
+            "properties": {
+                "end_date": {
+                    "type": "string"
+                },
+                "expense_growth_mode": {
+                    "type": "string"
+                },
+                "expense_growth_rate": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "income_growth_rate": {
+                    "type": "number"
+                },
+                "monthly_employment_income": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "monthly_living_expense": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "monthly_other_expense": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "monthly_side_income": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "monthly_social_insurance": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "plan_id": {
+                    "type": "integer"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "stage_type": {
+                    "type": "string"
+                },
+                "start_date": {
+                    "type": "string"
+                },
+                "work_required": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.StatusState": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "funded": {
+                    "type": "boolean"
+                },
+                "liquid_assets": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "monthly_expense": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "monthly_income": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "net_cashflow": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "planned/funded/not_funded/not_applicable",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Allinost_go-backend-core_zzz_retirement_engine.Summary": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "career_transition": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.StatusState"
+                },
+                "current_age_months": {
+                    "type": "integer"
+                },
+                "depleted": {
+                    "type": "boolean"
+                },
+                "depletion_age": {
+                    "type": "number"
+                },
+                "depletion_month": {
+                    "type": "string"
+                },
+                "failure_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "fi_metrics": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.FIMetrics"
+                },
+                "fi_target": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "fi_target_real": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "full_fi": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.StatusState"
+                },
+                "funded_ratio": {
+                    "type": "number"
+                },
+                "gap": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "horizon_months": {
+                    "type": "integer"
+                },
+                "life_expectancy_age": {
+                    "type": "integer"
+                },
+                "liquid_assets_at_base": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "liquid_assets_at_retirement": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "locked_assets_at_base": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "locked_assets_at_retirement": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "risk_gate": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.RiskGateResult"
+                },
+                "semi_retirement": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.StatusState"
+                },
+                "total_net_worth_at_base": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
                 }
             }
         },
@@ -17890,6 +23667,66 @@ const docTemplate = `{
                 "type": "array",
                 "items": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_modules_geo.AuditRow": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "latency_ms": {
+                    "type": "integer"
+                },
+                "operation": {
+                    "type": "string"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_modules_geo.DistanceReq": {
+            "type": "object",
+            "required": [
+                "origins"
+            ],
+            "properties": {
+                "destination": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "origins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point"
+                    }
+                }
+            }
+        },
+        "internal_modules_geo.RouteReq": {
+            "type": "object",
+            "properties": {
+                "destination": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "origin": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_geo.Point"
                 }
             }
         },
@@ -18035,19 +23872,28 @@ const docTemplate = `{
         "internal_modules_ops.ComponentStatus": {
             "type": "object",
             "properties": {
+                "database": {
+                    "type": "string"
+                },
                 "file_ref_service": {
                     "type": "string"
                 },
                 "file_references_table": {
                     "type": "string"
                 },
-                "mysql": {
-                    "type": "string"
-                },
                 "s3_backend": {
                     "type": "string"
                 },
                 "scan_targets_table": {
+                    "type": "string"
+                },
+                "staged_files": {
+                    "type": "integer"
+                },
+                "storage_error": {
+                    "type": "string"
+                },
+                "storage_mode": {
                     "type": "string"
                 }
             }
@@ -18064,6 +23910,12 @@ const docTemplate = `{
                 "last_modified": {
                     "type": "string"
                 },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "name": {
                     "type": "string"
                 },
@@ -18074,6 +23926,27 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "size": {
+                    "type": "integer"
+                },
+                "staged": {
+                    "description": "Staged 表示对象暂存在 Redis，尚未同步到对象存储。",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_modules_ops.ModuleUsage": {
+            "type": "object",
+            "properties": {
+                "module_name": {
+                    "type": "string"
+                },
+                "referenced_files": {
+                    "type": "integer"
+                },
+                "referenced_size": {
+                    "type": "integer"
+                },
+                "references": {
                     "type": "integer"
                 }
             }
@@ -18092,6 +23965,32 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_modules_ops.PrefixUsage": {
+            "type": "object",
+            "properties": {
+                "orphan_files": {
+                    "type": "integer"
+                },
+                "orphan_size": {
+                    "type": "integer"
+                },
+                "prefix": {
+                    "type": "string"
+                },
+                "referenced_files": {
+                    "type": "integer"
+                },
+                "referenced_size": {
+                    "type": "integer"
+                },
+                "total_files": {
+                    "type": "integer"
+                },
+                "total_size": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_modules_ops.ScanResult": {
             "type": "object",
             "properties": {
@@ -18101,8 +24000,23 @@ const docTemplate = `{
                         "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_storage.FileInfo"
                     }
                 },
+                "generated_at": {
+                    "type": "string"
+                },
+                "modules": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_modules_ops.ModuleUsage"
+                    }
+                },
                 "orphan_files": {
                     "type": "integer"
+                },
+                "orphan_size": {
+                    "type": "integer"
+                },
+                "orphan_size_percent": {
+                    "type": "number"
                 },
                 "orphans": {
                     "type": "array",
@@ -18110,7 +24024,16 @@ const docTemplate = `{
                         "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_services_storage.FileInfo"
                     }
                 },
+                "prefixes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_modules_ops.PrefixUsage"
+                    }
+                },
                 "referenced_files": {
+                    "type": "integer"
+                },
+                "referenced_size": {
                     "type": "integer"
                 },
                 "scan_targets": {
@@ -19403,6 +25326,1433 @@ const docTemplate = `{
                 "TaskTypeInterval"
             ]
         },
+        "zzz_asset.AccountShare": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "expire_at": {
+                    "type": "string"
+                },
+                "granted_by": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "permission": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.AddInsuredReq": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "relation": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.AddSubjectMemberReq": {
+            "type": "object",
+            "required": [
+                "user_id"
+            ],
+            "properties": {
+                "role": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.AnnualReport": {
+            "type": "object",
+            "properties": {
+                "categories": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_asset.ReportCategory"
+                    }
+                },
+                "expense": {
+                    "type": "string"
+                },
+                "income": {
+                    "type": "string"
+                },
+                "months": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_asset.ReportMonth"
+                    }
+                },
+                "net": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "year": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.ArchiveReportReq": {
+            "type": "object",
+            "properties": {
+                "subject_id": {
+                    "type": "integer"
+                },
+                "year": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.Budget": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "deleted": {
+                    "type": "boolean"
+                },
+                "deleted_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "include_in_stats": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "period_key": {
+                    "type": "string"
+                },
+                "period_type": {
+                    "type": "string"
+                },
+                "rollover": {
+                    "type": "boolean"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.BudgetProgress": {
+            "type": "object",
+            "properties": {
+                "budget": {
+                    "type": "string"
+                },
+                "budget_id": {
+                    "type": "integer"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "category_name": {
+                    "type": "string"
+                },
+                "exceeded": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "period_key": {
+                    "type": "string"
+                },
+                "period_type": {
+                    "type": "string"
+                },
+                "remaining": {
+                    "type": "string"
+                },
+                "spent": {
+                    "type": "string"
+                },
+                "usage_percent": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.CategoryRule": {
+            "type": "object",
+            "properties": {
+                "category_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "deleted": {
+                    "type": "boolean"
+                },
+                "deleted_at": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "entry_type": {
+                    "type": "string"
+                },
+                "hit_count": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "keyword": {
+                    "type": "string"
+                },
+                "last_hit_at": {
+                    "type": "string"
+                },
+                "match_field": {
+                    "type": "string"
+                },
+                "max_amount": {
+                    "type": "string"
+                },
+                "min_amount": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "priority": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.CreateAccountShareReq": {
+            "type": "object",
+            "required": [
+                "subject_id"
+            ],
+            "properties": {
+                "expire_at": {
+                    "type": "string"
+                },
+                "permission": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.CreateBudgetReq": {
+            "type": "object",
+            "required": [
+                "amount",
+                "name",
+                "period_key"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "string"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "include_in_stats": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "period_key": {
+                    "type": "string"
+                },
+                "period_type": {
+                    "type": "string"
+                },
+                "rollover": {
+                    "type": "boolean"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.CreateCategoryRuleReq": {
+            "type": "object",
+            "required": [
+                "category_id",
+                "name"
+            ],
+            "properties": {
+                "category_id": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "entry_type": {
+                    "type": "string"
+                },
+                "keyword": {
+                    "type": "string"
+                },
+                "match_field": {
+                    "type": "string"
+                },
+                "max_amount": {
+                    "type": "string"
+                },
+                "min_amount": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "priority": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.CreateInsurancePolicyReq": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "attachments": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "beneficiary": {
+                    "type": "string"
+                },
+                "count_mode": {
+                    "type": "string"
+                },
+                "coverage_amount": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "include_in_net_worth": {
+                    "type": "boolean"
+                },
+                "insured_name": {
+                    "type": "string"
+                },
+                "insured_user_id": {
+                    "type": "integer"
+                },
+                "insurer": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "next_payment_date": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "payment_frequency": {
+                    "type": "string"
+                },
+                "policy_no": {
+                    "type": "string"
+                },
+                "policy_type": {
+                    "type": "string"
+                },
+                "premium_amount": {
+                    "type": "string"
+                },
+                "reminder_days": {
+                    "type": "integer"
+                },
+                "start_date": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.CreateJournalReq": {
+            "type": "object",
+            "required": [
+                "entry_type",
+                "postings"
+            ],
+            "properties": {
+                "category_id": {
+                    "type": "integer"
+                },
+                "entry_type": {
+                    "type": "string"
+                },
+                "external_id": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "occurred_at": {
+                    "type": "string"
+                },
+                "posted_at": {
+                    "type": "string"
+                },
+                "postings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_asset.PostingReq"
+                    }
+                },
+                "source": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "vendor": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.CreateSubjectReq": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "currency": {
+                    "type": "string"
+                },
+                "include_in_stats": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "owner_user_id": {
+                    "type": "integer"
+                },
+                "parent_id": {
+                    "type": "integer"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_type": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.CreateTransferReq": {
+            "type": "object",
+            "required": [
+                "amount",
+                "from_account_id",
+                "to_account_id"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "external_id": {
+                    "type": "string"
+                },
+                "from_account_id": {
+                    "type": "integer"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "occurred_at": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "to_account_id": {
+                    "type": "integer"
+                },
+                "to_amount": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.FinanceArchive": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "row_count": {
+                    "type": "integer"
+                },
+                "scope": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "summary": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "year": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.FxRateStatus": {
+            "type": "object",
+            "properties": {
+                "age_hours": {
+                    "type": "number"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "rate_date": {
+                    "type": "string"
+                },
+                "rate_to_cny": {
+                    "type": "number"
+                },
+                "stale": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "zzz_asset.FxSyncResult": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string"
+                },
+                "rate_date": {
+                    "type": "string"
+                },
+                "rate_to_cny": {
+                    "type": "number"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.GeneratePremiumsReq": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "start_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.InsurancePolicy": {
+            "type": "object",
+            "properties": {
+                "attachments": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "beneficiary": {
+                    "type": "string"
+                },
+                "count_mode": {
+                    "type": "string"
+                },
+                "coverage_amount": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "deleted": {
+                    "type": "boolean"
+                },
+                "deleted_at": {
+                    "type": "string"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "include_in_net_worth": {
+                    "type": "boolean"
+                },
+                "insured_name": {
+                    "type": "string"
+                },
+                "insured_user_id": {
+                    "type": "integer"
+                },
+                "insurer": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "next_payment_date": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "payment_frequency": {
+                    "type": "string"
+                },
+                "policy_no": {
+                    "type": "string"
+                },
+                "policy_type": {
+                    "type": "string"
+                },
+                "premium_amount": {
+                    "type": "string"
+                },
+                "reminder_days": {
+                    "type": "integer"
+                },
+                "start_date": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.InsurancePremium": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "due_date": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "journal_id": {
+                    "type": "integer"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "paid_date": {
+                    "type": "string"
+                },
+                "period_no": {
+                    "type": "integer"
+                },
+                "policy_id": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.Insured": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "policy_id": {
+                    "type": "integer"
+                },
+                "relation": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.Journal": {
+            "type": "object",
+            "properties": {
+                "category_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "entry_type": {
+                    "type": "string"
+                },
+                "external_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "occurred_at": {
+                    "type": "string"
+                },
+                "posted_at": {
+                    "type": "string"
+                },
+                "postings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_asset.Posting"
+                    }
+                },
+                "source": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "voided_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.JournalBillRow": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string"
+                },
+                "categoryID": {
+                    "type": "integer",
+                    "format": "int64"
+                },
+                "categoryName": {
+                    "type": "string"
+                },
+                "entryType": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.MonthlyJournalBill": {
+            "type": "object",
+            "properties": {
+                "expense": {
+                    "type": "string"
+                },
+                "from": {
+                    "type": "string"
+                },
+                "income": {
+                    "type": "string"
+                },
+                "net": {
+                    "type": "string"
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_asset.JournalBillRow"
+                    }
+                },
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.PayPremiumReq": {
+            "type": "object",
+            "required": [
+                "account_id"
+            ],
+            "properties": {
+                "account_id": {
+                    "type": "integer"
+                },
+                "expense_account_id": {
+                    "type": "integer"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "paid_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.Posting": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "integer"
+                },
+                "amount": {
+                    "type": "string"
+                },
+                "amount_cny": {
+                    "type": "string"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "journal_id": {
+                    "type": "integer"
+                },
+                "memo": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.PostingReq": {
+            "type": "object",
+            "required": [
+                "account_id",
+                "amount"
+            ],
+            "properties": {
+                "account_id": {
+                    "type": "integer"
+                },
+                "amount": {
+                    "type": "string"
+                },
+                "amount_cny": {
+                    "type": "string"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "memo": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.RefundReq": {
+            "type": "object",
+            "properties": {
+                "external_id": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "occurred_at": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.Reminder": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "type": "string"
+                },
+                "content": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "dedup_key": {
+                    "type": "string"
+                },
+                "due_date": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "payload": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "priority": {
+                    "type": "integer"
+                },
+                "read_at": {
+                    "type": "string"
+                },
+                "ref_id": {
+                    "type": "integer"
+                },
+                "ref_type": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.ReminderScanResult": {
+            "type": "object",
+            "properties": {
+                "created": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.ReportCategory": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "category_name": {
+                    "type": "string"
+                },
+                "entry_type": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.ReportMonth": {
+            "type": "object",
+            "properties": {
+                "expense": {
+                    "type": "string"
+                },
+                "income": {
+                    "type": "string"
+                },
+                "month": {
+                    "type": "string"
+                },
+                "net": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.RuleMatchInput": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string"
+                },
+                "entry_type": {
+                    "type": "string"
+                },
+                "journal_id": {
+                    "type": "integer"
+                },
+                "memo": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "vendor": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.Subject": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "deleted": {
+                    "type": "boolean"
+                },
+                "deleted_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "include_in_stats": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "owner_user_id": {
+                    "type": "integer"
+                },
+                "parent_id": {
+                    "type": "integer"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_type": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.SubjectMember": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "user_id": {
+                    "type": "integer"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.SyncFxRatesReqBody": {
+            "type": "object",
+            "properties": {
+                "currencies": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "zzz_asset.TrashEntry": {
+            "type": "object",
+            "properties": {
+                "delete_reason": {
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "type": "string"
+                },
+                "deleted_by": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "journal_id": {
+                    "type": "integer"
+                },
+                "purge_after": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_asset.UpdateBudgetReq": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "include_in_stats": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "period_key": {
+                    "type": "string"
+                },
+                "period_type": {
+                    "type": "string"
+                },
+                "rollover": {
+                    "type": "boolean"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.UpdateCategoryRuleReq": {
+            "type": "object",
+            "properties": {
+                "category_id": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "entry_type": {
+                    "type": "string"
+                },
+                "keyword": {
+                    "type": "string"
+                },
+                "match_field": {
+                    "type": "string"
+                },
+                "max_amount": {
+                    "type": "string"
+                },
+                "min_amount": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "priority": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.UpdateInsurancePolicyReq": {
+            "type": "object",
+            "properties": {
+                "attachments": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "beneficiary": {
+                    "type": "string"
+                },
+                "count_mode": {
+                    "type": "string"
+                },
+                "coverage_amount": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "include_in_net_worth": {
+                    "type": "boolean"
+                },
+                "insured_name": {
+                    "type": "string"
+                },
+                "insured_user_id": {
+                    "type": "integer"
+                },
+                "insurer": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "next_payment_date": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "payment_frequency": {
+                    "type": "string"
+                },
+                "policy_no": {
+                    "type": "string"
+                },
+                "policy_type": {
+                    "type": "string"
+                },
+                "premium_amount": {
+                    "type": "string"
+                },
+                "reminder_days": {
+                    "type": "integer"
+                },
+                "start_date": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_asset.UpdateSubjectReq": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string"
+                },
+                "include_in_stats": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "owner_user_id": {
+                    "type": "integer"
+                },
+                "parent_id": {
+                    "type": "integer"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_type": {
+                    "type": "string"
+                }
+            }
+        },
         "zzz_developmentManager.AccessPoint": {
             "type": "object",
             "properties": {
@@ -20541,6 +27891,9 @@ const docTemplate = `{
                 "assets_total": {
                     "type": "integer"
                 },
+                "milestones_active": {
+                    "type": "integer"
+                },
                 "projects_by_status": {
                     "type": "object",
                     "additionalProperties": {
@@ -20560,6 +27913,27 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "relations_active": {
+                    "type": "integer"
+                },
+                "releases_deployed": {
+                    "type": "integer"
+                },
+                "releases_total": {
+                    "type": "integer"
+                },
+                "risks_open": {
+                    "type": "integer"
+                },
+                "tasks_blocked": {
+                    "type": "integer"
+                },
+                "tasks_doing": {
+                    "type": "integer"
+                },
+                "tasks_done": {
+                    "type": "integer"
+                },
+                "tasks_total": {
                     "type": "integer"
                 }
             }
@@ -22332,6 +29706,266 @@ const docTemplate = `{
                 }
             }
         },
+        "zzz_goodser.EmbeddingRebuildResult": {
+            "type": "object",
+            "properties": {
+                "dim": {
+                    "type": "integer"
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "indexed": {
+                    "type": "integer"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_goodser.ExportBundleSelection": {
+            "type": "object",
+            "properties": {
+                "main_product_id": {
+                    "type": "string"
+                },
+                "main_quantity": {
+                    "type": "integer"
+                },
+                "sub_items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_goodser.BundleOrderSubItem"
+                    }
+                }
+            }
+        },
+        "zzz_goodser.ExportComponent": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_goodser.ExportItemRequest": {
+            "type": "object",
+            "properties": {
+                "bundle_selection": {
+                    "$ref": "#/definitions/zzz_goodser.ExportBundleSelection"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_goodser.ExportJob": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "finished_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "inventory_id": {
+                    "type": "string"
+                },
+                "request": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "result_url": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_goodser.ExportLine": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "components": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_goodser.ExportComponent"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "price_mode": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "unit_price": {
+                    "type": "number"
+                }
+            }
+        },
+        "zzz_goodser.ExportPreview": {
+            "type": "object",
+            "properties": {
+                "background": {
+                    "type": "string"
+                },
+                "columns": {
+                    "type": "integer"
+                },
+                "format": {
+                    "type": "string"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_goodser.ExportLine"
+                    }
+                },
+                "total_amount": {
+                    "type": "number"
+                },
+                "total_quantity": {
+                    "type": "integer"
+                },
+                "width": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_goodser.ExportRequest": {
+            "type": "object",
+            "properties": {
+                "background": {
+                    "type": "string"
+                },
+                "columns": {
+                    "type": "integer"
+                },
+                "format": {
+                    "type": "string"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_goodser.ExportItemRequest"
+                    }
+                },
+                "price_display": {
+                    "type": "string"
+                },
+                "show_name": {
+                    "type": "boolean"
+                },
+                "show_price": {
+                    "type": "boolean"
+                },
+                "show_quantity": {
+                    "type": "boolean"
+                },
+                "text_color": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "width": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_goodser.ExportTemplate": {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "inventory_id": {
+                    "type": "string"
+                },
+                "is_default": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_goodser.ExportTemplateRequest": {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "inventory_id": {
+                    "type": "string"
+                },
+                "is_default": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "zzz_goodser.InboundBatchReq": {
             "type": "object",
             "properties": {
@@ -22853,6 +30487,152 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_goodser.RecognitionCleanupResult": {
+            "type": "object",
+            "properties": {
+                "deleted_jobs": {
+                    "type": "integer"
+                },
+                "deleted_objects": {
+                    "type": "integer"
+                },
+                "failed_objects": {
+                    "type": "integer"
+                },
+                "failed_paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "zzz_goodser.RecognitionGroup": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "item_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "product_id": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                },
+                "score": {
+                    "type": "number"
+                }
+            }
+        },
+        "zzz_goodser.RecognitionItem": {
+            "type": "object",
+            "properties": {
+                "alternatives": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "box": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "catalog_item_id": {
+                    "type": "string"
+                },
+                "confidence": {
+                    "type": "number"
+                },
+                "confirmed": {
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "crop_url": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "job_id": {
+                    "type": "string"
+                },
+                "matched_by": {
+                    "type": "string"
+                },
+                "product_id": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_goodser.RecognitionJob": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "finished_at": {
+                    "type": "string"
+                },
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_goodser.RecognitionGroup"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "inventory_id": {
+                    "type": "string"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_goodser.RecognitionItem"
+                    }
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "result": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "status": {
                     "type": "string"
                 }
             }
@@ -23589,6 +31369,9 @@ const docTemplate = `{
                 "broker": {
                     "type": "string"
                 },
+                "commission_rate": {
+                    "type": "number"
+                },
                 "cost_method": {
                     "type": "string"
                 },
@@ -23597,6 +31380,12 @@ const docTemplate = `{
                 },
                 "currency": {
                     "type": "string"
+                },
+                "etf_commission_rate": {
+                    "type": "number"
+                },
+                "extra_fee_rate": {
+                    "type": "number"
                 },
                 "id": {
                     "type": "string"
@@ -23609,6 +31398,9 @@ const docTemplate = `{
                 },
                 "status": {
                     "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
                 },
                 "type": {
                     "type": "string"
@@ -23773,6 +31565,23 @@ const docTemplate = `{
                 }
             }
         },
+        "zzz_ia.AnnualizedWindow": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "integer"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "sample_days": {
+                    "type": "integer"
+                },
+                "start_date": {
+                    "type": "string"
+                }
+            }
+        },
         "zzz_ia.Asset": {
             "type": "object",
             "properties": {
@@ -23780,7 +31589,13 @@ const docTemplate = `{
                     "description": "约定年化利率（存款/理财），如 0.025",
                     "type": "number"
                 },
+                "asset_class": {
+                    "type": "string"
+                },
                 "asset_type": {
+                    "type": "string"
+                },
+                "canonical_ticker": {
                     "type": "string"
                 },
                 "code": {
@@ -23810,7 +31625,19 @@ const docTemplate = `{
                     "description": "到期日 YYYY-MM-DD",
                     "type": "string"
                 },
+                "mic": {
+                    "type": "string"
+                },
                 "name": {
+                    "type": "string"
+                },
+                "provider_symbols": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "region": {
                     "type": "string"
                 },
                 "remark": {
@@ -23843,8 +31670,16 @@ const docTemplate = `{
         "zzz_ia.AssetResolveResp": {
             "type": "object",
             "properties": {
+                "asset_class": {
+                    "description": "统一资产分类",
+                    "type": "string"
+                },
                 "asset_type": {
                     "description": "stock / etf / fund",
+                    "type": "string"
+                },
+                "canonical_ticker": {
+                    "description": "规范化标识",
                     "type": "string"
                 },
                 "change_amt": {
@@ -23887,6 +31722,10 @@ const docTemplate = `{
                     "description": "CN-SH / CN-SZ / HK / US",
                     "type": "string"
                 },
+                "mic": {
+                    "description": "ISO 10383 MIC",
+                    "type": "string"
+                },
                 "name": {
                     "description": "证券名称",
                     "type": "string"
@@ -23914,6 +31753,10 @@ const docTemplate = `{
                 "price": {
                     "description": "行情数据",
                     "type": "number"
+                },
+                "region": {
+                    "description": "资产地区",
+                    "type": "string"
                 },
                 "sub_type": {
                     "description": "equity / index / qdii 等",
@@ -23972,6 +31815,115 @@ const docTemplate = `{
                 }
             }
         },
+        "zzz_ia.AttributionComponents": {
+            "type": "object",
+            "properties": {
+                "dividends": {
+                    "type": "number"
+                },
+                "fees": {
+                    "type": "number"
+                },
+                "fx": {
+                    "type": "number"
+                },
+                "realized": {
+                    "type": "number"
+                },
+                "residual": {
+                    "type": "number"
+                },
+                "taxes": {
+                    "type": "number"
+                },
+                "unrealized": {
+                    "type": "number"
+                }
+            }
+        },
+        "zzz_ia.AttributionResp": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "base_currency": {
+                    "type": "string"
+                },
+                "components": {
+                    "$ref": "#/definitions/zzz_ia.AttributionComponents"
+                },
+                "currencies": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_ia.CurrencyAttribution"
+                    }
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "deposits_cny": {
+                    "type": "number"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "end_value_cny": {
+                    "type": "number"
+                },
+                "exposure_end_date": {
+                    "type": "string"
+                },
+                "exposure_start_date": {
+                    "type": "string"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "metrics": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_dataquality.MetricResult"
+                    }
+                },
+                "net_external_flow_cny": {
+                    "type": "number"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "residual_exceeded": {
+                    "type": "boolean"
+                },
+                "residual_tolerance_cny": {
+                    "type": "number"
+                },
+                "scope": {
+                    "type": "string"
+                },
+                "start_date": {
+                    "type": "string"
+                },
+                "start_value_cny": {
+                    "type": "number"
+                },
+                "total_pnl_cny": {
+                    "type": "number"
+                },
+                "transfers_net_cny": {
+                    "type": "number"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "withdrawals_cny": {
+                    "type": "number"
+                }
+            }
+        },
         "zzz_ia.BenchmarkPoint": {
             "type": "object",
             "properties": {
@@ -23992,6 +31944,9 @@ const docTemplate = `{
                 "amount": {
                     "type": "number"
                 },
+                "asset_account_id": {
+                    "type": "integer"
+                },
                 "counter_account_id": {
                     "description": "划转对手方账户",
                     "type": "string"
@@ -24000,6 +31955,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "currency": {
+                    "type": "string"
+                },
+                "external_id": {
                     "type": "string"
                 },
                 "flow_date": {
@@ -24013,6 +31971,9 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "remark": {
+                    "type": "string"
+                },
+                "source": {
                     "type": "string"
                 }
             }
@@ -24050,6 +32011,10 @@ const docTemplate = `{
                 "broker": {
                     "type": "string"
                 },
+                "commission_rate": {
+                    "description": "默认 0，0.0005 = 万5",
+                    "type": "number"
+                },
                 "cost_method": {
                     "description": "默认 wa",
                     "type": "string"
@@ -24058,12 +32023,23 @@ const docTemplate = `{
                     "description": "默认 CNY",
                     "type": "string"
                 },
+                "etf_commission_rate": {
+                    "description": "默认 0，0 表示沿用 commission_rate",
+                    "type": "number"
+                },
+                "extra_fee_rate": {
+                    "description": "额外费率，0.00005 = 万0.5",
+                    "type": "number"
+                },
                 "name": {
                     "type": "string",
                     "maxLength": 100
                 },
                 "remark": {
                     "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
                 },
                 "type": {
                     "type": "string"
@@ -24133,7 +32109,13 @@ const docTemplate = `{
                 "annual_rate": {
                     "type": "number"
                 },
+                "asset_class": {
+                    "type": "string"
+                },
                 "asset_type": {
+                    "type": "string"
+                },
+                "canonical_ticker": {
                     "type": "string"
                 },
                 "code": {
@@ -24155,9 +32137,21 @@ const docTemplate = `{
                 "maturity_date": {
                     "type": "string"
                 },
+                "mic": {
+                    "type": "string"
+                },
                 "name": {
                     "type": "string",
                     "maxLength": 100
+                },
+                "provider_symbols": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "region": {
+                    "type": "string"
                 },
                 "remark": {
                     "type": "string"
@@ -24190,10 +32184,16 @@ const docTemplate = `{
                 "amount": {
                     "type": "number"
                 },
+                "asset_account_id": {
+                    "type": "integer"
+                },
                 "counter_account_id": {
                     "type": "string"
                 },
                 "currency": {
+                    "type": "string"
+                },
+                "external_id": {
                     "type": "string"
                 },
                 "flow_date": {
@@ -24204,6 +32204,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "remark": {
+                    "type": "string"
+                },
+                "source": {
                     "type": "string"
                 }
             }
@@ -24347,6 +32350,53 @@ const docTemplate = `{
                 },
                 "trade_type": {
                     "type": "string"
+                }
+            }
+        },
+        "zzz_ia.CurrencyAttribution": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string"
+                },
+                "dividends_cny": {
+                    "type": "number"
+                },
+                "end_exposure_local": {
+                    "type": "number"
+                },
+                "end_fx_rate": {
+                    "type": "number"
+                },
+                "fees_cny": {
+                    "type": "number"
+                },
+                "fx_impact_cny": {
+                    "type": "number"
+                },
+                "gain_cny": {
+                    "type": "number"
+                },
+                "local_gain": {
+                    "type": "number"
+                },
+                "net_external_flow_local": {
+                    "type": "number"
+                },
+                "realized_cny": {
+                    "type": "number"
+                },
+                "start_exposure_local": {
+                    "type": "number"
+                },
+                "start_fx_rate": {
+                    "type": "number"
+                },
+                "taxes_cny": {
+                    "type": "number"
+                },
+                "unrealized_cny": {
+                    "type": "number"
                 }
             }
         },
@@ -24521,12 +32571,47 @@ const docTemplate = `{
                 }
             }
         },
+        "zzz_ia.DrawdownDetail": {
+            "type": "object",
+            "properties": {
+                "decline_days": {
+                    "type": "integer"
+                },
+                "max_drawdown": {
+                    "type": "number"
+                },
+                "peak_date": {
+                    "type": "string"
+                },
+                "peak_value": {
+                    "type": "number"
+                },
+                "recovered": {
+                    "type": "boolean"
+                },
+                "recovery_date": {
+                    "type": "string"
+                },
+                "recovery_days": {
+                    "type": "integer"
+                },
+                "trough_date": {
+                    "type": "string"
+                },
+                "trough_value": {
+                    "type": "number"
+                }
+            }
+        },
         "zzz_ia.DynamicPotentialResp": {
             "type": "object",
             "properties": {
                 "analyzed": {
                     "description": "完成动量分析的候选数",
                     "type": "integer"
+                },
+                "error": {
+                    "type": "string"
                 },
                 "generated_at": {
                     "type": "string"
@@ -24536,6 +32621,12 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/zzz_ia.PotentialStock"
                     }
+                },
+                "schedule": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
                 },
                 "universe": {
                     "description": "快照池总数",
@@ -24760,6 +32851,10 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "batch_id": {
+                    "description": "导入批次 ID（可在待复核队列查询）",
+                    "type": "integer"
+                },
                 "created": {
                     "description": "新建交易数",
                     "type": "integer"
@@ -24775,7 +32870,11 @@ const docTemplate = `{
                     }
                 },
                 "failed": {
-                    "description": "失败行数",
+                    "description": "失败/待复核行数",
+                    "type": "integer"
+                },
+                "pending_review": {
+                    "description": "进入待复核队列的行数",
                     "type": "integer"
                 },
                 "total_rows": {
@@ -24784,9 +32883,80 @@ const docTemplate = `{
                 }
             }
         },
+        "zzz_ia.ImportTransactionItem": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "asset_type": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "fee": {
+                    "type": "number"
+                },
+                "market": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "settle_date": {
+                    "type": "string"
+                },
+                "shares": {
+                    "type": "number"
+                },
+                "tax": {
+                    "type": "number"
+                },
+                "trade_date": {
+                    "type": "string"
+                },
+                "trade_type": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_ia.ImportTxJSONReq": {
+            "type": "object",
+            "required": [
+                "account_id",
+                "transactions"
+            ],
+            "properties": {
+                "account_id": {
+                    "type": "string"
+                },
+                "auto_create": {
+                    "type": "boolean"
+                },
+                "default_type": {
+                    "type": "string"
+                },
+                "transactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_ia.ImportTransactionItem"
+                    }
+                }
+            }
+        },
         "zzz_ia.IndexAnalysisResp": {
             "type": "object",
             "properties": {
+                "error": {
+                    "type": "string"
+                },
                 "generated_at": {
                     "type": "string"
                 },
@@ -24795,6 +32965,12 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/zzz_ia.IndexMetrics"
                     }
+                },
+                "schedule": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
                 },
                 "years": {
                     "type": "integer"
@@ -24873,6 +33049,43 @@ const docTemplate = `{
                 },
                 "window_low": {
                     "type": "number"
+                }
+            }
+        },
+        "zzz_ia.InsightRefreshItem": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "generated_at": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_ia.InsightRefreshResult": {
+            "type": "object",
+            "properties": {
+                "failed": {
+                    "type": "integer"
+                },
+                "generated_at": {
+                    "type": "string"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_ia.InsightRefreshItem"
+                    }
+                },
+                "success": {
+                    "type": "integer"
                 }
             }
         },
@@ -25360,6 +33573,9 @@ const docTemplate = `{
         "zzz_ia.QualityStockResp": {
             "type": "object",
             "properties": {
+                "error": {
+                    "type": "string"
+                },
                 "filtered": {
                     "description": "通过硬性过滤的数量",
                     "type": "integer"
@@ -25372,6 +33588,12 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/zzz_ia.QualityStock"
                     }
+                },
+                "schedule": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
                 },
                 "universe": {
                     "type": "integer"
@@ -25404,6 +33626,12 @@ const docTemplate = `{
         "zzz_ia.ReturnsResp": {
             "type": "object",
             "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
                 "end_date": {
                     "type": "string"
                 },
@@ -25413,6 +33641,15 @@ const docTemplate = `{
                 },
                 "flow_count": {
                     "type": "integer"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "metrics": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_dataquality.MetricResult"
+                    }
                 },
                 "money_weighted": {
                     "description": "Modified Dietz",
@@ -25439,9 +33676,18 @@ const docTemplate = `{
                 "start_value": {
                     "type": "number"
                 },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "xirr": {
                     "description": "年化资金加权收益率",
                     "type": "number"
+                },
+                "xirr_window": {
+                    "$ref": "#/definitions/zzz_ia.XIRRWindow"
                 }
             }
         },
@@ -25451,6 +33697,12 @@ const docTemplate = `{
                 "annual_volatility": {
                     "type": "number"
                 },
+                "annualized_window": {
+                    "$ref": "#/definitions/zzz_ia.AnnualizedWindow"
+                },
+                "as_of": {
+                    "type": "string"
+                },
                 "concentration": {
                     "type": "array",
                     "items": {
@@ -25459,6 +33711,12 @@ const docTemplate = `{
                 },
                 "concentration_threshold": {
                     "type": "number"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "drawdown_detail": {
+                    "$ref": "#/definitions/zzz_ia.DrawdownDetail"
                 },
                 "end_date": {
                     "type": "string"
@@ -25475,6 +33733,15 @@ const docTemplate = `{
                 },
                 "mdd_trough_date": {
                     "type": "string"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "metrics": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_dataquality.MetricResult"
+                    }
                 },
                 "note": {
                     "type": "string"
@@ -25496,6 +33763,12 @@ const docTemplate = `{
                 },
                 "total_value": {
                     "type": "number"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -25611,6 +33884,9 @@ const docTemplate = `{
                 "buy_count": {
                     "type": "integer"
                 },
+                "error": {
+                    "type": "string"
+                },
                 "generated_at": {
                     "type": "string"
                 },
@@ -25626,11 +33902,17 @@ const docTemplate = `{
                 "reduce_count": {
                     "type": "integer"
                 },
+                "schedule": {
+                    "type": "string"
+                },
                 "scope": {
                     "type": "string"
                 },
                 "sell_count": {
                     "type": "integer"
+                },
+                "status": {
+                    "type": "string"
                 }
             }
         },
@@ -25761,6 +34043,10 @@ const docTemplate = `{
                 "asset_id": {
                     "type": "string"
                 },
+                "counter_account_id": {
+                    "description": "账户间证券转移（transfer_out / transfer_in）配对信息",
+                    "type": "string"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -25808,7 +34094,56 @@ const docTemplate = `{
                 "trade_type": {
                     "type": "string"
                 },
+                "transfer_group_id": {
+                    "type": "string"
+                },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_ia.TransferAssetReq": {
+            "type": "object",
+            "required": [
+                "asset_id",
+                "from_account_id",
+                "shares",
+                "to_account_id"
+            ],
+            "properties": {
+                "asset_id": {
+                    "type": "string"
+                },
+                "from_account_id": {
+                    "type": "string"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "shares": {
+                    "type": "number"
+                },
+                "to_account_id": {
+                    "type": "string"
+                },
+                "trade_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_ia.TransferAssetResp": {
+            "type": "object",
+            "properties": {
+                "carried_cost": {
+                    "type": "number"
+                },
+                "in": {
+                    "$ref": "#/definitions/zzz_ia.Transaction"
+                },
+                "out": {
+                    "$ref": "#/definitions/zzz_ia.Transaction"
+                },
+                "transfer_group_id": {
                     "type": "string"
                 }
             }
@@ -25819,11 +34154,20 @@ const docTemplate = `{
                 "broker": {
                     "type": "string"
                 },
+                "commission_rate": {
+                    "type": "number"
+                },
                 "cost_method": {
                     "type": "string"
                 },
                 "currency": {
                     "type": "string"
+                },
+                "etf_commission_rate": {
+                    "type": "number"
+                },
+                "extra_fee_rate": {
+                    "type": "number"
                 },
                 "name": {
                     "type": "string"
@@ -25833,6 +34177,9 @@ const docTemplate = `{
                 },
                 "status": {
                     "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
                 },
                 "type": {
                     "type": "string"
@@ -25877,7 +34224,13 @@ const docTemplate = `{
                 "annual_rate": {
                     "type": "number"
                 },
+                "asset_class": {
+                    "type": "string"
+                },
                 "asset_type": {
+                    "type": "string"
+                },
+                "canonical_ticker": {
                     "type": "string"
                 },
                 "code": {
@@ -25898,7 +34251,19 @@ const docTemplate = `{
                 "maturity_date": {
                     "type": "string"
                 },
+                "mic": {
+                    "type": "string"
+                },
                 "name": {
+                    "type": "string"
+                },
+                "provider_symbols": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "region": {
                     "type": "string"
                 },
                 "remark": {
@@ -25973,6 +34338,23 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_ia.XIRRWindow": {
+            "type": "object",
+            "properties": {
+                "cash_flow_count": {
+                    "type": "integer"
+                },
+                "days": {
+                    "type": "integer"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "start_date": {
                     "type": "string"
                 }
             }
@@ -26274,6 +34656,1068 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "webhook_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.BaselineResp": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "data_sources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.DataSourceStatus"
+                    }
+                },
+                "goals": {
+                    "$ref": "#/definitions/zzz_retirement.GoalsSnapshot"
+                },
+                "health_risk": {
+                    "$ref": "#/definitions/zzz_retirement.HealthRiskProfile"
+                },
+                "insurance": {
+                    "$ref": "#/definitions/zzz_retirement.InsuranceSnapshot"
+                },
+                "investment": {
+                    "$ref": "#/definitions/zzz_retirement.InvestmentSnapshot"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "plan_id": {
+                    "type": "integer"
+                },
+                "spending": {
+                    "$ref": "#/definitions/zzz_retirement.SpendingBaseline"
+                },
+                "suggested_asset_links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink"
+                    }
+                },
+                "suggested_expense": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent"
+                },
+                "suggested_scenarios": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario"
+                    }
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "wealth": {
+                    "$ref": "#/definitions/zzz_retirement.WealthSnapshot"
+                }
+            }
+        },
+        "zzz_retirement.CategoryExpense": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "category_name": {
+                    "type": "string"
+                },
+                "share_percent": {
+                    "type": "number"
+                }
+            }
+        },
+        "zzz_retirement.CompareReq": {
+            "type": "object",
+            "properties": {
+                "curve_page": {
+                    "description": "从 1 开始，默认 1",
+                    "type": "integer"
+                },
+                "curve_page_size": {
+                    "description": "默认不分页；启用分页且未传时为 240，最大 1200",
+                    "type": "integer"
+                },
+                "curve_sampling": {
+                    "description": "monthly（默认）| yearly",
+                    "type": "string"
+                },
+                "include_curve": {
+                    "type": "boolean"
+                },
+                "include_monte_carlo": {
+                    "type": "boolean"
+                },
+                "monte_carlo": {
+                    "$ref": "#/definitions/zzz_retirement.SimulateMonteCarloReq"
+                },
+                "scenario_codes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.CreatePlanReq": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "asset_links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink"
+                    }
+                },
+                "base_currency": {
+                    "type": "string"
+                },
+                "base_date": {
+                    "type": "string"
+                },
+                "base_inflation_rate": {
+                    "type": "number"
+                },
+                "benefits": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Benefit"
+                    }
+                },
+                "birth_date": {
+                    "type": "string"
+                },
+                "cash_buffer_months": {
+                    "type": "integer"
+                },
+                "child_plan": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent"
+                    }
+                },
+                "expense_includes_insurance": {
+                    "type": "boolean"
+                },
+                "housing_mode": {
+                    "type": "string"
+                },
+                "liabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Liability"
+                    }
+                },
+                "life_expectancy_age": {
+                    "type": "integer"
+                },
+                "mc_success_threshold": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "note": {
+                    "type": "string"
+                },
+                "planned_full_retirement_date": {
+                    "type": "string"
+                },
+                "planned_transition_date": {
+                    "type": "string"
+                },
+                "rebalance_strategy": {
+                    "type": "string"
+                },
+                "rebalance_threshold": {
+                    "type": "number"
+                },
+                "safe_withdrawal_rate": {
+                    "type": "number"
+                },
+                "scenarios": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario"
+                    }
+                },
+                "stages": {
+                    "description": "可选：创建时一并写子资源",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Stage"
+                    }
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "target_mode": {
+                    "type": "string"
+                },
+                "withdrawal_strategy": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_retirement.ExportJSONResp": {
+            "type": "object",
+            "properties": {
+                "assumption_version": {
+                    "type": "string"
+                },
+                "engine_version": {
+                    "type": "string"
+                },
+                "exported_at": {
+                    "type": "string"
+                },
+                "plan": {
+                    "$ref": "#/definitions/zzz_retirement.PlanDetail"
+                },
+                "simulation": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.SimulationResult"
+                }
+            }
+        },
+        "zzz_retirement.GoalSummary": {
+            "type": "object",
+            "properties": {
+                "current_value": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "goal_type": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "target_amount": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "target_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_retirement.GoalsSnapshot": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "goals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_retirement.GoalSummary"
+                    }
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.HealthRiskProfile": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "health_span_years": {
+                    "type": "integer"
+                },
+                "long_term_care_monthly": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "long_term_care_start_age": {
+                    "type": "integer"
+                },
+                "medical_expense_monthly": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.InsurancePremiumCashflow": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "end_date": {
+                    "type": "string"
+                },
+                "frequency": {
+                    "type": "string"
+                },
+                "policy_id": {
+                    "type": "integer"
+                },
+                "policy_name": {
+                    "type": "string"
+                },
+                "start_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_retirement.InsuranceSnapshot": {
+            "type": "object",
+            "properties": {
+                "annual_premiums": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "as_of": {
+                    "type": "string"
+                },
+                "cash_value_included": {
+                    "type": "boolean"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "policy_count": {
+                    "type": "integer"
+                },
+                "premiums": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_retirement.InsurancePremiumCashflow"
+                    }
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.InvestmentSnapshot": {
+            "type": "object",
+            "properties": {
+                "allocation": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "number",
+                        "format": "float64"
+                    }
+                },
+                "as_of": {
+                    "type": "string"
+                },
+                "concentration": {
+                    "type": "number"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "missing_quotes": {
+                    "type": "integer"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.MonthExpense": {
+            "type": "object",
+            "properties": {
+                "covered": {
+                    "type": "boolean"
+                },
+                "expense": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "month": {
+                    "type": "string"
+                },
+                "transaction_count": {
+                    "type": "integer"
+                }
+            }
+        },
+        "zzz_retirement.Plan": {
+            "type": "object",
+            "properties": {
+                "assumption_version": {
+                    "type": "string"
+                },
+                "base_currency": {
+                    "type": "string"
+                },
+                "base_date": {
+                    "type": "string"
+                },
+                "base_inflation_rate": {
+                    "type": "number"
+                },
+                "birth_date": {
+                    "type": "string"
+                },
+                "cash_buffer_months": {
+                    "type": "integer"
+                },
+                "child_plan": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "engine_version": {
+                    "type": "string"
+                },
+                "expense_includes_insurance": {
+                    "type": "boolean"
+                },
+                "housing_mode": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "insurance_premiums_handled": {
+                    "type": "boolean"
+                },
+                "life_expectancy_age": {
+                    "type": "integer"
+                },
+                "mc_success_threshold": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "owner_user_id": {
+                    "type": "integer"
+                },
+                "planned_full_retirement_date": {
+                    "type": "string"
+                },
+                "planned_transition_date": {
+                    "type": "string"
+                },
+                "rebalance_strategy": {
+                    "type": "string"
+                },
+                "rebalance_threshold": {
+                    "type": "number"
+                },
+                "safe_withdrawal_rate": {
+                    "type": "number"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "target_mode": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "withdrawal_strategy": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_retirement.PlanDetail": {
+            "type": "object",
+            "properties": {
+                "asset_links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink"
+                    }
+                },
+                "assumption_version": {
+                    "type": "string"
+                },
+                "base_currency": {
+                    "type": "string"
+                },
+                "base_date": {
+                    "type": "string"
+                },
+                "base_inflation_rate": {
+                    "type": "number"
+                },
+                "benefits": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Benefit"
+                    }
+                },
+                "birth_date": {
+                    "type": "string"
+                },
+                "cash_buffer_months": {
+                    "type": "integer"
+                },
+                "child_plan": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "data_sources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.DataSourceStatus"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "engine_version": {
+                    "type": "string"
+                },
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent"
+                    }
+                },
+                "expense_includes_insurance": {
+                    "type": "boolean"
+                },
+                "housing_mode": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "insurance_premiums_handled": {
+                    "type": "boolean"
+                },
+                "liabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Liability"
+                    }
+                },
+                "life_expectancy_age": {
+                    "type": "integer"
+                },
+                "mc_success_threshold": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "owner_user_id": {
+                    "type": "integer"
+                },
+                "planned_full_retirement_date": {
+                    "type": "string"
+                },
+                "planned_transition_date": {
+                    "type": "string"
+                },
+                "rebalance_strategy": {
+                    "type": "string"
+                },
+                "rebalance_threshold": {
+                    "type": "number"
+                },
+                "safe_withdrawal_rate": {
+                    "type": "number"
+                },
+                "scenarios": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario"
+                    }
+                },
+                "stages": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Stage"
+                    }
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "target_mode": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "withdrawal_strategy": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_retirement.ReplaceAssetLinksReq": {
+            "type": "object",
+            "required": [
+                "items"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.AssetLink"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.ReplaceBenefitsReq": {
+            "type": "object",
+            "required": [
+                "items"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Benefit"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.ReplaceEventsReq": {
+            "type": "object",
+            "required": [
+                "items"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.ReplaceLiabilitiesReq": {
+            "type": "object",
+            "required": [
+                "items"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Liability"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.ReplaceScenariosReq": {
+            "type": "object",
+            "required": [
+                "items"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Scenario"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.ReplaceStagesReq": {
+            "type": "object",
+            "required": [
+                "items"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Stage"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.RunView": {
+            "type": "object",
+            "properties": {
+                "assumption_hash": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "current_input_hash": {
+                    "type": "string"
+                },
+                "engine_version": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "input_hash": {
+                    "type": "string"
+                },
+                "input_snapshot": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "plan_id": {
+                    "type": "integer"
+                },
+                "result_summary": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "scenario_code": {
+                    "type": "string"
+                },
+                "scenario_id": {
+                    "type": "integer"
+                },
+                "source_snapshot": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "stale": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "zzz_retirement.SimulateMonteCarloReq": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "paths": {
+                    "type": "integer"
+                },
+                "seed": {
+                    "type": "integer"
+                },
+                "success_threshold": {
+                    "type": "number"
+                }
+            }
+        },
+        "zzz_retirement.SimulateReq": {
+            "type": "object",
+            "properties": {
+                "curve_page": {
+                    "description": "从 1 开始，默认 1",
+                    "type": "integer"
+                },
+                "curve_page_size": {
+                    "description": "默认不分页；启用分页且未传时为 240，最大 1200",
+                    "type": "integer"
+                },
+                "curve_sampling": {
+                    "description": "monthly（默认）| yearly",
+                    "type": "string"
+                },
+                "include_curve": {
+                    "type": "boolean"
+                },
+                "include_monte_carlo": {
+                    "type": "boolean"
+                },
+                "include_sensitivity": {
+                    "type": "boolean"
+                },
+                "monte_carlo": {
+                    "$ref": "#/definitions/zzz_retirement.SimulateMonteCarloReq"
+                },
+                "save_run": {
+                    "type": "boolean"
+                },
+                "scenario_code": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_retirement.SpendingBaseline": {
+            "type": "object",
+            "properties": {
+                "as_of_month": {
+                    "type": "string"
+                },
+                "covered_months": {
+                    "type": "integer"
+                },
+                "from_month": {
+                    "type": "string"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "monthly_average": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "monthly_median": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "monthly_p75": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "monthly_series": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_retirement.MonthExpense"
+                    }
+                },
+                "months": {
+                    "type": "integer"
+                },
+                "to_month": {
+                    "type": "string"
+                },
+                "top_categories": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_retirement.CategoryExpense"
+                    }
+                },
+                "total_expense": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "zzz_retirement.UpdatePlanReq": {
+            "type": "object",
+            "properties": {
+                "base_currency": {
+                    "type": "string"
+                },
+                "base_date": {
+                    "type": "string"
+                },
+                "base_inflation_rate": {
+                    "type": "number"
+                },
+                "birth_date": {
+                    "type": "string"
+                },
+                "cash_buffer_months": {
+                    "type": "integer"
+                },
+                "child_plan": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "expense_includes_insurance": {
+                    "type": "boolean"
+                },
+                "housing_mode": {
+                    "type": "string"
+                },
+                "life_expectancy_age": {
+                    "type": "integer"
+                },
+                "mc_success_threshold": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "planned_full_retirement_date": {
+                    "type": "string"
+                },
+                "planned_transition_date": {
+                    "type": "string"
+                },
+                "rebalance_strategy": {
+                    "type": "string"
+                },
+                "rebalance_threshold": {
+                    "type": "number"
+                },
+                "safe_withdrawal_rate": {
+                    "type": "number"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "integer"
+                },
+                "target_mode": {
+                    "type": "string"
+                },
+                "withdrawal_strategy": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_retirement.WealthAccountValue": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "string"
+                },
+                "account_kind": {
+                    "type": "string"
+                },
+                "asset_class": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "linked": {
+                    "type": "boolean"
+                },
+                "liquidity_class": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "suggested_include": {
+                    "type": "boolean"
+                },
+                "value_cny": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "warning": {
+                    "type": "string"
+                }
+            }
+        },
+        "zzz_retirement.WealthSnapshot": {
+            "type": "object",
+            "properties": {
+                "accounts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/zzz_retirement.WealthAccountValue"
+                    }
+                },
+                "as_of": {
+                    "type": "string"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "liabilities": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "liquid_assets": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "locked_assets": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "missing_fx": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "total_net_worth": {
+                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money"
+                },
+                "warnings": {
                     "type": "array",
                     "items": {
                         "type": "string"

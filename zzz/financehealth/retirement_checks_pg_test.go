@@ -74,29 +74,57 @@ func TestFinanceHealthRetirementCheckersPostgres(t *testing.T) {
 		}`)
 	require.NoError(t, err)
 
+	// 账本只有 5 个月前的 1 笔已过账支出：覆盖 1/12 且过旧，应触发 spending_baseline_stale。
+	_, err = repo.exec(ctx, `INSERT INTO zzz_asset_journal
+		(subject_id, entry_type, occurred_at, note, source, status)
+		VALUES (?, 'expense', date_trunc('month', CURRENT_DATE) - interval '5 months', '历史支出', 'manual', 'posted')`, subjectID)
+	require.NoError(t, err)
+
+	// 方案 B：run 晚于方案更新但早于关联源数据更新，应触发 simulation_source_stale 而非 simulation_stale。
+	var plan2ID int64
+	require.NoError(t, repo.queryRow(ctx, `INSERT INTO zzz_retirement_plan
+		(subject_id, owner_user_id, name, base_date, birth_date, life_expectancy_age,
+		 safe_withdrawal_rate, status, updated_at)
+		VALUES (?, 7, '退休来源陈旧方案', DATE '2026-01-01', DATE '1980-01-01', 90, 0.03, 'active', now() - interval '2 hours')
+		RETURNING id`, subjectID).Scan(&plan2ID))
+	_, err = repo.exec(ctx, `INSERT INTO zzz_retirement_simulation_run
+		(plan_id, scenario_code, engine_version, input_hash, result_summary, created_at)
+		VALUES (?, 'base', 'retirement-engine-1.0.0', 'hash-retirement-source', CAST(? AS jsonb), now() - interval '1 hour')`,
+		plan2ID, `{"summary":{"depleted":false,"risk_gate":{"passed":true,"checks":[]}},"scenario_comparison":[]}`)
+	require.NoError(t, err)
+	_, err = repo.exec(ctx, `UPDATE zzz_asset_account SET updated_at = now() - interval '30 minutes' WHERE id = ?`, accountID)
+	require.NoError(t, err)
+
 	resp, err := svc.Run(ctx, CategoryRetirement, all)
 	require.NoError(t, err)
 	require.NotEmpty(t, resp.Findings)
 
 	planEntityID := strconv.FormatInt(planID, 10)
+	plan2EntityID := strconv.FormatInt(plan2ID, 10)
 	require.True(t, hasFinding(resp, "retirement.plan_incomplete", planEntityID))
 	require.True(t, hasFinding(resp, "retirement.premium_duplicate_risk", planEntityID))
 	require.True(t, hasFinding(resp, "retirement.high_swr", planEntityID))
 	require.True(t, hasFinding(resp, "retirement.stress_depleted", planEntityID))
 	require.True(t, hasFinding(resp, "retirement.risk_gate_failed", planEntityID))
 	require.True(t, hasFinding(resp, "retirement.simulation_stale", planEntityID))
+	require.True(t, hasFinding(resp, "retirement.simulation_source_stale", planEntityID))
+	require.True(t, hasFinding(resp, "retirement.spending_baseline_stale", planEntityID))
 	require.True(t, hasFinding(resp, "retirement.benefit_unconfirmed", ""))
 	require.True(t, hasFinding(resp, "retirement.account_missing", ""))
 	require.True(t, hasFinding(resp, "retirement.share_exceeded", "asset:"+strconv.FormatInt(accountID, 10)))
+	require.True(t, hasFinding(resp, "retirement.simulation_source_stale", plan2EntityID))
+	require.False(t, hasFinding(resp, "retirement.simulation_stale", plan2EntityID))
 
-	// 非管理员按 owner/subject 过滤：其他用户不看到该方案任何 finding。
+	// 非管理员按 owner/subject 过滤：其他用户不看到这些方案 finding。
 	other, err := svc.Run(ctx, CategoryRetirement, AccessScope{UserID: 8})
 	require.NoError(t, err)
 	for _, item := range other.Findings {
 		require.NotEqual(t, planEntityID, item.EntityID)
+		require.NotEqual(t, plan2EntityID, item.EntityID)
 		require.NotEqual(t, "asset:"+strconv.FormatInt(accountID, 10), item.EntityID)
 	}
 	owner, err := svc.Run(ctx, CategoryRetirement, AccessScope{UserID: 7})
 	require.NoError(t, err)
 	require.True(t, hasFinding(owner, "retirement.plan_incomplete", planEntityID))
+	require.True(t, hasFinding(owner, "retirement.simulation_source_stale", plan2EntityID))
 }

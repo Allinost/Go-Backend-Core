@@ -138,7 +138,7 @@ func (h *Handler) Tile(c *gin.Context) {
 // @Summary      地图服务指标
 // @Tags         geo
 // @Produce      json
-// @Success      200  {object}  response.Response{data=geo.MetricsSnapshot}
+// @Success      200  {object}  response.Response{data=geosvc.MetricsSnapshot}
 // @Router       /geo/metrics [get]
 func (h *Handler) Metrics(c *gin.Context) {
 	response.Success(c, h.svc.Metrics())
@@ -149,7 +149,7 @@ func (h *Handler) Metrics(c *gin.Context) {
 // @Tags         geo
 // @Produce      json
 // @Param        limit  query  int  false  "条数，默认 50"
-// @Success      200  {object}  response.Response{data=[]geo.AuditRow}
+// @Success      200  {object}  response.Response{data=[]AuditRow}
 // @Router       /geo/audit [get]
 func (h *Handler) Audit(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
@@ -166,7 +166,7 @@ func (h *Handler) Audit(c *gin.Context) {
 // @Tags         geo
 // @Produce      json
 // @Param        parent  query  string  false  "父级代码；空=省级，根 86"
-// @Success      200  {object}  response.Response{data=[]geo.Region}
+// @Success      200  {object}  response.Response{data=[]geosvc.Region}
 // @Router       /geo/regions [get]
 func (h *Handler) Regions(c *gin.Context) {
 	response.Success(c, h.svc.Regions(c.Query("parent")))
@@ -178,7 +178,7 @@ func (h *Handler) Regions(c *gin.Context) {
 // @Produce      json
 // @Param        address  query  string  true   "地址"
 // @Param        city     query  string  false  "城市"
-// @Success      200  {object}  response.Response{data=[]geo.GeocodeResult}
+// @Success      200  {object}  response.Response{data=[]geosvc.GeocodeResult}
 // @Router       /geo/geocode [get]
 func (h *Handler) Geocode(c *gin.Context) {
 	address := c.Query("address")
@@ -200,7 +200,7 @@ func (h *Handler) Geocode(c *gin.Context) {
 // @Produce      json
 // @Param        lat  query  number  true  "纬度"
 // @Param        lng  query  number  true  "经度"
-// @Success      200  {object}  response.Response{data=geo.GeocodeResult}
+// @Success      200  {object}  response.Response{data=geosvc.GeocodeResult}
 // @Router       /geo/reverse [get]
 func (h *Handler) ReverseGeocode(c *gin.Context) {
 	point, ok := parsePointQuery(c, "lat", "lng")
@@ -222,7 +222,7 @@ func (h *Handler) ReverseGeocode(c *gin.Context) {
 // @Param        keyword  query  string  true   "关键词"
 // @Param        city     query  string  false  "城市"
 // @Param        limit    query  int     false  "数量，默认 10，最大 50"
-// @Success      200  {object}  response.Response{data=[]geo.Place}
+// @Success      200  {object}  response.Response{data=[]geosvc.Place}
 // @Router       /geo/poi/search [get]
 func (h *Handler) SearchPOI(c *gin.Context) {
 	keyword := c.Query("keyword")
@@ -252,7 +252,7 @@ type DistanceReq struct {
 // @Accept       json
 // @Produce      json
 // @Param        body  body  DistanceReq  true  "起点/终点"
-// @Success      200  {object}  response.Response{data=[]geo.Distance}
+// @Success      200  {object}  response.Response{data=[]geosvc.Distance}
 // @Router       /geo/distance [post]
 func (h *Handler) Distance(c *gin.Context) {
 	var req DistanceReq
@@ -285,7 +285,7 @@ type RouteReq struct {
 // @Accept       json
 // @Produce      json
 // @Param        body  body  RouteReq  true  "起点/终点/模式"
-// @Success      200  {object}  response.Response{data=geo.Route}
+// @Success      200  {object}  response.Response{data=geosvc.Route}
 // @Router       /geo/route [post]
 func (h *Handler) Route(c *gin.Context) {
 	var req RouteReq
@@ -322,7 +322,7 @@ func (h *Handler) Route(c *gin.Context) {
 // @Param        name      query  string  false  "终点名称"
 // @Param        mode      query  string  false  "driving/walking/bicycling"
 // @Param        platform  query  string  false  "amap/baidu/apple/google，默认 amap"
-// @Success      200  {object}  response.Response{data=geo.Navigation}
+// @Success      200  {object}  response.Response{data=geosvc.Navigation}
 // @Router       /geo/navigation-url [get]
 func (h *Handler) NavigationURL(c *gin.Context) {
 	platform := c.Query("platform")

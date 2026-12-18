@@ -446,7 +446,7 @@ func (s *Service) UpdatePlan(ctx context.Context, id int64, req *UpdatePlanReq, 
 		return nil, err
 	}
 	if err := s.repo.UpdatePlan(ctx, p); err != nil {
-		if strings.Contains(err.Error(), "no rows") {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, newErr(ErrPlanNotFound, "退休方案不存在", "")
 		}
 		return nil, err
@@ -460,7 +460,7 @@ func (s *Service) DeletePlan(ctx context.Context, id int64, actor string, scope 
 		return err
 	}
 	if err := s.repo.SoftDeletePlan(ctx, id, actor); err != nil {
-		if strings.Contains(err.Error(), "no rows") {
+		if errors.Is(err, sql.ErrNoRows) {
 			return newErr(ErrPlanNotFound, "退休方案不存在", "")
 		}
 		return err
@@ -567,7 +567,7 @@ func (s *Service) validateSubresources(ctx context.Context, p *Plan, stages []en
 	events []engine.CashflowEvent, links []engine.AssetLink, liabilities []engine.Liability,
 	scenarios []engine.Scenario, planID int64) error {
 	detail, err := s.loadDetail(ctx, p)
-	if err != nil && !strings.Contains(err.Error(), "no rows") {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 	if detail == nil {
@@ -1141,6 +1141,9 @@ func (s *Service) Simulate(ctx context.Context, planID int64, req *SimulateReq, 
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := applyCurveOptions(res, req.CurveOptions); err != nil {
+		return nil, nil, err
+	}
 	if len(warnings) > 0 {
 		res.Warnings = dedupeStrings(append(res.Warnings, warnings...))
 	}
@@ -1196,7 +1199,92 @@ func (s *Service) Compare(ctx context.Context, planID int64, req *CompareReq, sc
 		}
 		res.ScenarioComparison = filtered
 	}
+	if err := applyCurveOptions(res, req.CurveOptions); err != nil {
+		return nil, err
+	}
 	return res, nil
+}
+
+// applyCurveOptions 对基础月曲线与各情景月曲线执行采样/分页；未传选项时保持原样以兼容旧调用。
+func applyCurveOptions(res *engine.SimulationResult, opts CurveOptions) error {
+	if res == nil {
+		return nil
+	}
+	sampling := strings.ToLower(strings.TrimSpace(opts.CurveSampling))
+	if sampling == "" {
+		sampling = "monthly"
+	}
+	if sampling != "monthly" && sampling != "yearly" {
+		return newErr(ErrInvalidParams, "curve_sampling 仅支持 monthly 或 yearly", opts.CurveSampling)
+	}
+	if opts.CurvePage < 0 || opts.CurvePageSize < 0 {
+		return newErr(ErrInvalidParams, "curve_page/curve_page_size 不能为负数", "")
+	}
+	if opts.CurvePageSize > 1200 {
+		return newErr(ErrInvalidParams, "curve_page_size 不能超过 1200", strconv.Itoa(opts.CurvePageSize))
+	}
+	paginating := opts.CurvePage > 0 || opts.CurvePageSize > 0
+	requested := sampling != "monthly" || paginating
+	if !requested {
+		return nil
+	}
+	page := opts.CurvePage
+	if page == 0 {
+		page = 1
+	}
+	pageSize := opts.CurvePageSize
+	if paginating && pageSize == 0 {
+		pageSize = 240
+	}
+	transform := func(curve []engine.MonthPoint) ([]engine.MonthPoint, engine.CurveMeta) {
+		meta := engine.CurveMeta{Sampling: sampling, OriginalMonths: len(curve), Page: page, PageSize: pageSize}
+		if len(curve) == 0 {
+			meta.Page = 1
+			return curve, meta
+		}
+		sampled := curve
+		if sampling == "yearly" {
+			filtered := make([]engine.MonthPoint, 0, len(curve)/12+2)
+			for i, p := range curve {
+				if i%12 == 0 || i == len(curve)-1 {
+					filtered = append(filtered, p)
+				}
+			}
+			sampled = filtered
+		}
+		meta.SampledMonths = len(sampled)
+		if !paginating {
+			meta.Page = 1
+			meta.PageSize = len(sampled)
+			meta.ReturnedMonths = len(sampled)
+			return sampled, meta
+		}
+		start := (page - 1) * pageSize
+		if start >= len(sampled) {
+			meta.ReturnedMonths = 0
+			meta.HasMore = false
+			return []engine.MonthPoint{}, meta
+		}
+		end := start + pageSize
+		if end > len(sampled) {
+			end = len(sampled)
+		}
+		out := sampled[start:end]
+		meta.ReturnedMonths = len(out)
+		meta.HasMore = end < len(sampled)
+		return out, meta
+	}
+	curve, meta := transform(res.MonthlyCurve)
+	res.MonthlyCurve = curve
+	res.CurveMeta = &meta
+	for i := range res.ScenarioComparison {
+		if len(res.ScenarioComparison[i].MonthlyCurve) == 0 {
+			continue
+		}
+		scCurve, _ := transform(res.ScenarioComparison[i].MonthlyCurve)
+		res.ScenarioComparison[i].MonthlyCurve = scCurve
+	}
+	return nil
 }
 
 func (s *Service) saveRun(ctx context.Context, detail *PlanDetail, in engine.SimulationInput, res *engine.SimulationResult, actor string) (*RunView, error) {
@@ -1210,6 +1298,7 @@ func (s *Service) saveRun(ctx context.Context, detail *PlanDetail, in engine.Sim
 	}
 	compact := *res
 	compact.MonthlyCurve = nil
+	compact.CurveMeta = nil
 	compact.ScenarioComparison = nil
 	for _, sc := range res.ScenarioComparison {
 		cp := sc
@@ -1270,7 +1359,7 @@ func (s *Service) GetRun(ctx context.Context, planID, runID int64, scope AccessS
 	}
 	run, err := s.repo.GetRun(ctx, planID, runID)
 	if err != nil {
-		if strings.Contains(err.Error(), "no rows") {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, newErr(ErrRunNotFound, "模拟快照不存在", "")
 		}
 		return nil, err

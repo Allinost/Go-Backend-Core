@@ -47,6 +47,7 @@ func builtinCheckers() []Checker {
 		checkerFunc{code: "retirement.benefit_unconfirmed", category: CategoryRetirement, fn: checkRetirementBenefitUnconfirmed},
 		checkerFunc{code: "retirement.premium_duplicate_risk", category: CategoryRetirement, fn: checkRetirementPremiumDuplicateRisk},
 		checkerFunc{code: "retirement.high_swr", category: CategoryRetirement, fn: checkRetirementHighSWR},
+		checkerFunc{code: "retirement.spending_baseline_stale", category: CategoryRetirement, fn: checkRetirementSpendingBaseline},
 		checkerFunc{code: "retirement.latest_run", category: CategoryRetirement, fn: checkRetirementLatestRun},
 		checkerFunc{code: "scheduler.last_run_failed", category: CategoryScheduler, adminOnly: true, fn: checkSchedulerFailed},
 		checkerFunc{code: "auth.api_key_expired", category: CategoryAuth, adminOnly: true, fn: checkAPIKeyExpired},

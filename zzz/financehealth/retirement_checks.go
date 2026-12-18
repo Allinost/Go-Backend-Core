@@ -2,6 +2,7 @@ package financehealth
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -257,16 +258,94 @@ func checkRetirementHighSWR(ctx context.Context, repo *Repository, scope AccessS
 	return findings, rows.Err()
 }
 
+func checkRetirementSpendingBaseline(ctx context.Context, repo *Repository, scope AccessScope) ([]Finding, error) {
+	cond, args := retirementPlanScopeFilter("p", scope)
+	rows, err := repo.query(ctx, `SELECT p.id, p.name,
+		(COUNT(DISTINCT date_trunc('month', j.occurred_at)) FILTER (
+			WHERE j.occurred_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '11 months'
+		))::int AS covered_months,
+		COALESCE(to_char(MAX(j.occurred_at), 'YYYY-MM'), '') AS latest_month,
+		COALESCE(MAX(j.occurred_at) < date_trunc('month', CURRENT_DATE) - INTERVAL '1 month', false) AS stale
+		FROM zzz_retirement_plan p
+		LEFT JOIN zzz_asset_journal j ON j.subject_id = p.subject_id
+			AND j.status = 'posted' AND j.entry_type = 'expense'
+		WHERE p.deleted = false AND p.status = 'active' AND p.subject_id IS NOT NULL AND `+cond+`
+		GROUP BY p.id, p.name
+		ORDER BY p.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	findings := make([]Finding, 0)
+	for rows.Next() {
+		var planID int64
+		var planName, latestMonth string
+		var covered int
+		var stale bool
+		if err := rows.Scan(&planID, &planName, &covered, &latestMonth, &stale); err != nil {
+			return nil, err
+		}
+		// 没有历史已过账支出时由 derive-baseline 给出覆盖 0 告警，这里不重复制造 finding。
+		if latestMonth == "" {
+			continue
+		}
+		if !stale && covered >= 6 {
+			continue
+		}
+		issues := make([]string, 0, 2)
+		if covered < 6 {
+			issues = append(issues, fmt.Sprintf("近 12 个月仅覆盖 %d 个月（建议至少 6 个月）", covered))
+		}
+		if stale {
+			issues = append(issues, fmt.Sprintf("最新已过账支出月份为 %s（已早于上月）", latestMonth))
+		}
+		findings = append(findings, Finding{
+			Code: "retirement.spending_baseline_stale", Severity: SeverityWarning, Category: CategoryRetirement,
+			EntityType: "retirement_plan", EntityID: strconv.FormatInt(planID, 10), EntityName: planName,
+			Message:    "退休方案支出基线覆盖不足或过旧",
+			Detail:     fmt.Sprintf("方案 #%d「%s」：%s；请补全近 12 个月已过账支出流水后重新派生基线（不会自动修改财务假设）", planID, planName, strings.Join(issues, "；")),
+			NavigateTo: "/asset?tab=retirement",
+		})
+	}
+	return findings, rows.Err()
+}
+
 func checkRetirementLatestRun(ctx context.Context, repo *Repository, scope AccessScope) ([]Finding, error) {
 	cond, args := retirementPlanScopeFilter("p", scope)
 	rows, err := repo.query(ctx, `SELECT p.id, p.name, p.updated_at,
-		COALESCE(r.id, 0), COALESCE(to_char(r.created_at, 'YYYY-MM-DD HH24:MI:SS'), ''),
-		COALESCE(r.result_summary::text, '{}')
+		COALESCE(r.id, 0), COALESCE(r.created_at, TIMESTAMPTZ '1970-01-01 00:00:00+00'),
+		COALESCE(r.result_summary::text, '{}'), sf.latest
 		FROM zzz_retirement_plan p
 		LEFT JOIN LATERAL (
 			SELECT id, created_at, result_summary FROM zzz_retirement_simulation_run
 			WHERE plan_id = p.id ORDER BY created_at DESC, id DESC LIMIT 1
 		) r ON true
+		LEFT JOIN LATERAL (
+			SELECT MAX(src.ts) AS latest FROM (
+				SELECT a.updated_at AS ts FROM zzz_asset_account a
+				WHERE a.deleted = false AND a.subject_id = p.subject_id
+				UNION ALL
+				SELECT COALESCE(j.posted_at, j.created_at) AS ts FROM zzz_asset_journal j
+				WHERE j.subject_id = p.subject_id AND j.status = 'posted'
+				UNION ALL
+				SELECT ip.updated_at FROM zzz_insurance_policy ip
+				WHERE ip.deleted = false AND ip.subject_id = p.subject_id
+				UNION ALL
+				SELECT ipr.updated_at FROM zzz_insurance_premium ipr
+				JOIN zzz_insurance_policy ip ON ip.id = ipr.policy_id AND ip.deleted = false
+				WHERE ip.subject_id = p.subject_id
+				UNION ALL
+				SELECT ia.updated_at FROM zzz_ia_accounts ia
+				WHERE ia.subject_id = p.subject_id
+				UNION ALL
+				SELECT la.updated_at FROM zzz_asset_account la
+				JOIN zzz_retirement_asset_link l ON l.plan_id = p.id AND l.account_kind = 'asset' AND l.account_id = la.id::text
+				WHERE la.deleted = false
+				UNION ALL
+				SELECT lia.updated_at FROM zzz_ia_accounts lia
+				JOIN zzz_retirement_asset_link l ON l.plan_id = p.id AND l.account_kind = 'ia' AND l.account_id = lia.id
+			) src
+		) sf ON true
 		WHERE p.deleted = false AND p.status = 'active' AND `+cond+`
 		ORDER BY p.id`, args...)
 	if err != nil {
@@ -276,14 +355,16 @@ func checkRetirementLatestRun(ctx context.Context, repo *Repository, scope Acces
 	findings := make([]Finding, 0)
 	for rows.Next() {
 		var planID, runID int64
-		var planName, runAt, summaryRaw string
-		var updatedAt time.Time
-		if err := rows.Scan(&planID, &planName, &updatedAt, &runID, &runAt, &summaryRaw); err != nil {
+		var planName, summaryRaw string
+		var updatedAt, runCreated time.Time
+		var sourceLatest sql.NullTime
+		if err := rows.Scan(&planID, &planName, &updatedAt, &runID, &runCreated, &summaryRaw, &sourceLatest); err != nil {
 			return nil, err
 		}
 		if runID == 0 {
 			continue
 		}
+		runAt := runCreated.Format("2006-01-02 15:04:05")
 		var parsed struct {
 			Summary struct {
 				Depleted bool `json:"depleted"`
@@ -338,7 +419,7 @@ func checkRetirementLatestRun(ctx context.Context, repo *Repository, scope Acces
 			})
 		}
 		// 3) 模拟快照落后于方案更新
-		if updatedAt.After(parseTimeOrZero(runAt)) {
+		if updatedAt.After(runCreated) {
 			findings = append(findings, Finding{
 				Code: "retirement.simulation_stale", Severity: SeverityInfo, Category: CategoryRetirement,
 				EntityType: "retirement_plan", EntityID: strconv.FormatInt(planID, 10), EntityName: planName,
@@ -348,13 +429,19 @@ func checkRetirementLatestRun(ctx context.Context, repo *Repository, scope Acces
 				NavigateTo: "/asset?tab=retirement",
 			})
 		}
+		// 4) 模拟快照落后于关联财富/保险/账本/IA 源数据更新
+		if sourceLatest.Valid && !sourceLatest.Time.IsZero() && runCreated.Before(sourceLatest.Time) {
+			findings = append(findings, Finding{
+				Code: "retirement.simulation_source_stale", Severity: SeverityInfo, Category: CategoryRetirement,
+				EntityType: "retirement_plan", EntityID: strconv.FormatInt(planID, 10), EntityName: planName,
+				Message: "退休方案模拟快照落后于关联源数据更新",
+				Detail: fmt.Sprintf("方案 #%d「%s」最新快照 #%d 创建于 %s，但关联财富/账本/保险/IA 数据最近更新于 %s；请重新派生基线或重新计算以对齐最新数据",
+					planID, planName, runID, runAt, sourceLatest.Time.Format("2006-01-02 15:04:05")),
+				NavigateTo: "/asset?tab=retirement",
+			})
+		}
 	}
 	return findings, rows.Err()
-}
-
-func parseTimeOrZero(v string) time.Time {
-	t, _ := time.ParseInLocation("2006-01-02 15:04:05", strings.TrimSpace(v), time.Local)
-	return t
 }
 
 func emptyDash(v string) string {

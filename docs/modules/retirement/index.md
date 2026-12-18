@@ -88,8 +88,8 @@
 | PUT | `/plans/:id/liabilities` | update | 批量替换负债 |
 | PUT | `/plans/:id/scenarios` | update | 批量替换情景 |
 | POST | `/plans/:id/derive-baseline?months=6\|12\|24` | read | 只读派生数据基线：财富/账本支出中位数/保险缴费/IA 配置/Goals/可选健康风险；不自动写入 |
-| POST | `/plans/:id/simulate` | read；`save_run=true` 需 update | 新契约模拟：月度确定性多情景 + 默认 MC 10000 paths + 敏感性 + 风险门禁；`save_run=true` 保存询证快照 |
-| POST | `/plans/:id/compare` | read | 多情景对比（可按 scenario_codes 过滤） |
+| POST | `/plans/:id/simulate` | read；`save_run=true` 需 update | 新契约模拟：月度确定性多情景 + 默认 MC 10000 paths + 敏感性 + 风险门禁；`save_run=true` 保存询证快照；可选 `curve_sampling=monthly\|yearly`、`curve_page`、`curve_page_size`（<=1200）返回 `curve_meta` 与分页月曲线 |
+| POST | `/plans/:id/compare` | read | 多情景对比（可按 scenario_codes 过滤；同样支持 `curve_sampling`/`curve_page`/`curve_page_size`） |
 | GET | `/plans/:id/runs?limit=` | read | 模拟快照列表；返回 `stale` 标记（当前 InputHash 与快照不一致） |
 | GET | `/plans/:id/runs/:run_id` | read | 快照详情（输入/来源/结果摘要） |
 | GET | `/plans/:id/export.csv` | read | 月度曲线 CSV（含 engine/assumption 版本） |
@@ -154,7 +154,8 @@ MCP/Integration 动作（在 `zzz/asset/integration_actions.go` 注册，名称 
 - `retirement.benefit_unconfirmed`（领取日期/年龄缺失、企业年金归属日期缺失、data_quality 未核实，warning）
 - `retirement.premium_duplicate_risk`（`expense_includes_insurance=true` 且存在保险缴费事件，warning）
 - `retirement.high_swr`（SWR>4% 且预计退休期 >40 年，warning）
-- `retirement.latest_run`（压力情景耗尽 error、风险门禁未通过 warning、快照落后于方案更新为 info；同一检查项可返回多条 finding）
+- `retirement.spending_baseline_stale`（方案绑定主体近 12 个月已过账支出覆盖 <6 个月或最新支出月份早于上月，warning）
+- `retirement.latest_run`（压力情景耗尽 error、风险门禁未通过 warning、快照落后于方案更新为 info；`retirement.simulation_source_stale` info 表示关联财富/账本/保险/IA 源数据更新时间晚于最新快照；同一检查项可返回多条 finding）
 
 非管理员按 owner/主体成员过滤，不自动修改财务假设。
 
@@ -163,9 +164,13 @@ MCP/Integration 动作（在 `zzz/asset/integration_actions.go` 注册，名称 
 ## 8. 校验状态（2026-12-18）
 
 - 引擎单测：`go test ./zzz/retirement/engine` 通过（含零收益耗尽月、SWR 3%→2000000、锁定分离、养老金领取月、一次性事件、压力权益冲击、实际金额、校验、hash、MC 可复现/相关矩阵错误/取消，新增 `TestMoneyMulDivExactDivisionAndRounding`）。
-- MC 性能：`go test ./zzz/retirement/engine -run TestMonteCarlo10000Paths100YearsPerformance` 通过，10000 paths × 约 100 年（1200 月）约 0.25–0.30s（目标 p95<2s）；benchmark 单次总分配约 55.5MB（`BenchmarkMonteCarlo10000Paths100Years`）。
+- MC 性能：`go test ./zzz/retirement/engine -run TestMonteCarlo10000Paths100YearsPerformance` 通过，10000 paths × 约 100 年（1200 月）约 0.25–0.65s（并行负载下约 1.06s，目标 p95<2s）；benchmark 单次总分配约 55.5MB、约 3 万次分配（目标 <256MB，`BenchmarkMonteCarlo10000Paths100Years`）；新增 `TestMonteCarloConcurrentDeterminism` 4 worker 并发结果一致。
+- 确定性性能：`TestSimulatePlan100Years4ScenariosPerformance` 通过，约 100 年 × 4 情景 p95 约 5.9ms（目标 <100ms）；`BenchmarkSimulatePlan100Years4Scenarios` 单次约 4.7ms、约 1.36MB 分配。当前 Windows 本地无 gcc 导致 `-race` 无法运行（`CGO_ENABLED=1` 报 gcc 缺失）；并发一致性与取消测试已由单测覆盖，Linux CI 可执行 `make test-race`。
+- 测试矩阵补充（2026-12-18 RET-OPT）：新增 `TestApplyCurveOptionsSamplingAndPagination`/`TestApplyCurveOptionsValidation`（曲线采样/分页/校验）、可选 HealthRiskProvider 注入与失败降级测试（baseline 有/无/报错三种场景）、`TestMonteCarloConcurrentDeterminism` 与确定性 100 年 4 情景性能测试；`go test -race` 受 Windows 本地缺 gcc 阻塞但 `go build ./...`/`go vet ./...`/`go test -short ./...` 通过。
 - 后端：`go build ./...`、`go vet ./...`、`go test -short ./...` 通过。
-- PG 测试（临时 schema 全量迁移）：`TestRetirementPlanCRUDIsolationSimulateAndRunsPostgres`、`TestRetirementShareConflictWithGoalsPostgres`、`TestLegacyRetirementConversionMigrationPostgres`、`TestFinanceHealthRetirementCheckersPostgres`（62.74s）、`TestAssetRetirementProvidersPostgres`（60.34s，验证账本支出 SQL/符号/精度、保险年化 7200.0000、USD 汇率折算、缺汇率 MissingFX、Goals 空数组）全部通过。
+- PG 测试（临时 schema 全量迁移）：`TestRetirementPlanCRUDIsolationSimulateAndRunsPostgres`（72.20s，含健康 Provider 注入/降级）、`TestRetirementShareConflictWithGoalsPostgres`、`TestLegacyRetirementConversionMigrationPostgres`、`TestFinanceHealthRetirementCheckersPostgres`（58.80s，含新增 spending_baseline_stale / simulation_source_stale）、`TestAssetRetirementProvidersPostgres`（60.34s，验证账本支出 SQL/符号/精度、保险年化 7200.0000、USD 汇率折算、缺汇率 MissingFX、Goals 空数组）全部通过。
+- Swagger：退休 18 个 handler 已补 `@Router`/模型/`@Security BearerAuth` 注释，并修复 `internal/modules/geo` 过时注释使 `swag init -g cmd/server/docs.go -o api/swagger --parseDependency --parseInternal` 可生成 `api/swagger/{docs.go,swagger.json,swagger.yaml}`（含全部退休路由）。
+- 错误处理清理：`service.go` 中 Update/Delete/GetRun/validateSubresources 全部改用 `errors.Is(err, sql.ErrNoRows)`；`handler.go` 移除临时 `errContextCanceled` sentinel，改用 `errors.Is(err, sql.ErrNoRows/context.Canceled/context.DeadlineExceeded)`。
 - 本地真实 API 全链路（真实 asset providers，`UATPROD-RETIRE-*` 前缀数据并经 API 清理）：create → derive-baseline（12 月账本 4000/月、保险 600/月年化 7200、来源 wealth/ledger/insurance/ia/goals）→ share conflict 409（Goals 50% + 退休 60%）→ 缺汇率 critical gap → 恢复关联后真实账户 FX 折算与份额合计（52000×0.4 + 1000×6.713031 = 27513.0310）→ 默认 MC 10000 paths → 保费已含月支出跳过告警 → compare 4 情景 → runs/详情/stale → CSV/JSON 导出均通过。
 - 前端：`npm run typecheck`、`npm run build` 通过；本地真实页面 CDP 回归 390/1366/3840 × 管理员（示例方案创建、保存、7 页签、派生基线并采用事件/资产关联、保存快照、查看摘要、导出 CSV/JSON、重新计算）与 viewer（共享主体方案可见、写按钮隐藏、写接口 403），无控制台错误、无接口 4xx/5xx、无横向溢出；结果与截图 `.tmp/retire-ui-verify/`。
 - 生产尚未部署本轮退休重构与迁移 046；生产仍运行上一版本，部署需按 runbook 应用 045/046 并注意迁移目录挂载问题。

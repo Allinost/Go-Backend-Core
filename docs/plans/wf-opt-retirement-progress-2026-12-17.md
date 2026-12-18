@@ -73,10 +73,51 @@
 
 ---
 
-## 3. 未完成 / 后续
+## 3. 未完成 / 后续（初始重构轮）
 
-1. **提交与推送**：后端/前端本轮改动仍未提交（提交时仅暂存相关文件，不使用 `git add -A`，排除 `.tmp/`、`easytier-panic.log`、既有无关项）。
-2. **生产部署**：生产服务器仍不可达/未部署；需按 runbook 部署后端/前端，应用 `045_ia_insight_snapshot.sql` 与 `046_retirement_plan.sql`；注意生产 `/migrate/schema/migrations` 挂载仅列 001–027 的遗留问题；生产写入验收仅使用 `UATPROD-` 前缀并经 API 清理。
+1. **提交与推送**：初始重构已提交并推送（后端 `ea29f50`、前端 `ce2dfb4`，2026-12-18）；RET-OPT 后续改动已提交并推送（见 `feature-V3` 最新提交）。
+2. **生产部署**：生产仍运行旧退休接口/旧前端；需按 runbook 部署后端/前端，应用 `045_ia_insight_snapshot.sql` 与 `046_retirement_plan.sql`；注意生产 `/migrate/schema/migrations` 挂载仅列 001–027 的遗留问题（当前 API 返回 total=27/applied=45/pending=-18）；生产写入验收仅使用 `UATPROD-` 前缀并经 API 清理。
 3. **生产 Webhook IA 标签**仍未配置（`ia` + `price_alert/maturity_alert/risk_alert`），上一轮文档已记录。
 4. 真实券商脱敏对账单与专用 SQL/XSS 扫描器仍缺（历史遗留，非本轮阻塞项）。
 5. 个人健康管理 `zzz/wellness` 仅完成规划文档与退休可选 Provider 预留，尚未实现代码（M1/M2/M3 待立项）。
+
+---
+
+## 4. 2026-12-18 RET-OPT：剩余清单同步生产 PM 与继续开发
+
+### 4.1 生产 PM 同步
+
+- 生产 `go-backend-core`（project_id=1）创建里程碑 `RET-OPT`（id=8，名称「退休规划完善与个人健康管理（RET-OPT）」，状态 active，start 2026-12-18 / target 2027-06-30）。
+- 导入 12 项任务 `RET-01..RET-12`（created=12，id 211–222）：
+  - RET-01（blocked）生产部署退休重构、迁移 045/046 与 UATPROD 验收（含迁移目录挂载修复）。
+  - RET-02..RET-06 本批已推进完成/复核（见下）。
+  - RET-07 前端退休页后续优化（曲线采样消费/健康源展示/可访问性）。
+  - RET-08/09 个人健康管理 `zzz/wellness` M1 基础档案与预算、M2 接入 `HealthRetirementRiskProvider`。
+  - RET-10 生产 Webhook IA 标签配置与退休/健康预留标签落地。
+  - RET-11 真实券商脱敏对账单与专用 SQL/XSS 扫描器补齐。
+  - RET-12 退休 API/UI 回归脚本入库并接入验证脚本。
+
+### 4.2 本批已完成（RET-02..RET-06）
+
+- **RET-02 错误处理清理 + 可选健康 Provider 测试**：
+  - `zzz/retirement/service.go` 中 UpdatePlan/SoftDelete/GetRun/validateSubresources 全部改用 `errors.Is(err, sql.ErrNoRows)`；`handler.go` 删除临时 `errContextCanceled` sentinel，改用 `sql.ErrNoRows`/`context.Canceled`/`context.DeadlineExceeded`。
+  - `retirement_pg_test.go` 添加 `fakeProviders.RetirementHealthRisk` 与 baseline 测试：provider 正常时输出 health_risk 金额/寿命情景且不自动写入事件；provider 为 nil 和返回错误时仅 warning 不阻塞；`TestRetirementPlanCRUDIsolationSimulateAndRunsPostgres` 72.20s 通过。
+- **RET-03 引擎性能/并发确定性/分配验证**：
+  - `TestSimulatePlan100Years4ScenariosPerformance` 通过：约 100 年 × 4 情景 p95≈5.9ms（目标 <100ms）；`BenchmarkSimulatePlan100Years4Scenarios` ≈4.7ms、1.36MB 分配。
+  - `TestMonteCarlo10000Paths100YearsPerformance` 实测约 0.25–0.65s（并行负载下 1.06s）、总分配 55.5MB（<256MB）；新增 `TestMonteCarloConcurrentDeterminism` 4 worker 并发结果一致。
+  - `go test -race` 因本地 Windows 无 gcc/CGO 无法执行（报 `gcc not found`）；任务标记 review，Linux CI 可运行 `make test-race`。
+- **RET-04 FinanceHealth 退休来源/基线检查**：
+  - 新增 `retirement.spending_baseline_stale`（近 12 月已过账支出覆盖 <6 月或最新支出早于上月，仅主体绑定方案且有历史支出时提示）。
+  - `checkRetirementLatestRun` 增加 `retirement.simulation_source_stale`（关联资产账户/账本/保险保单与期次/IA 账户/退休资产关联账户最近更新时间晚于最新快照），时间比较改用 time.Time 避免时区字符串误判。
+  - `TestFinanceHealthRetirementCheckersPostgres` 58.80s 通过，覆盖新增两类 finding、`simulation_stale` 与 `simulation_source_stale` 区分、owner/主体过滤。
+- **RET-05 月度曲线采样/分页**：
+  - `engine.SimulationResult.CurveMeta` + `retirement.CurveOptions`（`curve_sampling` monthly/yearly、`curve_page`、`curve_page_size`<=1200）；`Simulate`/`Compare` 对基础与各情景月曲线同步采样/分页；未传参数保持完整曲线兼容；保存 run 的 summary 不含 curve/curve_meta。
+  - 新增 `TestApplyCurveOptionsSamplingAndPagination`/`TestApplyCurveOptionsValidation` 单测；前端 `types/retirement.ts` 增加可选 `curve_meta` 与请求字段，`npm run typecheck` 通过。
+- **RET-06 Swagger/OpenAPI**：
+  - 为 18 个退休 handler 补 `@Summary/@Tags/@Security BearerAuth/@Param/@Success/@Router`；修复 `internal/modules/geo/handler.go` 旧 `geo.*` 注释为 `geosvc.*`/本地 `AuditRow`，使 `swag init -g cmd/server/docs.go -o api/swagger --parseDependency --parseInternal` 成功生成 `api/swagger/{docs.go,swagger.json,swagger.yaml}`（包含 `/zzz-asset/retirement/*` 全部路由；本次重新生成带来较大生成文件差异）。
+- 校验：`go build ./...`、`go vet ./...`、`go test -short ./...` 通过；`TestFinanceHealthRetirementCheckersPostgres`（58.80s）与 `TestRetirementPlanCRUDIsolationSimulateAndRunsPostgres`（72.20s）通过。
+
+### 4.3 待继续
+
+- RET-01 生产部署仍 blocked（生产 API 可达且 PM 可写，但生产后端仍返回旧退休方案结构、无 SSH/部署通道；需先修复迁移目录挂载并部署 045/046 与前后端）。
+- RET-07..RET-12 待后续迭代；其中 RET-08/09 wellness M1/M2、RET-10 Webhook 生产标签、RET-11 真实券商/扫描器、RET-12 回归脚本入库可在下一批推进。

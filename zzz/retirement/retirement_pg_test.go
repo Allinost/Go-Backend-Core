@@ -20,6 +20,8 @@ type fakeProviders struct {
 	investment *InvestmentSnapshot
 	goals      *GoalsSnapshot
 	resolved   []ResolvedAccount
+	health     *HealthRiskProfile
+	healthErr  error
 }
 
 func (f *fakeProviders) WealthSnapshot(ctx context.Context, subjectID *int64, scope AccessScope) (*WealthSnapshot, error) {
@@ -39,6 +41,9 @@ func (f *fakeProviders) GoalsSnapshot(ctx context.Context, subjectID *int64, sco
 }
 func (f *fakeProviders) ResolveAccounts(ctx context.Context, links []engine.AssetLink, subjectID *int64, scope AccessScope) ([]ResolvedAccount, []engine.DataGap, []string, error) {
 	return f.resolved, nil, nil, nil
+}
+func (f *fakeProviders) RetirementHealthRisk(ctx context.Context, subjectID *int64, scope AccessScope) (*HealthRiskProfile, error) {
+	return f.health, f.healthErr
 }
 
 func float64Ptr(v float64) *float64 { return &v }
@@ -84,8 +89,13 @@ func newRetirementTestService(t *testing.T) (*Service, *Repository, context.Cont
 			Allocation: map[string]float64{"cash": 0.2, "equity": 0.6, "fixed_income": 0.2}, Concentration: 0.2,
 		},
 		goals: &GoalsSnapshot{AsOf: "2026-01-01", Goals: []GoalSummary{{ID: 1, Name: "买房", TargetAmount: engine.MustMoney("500000"), TargetDate: "2032-01-01"}}},
+		health: &HealthRiskProfile{
+			AsOf: "2026-01-01", MedicalExpenseMonthly: engine.MustMoney("500"),
+			LongTermCareMonthly: engine.MustMoney("2000"), LongTermCareStartAge: 80, HealthSpanYears: 75,
+			Source: "wellness_manual", DataQuality: engine.DataQualityGood, Warnings: []string{"健康预算为手工规划假设"},
+		},
 	}
-	svc.SetProviders(fp, fp, fp, fp, fp, fp, nil)
+	svc.SetProviders(fp, fp, fp, fp, fp, fp, fp)
 	return svc, repo, context.Background()
 }
 
@@ -164,6 +174,32 @@ func TestRetirementPlanCRUDIsolationSimulateAndRunsPostgres(t *testing.T) {
 	require.NotEmpty(t, baseline.SuggestedScenarios)
 	require.NotNil(t, baseline.Insurance)
 	require.NotNil(t, baseline.Investment)
+	// 可选健康风险 Provider：存在时仅作为建议输出，不自动写入方案事件
+	require.NotNil(t, baseline.HealthRisk)
+	require.Equal(t, engine.MustMoney("500"), baseline.HealthRisk.MedicalExpenseMonthly)
+	require.Equal(t, engine.MustMoney("2000"), baseline.HealthRisk.LongTermCareMonthly)
+	require.Equal(t, 75, baseline.HealthRisk.HealthSpanYears)
+	planAfterBaseline, err := svc.GetPlan(ctx, plan.ID, scope)
+	require.NoError(t, err)
+	require.Len(t, planAfterBaseline.Events, 1)
+
+	// health provider 为 nil 或报错时仅告警，不阻塞基线派生
+	svc.SetProviders(svc.wealth, svc.spending, svc.insurance, svc.investment, svc.goals, svc.accounts, nil)
+	noHealth, err := svc.DeriveBaseline(ctx, plan.ID, 12, scope)
+	require.NoError(t, err)
+	require.Nil(t, noHealth.HealthRisk)
+	fp := &fakeProviders{
+		wealth: svc.wealth.(*fakeProviders).wealth, spending: svc.spending.(*fakeProviders).spending,
+		insurance: svc.insurance.(*fakeProviders).insurance, investment: svc.investment.(*fakeProviders).investment,
+		goals: svc.goals.(*fakeProviders).goals, resolved: svc.accounts.(*fakeProviders).resolved,
+		healthErr: errors.New("wellness unavailable"),
+	}
+	// 上面 Provider 接口实际都是 *fakeProviders，直接通过接口字段设置以保持类型安全
+	svc.SetProviders(svc.wealth, svc.spending, svc.insurance, svc.investment, svc.goals, svc.accounts, fp)
+	healthErrBaseline, err := svc.DeriveBaseline(ctx, plan.ID, 12, scope)
+	require.NoError(t, err)
+	require.Nil(t, healthErrBaseline.HealthRisk)
+	require.Contains(t, strings.Join(healthErrBaseline.Warnings, "；"), "读取健康管理数据失败")
 
 	// 模拟（保存 run）+ 蒙特卡洛少量路径 + 敏感性
 	res, saved, err := svc.Simulate(ctx, plan.ID, &SimulateReq{
