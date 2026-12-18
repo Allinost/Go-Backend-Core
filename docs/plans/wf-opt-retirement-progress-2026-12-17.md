@@ -122,3 +122,5 @@
 - RET-01 生产部署/验收：2026-12-18 生产已更新至新退休模型与前端；生产 API `UATPROD-RET-8274630` 全链路与前端管理员 ×390/1366/3840 通过（临时新方案已清理）。**发现并修复旧迁移方案边界缺陷**：046 产生 `current_job.end_date = full_retirement.start_date` 同月，生产旧方案 id=1 模拟返回 400「阶段日期重叠」；新增 `047_retirement_stage_boundary_fix.sql`（仅 created_by='migration'，先全阶段 LEAD 再过滤 end_date）与迁移测试断言（58.93s 通过）。生产还需部署/应用 047 并复验旧方案 id=1；迁移接口目录挂载仅列 001–027 的遗留问题仍需修复。
 - RET-07 前端后续优化、RET-08/09 wellness M1/M2、RET-11 真实券商/扫描器待后续迭代；RET-12 已将 API/UI 回归脚本入库到 `docs/testing/finance-uat/scripts/` 并更新 README 7.4。
 - RET-10 已完成：`routing.go` 新增 `TagRetirement`/`TagWellness` 与单测；生产 `Gogs` Webhook 标签更新为 `["scheduler","observability","ia","price_alert","maturity_alert","risk_alert"]` 并回读确认；未发送外部测试消息（Feishu 出网 DNS 历史偶发失败）。
+- 2026-12-18 生产再次更新（迁移 047 已应用）后复验：旧迁移方案 id=1 `simulate` 200（4 情景，engine=retirement-engine-1.0.0）、`compare` 200（2 情景），不再报阶段日期重叠；生产方案列表仅含旧迁移方案；RET-01 生产验收闭环完成，迁移接口目录挂载显示问题新建 RET-13 跟踪。
+- RET-07 已完成：前端 `RetirementTab.vue` 增加数据质量标签、`curve_meta` 采样分页提示、健康适配器来源/质量展示、页签 ARIA tablist/tab/tabpanel 与可选方案 aria-label、导出 CSV loading；`npm run typecheck`/`build` 通过。
