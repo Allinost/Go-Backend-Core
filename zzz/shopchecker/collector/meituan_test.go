@@ -22,11 +22,11 @@ func TestExtractMeituanURL(t *testing.T) {
 
 func TestParseMeituanTarget(t *testing.T) {
 	cases := []struct {
-		url        string
-		defaultK   string
-		wantKind   string
-		wantID     string
-		wantCanon  string
+		url       string
+		defaultK  string
+		wantKind  string
+		wantID    string
+		wantCanon string
 	}{
 		{"https://www.meituan.com/deal/123456.html", meituanKindGroupBuy, meituanKindGroupBuy, "123456", "https://www.meituan.com/deal/123456.html"},
 		{"https://i.meituan.com/meishi/8899/", "meituan", meituanKindGroupBuy, "8899", "https://www.meituan.com/deal/8899.html"},
