@@ -32,7 +32,7 @@ func TestLegacyRetirementConversionMigrationPostgres(t *testing.T) {
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if strings.HasPrefix(name, "046_") {
+		if strings.HasPrefix(name, "046_") || strings.HasPrefix(name, "047_") {
 			continue
 		}
 		content, rerr := os.ReadFile(filepath.Join(dir, name))
@@ -49,6 +49,13 @@ func TestLegacyRetirementConversionMigrationPostgres(t *testing.T) {
 	require.NoError(t, err)
 	// 应用 046
 	content, err := os.ReadFile(filepath.Join(dir, "046_retirement_plan.sql"))
+	require.NoError(t, err)
+	for _, stmt := range migrate.SplitSQL(string(content)) {
+		_, eerr := db.ExecContext(ctx, stmt)
+		require.NoError(t, eerr)
+	}
+	// 应用 047 修复旧迁移阶段边界（end_date 含当月至下一阶段 start_date 导致“阶段日期重叠”）
+	content, err = os.ReadFile(filepath.Join(dir, "047_retirement_stage_boundary_fix.sql"))
 	require.NoError(t, err)
 	for _, stmt := range migrate.SplitSQL(string(content)) {
 		_, eerr := db.ExecContext(ctx, stmt)
@@ -91,4 +98,19 @@ func TestLegacyRetirementConversionMigrationPostgres(t *testing.T) {
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT data_quality, payout_amount::text FROM zzz_retirement_benefit WHERE plan_id=$1`, planID).Scan(&quality, &payout))
 	require.Equal(t, "unverified", quality)
 	require.Equal(t, "3000.0000", payout)
+
+	// 047 修复后：当前工作阶段 end_date = 退休月 - 1 月，迁移方案可直接模拟不报阶段重叠。
+	var endMonth, retireMonth string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT to_char(end_date, 'YYYY-MM') FROM zzz_retirement_stage WHERE plan_id=$1 AND stage_type='current_job'`, planID).Scan(&endMonth))
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT to_char(start_date, 'YYYY-MM') FROM zzz_retirement_stage WHERE plan_id=$1 AND stage_type='full_retirement'`, planID).Scan(&retireMonth))
+	require.Equal(t, "2055-12", endMonth) // base=2026-12 当前年龄 30 -> birth 1996-01，退休年龄 60 -> 2056-01
+	require.Equal(t, "2056-01", retireMonth)
+	svc := NewService(NewRepository(db))
+	scope := AccessScope{UserID: 1, All: true}
+	sim, _, err := svc.Simulate(ctx, planID, &SimulateReq{
+		IncludeCurve: boolPtr(false), IncludeMonteCarlo: boolPtr(false), IncludeSensitivity: boolPtr(false), SaveRun: false,
+	}, "tester", scope)
+	require.NoError(t, err)
+	require.NotNil(t, sim)
+	require.NotZero(t, sim.InputHash)
 }

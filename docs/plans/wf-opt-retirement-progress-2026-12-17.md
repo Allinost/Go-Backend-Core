@@ -119,5 +119,5 @@
 
 ### 4.3 待继续
 
-- RET-01 生产部署仍 blocked（生产 API 可达且 PM 可写，但生产后端仍返回旧退休方案结构、无 SSH/部署通道；需先修复迁移目录挂载并部署 045/046 与前后端）。
-- RET-07..RET-12 待后续迭代；其中 RET-08/09 wellness M1/M2、RET-10 Webhook 生产标签、RET-11 真实券商/扫描器、RET-12 回归脚本入库可在下一批推进。
+- RET-01 生产部署/验收：2026-12-18 生产已更新至新退休模型与前端；生产 API `UATPROD-RET-8274630` 全链路与前端管理员 ×390/1366/3840 通过（临时新方案已清理）。**发现并修复旧迁移方案边界缺陷**：046 产生 `current_job.end_date = full_retirement.start_date` 同月，生产旧方案 id=1 模拟返回 400「阶段日期重叠」；新增 `047_retirement_stage_boundary_fix.sql`（仅 created_by='migration'，先全阶段 LEAD 再过滤 end_date）与迁移测试断言（58.93s 通过）。生产还需部署/应用 047 并复验旧方案 id=1；迁移接口目录挂载仅列 001–027 的遗留问题仍需修复。
+- RET-07 前端后续优化、RET-08/09 wellness M1/M2、RET-10 Webhook 生产 IA 标签、RET-11 真实券商/扫描器待后续迭代；RET-12 已将 API/UI 回归脚本入库到 `docs/testing/finance-uat/scripts/` 并更新 README 7.4。

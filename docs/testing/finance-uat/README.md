@@ -600,7 +600,9 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | RET-04 | FinanceHealth 退休支出基线覆盖/过旧与模拟来源陈旧检查 | 通过（PG） | 新增 `retirement.spending_baseline_stale`（主体近 12 月覆盖<6 月或最新支出早于上月）与 `retirement.simulation_source_stale`（最新 run 早于财富/账本/保险/IA 源数据更新时间），保留原 simulation_stale；`TestFinanceHealthRetirementCheckersPostgres` 58.80s 通过，含非管理员 owner/主体过滤 |
 | RET-05 | 退休月度曲线采样/分页契约与响应体积优化 | 通过（单测/前端类型检查） | `SimulateReq`/`CompareReq` 增加 `curve_sampling`（monthly/yearly）、`curve_page`、`curve_page_size`（<=1200），响应增加 `curve_meta` 并按情景曲线同步采样分页；未传选项保持完整曲线兼容；新增 `TestApplyCurveOptionsSamplingAndPagination`/`Validation`；前端 `types/retirement.ts` 增加可选类型且 typecheck 通过 |
 | RET-06 | Swagger/OpenAPI 退休路由注释补齐与文档生成 | 通过（swag 生成/构建） | 18 个退休 handler 增加 `@Summary/@Tags/@Security BearerAuth/@Param/@Success/@Router`；修复 `internal/modules/geo/handler.go` 过时 `geo.*` 类型注释（改为 `geosvc.*`/本地 `AuditRow`）使 `swag init -g cmd/server/docs.go -o api/swagger --parseDependency --parseInternal` 成功生成 `api/swagger/{docs.go,swagger.json,swagger.yaml}`，已包含 `/zzz-asset/retirement/*` 路由 |
-| RET-OPT-PM | 剩余项清单同步生产项目管理 | 已完成（生产 PM） | 在生产 `go-backend-core` 项目创建里程碑 `RET-OPT`（id=8，名称「退休规划完善与个人健康管理（RET-OPT）」）并导入 12 项任务 `RET-01..RET-12`（created=12，id 211–222）：生产部署验收/错误清理/性能 race/FinanceHealth 来源检查/曲线采样/Swagger/前端优化/wellness M1-M2/Webhook 标签/真实券商与扫描器/回归脚本入库；本批已完成项回写 done/doing 状态 |
+| RET-OPT-PM | 剩余项清单同步生产项目管理 | 已完成（生产 PM） | 在生产 `go-backend-core` 项目创建里程碑 `RET-OPT`（id=8，名称「退休规划完善与个人健康管理（RET-OPT）」）并导入 12 项任务 `RET-01..RET-12`（created=12，id 211–222）：生产部署验收/错误清理/性能 race/FinanceHealth 来源检查/曲线采样/Swagger/前端优化/wellness M1-M2/Webhook 标签/真实券商与扫描器/回归脚本入库；本批已完成项回写 done/review 状态 |
+| RET-01-ACCEPT | 生产退休更新验收与迁移阶段边界缺陷修复 | 部分通过（生产 API/新方案 UI 通过；旧迁移方案待 047 生产应用） | 生产已更新：`/zzz-asset/retirement/plans` 返回新模型，`/migrate/schema/migrations` 显示 applied=46；生产 `UATPROD-RET-8274630` 全链路（create/derive-baseline/simulate 10000 paths + save_run/compare 4/runs/run detail/export csv+json/curve_meta）全部通过并经 API 删除，列表无残留；生产前端本地 Chrome CDP（host-resolver + ignore-cert）管理员 ×390/1366/3840 7 页签、方案与数据源页、无控制台/接口错误/无横向溢出通过（使用临时 `UATPROD-RET-UI-*` 新方案，已清理）。发现生产旧迁移方案 id=1 模拟返回 400「阶段日期重叠」：046 迁移写入 `current_job.end_date = full_retirement.start_date`；已新增 `047_retirement_stage_boundary_fix.sql` 修复（仅 created_by='migration'，CTE 先对全部阶段取 LEAD 再过滤）并扩展 `TestLegacyRetirementConversionMigrationPostgres` 断言修复后可模拟（58.93s 通过）；生产需部署 047 并复验旧方案 id=1。 |
+| RET-12 | 退休 API/UI 回归脚本入库并文档化 | 已完成（脚本入库/文档） | 将 `.tmp` 临时脚本整理为 `docs/testing/finance-uat/scripts/retirement_api_verify.mjs` 与 `retirement_ui_verify.mjs`（支持 `RET_API_BASE`/`RET_APP_BASE`/`CDP_URL` 环境变量，无“烟”字措辞），在 `docs/testing/finance-uat/README.md` 7.4 记录本地与生产验收用法及清理注意事项；脚本独立运行，后续可按需接入 CI 任务。 |
 
 ## 6. 缺陷记录
 
@@ -692,7 +694,26 @@ go run ./docs/testing/finance-uat/scripts/scheduler_check \
   -base http://localhost:29090/api/v1 -user uat_admin -pass Test123456 -run
 ```
 
-### 7.4 测试数据清理
+### 7.4 退休 API / 前端回归
+
+需本地后端 `:29090`、前端 `:3000`、Chrome CDP `:9223`（UI 脚本会自动创建并清理 `UATPROD-RETIRE-UI-` 前缀方案、viewer 用户与基线数据）：
+
+```bash
+# 真实 asset providers 退休全链路（create/derive-baseline/share conflict/missing FX/真实 FX/simulate/save_run/compare/runs/stale/export）
+RET_API_BASE=http://127.0.0.1:29090/api/v1 \
+  node docs/testing/finance-uat/scripts/retirement_api_verify.mjs
+
+# 7 页签真实页面回归（管理员 + viewer × 390×844 / 1366×768 / 3840×2160）
+RET_APP_BASE=http://127.0.0.1:3000 RET_API_BASE=http://127.0.0.1:29090/api/v1 \
+  CDP_URL=http://127.0.0.1:9223 \
+  node docs/testing/finance-uat/scripts/retirement_ui_verify.mjs
+```
+
+- API 脚本默认使用 `UATPROD-RETIRE-` 前缀创建账户/凭证/保单/目标/方案并在结束时通过 API 清理（软删除/入回收站）。
+- UI 脚本结果与截图输出 `.tmp/retire-ui-verify/`；生产验收脚本需额外使用 `UATPROD-` 前缀临时用户与方案，不得写入非 UATPROD 业务数据。
+- 生产 047 迁移后需额外复核旧迁移方案可正常模拟（`current_job.end_date` 不得等于 `full_retirement.start_date`）。
+
+### 7.5 测试数据清理
 
 ```bash
 go run ./docs/testing/finance-uat/scripts/cleanup \
