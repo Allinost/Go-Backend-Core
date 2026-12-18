@@ -19,6 +19,7 @@
   - `TagObservability = "observability"`
   - `TagIA = "ia"`、`TagIAPriceAlert = "price_alert"`、`TagIAMaturityAlert = "maturity_alert"`、`TagIARiskAlert = "risk_alert"`
   - `TagShopChecker = "shopchecker"`（既有事件标签如 `price_drop`、`login_expired` 保留）
+  - 预留 `TagRetirement = "retirement"`、`TagWellness = "wellness"`（2026-12-18 落入 `routing.go`；当前退休/健康暂不发送自动通知，未来必须显式带事件标签）
 - `zzz/ia/alerts_import.go`、`zzz/ia/tasks.go`：改为构造带 `Tags` 的请求：
   - 价格告警：`Tags: ["ia","price_alert"]`，`Source=zzz-ia`
   - 到期提醒：`Tags: ["ia","maturity_alert"]`，`Source=zzz-ia`
@@ -59,6 +60,6 @@
 ## 5. 验证与后续
 
 - 本地：`go test -short ./internal/modules/webhook ./internal/services/scheduler ./zzz/observability ./zzz/ia` 通过；全仓 `go test -short -p 1 ./...` 与 `go vet ./...` 通过。
-- 生产现状（本轮部署前）：仅在既有 `Gogs` 飞书 Webhook 上配置了 `["scheduler","observability"]`；IA 标签尚未配置，部署后需新增渠道或给目标 Webhook 增加 IA 相关标签，避免 IA 告警无接收目标（`Send` 返回 `ErrNoWebhookTarget` 时业务侧仅记录错误不阻塞主流程）。
+- 生产现状（2026-12-18 复核并更新）：既有 `Gogs` 飞书 Webhook（id=`818834cb-dc00-4899-b4f0-d783c5fb6d50`，active）标签已通过生产管理 API 更新为 `["scheduler","observability","ia","price_alert","maturity_alert","risk_alert"]`，并回读确认；未发送测试消息（此前生产 Feishu 出网 DNS 偶发失败），IA 告警路由已有目标标签。未来退休/健康自动提醒上线前使用预留 `retirement`/`wellness` 标签并配置对应渠道。
 - 建议在 Webhook 管理页保留标签说明，生产验证使用管理员显式 `POST /webhook/send`（`source=UATPROD-...`）或非真实告警测试，不宣称未配置标签的渠道已收到 IA 告警。
 - 2026-12-18 退休重构与健康管理规划补充：退休模块当前不发送自动 Webhook 通知；未来退休/健康（`retirement` / `wellness`）自动提醒上线前必须在 `routing.go` 增加标签常量并显式传 Tags/IDs。财务健康退休分类 finding 沿用 `observability` 现有告警通道，不新增广播。

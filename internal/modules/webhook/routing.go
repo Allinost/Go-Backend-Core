@@ -15,4 +15,7 @@ const (
 	TagIARiskAlert     = "risk_alert"
 	// 店铺/比价通知（shopchecker 可使用 shopchecker + notify_type 或商品指定 WebhookIDs）
 	TagShopChecker = "shopchecker"
+	// 退休规划/个人健康管理未来自动通知预留标签（当前退休不发送自动 Webhook；上线前需显式带事件标签）
+	TagRetirement = "retirement"
+	TagWellness   = "wellness"
 )
