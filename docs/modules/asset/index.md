@@ -213,31 +213,24 @@ GET  /api/v1/zzz-asset/charts/trend?months=12
 - 已注册调度任务 `asset_daily_snapshot`（每天 00:05，可手动触发），自动生成当天快照
 - 账单分类统计额外返回 `category_rollup`：子分类金额向上汇总到父分类
 
-### 1.10 提前退休曲线
+### 1.10 退休规划
+
+退休规划已重构为独立领域包 `zzz/retirement`（纯引擎 `zzz/retirement/engine`）+ 资产模块 Provider 适配；旧单表模型与旧 `/retirement/simulate` 接口已删除。完整数据模型、Provider、引擎、FinanceHealth 检查器与前端说明见 [`docs/modules/retirement/index.md`](../retirement/index.md)。
 
 ```text
-GET/POST      /api/v1/zzz-asset/retirement/plans
-GET/PUT/DELETE /api/v1/zzz-asset/retirement/plans/:id
-POST          /api/v1/zzz-asset/retirement/plans/:id/simulate
-POST          /api/v1/zzz-asset/retirement/simulate
+GET/POST        /api/v1/zzz-asset/retirement/plans
+GET/PUT/DELETE  /api/v1/zzz-asset/retirement/plans/:id
+PUT             /api/v1/zzz-asset/retirement/plans/:id/{stages|benefits|events|asset-links|liabilities|scenarios}
+POST            /api/v1/zzz-asset/retirement/plans/:id/derive-baseline?months=6|12|24
+POST            /api/v1/zzz-asset/retirement/plans/:id/simulate
+POST            /api/v1/zzz-asset/retirement/plans/:id/compare
+GET             /api/v1/zzz-asset/retirement/plans/:id/runs
+GET             /api/v1/zzz-asset/retirement/plans/:id/runs/:run_id
+GET             /api/v1/zzz-asset/retirement/plans/:id/export.csv
+GET             /api/v1/zzz-asset/retirement/plans/:id/export.json
 ```
 
-参数：当前年龄、退休年龄、当前净资产、月支出、月储蓄、预期收益率、通胀率、月养老金、安全提取率。
-
-返回：
-
-- 退休时目标资产（默认按 4% 安全提取率）
-- 退休时实际资产、缺口
-- 可支撑年限
-- 逐年龄曲线：资产、年支出、年养老金、净提取、是否可持续
-- 警告：退休时资产低于目标、资产提前耗尽
-
-计算规则：
-
-- 退休前：资产按预期收益率增长 + 月储蓄 ×12
-- 退休后：资产增长后减去（年支出 - 年养老金）
-- 支出按通胀率逐年增长
-- 默认生命预期 90 岁
+权限：`asset.retirement.read/create/update/delete`；`simulate` 为只读，但 `save_run=true` 需 `update`。金额使用固定精度 4 位字符串，收益率小数（0.03=3%），日期 `YYYY-MM`/`YYYY-MM-DD`。
 
 ---
 
@@ -254,7 +247,7 @@ POST          /api/v1/zzz-asset/retirement/simulate
 | `zzz_asset_ledger` | 收支/转账/调整流水 |
 | `zzz_asset_fx_rate` | 汇率 |
 | `zzz_asset_chart_pref` | 图表偏好（已建表，API 待做） |
-| `zzz_asset_retirement_plan` | 退休方案（已建表，API 待做） |
+| `zzz_asset_retirement_plan` | 旧退休方案表：已由迁移 `046_retirement_plan.sql` 转换并删除，保留迁移报告 `zzz_retirement_migration_report` |
 
 ---
 
@@ -296,7 +289,11 @@ Go-Frontend-Core 已接入：
 - `asset_bill_monthly`
 - `asset_bill_yearly`
 - `asset_fx_list`
-- `asset_retirement_simulate`
+- `asset_retirement_plan_get`（read）
+- `asset_retirement_plan_create`（write，`request_id` 幂等）
+- `asset_retirement_baseline_derive`（read）
+- `asset_retirement_simulate`（read，新契约 `plan_id` 必填，拒绝旧参数与 `save_run=true`）
+- `asset_retirement_compare`（read）
 
 MCP 端点：`POST /api/v1/integration/mcp`，API Key 需要 `owner:read` / `owner:write`。
 

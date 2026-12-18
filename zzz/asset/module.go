@@ -17,15 +17,20 @@ import (
 	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
 	"github.com/Allinost/go-backend-core/internal/services/configcenter"
 	"github.com/Allinost/go-backend-core/internal/services/outbox"
+	"github.com/Allinost/go-backend-core/zzz/goals"
+	ret "github.com/Allinost/go-backend-core/zzz/retirement"
+	"github.com/Allinost/go-backend-core/zzz/wealth"
 	"github.com/gin-gonic/gin"
 )
 
 type Module struct {
-	repo   *Repository
-	svc    *Service
-	h      *Handler
-	authMW gin.HandlerFunc
-	rbac   *svcAuth.RBACService
+	repo      *Repository
+	svc       *Service
+	h         *Handler
+	retireSvc *ret.Service
+	retireH   *ret.Handler
+	authMW    gin.HandlerFunc
+	rbac      *svcAuth.RBACService
 }
 
 func NewModule() *Module { return &Module{} }
@@ -72,6 +77,15 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.authMW = am.AuthMiddleware()
 	m.rbac = am.RBAC()
 	m.h.rbac = m.rbac
+	// 独立退休规划领域：纯引擎 + service + 资产/财富/IA/Goals/保险 Provider 适配
+	retRepo := ret.NewRepository(pg.SQLDB)
+	m.retireSvc = ret.NewService(retRepo)
+	wealthSvc := wealth.NewService(wealth.NewRepository(pg.SQLDB))
+	goalsSvc := goals.NewService(goals.NewRepository(pg.SQLDB))
+	providers := newAssetRetirementProviders(m.repo, m.svc, wealthSvc, goalsSvc)
+	m.retireSvc.SetProviders(providers, providers, providers, providers, providers, providers, nil)
+	m.svc.SetRetirementService(m.retireSvc)
+	m.retireH = ret.NewHandler(m.retireSvc, m.rbac)
 	if foodMod := modules.Get("zzz-food"); foodMod != nil {
 		if bridge, ok := foodMod.(interface {
 			AddStoredValueTxnByID(ctx context.Context, cardID int64, txnType string, amount float64, note string) error
@@ -259,14 +273,26 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.PUT("/chart-preferences", need("asset.chart", "update"), m.h.UpsertChartPreference)
 	r.DELETE("/chart-preferences/:key", need("asset.chart", "update"), m.h.DeleteChartPreference)
 
-	// 提前退休曲线
-	r.GET("/retirement/plans", need("asset.retirement", "read"), m.h.ListRetirementPlans)
-	r.POST("/retirement/plans", need("asset.retirement", "create"), m.h.CreateRetirementPlan)
-	r.GET("/retirement/plans/:id", need("asset.retirement", "read"), m.h.GetRetirementPlan)
-	r.PUT("/retirement/plans/:id", need("asset.retirement", "update"), m.h.UpdateRetirementPlan)
-	r.DELETE("/retirement/plans/:id", need("asset.retirement", "delete"), m.h.DeleteRetirementPlan)
-	r.POST("/retirement/plans/:id/simulate", need("asset.retirement", "read"), m.h.SimulateRetirementPlan)
-	r.POST("/retirement/simulate", need("asset.retirement", "read"), m.h.SimulateRetirement)
+	// 退休规划（独立领域包 zzz/retirement，新契约，无旧模拟器）
+	rh := m.retireH
+	r.GET("/retirement/plans", need("asset.retirement", "read"), rh.ListPlans)
+	r.POST("/retirement/plans", need("asset.retirement", "create"), rh.CreatePlan)
+	r.GET("/retirement/plans/:id", need("asset.retirement", "read"), rh.GetPlan)
+	r.PUT("/retirement/plans/:id", need("asset.retirement", "update"), rh.UpdatePlan)
+	r.DELETE("/retirement/plans/:id", need("asset.retirement", "delete"), rh.DeletePlan)
+	r.POST("/retirement/plans/:id/derive-baseline", need("asset.retirement", "read"), rh.DeriveBaseline)
+	r.POST("/retirement/plans/:id/simulate", need("asset.retirement", "read"), rh.SimulatePlan)
+	r.POST("/retirement/plans/:id/compare", need("asset.retirement", "read"), rh.ComparePlans)
+	r.GET("/retirement/plans/:id/runs", need("asset.retirement", "read"), rh.ListRuns)
+	r.GET("/retirement/plans/:id/runs/:run_id", need("asset.retirement", "read"), rh.GetRun)
+	r.GET("/retirement/plans/:id/export.csv", need("asset.retirement", "read"), rh.ExportCSV)
+	r.GET("/retirement/plans/:id/export.json", need("asset.retirement", "read"), rh.ExportJSON)
+	r.PUT("/retirement/plans/:id/stages", need("asset.retirement", "update"), rh.ReplaceStages)
+	r.PUT("/retirement/plans/:id/benefits", need("asset.retirement", "update"), rh.ReplaceBenefits)
+	r.PUT("/retirement/plans/:id/events", need("asset.retirement", "update"), rh.ReplaceEvents)
+	r.PUT("/retirement/plans/:id/asset-links", need("asset.retirement", "update"), rh.ReplaceAssetLinks)
+	r.PUT("/retirement/plans/:id/liabilities", need("asset.retirement", "update"), rh.ReplaceLiabilities)
+	r.PUT("/retirement/plans/:id/scenarios", need("asset.retirement", "update"), rh.ReplaceScenarios)
 }
 
 var _ interface {

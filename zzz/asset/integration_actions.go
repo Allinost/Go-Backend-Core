@@ -7,6 +7,7 @@ import (
 
 	"github.com/Allinost/go-backend-core/internal/pkg/authz"
 	"github.com/Allinost/go-backend-core/internal/services/action"
+	ret "github.com/Allinost/go-backend-core/zzz/retirement"
 )
 
 // RegisterActions 把资产管理能力注册为 MCP/集成动作。
@@ -347,15 +348,130 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 			},
 		},
 		{
-			Name:        "asset.retirement.simulate",
-			Description: "按参数模拟提前退休曲线",
+			Name:        "asset.retirement.plan.get",
+			Description: "读取退休规划方案详情（参数化阶段/福利/事件/资产关联/负债/情景；金额单位元字符串，收益率小数如 0.03=3%，日期 YYYY-MM 或 YYYY-MM-DD）",
 			Scopes:      []string{authz.ScopeOwnerRead},
 			Handler: func(ctx context.Context, req action.Request) (any, error) {
-				var params SimulateRetirementReq
+				var params struct {
+					ID     int64 `json:"id"`
+					PlanID int64 `json:"plan_id"`
+				}
 				if err := decodeAssetParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.SimulateRetirement(ctx, &params)
+				id := params.ID
+				if id == 0 {
+					id = params.PlanID
+				}
+				if id <= 0 {
+					return nil, newErrDetail(ErrParam, "id/plan_id 必填")
+				}
+				if svc.retireSvc == nil {
+					return nil, newErrDetail(ErrParam, "退休规划服务未初始化")
+				}
+				return svc.retireSvc.GetPlan(ctx, id, ret.AccessScope{All: true})
+			},
+		},
+		{
+			Name:        "asset.retirement.plan.create",
+			Description: "创建退休规划方案（写操作，需 owner:write 且带 request_id 幂等；base_date/birth_date 支持 YYYY-MM-DD 或 YYYY-MM，收益率小数，金额单位元）",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ret.CreatePlanReq
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				if svc.retireSvc == nil {
+					return nil, newErrDetail(ErrParam, "退休规划服务未初始化")
+				}
+				actor := "openclaw"
+				if req.Actor != "" {
+					actor = req.Actor
+				}
+				return svc.retireSvc.CreatePlan(ctx, &params, actor, ret.AccessScope{All: true})
+			},
+		},
+		{
+			Name:        "asset.retirement.baseline.derive",
+			Description: "派生退休基线建议（只返回建议不写入）：财富流动本金、账本 1-24 个月支出基线、保险保费、IA 配置、Goals 与可选健康预算；金额元，收益率小数",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID     int64 `json:"id"`
+					PlanID int64 `json:"plan_id"`
+					Months int   `json:"months"`
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				id := params.ID
+				if id == 0 {
+					id = params.PlanID
+				}
+				if id <= 0 {
+					return nil, newErrDetail(ErrParam, "id/plan_id 必填")
+				}
+				if svc.retireSvc == nil {
+					return nil, newErrDetail(ErrParam, "退休规划服务未初始化")
+				}
+				return svc.retireSvc.DeriveBaseline(ctx, id, params.Months, ret.AccessScope{All: true})
+			},
+		},
+		{
+			Name:        "asset.retirement.simulate",
+			Description: "按新契约模拟退休方案（不落库）：monthly 确定性多情景 + 蒙特卡洛 10000 paths 默认 + 敏感性 + 风险门禁；plan_id 必填（旧参数已删除）；金额元，收益率小数如 0.03=3%，日期 YYYY-MM",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					PlanID int64 `json:"plan_id"`
+					ID     int64 `json:"id"`
+					ret.SimulateReq
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				planID := params.PlanID
+				if planID == 0 {
+					planID = params.ID
+				}
+				if planID <= 0 {
+					return nil, newErrDetail(ErrParam, "plan_id 必填（旧退休模拟参数已删除）")
+				}
+				if params.SaveRun {
+					return nil, newErrDetail(ErrParam, "只读 action 不允许 save_run=true，请使用 HTTP API 并具备 asset.retirement.update 权限")
+				}
+				if svc.retireSvc == nil {
+					return nil, newErrDetail(ErrParam, "退休规划服务未初始化")
+				}
+				res, _, err := svc.retireSvc.Simulate(ctx, planID, &params.SimulateReq, "openclaw", ret.AccessScope{All: true})
+				return res, err
+			},
+		},
+		{
+			Name:        "asset.retirement.compare",
+			Description: "对比退休方案多情景结果（保守/基准/乐观/压力，可过滤 scenario_codes）；金额元，收益率小数，日期 YYYY-MM",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					PlanID int64 `json:"plan_id"`
+					ID     int64 `json:"id"`
+					ret.CompareReq
+				}
+				if err := decodeAssetParams(req, &params); err != nil {
+					return nil, err
+				}
+				planID := params.PlanID
+				if planID == 0 {
+					planID = params.ID
+				}
+				if planID <= 0 {
+					return nil, newErrDetail(ErrParam, "plan_id 必填")
+				}
+				if svc.retireSvc == nil {
+					return nil, newErrDetail(ErrParam, "退休规划服务未初始化")
+				}
+				return svc.retireSvc.Compare(ctx, planID, &params.CompareReq, ret.AccessScope{All: true})
 			},
 		},
 		// ---------- 复式记账 ----------

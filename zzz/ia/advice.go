@@ -72,15 +72,15 @@ func evaluateAdvice(in AdviceInput) adviceOutcome {
 	// ---- 卖出侧 ----
 	if in.TargetPrice > 0 && in.LastPrice >= in.TargetPrice {
 		sellScore += 45
-		out.Reasons = append(out.Reasons, fmt.Sprintf("已达追踪目标 %.4f（现价 %.4f），按计划止盈", in.TargetPrice, in.LastPrice))
+		out.Reasons = append(out.Reasons, fmt.Sprintf("已达追踪目标 %.5f（现价 %.5f），按计划止盈", in.TargetPrice, in.LastPrice))
 	}
 	if in.StopLossPrice > 0 && in.LastPrice > 0 && in.LastPrice <= in.StopLossPrice {
 		sellScore += 40
-		out.Reasons = append(out.Reasons, fmt.Sprintf("跌破止损参考价 %.4f，执行纪律离场", in.StopLossPrice))
+		out.Reasons = append(out.Reasons, fmt.Sprintf("跌破止损参考价 %.5f，执行纪律离场", in.StopLossPrice))
 	}
 	if in.PnLRatio <= -0.20 {
 		sellScore += 30
-		out.Reasons = append(out.Reasons, fmt.Sprintf("浮亏 %s 触及止损评估线（成本 %.4f）", fmtPct(in.PnLRatio), in.AvgCost))
+		out.Reasons = append(out.Reasons, fmt.Sprintf("浮亏 %s 触及止损评估线（成本 %.5f）", fmtPct(in.PnLRatio), in.AvgCost))
 	}
 	if in.TechAvailable && !in.AboveMA20 && !in.AboveMA60 {
 		sellScore += 25
@@ -109,7 +109,7 @@ func evaluateAdvice(in AdviceInput) adviceOutcome {
 		}
 		if in.PnLRatio >= -0.05 && in.PnLRatio <= 0.02 && in.AboveMA60 {
 			buyScore += 25
-			out.Reasons = append(out.Reasons, fmt.Sprintf("价格回调至成本 %.4f 附近且中期趋势未破坏，可视资金情况加仓", in.AvgCost))
+			out.Reasons = append(out.Reasons, fmt.Sprintf("价格回调至成本 %.5f 附近且中期趋势未破坏，可视资金情况加仓", in.AvgCost))
 		}
 	}
 

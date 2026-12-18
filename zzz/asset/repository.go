@@ -12,15 +12,14 @@ import (
 )
 
 const (
-	tableCategory   = "zzz_asset_category"
-	tableAccount    = "zzz_asset_account"
-	tableItem       = "zzz_asset_item"
-	tableValuation  = "zzz_asset_valuation"
-	tableLedger     = "zzz_asset_ledger"
-	tableFxRate     = "zzz_asset_fx_rate"
-	tableChartPref  = "zzz_asset_chart_pref"
-	tableRetirement = "zzz_asset_retirement_plan"
-	tableSnapshot   = "zzz_asset_snapshot"
+	tableCategory  = "zzz_asset_category"
+	tableAccount   = "zzz_asset_account"
+	tableItem      = "zzz_asset_item"
+	tableValuation = "zzz_asset_valuation"
+	tableLedger    = "zzz_asset_ledger"
+	tableFxRate    = "zzz_asset_fx_rate"
+	tableChartPref = "zzz_asset_chart_pref"
+	tableSnapshot  = "zzz_asset_snapshot"
 
 	categoryColumns = `id, parent_id, kind, name, sort_order, COALESCE(color, ''), include_in_stats,
 		deleted, deleted_at, created_at, updated_at`
@@ -914,82 +913,7 @@ func (r *Repository) DeleteChartPref(ctx context.Context, userID int64, chartKey
 	return nil
 }
 
-// ---------- 退休方案 ----------
-
-func (r *Repository) ListRetirementPlans(ctx context.Context) ([]RetirementPlan, error) {
-	rows, err := r.query(ctx, `SELECT id, name, current_age, retire_age, net_worth, monthly_expense, monthly_saving,
-		expected_return, inflation, pension, scenario, COALESCE(note, ''), created_at, updated_at
-		FROM `+tableRetirement+` ORDER BY id DESC`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []RetirementPlan
-	for rows.Next() {
-		p, err := scanRetirement(rows)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, *p)
-	}
-	return items, rows.Err()
-}
-
-func scanRetirement(row rowScanner) (*RetirementPlan, error) {
-	var p RetirementPlan
-	if err := row.Scan(&p.ID, &p.Name, &p.CurrentAge, &p.RetireAge, &p.NetWorth, &p.MonthlyExpense,
-		&p.MonthlySaving, &p.ExpectedReturn, &p.Inflation, &p.Pension, &p.Scenario, &p.Note,
-		&p.CreatedAt, &p.UpdatedAt); err != nil {
-		return nil, err
-	}
-	return &p, nil
-}
-
-func (r *Repository) GetRetirementPlan(ctx context.Context, id int64) (*RetirementPlan, error) {
-	return scanRetirement(r.queryRow(ctx, `SELECT id, name, current_age, retire_age, net_worth, monthly_expense,
-		monthly_saving, expected_return, inflation, pension, scenario, COALESCE(note, ''), created_at, updated_at
-		FROM `+tableRetirement+` WHERE id = ?`, id))
-}
-
-func (r *Repository) CreateRetirementPlan(ctx context.Context, p *RetirementPlan) (*RetirementPlan, error) {
-	var id int64
-	err := r.queryRow(ctx, `INSERT INTO `+tableRetirement+`
-		(name, current_age, retire_age, net_worth, monthly_expense, monthly_saving, expected_return, inflation, pension, scenario, note)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		p.Name, p.CurrentAge, p.RetireAge, p.NetWorth, p.MonthlyExpense, p.MonthlySaving,
-		p.ExpectedReturn, p.Inflation, p.Pension, p.Scenario, p.Note).Scan(&id)
-	if err != nil {
-		return nil, err
-	}
-	return r.GetRetirementPlan(ctx, id)
-}
-
-func (r *Repository) UpdateRetirementPlan(ctx context.Context, p *RetirementPlan) error {
-	res, err := r.exec(ctx, `UPDATE `+tableRetirement+`
-		SET name = ?, current_age = ?, retire_age = ?, net_worth = ?, monthly_expense = ?, monthly_saving = ?,
-		    expected_return = ?, inflation = ?, pension = ?, scenario = ?, note = ?, updated_at = now()
-		WHERE id = ?`,
-		p.Name, p.CurrentAge, p.RetireAge, p.NetWorth, p.MonthlyExpense, p.MonthlySaving,
-		p.ExpectedReturn, p.Inflation, p.Pension, p.Scenario, p.Note, p.ID)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return sql.ErrNoRows
-	}
-	return nil
-}
-
-func (r *Repository) DeleteRetirementPlan(ctx context.Context, id int64) error {
-	res, err := r.exec(ctx, `DELETE FROM `+tableRetirement+` WHERE id = ?`, id)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return sql.ErrNoRows
-	}
-	return nil
-}
+// 退休规划数据访问已迁移至 zzz/retirement。
 
 // ---------- 快照 / 趋势 ----------
 

@@ -53,9 +53,12 @@
 | IA 风险巡检提醒 | `zzz-ia` | `["ia","risk_alert"]` | 投资风险渠道配置 `ia`、`risk_alert` |
 | ShopChecker 价格/登录失效 | `shopchecker` | `["shopchecker", <notify_type>]` 或商品 WebhookIDs | 商品级或店铺级渠道 |
 | Login3rd 平台登录/验证码 | `login3rd` | 配置 `WebhookIDs` | 平台配置指定 Webhook |
+| 退休规划提醒（预留，当前未发送） | `zzz-retirement` | 建议 `["retirement", <event>]` | 未来新增标签常量并配置专属渠道；不得空目标广播 |
+| 个人健康管理提醒（规划中，当前未发送） | `zzz-wellness` | 建议 `["wellness", <event>]` | 未来新增标签常量并配置专属渠道；不得空目标广播 |
 
 ## 5. 验证与后续
 
 - 本地：`go test -short ./internal/modules/webhook ./internal/services/scheduler ./zzz/observability ./zzz/ia` 通过；全仓 `go test -short -p 1 ./...` 与 `go vet ./...` 通过。
 - 生产现状（本轮部署前）：仅在既有 `Gogs` 飞书 Webhook 上配置了 `["scheduler","observability"]`；IA 标签尚未配置，部署后需新增渠道或给目标 Webhook 增加 IA 相关标签，避免 IA 告警无接收目标（`Send` 返回 `ErrNoWebhookTarget` 时业务侧仅记录错误不阻塞主流程）。
 - 建议在 Webhook 管理页保留标签说明，生产验证使用管理员显式 `POST /webhook/send`（`source=UATPROD-...`）或非真实告警测试，不宣称未配置标签的渠道已收到 IA 告警。
+- 2026-12-18 退休重构与健康管理规划补充：退休模块当前不发送自动 Webhook 通知；未来退休/健康（`retirement` / `wellness`）自动提醒上线前必须在 `routing.go` 增加标签常量并显式传 Tags/IDs。财务健康退休分类 finding 沿用 `observability` 现有告警通道，不新增广播。

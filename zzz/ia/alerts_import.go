@@ -170,7 +170,7 @@ func buildAlertMessage(items []AlertTriggeredView) string {
 		if n == "" {
 			n = it.AlertType
 		}
-		sb.WriteString(fmt.Sprintf("| %s | %s | %.4f | %.4f |\n", it.Name, n, it.TargetPrice, it.LastPrice))
+		sb.WriteString(fmt.Sprintf("| %s | %s | %.5f | %.5f |\n", it.Name, n, it.TargetPrice, it.LastPrice))
 	}
 	return sb.String()
 }

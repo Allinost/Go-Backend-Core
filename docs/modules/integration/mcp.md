@@ -282,7 +282,11 @@ curl -s -X POST http://gobackendcore:29090/api/v1/integration/mcp \
 | `asset_bill_monthly` | `owner:read` | 月度账单 |
 | `asset_bill_yearly` | `owner:read` | 年度账单 |
 | `asset_fx_list` | `owner:read` | 最新汇率 |
-| `asset_retirement_simulate` | `owner:read` | 退休曲线模拟 |
+| `asset_retirement_plan_get` | `owner:read` | 获取退休方案详情（含阶段/福利/事件/资产关联/情景） |
+| `asset_retirement_plan_create` | `owner:write` | 创建退休方案；支持 `request_id` 幂等与审计，输入包含阶段/福利/事件/资产关联等 |
+| `asset_retirement_baseline_derive` | `owner:read` | 只读派生财富/账本支出/保险/IA/Goals 基线与建议（不自动写入） |
+| `asset_retirement_simulate` | `owner:read` | 新契约退休模拟：`plan_id` 必填，默认 MC 10000 paths + 多情景 + 敏感性 + 风险门禁；拒绝旧参数与 `save_run=true`（保存快照走 HTTP API 并需 `asset.retirement.update`） |
+| `asset_retirement_compare` | `owner:read` | 退休方案多情景对比（保守/基准/乐观/压力，可按 `scenario_codes` 过滤） |
 
 美食模块注册的只读工具：
 

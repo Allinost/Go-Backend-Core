@@ -14,6 +14,7 @@ const (
 	CategoryInvestments = "investments"
 	CategoryFood        = "food"
 	CategoryInsurance   = "insurance"
+	CategoryRetirement  = "retirement"
 	CategoryScheduler   = "scheduler"
 	CategoryAuth        = "auth"
 )

@@ -89,27 +89,7 @@ func TestRepositoryAssetMutationsPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.InDelta(t, 7.25, rates["USD"], 1e-6)
 
-	// 退休方案
-	plan, err := svc.CreateRetirementPlan(ctx, &CreateRetirementPlanReq{
-		Name: "测试方案", CurrentAge: 30, RetireAge: 60, NetWorth: 1000000,
-		MonthlyExpense: 8000, MonthlySaving: 10000, ExpectedReturn: 0.05,
-		Inflation: 0.03, Pension: 3000, Scenario: "base",
-	})
-	require.NoError(t, err)
-	planName := "更新方案"
-	updatedPlan, err := svc.UpdateRetirementPlan(ctx, plan.ID, &UpdateRetirementPlanReq{Name: &planName})
-	require.NoError(t, err)
-	require.Equal(t, planName, updatedPlan.Name)
-	sim, err := svc.SimulateRetirementPlan(ctx, plan.ID, &SimulateRetirementReq{})
-	require.NoError(t, err)
-	require.NotNil(t, sim)
-	plans, err := svc.ListRetirementPlans(ctx)
-	require.NoError(t, err)
-	require.Len(t, plans, 1)
-	require.NoError(t, svc.DeleteRetirementPlan(ctx, plan.ID))
-	plans, err = svc.ListRetirementPlans(ctx)
-	require.NoError(t, err)
-	require.Empty(t, plans)
+	// 退休规划旧接口已由 zzz/retirement 新契约替换（见 retirement_pg_test.go）。
 }
 
 // TestRepositoryAssetPostgres 覆盖资产账户/条目/流水/总览/账单/快照，

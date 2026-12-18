@@ -244,48 +244,7 @@ type ChartPreference struct {
 	UpdatedAt time.Time      `json:"updated_at"`
 }
 
-// RetirementPlan 提前退休方案。
-type RetirementPlan struct {
-	ID             int64     `json:"id"`
-	Name           string    `json:"name"`
-	CurrentAge     int       `json:"current_age"`
-	RetireAge      int       `json:"retire_age"`
-	NetWorth       float64   `json:"net_worth"`
-	MonthlyExpense float64   `json:"monthly_expense"`
-	MonthlySaving  float64   `json:"monthly_saving"`
-	ExpectedReturn float64   `json:"expected_return"`
-	Inflation      float64   `json:"inflation"`
-	Pension        float64   `json:"pension"`
-	Scenario       string    `json:"scenario"`
-	Note           string    `json:"note"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
-}
-
-// RetirementPoint 退休曲线单年数据。
-type RetirementPoint struct {
-	Age           int     `json:"age"`
-	Assets        float64 `json:"assets"`
-	AnnualExpense float64 `json:"annual_expense"`
-	AnnualPension float64 `json:"annual_pension"`
-	NetWithdrawal float64 `json:"net_withdrawal"`
-	Sustainable   bool    `json:"sustainable"`
-}
-
-// RetirementSimulation 退休模拟结果。
-type RetirementSimulation struct {
-	PlanID             int64             `json:"plan_id,omitempty"`
-	Name               string            `json:"name"`
-	CurrentAge         int               `json:"current_age"`
-	RetireAge          int               `json:"retire_age"`
-	LifeExpectancy     int               `json:"life_expectancy"`
-	TargetAmount       float64           `json:"target_amount"`
-	AssetsAtRetirement float64           `json:"assets_at_retirement"`
-	Gap                float64           `json:"gap"`
-	SustainableYears   int               `json:"sustainable_years"`
-	Curve              []RetirementPoint `json:"curve"`
-	Warnings           []string          `json:"warnings,omitempty"`
-}
+// 退休规划模型已迁移至独立领域包 zzz/retirement（纯引擎 zzz/retirement/engine）。
 
 // AssetSnapshot 每日资产快照。
 type AssetSnapshot struct {
@@ -589,43 +548,4 @@ type UpsertChartPrefReq struct {
 	Config   map[string]any `json:"config"`
 }
 
-type CreateRetirementPlanReq struct {
-	Name           string  `json:"name" binding:"required"`
-	CurrentAge     int     `json:"current_age"`
-	RetireAge      int     `json:"retire_age"`
-	NetWorth       float64 `json:"net_worth"`
-	MonthlyExpense float64 `json:"monthly_expense"`
-	MonthlySaving  float64 `json:"monthly_saving"`
-	ExpectedReturn float64 `json:"expected_return"`
-	Inflation      float64 `json:"inflation"`
-	Pension        float64 `json:"pension"`
-	Scenario       string  `json:"scenario"`
-	Note           string  `json:"note"`
-}
-
-type UpdateRetirementPlanReq struct {
-	Name           *string  `json:"name"`
-	CurrentAge     *int     `json:"current_age"`
-	RetireAge      *int     `json:"retire_age"`
-	NetWorth       *float64 `json:"net_worth"`
-	MonthlyExpense *float64 `json:"monthly_expense"`
-	MonthlySaving  *float64 `json:"monthly_saving"`
-	ExpectedReturn *float64 `json:"expected_return"`
-	Inflation      *float64 `json:"inflation"`
-	Pension        *float64 `json:"pension"`
-	Scenario       *string  `json:"scenario"`
-	Note           *string  `json:"note"`
-}
-
-type SimulateRetirementReq struct {
-	CurrentAge     int     `json:"current_age"`
-	RetireAge      int     `json:"retire_age"`
-	LifeExpectancy int     `json:"life_expectancy"`
-	NetWorth       float64 `json:"net_worth"`
-	MonthlyExpense float64 `json:"monthly_expense"`
-	MonthlySaving  float64 `json:"monthly_saving"`
-	ExpectedReturn float64 `json:"expected_return"`
-	Inflation      float64 `json:"inflation"`
-	Pension        float64 `json:"pension"`
-	SafeWithdrawal float64 `json:"safe_withdrawal"`
-}
+// 退休规划请求/响应模型已迁移至独立领域包 zzz/retirement。

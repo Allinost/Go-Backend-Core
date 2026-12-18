@@ -11,6 +11,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/services/configcenter"
 	"github.com/Allinost/go-backend-core/internal/services/marketdata"
 	"github.com/Allinost/go-backend-core/internal/services/outbox"
+	ret "github.com/Allinost/go-backend-core/zzz/retirement"
 )
 
 const dateLayout = "2006-01-02"
@@ -26,6 +27,7 @@ type Service struct {
 	fxProviders     *marketdata.Registry
 	fxResolver      *marketdata.FXResolver
 	fxProviderStore configcenter.Store
+	retireSvc       *ret.Service
 }
 
 func NewService(repo *Repository) *Service {
@@ -37,6 +39,9 @@ func NewService(repo *Repository) *Service {
 }
 
 func (s *Service) SetFoodBridge(bridge foodStoredValueBridge) { s.foodBridge = bridge }
+
+// SetRetirementService 注入独立退休规划领域服务。
+func (s *Service) SetRetirementService(svc *ret.Service) { s.retireSvc = svc }
 
 // ---------- 分类 ----------
 
