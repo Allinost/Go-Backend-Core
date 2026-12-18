@@ -1,0 +1,69 @@
+rules:
+  - id: go-sql-request-input-concat
+    languages:
+      - go
+    message: 禁止将 HTTP 请求参数直接拼接进 SQL 字符串，请使用参数化占位符。
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: $DB.Query($SQL, ...)
+          - pattern: $DB.QueryContext($CTX, $SQL, ...)
+          - pattern: $DB.QueryRow($SQL, ...)
+          - pattern: $DB.QueryRowContext($CTX, $SQL, ...)
+          - pattern: $DB.Exec($SQL, ...)
+          - pattern: $DB.ExecContext($CTX, $SQL, ...)
+          - pattern: $DB.Raw($SQL, ...)
+      - metavariable-pattern:
+          metavariable: $SQL
+          patterns:
+            - pattern-either:
+                - pattern: $X + $C.Query(...)
+                - pattern: $X + $C.Param(...)
+                - pattern: $X + $C.PostForm(...)
+                - pattern: $X + $C.DefaultQuery(...)
+                - pattern: $C.Query(...) + $X
+                - pattern: $C.Param(...) + $X
+                - pattern: fmt.Sprintf(..., $C.Query(...), ...)
+                - pattern: fmt.Sprintf(..., $C.Param(...), ...)
+
+  - id: go-sql-request-input-raw
+    languages:
+      - go
+    message: 请求参数不得直接作为 SQL 语句或拼接片段执行（SQL 注入）。
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: $DB.Query($C.Query(...), ...)
+          - pattern: $DB.Query($C.Param(...), ...)
+          - pattern: $DB.Exec($C.Query(...), ...)
+          - pattern: $DB.Exec($C.Param(...), ...)
+          - pattern: $DB.QueryContext($CTX, $C.Query(...), ...)
+          - pattern: $DB.ExecContext($CTX, $C.Param(...), ...)
+          - pattern: $DB.Raw($C.Query(...), ...)
+
+  - id: go-xss-gin-direct-input
+    languages:
+      - go
+    message: 避免把请求参数直接作为 HTML/文本/响应头输出，防止反射型 XSS。
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: $C.HTML($CODE, $TMPL, $C.Query(...))
+          - pattern: $C.HTML($CODE, $TMPL, $C.Param(...))
+          - pattern: $C.HTML($CODE, $TMPL, $C.PostForm(...))
+          - pattern: $C.String($CODE, $C.Query(...))
+          - pattern: $C.String($CODE, $C.Param(...))
+          - pattern: $C.Header($K, $C.Query(...))
+          - pattern: $C.Header($K, $C.Param(...))
+          - pattern: template.HTML($C.Query(...))
+          - pattern: template.HTML($C.Param(...))
+
+  - id: go-template-html-untrusted-concat
+    languages:
+      - go
+    message: 禁止用字符串拼接构造 template.HTML，用户输入需通过 html/template 自动转义。
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: template.HTML("<" + ... + $C.Query(...) + ...)
+          - pattern: template.HTML("<" + ... + $C.Param(...) + ...)

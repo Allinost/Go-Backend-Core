@@ -237,16 +237,17 @@ func categoryName(c string) string {
 
 // csvHeaderAlias 表头别名 → 标准字段名
 var csvHeaderAlias = map[string]string{
-	"trade_date": "date", "日期": "date", "成交日期": "date", "成交时间": "date", "发生日期": "date",
+	"trade_date": "date", "日期": "date", "成交日期": "date", "成交时间": "date", "发生日期": "date", "交易日期": "date",
 	"trade_type": "type", "类型": "type", "业务类型": "type", "操作": "type", "操作类型": "type",
-	"买卖标志": "type", "买卖方向": "type", "业务名称": "type",
-	"code": "code", "代码": "code", "标的代码": "code", "证券代码": "code", "股票代码": "code",
+	"买卖标志": "type", "买卖方向": "type", "业务名称": "type", "交易类型": "type", "交易类别": "type",
+	"code": "code", "代码": "code", "标的代码": "code", "证券代码": "code", "股票代码": "code", "基金代码": "code",
 	"market": "market", "市场": "market", "交易市场": "market",
-	"name": "name", "名称": "name", "标的名称": "name", "证券名称": "name", "股票名称": "name",
+	"name": "name", "名称": "name", "标的名称": "name", "证券名称": "name", "股票名称": "name", "基金名称": "name",
 	"asset_type": "asset_type", "资产类型": "asset_type",
 	"shares": "shares", "份额": "shares", "数量": "shares", "成交数量": "shares", "发生数量": "shares",
-	"price": "price", "价格": "price", "成交价": "price", "成交价格": "price", "成交均价": "price",
-	"fee": "fee", "费用": "fee", "手续费": "fee", "佣金": "fee", "净佣金": "fee",
+	"成交股数": "shares", "成交份额": "shares",
+	"price": "price", "价格": "price", "成交价": "price", "成交价格": "price", "成交均价": "price", "成交单价": "price",
+	"fee": "fee", "费用": "fee", "手续费": "fee", "佣金": "fee", "净佣金": "fee", "交易佣金": "fee",
 	"other_fee": "other_fee", "过户费": "other_fee", "其他费用": "other_fee", "规费": "other_fee",
 	"tax": "tax", "税": "tax", "印花税": "tax", "红利税": "tax",
 	"amount": "amount", "金额": "amount", "成交金额": "amount", "发生金额": "amount", "清算金额": "amount",
@@ -254,21 +255,37 @@ var csvHeaderAlias = map[string]string{
 	"remark": "remark", "备注": "remark",
 }
 
+// normalizeCSVHeader 去除表头 BOM/空白/常见币种单位后缀，兼容券商导出文件。
+func normalizeCSVHeader(raw string) string {
+	h := strings.TrimSpace(strings.TrimPrefix(raw, "\uFEFF"))
+	h = strings.ReplaceAll(h, " ", "")
+	h = strings.ReplaceAll(h, "\u3000", "")
+	replacer := strings.NewReplacer("（元）", "", "(元)", "", "（人民币）", "", "(人民币)", "")
+	return strings.ToLower(replacer.Replace(h))
+}
+
+func lookupCSVHeader(raw string) (string, bool) {
+	std, ok := csvHeaderAlias[normalizeCSVHeader(raw)]
+	return std, ok
+}
+
 // tradeTypeAlias 交易类型别名 → 标准 TradeType
 var tradeTypeAlias = map[string]string{
 	"buy": string(TradeBuy), "b": string(TradeBuy), "买入": string(TradeBuy), "申购": string(TradeBuy),
-	"证券买入": string(TradeBuy), "买入成交": string(TradeBuy),
+	"证券买入": string(TradeBuy), "买入成交": string(TradeBuy), "基金申购": string(TradeBuy),
+	"担保品买入": string(TradeBuy), "融资买入": string(TradeBuy),
 	"sell": string(TradeSell), "s": string(TradeSell), "卖出": string(TradeSell), "赎回": string(TradeSell),
-	"证券卖出": string(TradeSell), "卖出成交": string(TradeSell),
+	"证券卖出": string(TradeSell), "卖出成交": string(TradeSell), "基金赎回": string(TradeSell),
+	"担保品卖出": string(TradeSell), "融券卖出": string(TradeSell),
 	"dividend_cash": string(TradeDividendCash), "分红": string(TradeDividendCash), "现金分红": string(TradeDividendCash), "派息": string(TradeDividendCash),
-	"红利入账": string(TradeDividendCash), "股息入账": string(TradeDividendCash),
+	"红利入账": string(TradeDividendCash), "股息入账": string(TradeDividendCash), "股息红利": string(TradeDividendCash),
 	"dividend_reinvest": string(TradeDividendReinv), "红利再投": string(TradeDividendReinv), "再投": string(TradeDividendReinv),
-	"interest": string(TradeInterest), "利息": string(TradeInterest), "结息": string(TradeInterest), "利息归本": string(TradeInterest),
+	"interest": string(TradeInterest), "利息": string(TradeInterest), "结息": string(TradeInterest), "利息归本": string(TradeInterest), "利息入账": string(TradeInterest),
 	"bonus_shares": string(TradeBonusShares), "送股": string(TradeBonusShares), "转增": string(TradeBonusShares), "送转": string(TradeBonusShares),
 	"rights_issue": string(TradeRightsIssue), "配股": string(TradeRightsIssue),
 	// 非成交流水：导入时跳过
 	"银证转账": "", "银行转证券": "", "证券转银行": "", "转账": "", "资金转入": "", "资金转出": "",
-	"托管转入": "", "托管转出": "", "新股入账": "", "红股入账": "",
+	"银证转入": "", "银证转出": "", "托管转入": "", "托管转出": "", "新股入账": "", "红股入账": "",
 }
 
 var validAlertTypes = map[string]bool{
@@ -343,7 +360,7 @@ func ParseStatementCSV(text string) ([]csvRow, error) {
 	header := records[0]
 	colIdx := make(map[string]int)
 	for i, h := range header {
-		if std, ok := csvHeaderAlias[strings.ToLower(strings.TrimSpace(h))]; ok {
+		if std, ok := lookupCSVHeader(h); ok {
 			colIdx[std] = i
 		}
 	}

@@ -607,6 +607,9 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | RET-07 | 退休前端优化：健康适配器/来源展示、曲线采样信息与可访问性 | 已完成（本地 typecheck/build） | `RetirementTab.vue` 顶部显示 `sim.data_quality` 标签；图表下方在服务端返回 `curve_meta` 时展示采样/分页信息；健康管理适配器区块补充来源与数据质量；页签增加 `role=tablist/tab/tabpanel`、`aria-selected/controls/labelledby`；方案选择加 aria-label；导出 CSV 按钮加载态；`npm run typecheck`、`npm run build` 通过（生产前端部署后可复验）。 |
 | RET-01-FINAL | 生产 047 更新后旧迁移方案与退休验收复验 | 已完成（生产） | 生产 `/migrate/schema/migrations` 显示 applied=47；旧迁移方案 id=1 `simulate` 返回 200（4 情景、engine=retirement-engine-1.0.0）、`compare` 200（2 情景），不再报阶段日期重叠；生产退休方案列表仅保留旧迁移方案；Webhook 标签已含 IA 路由；生产退休新模型与新前端 UATPROD 验收、清理均完成；迁移接口 `total=27/pending=-20` 的目录只读列表展示问题另立 RET-13 跟踪。 |
 | RET-13 | 修复生产迁移列表缺失磁盘文件导致 total/pending 异常 | 代码完成（待生产部署复验） | `internal/services/migrate/schema.go` `Status` 合并所有文件与数据库已应用记录（已应用但磁盘缺失的版本也列出并标 `file_missing:true`），修正 `pending` 为未应用文件数，`AppliedAt` 真实解析；新增 `TestSchemaStatusIncludesAppliedEntriesMissingFromDisk`（t.TempDir 文件 001/002/004 + DB 已应用 001/002/003，断言 total=4/applied=3/pending=1、v3 FileMissing、v4 pending）通过；`go test -short ./internal/services/migrate ./internal/modules/migrate ./zzz/retirement/...` 通过；生产部署后 `/migrate/schema/migrations` 应显示准确总数且不再出现负 pending。 |
+| RET-08 | 个人健康管理 zzz/wellness M1：档案、医疗/长期照护预算、健康寿命情景与迁移 | 通过（代码/单测/PG/类型检查） | 新增迁移 `048_wellness.sql` 三表；`zzz/wellness` 模块（profiles/budgets/scenarios CRUD、owner+主体成员隔离、`wellness.*` RBAC、审计、默认情景互斥、删除档案级联软删除、金额固定精度 `engine.Money`、日期/通胀校验、Swagger 注释并重建 spec）；前端资产页新增只读「个人健康」Tab（`WellnessTab.vue`、`src/api/wellness.ts`、路由重定向）；`TestSeedPermissionsWellness`、`TestValidate*`、`TestWellnessCRUDIsolationAuditAndHealthRiskPostgres`（67s 左右）通过；`npm run typecheck`/`build` 通过。 |
+| RET-09 | 个人健康管理 M2：wellness 适配 HealthRetirementRiskProvider 接入退休基线 | 通过（PG/引擎适配） | `zzz/wellness.Service.RetirementHealthRisk` 聚合最新预算+同档案默认情景（scope 隔离、无数据返回 nil）；`zzz/asset/wellness_adapter.go` 实现适配并注入 `SetProviders(..., healthProvider)`；`data_quality` 映射为 good/partial、source 保留 `wellness:<来源>`、warning 免责声明；`TestWellnessAdapterFeedsRetirementBaselineWithoutAutoModifyPostgres`（64.50s）验证有数据注入、无数据不注入、derive-baseline 不自动改方案/寿命/事件、provider 报错不阻塞并记录 warning。 |
+| RET-11 | 真实券商脱敏对账单验证与 SQL/XSS/依赖安全扫描闭环 | 部分完成（本地解析/PG/规则与 CI 代码完成；待服务端工具执行与真实脱敏样本终验） | 新增脱敏券商对账单样本 `zzz/ia/testdata/statements/{tonghuashun_sanitized.csv,citic_sanitized.csv,guojin_sanitized.tsv}`（同花顺/中信/国金样式，UTF-8 BOM/中文表头/斜杠日期/TSV/GBK，全为 `UATPROD-` 前缀）；解析器增强表头 BOM/空白/`(元)` 后缀归一与常见基金/两融/红利/银证流水别名；`TestSanitizedBrokerStatementFixturesParse` 与 `TestSanitizedBrokerStatementsImportAndReconcilePostgres`（73.23s：导入创建/重复跳过/持仓 600000=1000、000001=300、600519=60、510300=700、8 笔确认流水、SQL/XSS 载荷仅作参数值落库且 JSON 转义）通过；新增 `scripts/security-scan.sh`、`.semgrep/sql-xss.yml`、`make security-scan` 与 `.github/workflows/verify.yml` 的 security job（gosec + govulncheck + Semgrep，报告输出 `security-reports/` 不入库）；本地无 gosec/govulncheck/semgrep，需在服务器/CI 执行并按报告修复闭环。 |
 
 ## 6. 缺陷记录
 
@@ -726,6 +729,21 @@ go run ./docs/testing/finance-uat/scripts/cleanup \
 ```
 
 清理范围：主体、账户、凭证、分类、预算、规则、提醒、保单/期次、IA 账户及交易、归档、回收站、测试用户/API Key。执行前确认 `-prefix`。
+
+### 7.6 发布前安全扫描（gosec / govulncheck / Semgrep）
+
+```bash
+# Linux/CI：需已安装 gosec、govulncheck、semgrep
+bash scripts/security-scan.sh
+# 或
+make security-scan
+```
+
+- `gosec`：Go SAST（含 SQL 注入等高风险规则），报告 `security-reports/gosec.json`。
+- `govulncheck`：Go 依赖漏洞可达性扫描，报告 `security-reports/govulncheck.json`。
+- `Semgrep`：`.semgrep/sql-xss.yml` 专用 SQL 注入/XSS 规则，报告 `security-reports/semgrep.json`。
+- `.github/workflows/verify.yml` 已加入手动触发的 `security` job 并上传报告；任一工具失败或发现风险时脚本非 0 退出，修复后重跑形成闭环。`security-reports/` 已加入 `.gitignore`。
+- 真实券商脱敏对账单验证可在服务器上用同花顺/中信/国金等导出的脱敏文件走 `/zzz-ia/import/transactions`（见 7.1 API 账号与前缀约定），样本参考 `zzz/ia/testdata/statements/`；只使用脱敏数据且不得写入非 `UATPROD-` 业务数据。
 
 ## 8. 验收标准
 

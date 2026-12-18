@@ -111,9 +111,9 @@ func parseStatementCSVReview(text string) ([]importRowEntry, error) {
 	headerNames := make([]string, len(header))
 	colIdx := make(map[string]int)
 	for i, h := range header {
-		name := strings.TrimSpace(h)
+		name := strings.TrimPrefix(strings.TrimSpace(h), "\uFEFF")
 		headerNames[i] = name
-		if std, ok := csvHeaderAlias[strings.ToLower(name)]; ok {
+		if std, ok := lookupCSVHeader(h); ok {
 			colIdx[std] = i
 		}
 	}

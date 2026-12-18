@@ -60,6 +60,7 @@ bin/
 # 迁移 dump / 报告（含业务数据，不入库）
 backups/
 reports/
+security-reports/
 
 # 发布产物（二进制/密钥/迁移副本不入库；仅保留 release/docker 编排文件）
 /release/*
