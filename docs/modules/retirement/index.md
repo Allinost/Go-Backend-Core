@@ -14,7 +14,7 @@
 
 - 不再保留旧接口、旧模型或双轨逻辑；`POST /zzz-asset/retirement/simulate` 旧接口已删除，旧 MCP 动作名称由新契约直接替换。
 - 纯引擎与业务编排分离：`engine` 只做月度现金流、多情景、蒙特卡洛与敏感性；业务包负责 CRUD、权限/主体隔离、份额校验、Provider 编排、快照、导出与审计；资产模块只提供 Provider 适配和路由接线。
-- 资产/投资/保险/Goals 数据通过消费方定义接口注入，不复制别家仓储实现；健康管理模块仅预留可选 `HealthRetirementRiskProvider`（当前 nil，不阻塞）。
+- 资产/投资/保险/Goals 数据通过消费方定义接口注入，不复制别家仓储实现；健康管理模块通过可选 `HealthRetirementRiskProvider` 接入：`zzz/asset/wellness_adapter.go` 适配 `zzz/wellness`（M2），无数据/provider 报错不阻塞基线/模拟，仅作建议不自动写入（见 [个人健康管理](../wellness/index.md)）。
 - 金额核心使用 `int64` 固定精度 `1e-4`（每单位 = 0.0001 元）+ `math/bits` 128 位中间计算；收益率/比例边界转 `1e-9` 固定因子；JSON 金额字符串固定 4 位小数，不使用 `float64` 做核心金额加减/提款。
 - 日期采用 `YYYY-MM`（月份）或 `YYYY-MM-DD`，输入输出参数化，不在业务代码散落硬编码规则。
 - 旧方案迁移：046 先将旧表数据转换到新模型并写入 `zzz_retirement_migration_report`（记录不可无损映射字段；旧 pension 标记 `unverified`、旧 saving 作为收入-支出、旧 net_worth 作为 manual liquid cash），随后删除旧表。
@@ -119,7 +119,7 @@ MCP/Integration 动作（在 `zzz/asset/integration_actions.go` 注册，名称 
 | Investment | IA 公开 Service 账户/持仓 | 资产类别配置、集中度（按单账户最大持仓近似）、缺行情计数 |
 | Goals | `goals.Service.ListGoals` | 返回目标列表供方案事件链接/展示；Goals 服务不可用返回空数组警告 |
 | AccountValue | 资产账户/IA 账户估值 + 共享 FX 解析 | 真实余额/估值折算 CNY；缺失汇率返回 MissingFX（业务层转 `missing_fx` critical gap）；账户不存在/ID 非法产生 critical gap；资产账户信用/负债类提示核对余额符号 |
-| HealthRisk | 可选 `HealthRetirementRiskProvider` | 当前 nil；未来由规划中的健康管理模块提供医疗/长期照护月预算与健康寿命情景，不自动诊断、不擅自改寿命，不阻塞退休 |
+| HealthRisk | 可选 `HealthRetirementRiskProvider`（`zzz/asset/wellness_adapter.go` 接入 `zzz/wellness`） | `wellnessHealthProvider` 读取当前用户可访问健康档案的最新医疗/长期照护预算与健康寿命情景，映射为 `retirement.HealthRiskProfile`（`data_quality` `user_confirmed→good`，`estimated/unverified→partial`，`source=wellness:<来源>`）；不自动诊断、不擅自改寿命/方案/事件，无数据返回 nil，provider 报错仅 warning 不阻塞退休 |
 
 `derive-baseline` 输出 `data_sources`（每项含 source/as_of/data_quality/item_count/warnings/details）、`warnings` 与总体 `data_quality`；对账本基线以中位数为建议生活支出事件，采用动作由前端调用子资源接口写入。
 

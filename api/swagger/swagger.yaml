@@ -9282,6 +9282,256 @@ definitions:
       url:
         type: string
     type: object
+  zzz_wellness.Budget:
+    properties:
+      as_of:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      data_quality:
+        type: string
+      id:
+        type: integer
+      long_term_care_inflation_rate:
+        type: number
+      long_term_care_monthly:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      long_term_care_start_age:
+        type: integer
+      medical_expense_monthly:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      medical_inflation_rate:
+        type: number
+      name:
+        type: string
+      note:
+        type: string
+      profile_id:
+        type: integer
+      source:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+    type: object
+  zzz_wellness.BudgetListResp:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/zzz_wellness.Budget'
+        type: array
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+    type: object
+  zzz_wellness.CreateBudgetReq:
+    properties:
+      as_of:
+        type: string
+      data_quality:
+        type: string
+      long_term_care_inflation_rate:
+        type: number
+      long_term_care_monthly:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      long_term_care_start_age:
+        type: integer
+      medical_expense_monthly:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      medical_inflation_rate:
+        type: number
+      name:
+        type: string
+      note:
+        type: string
+      profile_id:
+        type: integer
+      source:
+        type: string
+    type: object
+  zzz_wellness.CreateProfileReq:
+    properties:
+      basic_coverage_note:
+        type: string
+      birth_year:
+        type: integer
+      gender:
+        type: string
+      name:
+        maxLength: 120
+        type: string
+      note:
+        type: string
+      subject_id:
+        type: integer
+    required:
+    - name
+    type: object
+  zzz_wellness.CreateScenarioReq:
+    properties:
+      care_duration_years:
+        type: integer
+      enabled:
+        type: boolean
+      health_span_years:
+        type: integer
+      is_default:
+        type: boolean
+      name:
+        maxLength: 120
+        type: string
+      note:
+        type: string
+      profile_id:
+        type: integer
+    required:
+    - name
+    type: object
+  zzz_wellness.Profile:
+    properties:
+      basic_coverage_note:
+        type: string
+      birth_year:
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: string
+      gender:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+      owner_user_id:
+        type: integer
+      subject_id:
+        type: integer
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+    type: object
+  zzz_wellness.ProfileListResp:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/zzz_wellness.Profile'
+        type: array
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+    type: object
+  zzz_wellness.Scenario:
+    properties:
+      care_duration_years:
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: string
+      enabled:
+        type: boolean
+      health_span_years:
+        type: integer
+      id:
+        type: integer
+      is_default:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+      profile_id:
+        type: integer
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+    type: object
+  zzz_wellness.ScenarioListResp:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/zzz_wellness.Scenario'
+        type: array
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+    type: object
+  zzz_wellness.UpdateBudgetReq:
+    properties:
+      as_of:
+        type: string
+      data_quality:
+        type: string
+      long_term_care_inflation_rate:
+        type: number
+      long_term_care_monthly:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      long_term_care_start_age:
+        type: integer
+      medical_expense_monthly:
+        $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.Money'
+      medical_inflation_rate:
+        type: number
+      name:
+        type: string
+      note:
+        type: string
+      source:
+        type: string
+    type: object
+  zzz_wellness.UpdateProfileReq:
+    properties:
+      basic_coverage_note:
+        type: string
+      birth_year:
+        type: integer
+      gender:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      subject_id:
+        type: integer
+    type: object
+  zzz_wellness.UpdateScenarioReq:
+    properties:
+      care_duration_years:
+        type: integer
+      enabled:
+        type: boolean
+      health_span_years:
+        type: integer
+      is_default:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+    type: object
 info:
   contact:
     name: Allinost
@@ -22517,6 +22767,423 @@ paths:
       summary: 账户间证券转移
       tags:
       - zzz-ia
+  /zzz-wellness/budgets:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      - description: 健康档案 ID
+        in: query
+        name: profile_id
+        type: integer
+      - description: 财务主体 ID
+        in: query
+        name: subject_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.BudgetListResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 健康预算列表
+      tags:
+      - zzz-wellness
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 健康预算
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_wellness.CreateBudgetReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.Budget'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 创建健康预算
+      tags:
+      - zzz-wellness
+  /zzz-wellness/budgets/{id}:
+    delete:
+      parameters:
+      - description: 健康预算 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除健康预算
+      tags:
+      - zzz-wellness
+    get:
+      parameters:
+      - description: 健康预算 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.Budget'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 健康预算详情
+      tags:
+      - zzz-wellness
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 健康预算 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_wellness.UpdateBudgetReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.Budget'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 更新健康预算
+      tags:
+      - zzz-wellness
+  /zzz-wellness/profiles:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      - description: 财务主体 ID
+        in: query
+        name: subject_id
+        type: integer
+      - description: 名称/备注关键词
+        in: query
+        name: keyword
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.ProfileListResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 个人健康档案列表
+      tags:
+      - zzz-wellness
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 健康档案
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_wellness.CreateProfileReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.Profile'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 创建个人健康档案
+      tags:
+      - zzz-wellness
+  /zzz-wellness/profiles/{id}:
+    delete:
+      parameters:
+      - description: 健康档案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除个人健康档案
+      tags:
+      - zzz-wellness
+    get:
+      parameters:
+      - description: 健康档案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.Profile'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 个人健康档案详情
+      tags:
+      - zzz-wellness
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 健康档案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_wellness.UpdateProfileReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.Profile'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 更新个人健康档案
+      tags:
+      - zzz-wellness
+  /zzz-wellness/scenarios:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      - description: 健康档案 ID
+        in: query
+        name: profile_id
+        type: integer
+      - description: 财务主体 ID
+        in: query
+        name: subject_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.ScenarioListResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 健康寿命情景列表
+      tags:
+      - zzz-wellness
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 健康寿命情景
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_wellness.CreateScenarioReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.Scenario'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 创建健康寿命情景
+      tags:
+      - zzz-wellness
+  /zzz-wellness/scenarios/{id}:
+    delete:
+      parameters:
+      - description: 健康寿命情景 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除健康寿命情景
+      tags:
+      - zzz-wellness
+    get:
+      parameters:
+      - description: 健康寿命情景 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.Scenario'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 健康寿命情景详情
+      tags:
+      - zzz-wellness
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 健康寿命情景 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_wellness.UpdateScenarioReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.Scenario'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 更新健康寿命情景
+      tags:
+      - zzz-wellness
 schemes:
 - http
 - https

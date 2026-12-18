@@ -16,6 +16,7 @@ import (
 	"github.com/Allinost/go-backend-core/zzz/rebalance"
 	"github.com/Allinost/go-backend-core/zzz/shopchecker"
 	"github.com/Allinost/go-backend-core/zzz/wealth"
+	"github.com/Allinost/go-backend-core/zzz/wellness"
 	"html/template"
 	"net/http"
 	"os"
@@ -136,6 +137,7 @@ func main() {
 	modules.Register(&servicenav.Module{})
 	modules.Register(geomodule.NewModule())
 	modules.Register(food.NewModule())
+	modules.Register(wellness.NewModule())
 	modules.Register(asset.NewModule())
 	modules.Register(&developmentmanager.Module{})
 	modules.Register(&settings.Module{})

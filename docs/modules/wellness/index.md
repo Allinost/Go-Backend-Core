@@ -1,0 +1,59 @@
+# 个人健康管理（wellness）
+
+> 模块：`zzz/wellness`（`Name() = "zzz-wellness"`，路由前缀 `/api/v1/zzz-wellness`）
+> 迁移：`migrations/postgres/048_wellness.sql`
+> 权限：`wellness.read / wellness.create / wellness.update / wellness.delete`
+> 消费方：`zzz/asset/wellness_adapter.go` 适配 `retirement.HealthRetirementRiskProvider`
+
+## 1. 定位与边界
+
+- 与系统健康检查 `internal/modules/health`、财务健康中心 `zzz/financehealth` 独立；本模块只保存个人健康规划所需的最小化信息与预算/健康寿命情景假设。
+- 不做临床诊断、治疗建议或自动风险下调；不保存病历/影像原文；不自动修改退休方案、预期寿命、保险单、账户或目标。
+- 健康预算/情景通过资产模块适配器只读提供给退休规划 `derive-baseline`（`HealthRisk` + `health_management` 数据源），仅作可选规划建议，用户显式确认后再通过退休/资产 API 写入。
+- 不发送自动 Webhook；未来提醒使用 `internal/modules/webhook/routing.go` 的预留标签 `wellness`/`retirement` 并显式指定目标或标签。
+
+## 2. 数据模型（迁移 048）
+
+| 表 | 说明 |
+|---|---|
+| `zzz_wellness_profile` | 健康档案：主体/owner、名称、出生年（可选）、性别（可选）、基础保障备注、备注、软删除与审计字段 |
+| `zzz_wellness_budget` | 医疗/长期照护预算：医疗月预算、长期照护月预算、长期照护起始年龄（0=未指定）、医疗/长期照护通胀率、基准日、数据质量（`user_confirmed`/`estimated`/`unverified`）、来源、备注 |
+| `zzz_wellness_scenario` | 健康寿命情景：名称、健康寿命年限、失能/照护持续年数、启用、默认、备注 |
+
+金额使用退休引擎固定精度 `engine.Money`（`NUMERIC(20,4)`，JSON 字符串固定 4 位小数）；收益/通胀率边界使用小数并校验范围；日期为 `YYYY-MM-DD`（请求可传 `YYYY-MM` 归一为首日）。写操作记录审计资源 `wellness_profile`/`wellness_budget`/`wellness_scenario`。
+
+## 3. API
+
+前缀 `/api/v1/zzz-wellness`，全部需 BearerAuth；`viewer` 仅有 `wellness.read`，`editor` 拥有全部权限，`delete` 仍按现有资产模式由 RBAC 控制。
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/profiles?page=&page_size=&subject_id=&keyword=` | wellness.read | 档案列表（owner + 财务主体成员隔离；管理员全量） |
+| POST | `/profiles` | wellness.create | 创建档案 |
+| GET | `/profiles/:id` | wellness.read | 档案详情 |
+| PUT | `/profiles/:id` | wellness.update | 更新档案 |
+| DELETE | `/profiles/:id` | wellness.delete | 软删除档案并级联软删除预算/情景 |
+| GET | `/budgets?profile_id=&subject_id=&page=&page_size=` | wellness.read | 预算列表（按基准日/更新时间倒序） |
+| POST/GET/PUT/DELETE | `/budgets`、`/budgets/:id` | wellness.create/read/update/delete | 预算 CRUD |
+| GET | `/scenarios?profile_id=&subject_id=&page=&page_size=` | wellness.read | 情景列表（默认优先） |
+| POST/GET/PUT/DELETE | `/scenarios`、`/scenarios/:id` | wellness.create/read/update/delete | 情景 CRUD；设置 `is_default=true` 时自动清除同档案其他默认 |
+
+业务错误使用稳定错误码并映射 HTTP：`wellness.profile_not_found`/`budget_not_found`/`scenario_not_found`/`subject_not_found` → 404，`profile_forbidden`/`subject_forbidden` → 403，参数校验错误统一 400。Swagger 注释已随 `api/swagger` 重新生成。
+
+## 4. 退休规划适配（M2）
+
+- `wellness.Service.RetirementHealthRisk(ctx, subjectID, scope)` 聚合当前用户可访问档案中最新预算（按 `as_of DESC, updated_at DESC`）与同档案默认/最新启用情景，返回固定精度医疗/长期照护月预算、起始年龄、健康寿命年限、失重持续年数、来源、质量与警告；无数据返回 `(nil, nil)`。
+- `zzz/asset/wellness_adapter.go` 的 `wellnessHealthProvider` 将摘要映射为 `retirement.HealthRiskProfile`：`data_quality` `user_confirmed → good`，`estimated/unverified → partial`，`source` 保留 `wellness:<来源>`；`asset.Module.Init` 通过 `SetProviders(..., healthProvider)` 注入。
+- `derive-baseline` 展示 `health_risk` 与 `health_management` 数据源，仅输出规划建议/warning，不修改退休方案参数、预期寿命、阶段或事件；provider 报错时仅记录 warning 不阻塞基线/模拟。
+
+## 5. 前端
+
+`Go-Frontend-Core/src/views/modules/zzz/asset/components/WellnessTab.vue` 在资产页「个人健康」Tab 提供只读视图：健康档案列表、选中档案的预算与健康寿命情景明细、来源/质量展示与免责声明；路由 `/wellness`、`/modules/zzz/wellness` 重定向到资产页 `tab=wellness`。不修改 NKUI。
+
+## 6. 验证
+
+- 单测：`zzz/wellness/wellness_test.go`（档案/预算/情景校验、默认值、权限种子）。
+- PG：`TestWellnessCRUDIsolationAuditAndHealthRiskPostgres`（72s 级全量迁移临时 schema：CRUD、owner/主体成员/外部用户隔离、默认情景互斥、级联删除、审计记录、健康风险摘要与质量映射）通过。
+- PG：`TestWellnessAdapterFeedsRetirementBaselineWithoutAutoModifyPostgres`（真实 PG 迁移；adapter 无数据返回 nil、有数据注入退休 derive-baseline、不自动修改方案/事件/寿命；provider 报错不阻塞并产生 warning）通过。
+- 回归：`go build ./...`、`go vet ./...`、`go test -short ./...`、前端 `npm run typecheck`、`npm run build`。
+- 生产/验收写入仅使用 `UATPROD-` 前缀测试数据并经 API 清理。

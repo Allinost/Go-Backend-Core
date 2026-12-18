@@ -120,8 +120,8 @@
 | 阶段 | 范围 | 验收 |
 |---|---|---|
 | M0 规划与契约（本轮） | 本文档 + `HealthRetirementRiskProvider` 接口预留 + 联动矩阵/通知路由预留 | 退休模块 provider 可选、nil 不阻塞；契约评审通过 |
-| M1 基础档案与预算 | `zzz/wellness` CRUD、owner/主体隔离、权限/审计、医疗/长期照护预算与情景、只读页面（未来 Tab） | 单测 + PG 测试；viewer 写按钮隐藏且写接口 403；生产用 UATPROD- 前缀并清理 |
-| M2 退休风险适配 | 实现 wellness 适配器接入 `SetProviders(..., healthProvider)`，`derive-baseline` 展示可选健康风险；用户显式采用才写退休事件 | 退休基线/模拟在 provider 可用/不可用两种模式均有测试；不自动修改寿命假设 |
+| M1 基础档案与预算（2026-12-18 已实现） | `zzz/wellness` CRUD、owner/主体隔离、权限/审计、医疗/长期照护预算与情景、迁移 `048_wellness.sql`、前端只读「个人健康」Tab | 单测 + PG 测试（`TestWellnessCRUDIsolationAuditAndHealthRiskPostgres`）；`wellness.*` RBAC；生产用 UATPROD- 前缀并清理；详情见 `docs/modules/wellness/index.md` |
+| M2 退休风险适配（2026-12-18 已实现） | `zzz/asset/wellness_adapter.go` 接入 `SetProviders(..., healthProvider)`，`derive-baseline` 展示可选健康风险；用户显式采用才写退休事件 | `TestWellnessAdapterFeedsRetirementBaselineWithoutAutoModifyPostgres` 覆盖 provider 可用/不可用及不自动修改寿命/方案；不自动修改寿命假设 |
 | M3 跨模块洞察 | 财务健康新增 wellness 分类建议（只读）、保险保障缺口参考、预算/事件手工采用联动 | 不自动诊断；不突破各模块写入权限；文档/测试矩阵更新 |
 
 ## 7. 相关文档

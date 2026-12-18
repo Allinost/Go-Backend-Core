@@ -20,6 +20,7 @@ import (
 	"github.com/Allinost/go-backend-core/zzz/goals"
 	ret "github.com/Allinost/go-backend-core/zzz/retirement"
 	"github.com/Allinost/go-backend-core/zzz/wealth"
+	"github.com/Allinost/go-backend-core/zzz/wellness"
 	"github.com/gin-gonic/gin"
 )
 
@@ -83,7 +84,9 @@ func (m *Module) Init(cfg *config.Config) error {
 	wealthSvc := wealth.NewService(wealth.NewRepository(pg.SQLDB))
 	goalsSvc := goals.NewService(goals.NewRepository(pg.SQLDB))
 	providers := newAssetRetirementProviders(m.repo, m.svc, wealthSvc, goalsSvc)
-	m.retireSvc.SetProviders(providers, providers, providers, providers, providers, providers, nil)
+	wellnessSvc := wellness.NewService(wellness.NewRepository(pg.SQLDB))
+	healthProvider := newWellnessHealthProvider(wellnessSvc)
+	m.retireSvc.SetProviders(providers, providers, providers, providers, providers, providers, healthProvider)
 	m.svc.SetRetirementService(m.retireSvc)
 	m.retireH = ret.NewHandler(m.retireSvc, m.rbac)
 	if foodMod := modules.Get("zzz-food"); foodMod != nil {
