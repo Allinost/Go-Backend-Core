@@ -101,7 +101,7 @@ func (s *Service) CreateExport(ctx context.Context, inventoryID string, req *Exp
 		s.renderExport(runCtx, job.ID, preview, *req, opts)
 		return s.GetExport(ctx, job.ID)
 	}
-	go func() {
+	go func() { // #nosec G118 -- async export job must outlive the request context
 		runCtx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
 		defer cancel()
 		s.renderExport(runCtx, job.ID, preview, *req, opts)

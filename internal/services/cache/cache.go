@@ -6,6 +6,7 @@ import (
 	"log"
 	"math/rand"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -90,8 +91,8 @@ type MultiLevelCache struct {
 	close     chan struct{}
 	closeOnce sync.Once
 	metrics   Metrics
-	hits      int64
-	misses    int64
+	hits      atomic.Int64
+	misses    atomic.Int64
 	clock     int64
 
 	invokeMu     sync.RWMutex
@@ -146,7 +147,7 @@ func jitterTTL(base, jitter time.Duration) time.Duration {
 	if jitter <= 0 {
 		return base
 	}
-	delta := time.Duration(rand.Int63n(int64(jitter*2))) - jitter
+	delta := time.Duration(rand.Int63n(int64(jitter*2))) - jitter // #nosec G404 -- non-cryptographic TTL jitter
 	ttl := base + delta
 	if ttl < time.Second {
 		ttl = time.Second
@@ -276,7 +277,7 @@ func (c *MultiLevelCache) Get(ctx context.Context, key string, dest interface{})
 	defer func() { c.slowLog("GET "+key, time.Since(start)) }()
 
 	if data, ok := c.l1Get(key); ok {
-		c.hits++
+		c.hits.Add(1)
 		c.metrics.Hit("l1")
 		if isNilValue(data) {
 			return ErrNilValue
@@ -300,19 +301,19 @@ func (c *MultiLevelCache) Get(ctx context.Context, key string, dest interface{})
 			return nil, err
 		})
 		if err != nil {
-			c.misses++
+			c.misses.Add(1)
 			c.metrics.Miss("l2")
 			if err == ErrMiss || err == ErrNilValue {
 				return err
 			}
 			return err
 		}
-		c.hits++
+		c.hits.Add(1)
 		c.metrics.Hit("l2")
 		return c.decode(v.([]byte), dest)
 	}
 
-	c.misses++
+	c.misses.Add(1)
 	c.metrics.Miss("l1")
 	return ErrMiss
 }
@@ -330,7 +331,7 @@ func (c *MultiLevelCache) GetMany(ctx context.Context, keys []string) (map[strin
 		data, ok := c.l1Get(key)
 		if ok {
 			result[key] = data
-			c.hits++
+			c.hits.Add(1)
 			c.metrics.Hit("l1")
 		}
 	}
@@ -353,7 +354,7 @@ func (c *MultiLevelCache) GetMany(ctx context.Context, keys []string) (map[strin
 			}
 			for i, val := range results {
 				if val == nil {
-					c.misses++
+					c.misses.Add(1)
 					c.metrics.Miss("l2")
 					continue
 				}
@@ -364,7 +365,7 @@ func (c *MultiLevelCache) GetMany(ctx context.Context, keys []string) (map[strin
 				raw := []byte(data)
 				c.l1Set(missing[i], raw, c.opts.DefaultTTL)
 				result[missing[i]] = raw
-				c.hits++
+				c.hits.Add(1)
 				c.metrics.Hit("l2")
 			}
 		}
@@ -566,8 +567,8 @@ func (c *MultiLevelCache) Stats() Stats {
 	c.l1mu.RUnlock()
 	return Stats{
 		L1Count: count,
-		Hits:    c.hits,
-		Misses:  c.misses,
+		Hits:    c.hits.Load(),
+		Misses:  c.misses.Load(),
 	}
 }
 

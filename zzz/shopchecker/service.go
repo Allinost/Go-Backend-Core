@@ -559,7 +559,7 @@ func (s *Service) computeNextCheck(from time.Time, interval, cronExpr string) ti
 			d = time.Hour
 		}
 		// 随机抖动：±15%
-		jitter := time.Duration(float64(d) * (0.85 + rand.Float64()*0.30))
+		jitter := time.Duration(float64(d) * (0.85 + rand.Float64()*0.30)) // #nosec G404 -- non-cryptographic schedule jitter
 		next = from.Add(jitter)
 	}
 

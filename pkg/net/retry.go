@@ -75,7 +75,7 @@ func calculateBackoff(config RetryConfig, attempt int) time.Duration {
 		if wait > config.MaxWait {
 			wait = config.MaxWait
 		}
-		jitter := time.Duration(rand.Float64() * float64(wait) * 0.5)
+		jitter := time.Duration(rand.Float64() * float64(wait) * 0.5) // #nosec G404 -- non-cryptographic retry jitter
 		return wait + jitter
 	default:
 		return config.BaseWait

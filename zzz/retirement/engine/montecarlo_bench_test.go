@@ -69,6 +69,9 @@ func TestMonteCarlo10000Paths100YearsPerformance(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short")
 	}
+	if raceDetectorEnabled {
+		t.Skip("performance threshold skipped under -race; functional correctness covered by other tests")
+	}
 	in := longHorizonInput()
 	baseRes, err := SimulatePlan(context.Background(), in, Options{IncludeMC: false, SkipSensitivity: true})
 	require.NoError(t, err)
@@ -96,6 +99,9 @@ func TestMonteCarlo10000Paths100YearsPerformance(t *testing.T) {
 func TestSimulatePlan100Years4ScenariosPerformance(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short")
+	}
+	if raceDetectorEnabled {
+		t.Skip("performance threshold skipped under -race; functional correctness covered by other tests")
 	}
 	in := longHorizonInput()
 	opts := Options{IncludeCurve: true, IncludeMC: false, SkipSensitivity: true}

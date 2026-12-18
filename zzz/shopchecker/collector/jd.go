@@ -1434,7 +1434,7 @@ func findBrowser() string {
 		"/usr/bin/chromium",
 	}
 	for _, p := range candidates {
-		if _, err := os.Stat(p); err == nil {
+		if _, err := os.Stat(p); err == nil { // #nosec G703 -- fixed browser install paths
 			return p
 		}
 	}

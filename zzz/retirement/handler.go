@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
+	"github.com/Allinost/go-backend-core/internal/pkg/reqctx"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
 	"github.com/Allinost/go-backend-core/zzz/retirement/engine"
@@ -34,8 +35,8 @@ func actorName(c *gin.Context) string {
 }
 
 func (h *Handler) scope(c *gin.Context) AccessScope {
-	uid := int64(c.GetUint("user_id"))
-	all := h.rbac != nil && h.rbac.IsAdmin(uint(uid))
+	uid := reqctx.UserID(c)
+	all := h.rbac != nil && h.rbac.IsAdmin(reqctx.UintFromInt64(uid))
 	return AccessScope{UserID: uid, All: all}
 }
 
@@ -420,7 +421,7 @@ func (h *Handler) SimulatePlan(c *gin.Context) {
 	}
 	scope := h.scope(c)
 	if req.SaveRun {
-		if h.rbac != nil && !h.rbac.HasPermission(uint(scope.UserID), "asset.retirement", "update") {
+		if h.rbac != nil && !h.rbac.HasPermission(reqctx.UintFromInt64(scope.UserID), "asset.retirement", "update") {
 			response.Fail(c, appErr.New(appErr.CodeForbidden, "保存模拟快照需要 asset.retirement.update 权限"))
 			return
 		}

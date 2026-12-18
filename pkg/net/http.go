@@ -231,7 +231,7 @@ func (c *HTTPClient) calcBackoff(attempt int) time.Duration {
 	if wait > max {
 		wait = max
 	}
-	jitter := rand.Float64() * (wait * 0.3)
+	jitter := rand.Float64() * (wait * 0.3) // #nosec G404 -- non-cryptographic retry jitter
 	return time.Duration(wait + jitter)
 }
 

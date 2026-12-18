@@ -26,7 +26,7 @@ type dailyWriter struct {
 	file   *os.File
 	date   string
 	size   int64
-	index  int32
+	index  int
 	closed atomic.Bool
 }
 
@@ -122,7 +122,7 @@ func (w *dailyWriter) Write(p []byte) (int, error) {
 	}
 
 	w.size += int64(n)
-	if w.size >= w.cfg.MaxSize && w.index < int32(w.cfg.MaxBackup) {
+	if w.size >= w.cfg.MaxSize && w.index < w.cfg.MaxBackup {
 		w.rotateLocked()
 	}
 

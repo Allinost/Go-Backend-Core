@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
+	"github.com/Allinost/go-backend-core/internal/pkg/reqctx"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
 	"github.com/gin-gonic/gin"
@@ -31,8 +32,8 @@ func actorName(c *gin.Context) string {
 }
 
 func (h *Handler) scope(c *gin.Context) AccessScope {
-	uid := int64(c.GetUint("user_id"))
-	all := h.rbac != nil && h.rbac.IsAdmin(uint(uid))
+	uid := reqctx.UserID(c)
+	all := h.rbac != nil && h.rbac.IsAdmin(reqctx.UintFromInt64(uid))
 	return AccessScope{UserID: uid, All: all}
 }
 

@@ -2,6 +2,7 @@ package net
 
 import (
 	"errors"
+	"math"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -50,9 +51,18 @@ func DefaultCircuitBreakerConfig() CircuitBreakerConfig {
 
 // NewCircuitBreaker 根据配置创建断路器，初始状态为关闭
 func NewCircuitBreaker(cfg CircuitBreakerConfig) *CircuitBreaker {
+	clampThreshold := func(v int) int32 {
+		if v > math.MaxInt32 {
+			return math.MaxInt32
+		}
+		if v < math.MinInt32 {
+			return math.MinInt32
+		}
+		return int32(v) // #nosec G115 -- clamped to int32 range
+	}
 	cb := &CircuitBreaker{
-		failureThreshold: int32(cfg.FailureThreshold),
-		successThreshold: int32(cfg.SuccessThreshold),
+		failureThreshold: clampThreshold(cfg.FailureThreshold),
+		successThreshold: clampThreshold(cfg.SuccessThreshold),
 		timeout:          cfg.Timeout,
 	}
 	cb.state.Store(int32(StateClosed))

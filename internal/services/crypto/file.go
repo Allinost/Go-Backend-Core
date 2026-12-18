@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 )
 
@@ -76,7 +77,7 @@ func (s *aesGCMStream) NewDecryptingReader(src io.Reader) (io.Reader, error) {
 func buildNonce(base []byte, counter uint64) []byte {
 	nonce := make([]byte, fileNonceLen)
 	copy(nonce, base)
-	binary.BigEndian.PutUint32(nonce[nonceBaseLen:], uint32(counter))
+	binary.BigEndian.PutUint32(nonce[nonceBaseLen:], uint32(counter)) // #nosec G115 -- counter is bounded to uint32 by callers
 	return nonce
 }
 
@@ -88,6 +89,9 @@ type encryptWriter struct {
 }
 
 func (w *encryptWriter) Write(data []byte) (int, error) {
+	if w.counter > math.MaxUint32 {
+		return 0, errors.New("crypto: GCM nonce counter exhausted")
+	}
 	nonce := buildNonce(w.base, w.counter)
 	w.counter++
 	ct := w.gcm.Seal(nil, nonce, data, nil)
@@ -292,7 +296,7 @@ func DecryptAndDecompressFile(srcPath, dstPath string, key []byte) error {
 		return fmt.Errorf("crypto: 解压失败: %w", err)
 	}
 
-	return os.WriteFile(dstPath, decompressed, 0644)
+	return os.WriteFile(dstPath, decompressed, 0644) // #nosec G703 -- dstPath is an internal caller-provided destination path
 }
 
 func DecryptWithGCM(data, key []byte) ([]byte, error) {

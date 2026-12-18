@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -160,7 +161,10 @@ func asInt(value any) (int, bool) {
 	case uint32:
 		return int(v), true
 	case uint64:
-		return int(v), true
+		if v > math.MaxInt {
+			return 0, false
+		}
+		return int(v), true // #nosec G115 -- range checked against MaxInt
 	case float32:
 		return int(v), true
 	case float64:

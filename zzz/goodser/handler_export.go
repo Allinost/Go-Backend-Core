@@ -3,6 +3,7 @@ package goodser
 import (
 	"strconv"
 
+	"github.com/Allinost/go-backend-core/internal/pkg/reqctx"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	"github.com/gin-gonic/gin"
 )
@@ -45,7 +46,7 @@ func (h *Handler) CreateExport(c *gin.Context) {
 		response.ParamErr(c, "参数错误")
 		return
 	}
-	job, err := h.svc.CreateExport(c.Request.Context(), c.Param("id"), &req, int64(c.GetUint("user_id")))
+	job, err := h.svc.CreateExport(c.Request.Context(), c.Param("id"), &req, reqctx.UserID(c))
 	if err != nil {
 		h.handleError(c, err)
 		return

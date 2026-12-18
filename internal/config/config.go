@@ -421,7 +421,7 @@ func loadEnvFiles(dir string) error {
 	}
 
 	path := filepath.Join(dir, ".env."+profile)
-	if _, err := os.Stat(path); err == nil {
+	if _, err := os.Stat(path); err == nil { // #nosec G703 -- APP_PROFILE is restricted to [A-Za-z0-9_-] above
 		if err := godotenv.Overload(path); err != nil {
 			return fmt.Errorf("加载 %s 失败: %w", path, err)
 		}

@@ -2,6 +2,7 @@ package eventbus
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -65,18 +66,18 @@ func TestRedisStream_MultipleMessages(t *testing.T) {
 		})
 	}
 
-	var count int
+	var count atomic.Int32
 	consumeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
 	go bus.Consume(consumeCtx, []string{"test.batch"}, func(ctx context.Context, event Event) error {
-		count++
+		count.Add(1)
 		return nil
 	})
 
 	time.Sleep(500 * time.Millisecond)
 	cancel()
-	assert.Equal(t, 5, count)
+	assert.Equal(t, int32(5), count.Load())
 }
 
 func TestRedisStream_ReconnectOnConnectionError(t *testing.T) {

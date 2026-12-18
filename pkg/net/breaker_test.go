@@ -34,11 +34,11 @@ func TestCircuitBreaker_HalfOpenOnTimeout(t *testing.T) {
 	cb := NewCircuitBreaker(CircuitBreakerConfig{
 		FailureThreshold: 1,
 		SuccessThreshold: 1,
-		Timeout:          1 * time.Nanosecond,
+		Timeout:          50 * time.Millisecond,
 	})
 	cb.Failure()
 	assert.False(t, cb.Allow())
-	time.Sleep(10 * time.Millisecond)
+	time.Sleep(80 * time.Millisecond)
 	assert.True(t, cb.Allow())
 }
 

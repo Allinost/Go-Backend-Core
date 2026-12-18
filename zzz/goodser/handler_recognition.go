@@ -4,6 +4,7 @@ import (
 	"io"
 	"strconv"
 
+	"github.com/Allinost/go-backend-core/internal/pkg/reqctx"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	"github.com/gin-gonic/gin"
 )
@@ -45,7 +46,7 @@ func (h *Handler) CreateRecognition(c *gin.Context) {
 		imageURL = req.ImageURL
 		mode = req.Mode
 	}
-	job, err := h.svc.CreateRecognition(c.Request.Context(), c.Param("id"), imageBytes, imageURL, mode, int64(c.GetUint("user_id")))
+	job, err := h.svc.CreateRecognition(c.Request.Context(), c.Param("id"), imageBytes, imageURL, mode, reqctx.UserID(c))
 	if err != nil {
 		h.handleError(c, err)
 		return

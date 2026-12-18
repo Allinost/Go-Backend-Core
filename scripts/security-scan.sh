@@ -11,7 +11,9 @@ status=0
 
 echo "==> gosec SAST (SQL injection / unsafe patterns)"
 if command -v gosec >/dev/null 2>&1; then
-  if ! gosec -quiet -severity high -confidence medium -fmt=json -out="$REPORT_DIR/gosec.json" ./...; then
+  rm -f "$REPORT_DIR/gosec.json"
+  # 不使用 -quiet：gosec 在 -quiet 且无问题时不会写出 JSON 报告文件。
+  if ! gosec -severity high -confidence medium -fmt=json -out="$REPORT_DIR/gosec.json" ./...; then
     echo "gosec 发现高风险问题或执行失败，查看 $REPORT_DIR/gosec.json"
     status=1
   fi
@@ -22,6 +24,7 @@ fi
 
 echo "==> govulncheck dependency vulnerabilities"
 if command -v govulncheck >/dev/null 2>&1; then
+  rm -f "$REPORT_DIR/govulncheck.json"
   if ! govulncheck -format=json ./... >"$REPORT_DIR/govulncheck.json" 2>"$REPORT_DIR/govulncheck.stderr"; then
     echo "govulncheck 发现受影响漏洞或执行失败，查看 $REPORT_DIR/govulncheck.json"
     status=1
@@ -33,6 +36,7 @@ fi
 
 echo "==> Semgrep SQL/XSS rules"
 if command -v semgrep >/dev/null 2>&1; then
+  rm -f "$REPORT_DIR/semgrep.json"
   if ! SEMGREP_SEND_METRICS=off semgrep scan --config .semgrep/sql-xss.yml --json --output "$REPORT_DIR/semgrep.json" --error --metrics=off .; then
     echo "Semgrep 发现 SQL/XSS 风险或执行失败，查看 $REPORT_DIR/semgrep.json"
     status=1

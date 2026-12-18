@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -178,7 +179,7 @@ func (s *Service) StartExportJob(ctx context.Context, req *ExportReq, actor stri
 	if err != nil {
 		return nil, err
 	}
-	go func(jobID int64) {
+	go func(jobID int64) { // #nosec G118 -- background export job must outlive the request context
 		runCtx, cancel := context.WithTimeout(context.Background(), exportJobTimeout)
 		defer cancel()
 		if err := s.ExecuteJob(runCtx, jobID); err != nil {
@@ -308,7 +309,10 @@ func toInt(value any) (int, bool) {
 	case uint32:
 		return int(v), true
 	case uint64:
-		return int(v), true
+		if v > math.MaxInt {
+			return 0, false
+		}
+		return int(v), true // #nosec G115 -- range checked against MaxInt
 	case float32:
 		return int(v), true
 	case float64:

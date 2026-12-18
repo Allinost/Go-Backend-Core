@@ -226,7 +226,7 @@ func (m *Manager) withRetryChat(ctx context.Context, fn func(context.Context) (*
 		}
 		lastErr = err
 		if i < retries && isRetryable(err) {
-			jitter := time.Duration(rand.Int63n(int64(wait)))
+			jitter := time.Duration(rand.Int63n(int64(wait))) // #nosec G404 -- non-cryptographic retry jitter
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()
@@ -257,7 +257,7 @@ func (m *Manager) withRetryEmbed(ctx context.Context, fn func(context.Context) (
 		}
 		lastErr = err
 		if i < retries && isRetryable(err) {
-			jitter := time.Duration(rand.Int63n(int64(wait)))
+			jitter := time.Duration(rand.Int63n(int64(wait))) // #nosec G404 -- non-cryptographic retry jitter
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()

@@ -75,7 +75,7 @@ func browserProfileDir(platform string) (string, error) {
 
 	name := browserProfileName(platform)
 	dir := filepath.Join(base, name)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil { // #nosec G703 -- profile name is normalized by browserProfileName
 		return "", fmt.Errorf("创建浏览器 Profile 目录失败: %w", err)
 	}
 	return dir, nil

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
@@ -134,7 +135,10 @@ func decodeArgon2Hash(encoded string) (Argon2Params, []byte, []byte, error) {
 	if err != nil {
 		return Argon2Params{}, nil, nil, fmt.Errorf("crypto: 解码 salt 失败: %w", err)
 	}
-	params.SaltLen = uint32(len(salt))
+	if len(salt) > math.MaxUint32 {
+		return Argon2Params{}, nil, nil, fmt.Errorf("crypto: salt 过长")
+	}
+	params.SaltLen = uint32(len(salt)) // #nosec G115 -- length checked against MaxUint32
 
 	hash, err := base64.RawStdEncoding.DecodeString(parts[2])
 	if err != nil {

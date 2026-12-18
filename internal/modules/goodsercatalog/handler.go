@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
+	"github.com/Allinost/go-backend-core/internal/pkg/reqctx"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	"github.com/gin-gonic/gin"
 )
@@ -19,7 +20,7 @@ func (h *Handler) actorID(c *gin.Context) int64 {
 	if value, ok := c.Get("user_id"); ok {
 		switch v := value.(type) {
 		case uint:
-			return int64(v)
+			return reqctx.Int64FromUint(v)
 		case int64:
 			return v
 		case float64:

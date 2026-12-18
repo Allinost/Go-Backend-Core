@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"net"
 	"net/url"
 	"strconv"
@@ -37,10 +38,18 @@ func NewPool(cfg config.PGConfig, skipPing bool) (*Pool, error) {
 	}
 
 	if cfg.MaxOpen > 0 {
-		poolCfg.MaxConns = int32(cfg.MaxOpen)
+		maxOpen := cfg.MaxOpen
+		if maxOpen > math.MaxInt32 {
+			maxOpen = math.MaxInt32
+		}
+		poolCfg.MaxConns = int32(maxOpen) // #nosec G115 -- clamped to int32 range
 	}
 	if cfg.MaxIdle > 0 {
-		poolCfg.MinConns = int32(cfg.MaxIdle)
+		maxIdle := cfg.MaxIdle
+		if maxIdle > math.MaxInt32 {
+			maxIdle = math.MaxInt32
+		}
+		poolCfg.MinConns = int32(maxIdle) // #nosec G115 -- clamped to int32 range
 	}
 	if cfg.ConnMaxLifetime != "" {
 		d, err := time.ParseDuration(cfg.ConnMaxLifetime)

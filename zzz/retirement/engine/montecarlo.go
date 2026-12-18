@@ -300,7 +300,7 @@ func runMCPath(
 	income, expense, release, runwayLimit []Money, guardrail bool,
 	retIdx int, shockIdx int, shockFactor int64, shockClasses map[string]bool,
 ) mcPathResult {
-	rng := rand.New(rand.NewSource(seed + int64(pathIdx)*1000003))
+	rng := rand.New(rand.NewSource(seed + int64(pathIdx)*1000003)) // #nosec G404 -- deterministic Monte Carlo simulation PRNG
 	var liq [5]Money
 	copy(liq[:], initial)
 	n := len(expected)

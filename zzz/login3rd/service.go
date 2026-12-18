@@ -298,7 +298,7 @@ func (s *Service) CreateRemoteSession(ctx context.Context, accountID int64) (str
 				return prov.Verify(ctx, session)
 			},
 		}
-		go func() {
+		go func() { // #nosec G118 -- browser login flow intentionally continues after request returns
 			// 仅平台支持自动登录时才传入凭据；否则纯手动登录（用户手动操作，登录成功自动抓 cookie）
 			username := ""
 			pwd := ""

@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
+	"github.com/Allinost/go-backend-core/internal/pkg/reqctx"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
 	"github.com/gin-gonic/gin"
@@ -109,8 +110,8 @@ func (h *Handler) ListAccounts(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	uid := int64(c.GetUint("user_id"))
-	admin := h.rbac != nil && h.rbac.IsAdmin(uint(uid))
+	uid := reqctx.UserID(c)
+	admin := h.rbac != nil && h.rbac.IsAdmin(reqctx.UintFromInt64(uid))
 	items, err = h.svc.FilterReadableAccounts(c.Request.Context(), items, uid, admin)
 	if err != nil {
 		h.fail(c, err)
@@ -527,7 +528,7 @@ func (h *Handler) UpsertFxRate(c *gin.Context) {
 func userIDFromCtx(c *gin.Context) int64 {
 	if v, ok := c.Get("user_id"); ok {
 		if id, ok := v.(uint); ok {
-			return int64(id)
+			return reqctx.Int64FromUint(id)
 		}
 	}
 	return 0

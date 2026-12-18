@@ -228,14 +228,8 @@ func (m Money) MulFactor(f int64) Money {
 		return 0
 	}
 	neg := (m < 0) != (f < 0)
-	a := uint64(m)
-	if m < 0 {
-		a = uint64(-m)
-	}
-	b := uint64(f)
-	if f < 0 {
-		b = uint64(-f)
-	}
+	a := absUint64(int64(m))
+	b := absUint64(f)
 	hi, lo := bits.Mul64(a, b)
 	// 因子最大约 1e10，金额 uint64 最大约 9e18 => hi 约 5e8 < 1e10，保证 quotient 可放入 uint64
 	q, r := bits.Div64(hi, lo, uint64(factorScale))
@@ -245,7 +239,7 @@ func (m Money) MulFactor(f int64) Money {
 	if q > math.MaxInt64 {
 		q = math.MaxInt64
 	}
-	res := Money(q)
+	res := Money(q) // #nosec G115 -- clamped to MaxInt64 above
 	if neg {
 		res = -res
 	}
@@ -264,21 +258,27 @@ func (m Money) MulDiv(num, den int64) Money {
 		return 0
 	}
 	neg := (m < 0) != (num < 0) != (den < 0)
-	a := uint64(m.Abs())
-	b := uint64(num)
-	d := uint64(den)
-	if num < 0 {
-		b = uint64(-num)
-	}
-	if den < 0 {
-		d = uint64(-den)
-	}
+	a := absUint64(int64(m))
+	b := absUint64(num)
+	d := absUint64(den)
 	hi, lo := bits.Mul64(a, b)
+	if hi >= d {
+		if neg {
+			return -MoneyMax
+		}
+		return MoneyMax
+	}
 	q, r := bits.Div64(hi, lo, d)
 	if r >= (d+1)/2 {
 		q++
 	}
-	res := Money(q)
+	if q > math.MaxInt64 {
+		if neg {
+			return -MoneyMax
+		}
+		return MoneyMax
+	}
+	res := Money(q) // #nosec G115 -- clamped to MaxInt64 above
 	if neg {
 		res = -res
 	}
@@ -299,10 +299,7 @@ func (m Money) mulDivUint(num, den uint64) Money {
 		return 0
 	}
 	neg := m < 0
-	a := uint64(m)
-	if neg {
-		a = uint64(-m)
-	}
+	a := absUint64(int64(m))
 	// 先乘再除，128 位
 	hi, lo := bits.Mul64(a, num)
 	// 保证 hi < den；如果 hi >= den 则溢出饱和处理
@@ -316,11 +313,25 @@ func (m Money) mulDivUint(num, den uint64) Money {
 	if r >= (den+1)/2 {
 		q++
 	}
-	res := Money(q)
+	if q > math.MaxInt64 {
+		if neg {
+			return -MoneyMax
+		}
+		return MoneyMax
+	}
+	res := Money(q) // #nosec G115 -- clamped to MaxInt64 above
 	if neg {
 		res = -res
 	}
 	return res
+}
+
+// absUint64 返回 int64 的绝对值的无符号表示，MinInt64 也不会溢出。
+func absUint64(v int64) uint64 {
+	if v >= 0 {
+		return uint64(v) // #nosec G115 -- non-negative checked above
+	}
+	return uint64(-(v + 1)) + 1 // #nosec G115 -- -(v+1)+1 represents |MinInt64| exactly
 }
 
 // CompoundFactor 累计增长因子（1e-9 尺度）。

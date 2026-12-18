@@ -87,7 +87,7 @@ func (s *Service) RefreshQuotes(ctx context.Context) (*RefreshResult, error) {
 
 	// 行情刷新后联动检查价格告警（失败不影响刷新结果）
 	if res.Updated > 0 {
-		go func() {
+		go func() { // #nosec G118 -- detached alert scan must outlive the refresh request
 			actx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
 			if _, err := s.CheckPriceAlerts(actx); err != nil {

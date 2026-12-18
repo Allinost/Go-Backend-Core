@@ -3,6 +3,7 @@ package scheduler
 import (
 	"database/sql"
 	"fmt"
+	"sync"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -120,6 +121,7 @@ var _ Store = (*PostgresStore)(nil)
 
 // InMemoryStore 内存任务存储，适用于开发环境或单机测试
 type InMemoryStore struct {
+	mu       sync.RWMutex
 	tasks    []Task
 	taskLogs []TaskLog
 	taskSeq  uint // 任务自增 ID 序列
@@ -133,6 +135,8 @@ func NewInMemoryStore() *InMemoryStore {
 
 // CreateTask 在内存中创建新任务，自动分配 ID 并设置默认值
 func (s *InMemoryStore) CreateTask(t *Task) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	for _, existing := range s.tasks {
 		if existing.Name == t.Name {
 			return fmt.Errorf("scheduler: 任务 %s 已存在", t.Name)
@@ -161,6 +165,8 @@ func (s *InMemoryStore) CreateTask(t *Task) error {
 
 // UpdateTask 更新内存中的任务，仅覆盖非零字段
 func (s *InMemoryStore) UpdateTask(t *Task) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	for i, existing := range s.tasks {
 		if existing.ID == t.ID {
 			if t.Name != "" {
@@ -203,6 +209,8 @@ func (s *InMemoryStore) UpdateTask(t *Task) error {
 
 // DeleteTask 从内存中删除指定 ID 的任务
 func (s *InMemoryStore) DeleteTask(id uint) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	for i, t := range s.tasks {
 		if t.ID == id {
 			s.tasks = append(s.tasks[:i], s.tasks[i+1:]...)
@@ -214,6 +222,8 @@ func (s *InMemoryStore) DeleteTask(id uint) error {
 
 // GetTask 根据 ID 从内存中获取任务
 func (s *InMemoryStore) GetTask(id uint) (*Task, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	for _, t := range s.tasks {
 		if t.ID == id {
 			return &t, nil
@@ -224,6 +234,8 @@ func (s *InMemoryStore) GetTask(id uint) (*Task, error) {
 
 // ListTasks 返回内存中所有任务的副本
 func (s *InMemoryStore) ListTasks() ([]Task, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	result := make([]Task, len(s.tasks))
 	copy(result, s.tasks)
 	return result, nil
@@ -231,6 +243,8 @@ func (s *InMemoryStore) ListTasks() ([]Task, error) {
 
 // ListActiveTasks 返回所有状态为活跃的任务
 func (s *InMemoryStore) ListActiveTasks() ([]Task, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	result := make([]Task, 0)
 	for _, t := range s.tasks {
 		if t.Status == TaskStatusActive {
@@ -242,6 +256,8 @@ func (s *InMemoryStore) ListActiveTasks() ([]Task, error) {
 
 // CreateTaskLog 在内存中创建任务执行日志
 func (s *InMemoryStore) CreateTaskLog(l *TaskLog) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.logSeq++
 	l.ID = s.logSeq
 	if l.CreatedAt.IsZero() {
@@ -254,6 +270,8 @@ func (s *InMemoryStore) CreateTaskLog(l *TaskLog) error {
 
 // UpdateTaskLog 更新内存中的任务执行日志
 func (s *InMemoryStore) UpdateTaskLog(l *TaskLog) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	for i, existing := range s.taskLogs {
 		if existing.ID == l.ID {
 			s.taskLogs[i] = *l
@@ -265,6 +283,8 @@ func (s *InMemoryStore) UpdateTaskLog(l *TaskLog) error {
 
 // TaskLogs 根据任务 ID 查询日志，taskID 为 0 时返回全部日志
 func (s *InMemoryStore) TaskLogs(taskID uint) ([]TaskLog, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	result := make([]TaskLog, 0)
 	for _, l := range s.taskLogs {
 		if taskID == 0 || l.TaskID == taskID {

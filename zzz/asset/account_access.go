@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
+	"github.com/Allinost/go-backend-core/internal/pkg/reqctx"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	"github.com/gin-gonic/gin"
 )
@@ -17,8 +18,8 @@ func (m *Module) accountAccess(write bool) gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		uid := int64(c.GetUint("user_id"))
-		admin := m.rbac != nil && m.rbac.IsAdmin(uint(uid))
+		uid := reqctx.UserID(c)
+		admin := m.rbac != nil && m.rbac.IsAdmin(reqctx.UintFromInt64(uid))
 		var allowed bool
 		if write {
 			allowed, err = m.svc.CanWriteAccount(c.Request.Context(), id, uid, admin)
