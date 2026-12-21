@@ -16,9 +16,10 @@ func mustDay(t *testing.T, svc *Service, value string) DayInfo {
 
 func TestChinaCalendar2026HolidaysAndAdjustments(t *testing.T) {
 	svc := NewChinaService()
-	require.Equal(t, []int{2025, 2026}, svc.SupportedYears())
+	require.Equal(t, []int{2025, 2026, 2027}, svc.SupportedYears())
 	require.True(t, svc.Supported(2026))
-	require.False(t, svc.Supported(2027))
+	require.True(t, svc.Supported(2027))
+	require.False(t, svc.Supported(2028))
 
 	// 元旦 1/1-1/3 放假，1/4 周日调休上班
 	nyd := mustDay(t, svc, "2026-01-01")
@@ -27,7 +28,7 @@ func TestChinaCalendar2026HolidaysAndAdjustments(t *testing.T) {
 	require.False(t, nyd.IsWorkday)
 	require.Equal(t, "元旦", nyd.HolidayName)
 	require.True(t, nyd.Supported)
-	require.Equal(t, SourceChina2025_2026, nyd.Source)
+	require.Equal(t, SourceChina, nyd.Source)
 
 	makeup := mustDay(t, svc, "2026-01-04")
 	require.Equal(t, DayTypeAdjustedWorkday, makeup.DayType)
@@ -62,22 +63,48 @@ func TestChinaCalendar2026HolidaysAndAdjustments(t *testing.T) {
 	require.True(t, weekend.IsWeekend)
 }
 
+func TestChinaCalendar2027HolidaysAndAdjustments(t *testing.T) {
+	svc := NewChinaService()
+	// 2027 元旦 1/1-1/3（不调休）
+	require.True(t, mustDay(t, svc, "2027-01-01").IsHoliday)
+	require.True(t, mustDay(t, svc, "2027-01-03").IsHoliday)
+	require.False(t, mustDay(t, svc, "2027-01-04").IsHoliday)
+
+	// 春节 2/5-2/13，1/31、2/14 调休上班
+	spring := mustDay(t, svc, "2027-02-05")
+	require.True(t, spring.IsHoliday)
+	require.Equal(t, "春节", spring.HolidayName)
+	require.True(t, mustDay(t, svc, "2027-02-13").IsHoliday)
+	require.True(t, mustDay(t, svc, "2027-01-31").IsAdjustedWorkday)
+	require.True(t, mustDay(t, svc, "2027-02-14").IsAdjustedWorkday)
+
+	// 端午/中秋各 1 天；劳动节/国庆调休
+	require.True(t, mustDay(t, svc, "2027-06-09").IsHoliday)
+	require.False(t, mustDay(t, svc, "2027-06-10").IsHoliday)
+	require.True(t, mustDay(t, svc, "2027-09-15").IsHoliday)
+	require.True(t, mustDay(t, svc, "2027-05-08").IsAdjustedWorkday)
+	require.True(t, mustDay(t, svc, "2027-09-26").IsAdjustedWorkday)
+	require.True(t, mustDay(t, svc, "2027-10-09").IsAdjustedWorkday)
+	require.True(t, mustDay(t, svc, "2027-10-07").IsHoliday)
+}
+
 func TestChinaCalendarUnsupportedYearFallback(t *testing.T) {
 	svc := NewChinaService()
-	friday := mustDay(t, svc, "2027-01-01")
-	require.False(t, friday.Supported)
-	require.Equal(t, SourceWeekdayFallback, friday.Source)
-	require.Equal(t, DayTypeWorkday, friday.DayType)
-	require.True(t, friday.IsWorkday)
-	require.False(t, friday.IsHoliday)
+	monday := mustDay(t, svc, "2028-01-03")
+	require.False(t, monday.Supported)
+	require.Equal(t, SourceWeekdayFallback, monday.Source)
+	require.Equal(t, DayTypeWorkday, monday.DayType)
+	require.True(t, monday.IsWorkday)
+	require.False(t, monday.IsHoliday)
 
-	saturday := mustDay(t, svc, "2027-01-02")
+	saturday := mustDay(t, svc, "2028-01-01")
 	require.Equal(t, DayTypeWeekend, saturday.DayType)
 	require.False(t, saturday.IsWorkday)
 	require.True(t, saturday.IsWeekend)
 }
 
-func TestChinaCalendarMonthHolidaysAndParse(t *testing.T) {	svc := NewChinaService()
+func TestChinaCalendarMonthHolidaysAndParse(t *testing.T) {
+	svc := NewChinaService()
 	month, err := svc.Month(2026, 2)
 	require.NoError(t, err)
 	require.Len(t, month, 28)

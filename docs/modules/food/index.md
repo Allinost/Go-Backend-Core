@@ -43,7 +43,7 @@ GET    /api/v1/zzz-food/offers/calendar/low-price
 
 - 渠道：`groupbuy` / `delivery` / `dinein`。
 - 可用规则：周几（1=周一...7=周日）、餐段（breakfast/lunch/dinner/late_night）、工作日/周末/节假日、时段、有效期。
-- 节假日判定复用基础日历 `docs/modules/calendar/index.md`（内置 2025/2026 中国法定节假日与调休上班安排，未收录年份按工作日兜底）。
+- 节假日判定复用基础日历 `docs/modules/calendar/index.md`（内置 2025/2026/2027 中国法定节假日与调休上班安排，未收录年份按工作日兜底）。
 - 筛选：关键词、店铺/分店、渠道、平台、价格区间、省/市/区、指定日期、餐段、周几。
 - 今日推荐：按评分降序、价格升序；返回未来 7 天可用日期。
 - 低价日历：按天返回最低可用价；无可用优惠返回 `available=false`，并附带基础日历字段（`day_type`/`is_workday`/`is_holiday`/`holiday_name`）。
@@ -51,7 +51,7 @@ GET    /api/v1/zzz-food/offers/calendar/low-price
 - 规则语义：规则之间 OR；单规则内周几/餐段/工作日/周末/节假日/有效期 AND。
   - `workday`：法定工作日（含调休上班日，不含法定节假日）；
   - `weekend`：自然周六/周日；
-  - `holiday`：法定节假日（已接入基础日历 `internal/services/calendar`，内置 2025/2026 数据，未收录年份按周一至周五兜底）。
+  - `holiday`：法定节假日（已接入基础日历 `internal/services/calendar`，内置 2025/2026/2027 数据，未收录年份按周一至周五兜底）。
 
 ### 1.2.1 美食历史（已吃记录）
 

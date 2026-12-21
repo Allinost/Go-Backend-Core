@@ -61,7 +61,7 @@ func TestHandlerDayAndMonth(t *testing.T) {
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/calendar/meta", nil))
 	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `"supported_years":[2025,2026]`)
+	require.Contains(t, w.Body.String(), `"supported_years":[2025,2026,2027]`)
 }
 
 func TestRegisterActions(t *testing.T) {

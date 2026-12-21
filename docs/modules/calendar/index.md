@@ -2,7 +2,7 @@
 
 > 代码：`internal/services/calendar`（无状态服务） + `internal/modules/calendar`（HTTP/MCP 入口）
 > 路由：`/api/v1/calendar`
-> 内置数据：2025、2026 年中国国务院办公厅法定节假日与调休上班安排
+> 内置数据：2025、2026、2027 年中国国务院办公厅法定节假日与调休上班安排
 > 迁移：无（节假日数据随代码内置，不建表、不依赖数据库）
 
 ## 1. 定位
@@ -44,7 +44,7 @@
 
 ## 4. 数据来源与维护
 
-- 内置数据：`def2025`（2025 年放假安排）、`def2026`（国办发明电〔2025〕7 号，2026 年放假安排）。
+- 内置数据：`def2025`（2025 年放假安排）、`def2026`（国办发明电〔2025〕7 号，2026 年放假安排）、`def2027`（国办发明电〔2026〕10 号，2027 年放假安排）。
 - 年度更新：新一年度放假安排发布后，在 `internal/services/calendar/calendar.go` 增加 `defYYYY` 并在 `NewChinaService` 中注册，同步补充测试与本文档。
 - 不提供在线抓取，不依赖外部网络，确保离线/家庭服务器场景可用。
 
@@ -71,6 +71,6 @@
 
 ## 7. 测试
 
-- 单测：`internal/services/calendar/calendar_test.go`（2026 节假日/调休、普通工作日/周末、未收录年份兜底、月度/范围/节假日区间、参数校验）、`internal/modules/calendar/calendar_test.go`（HTTP handler、MCP 动作注册与调用）。
+- 单元测试：`internal/services/calendar/calendar_test.go`（2026/2027 节假日/调休、普通工作日/周末、未收录年份兜底、月度/范围/节假日区间、参数校验）、`internal/modules/calendar/calendar_test.go`（HTTP handler、MCP 动作注册与调用）。
 - 美食联动：`zzz/food/availability_test.go`（节假日规则、调休工作日、低价日历日历元数据）。
 - 回归：`go test ./internal/services/calendar ./internal/modules/calendar ./zzz/food`、`go vet ./...`、`go build ./...`。

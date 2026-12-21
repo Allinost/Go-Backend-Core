@@ -1,5 +1,5 @@
 // Package calendar 提供基础日历能力：中国法定节假日、调休上班、工作日/周末/节假日判定。
-// 数据按年内置（2025、2026 国务院办公厅放假安排）；未收录年份按标准周一至周五工作日兜底并标记 supported=false。
+// 数据按年内置（2025、2026、2027 国务院办公厅放假安排）；未收录年份按标准周一至周五工作日兜底并标记 supported=false。
 package calendar
 
 import (
@@ -15,7 +15,7 @@ const (
 	DayTypeWeekend         = "weekend"
 	DayTypeHoliday         = "holiday"
 
-	SourceChina2025_2026 = "builtin_cn_2025_2026"
+	SourceChina           = "builtin_cn_2025_2027"
 	SourceWeekdayFallback = "weekday_fallback"
 
 	dateLayout = "2006-01-02"
@@ -95,6 +95,26 @@ var def2026 = yearDef{
 	},
 }
 
+// 2027 年国务院办公厅放假安排（国办发明电〔2026〕10号）。
+var def2027 = yearDef{
+	Holidays: []holidayDef{
+		{"元旦", "2027-01-01", "2027-01-03"},
+		{"春节", "2027-02-05", "2027-02-13"},
+		{"清明节", "2027-04-03", "2027-04-05"},
+		{"劳动节", "2027-05-01", "2027-05-05"},
+		{"端午节", "2027-06-09", "2027-06-09"},
+		{"中秋节", "2027-09-15", "2027-09-15"},
+		{"国庆节", "2027-10-01", "2027-10-07"},
+	},
+	Workdays: []holidayDef{
+		{"春节调休上班", "2027-01-31", "2027-01-31"},
+		{"春节调休上班", "2027-02-14", "2027-02-14"},
+		{"劳动节调休上班", "2027-05-08", "2027-05-08"},
+		{"国庆节调休上班", "2027-09-26", "2027-09-26"},
+		{"国庆节调休上班", "2027-10-09", "2027-10-09"},
+	},
+}
+
 // Service 无状态日历服务（内置数据不可变，可并发安全使用）。
 type Service struct {
 	holidays       map[string]string
@@ -112,9 +132,9 @@ func NewChinaService() *Service {
 		holidays: make(map[string]string),
 		adjusted: make(map[string]string),
 		ranges:   make(map[int][]HolidayRange),
-		source:   SourceChina2025_2026,
+		source:   SourceChina,
 	}
-	for year, def := range map[int]yearDef{2025: def2025, 2026: def2026} {
+	for year, def := range map[int]yearDef{2025: def2025, 2026: def2026, 2027: def2027} {
 		s.supportedYears = append(s.supportedYears, year)
 		for _, h := range def.Holidays {
 			start, err1 := time.ParseInLocation(dateLayout, h.Start, time.Local)
