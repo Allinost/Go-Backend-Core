@@ -41,6 +41,15 @@
 
 业务错误使用稳定错误码并映射 HTTP：`wellness.profile_not_found`/`budget_not_found`/`scenario_not_found`/`subject_not_found` → 404，`profile_forbidden`/`subject_forbidden` → 403，参数校验错误统一 400。Swagger 注释已随 `api/swagger` 重新生成。
 
+### 3.1 OpenClaw / MCP 集成动作（2026-12-21 同步）
+
+`zzz/wellness/integration_actions.go` 已注册 14 个动作到 `integration` 动作网关，MCP 工具名将 `.` 转为 `_`：
+
+- 只读（`owner:read`）：`wellness_profiles_list`、`wellness_profile_get`、`wellness_budgets_list`、`wellness_scenarios_list`、`wellness_retirement_suggestions`
+- 写入（`owner:write`，`Mutating=true`）：`wellness_profile_create/update/delete`、`wellness_budget_create/update/delete`、`wellness_scenario_create/update/delete`
+- 财务健康 `finance.health.findings` 可传 `category=wellness` 读取 M3 只读检查；`finance.health.dismissals/dismiss/fix` 继续处理 finding。
+- 动作目录详见 [集成 MCP 文档](../integration/mcp.md) 与 [wfo-tools](../integration/wfo-tools.md)；生产部署后通过 `GET /api/v1/integration/actions` 或 MCP `tools/list` 复核动作数量（原 110 + wellness 14）。
+
 ## 4. 退休规划适配（M2）
 
 - `wellness.Service.RetirementHealthRisk(ctx, subjectID, scope)` 聚合当前用户可访问档案中最新预算（按 `as_of DESC, updated_at DESC`）与同档案默认/最新启用情景，返回固定精度医疗/长期照护月预算、起始年龄、健康寿命年限、失重持续年数、来源、质量与警告；无数据返回 `(nil, nil)`。

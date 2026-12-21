@@ -73,6 +73,27 @@
 | `backup.export.create` | owner:write | 是 | 创建模块化导出任务，参数 `{modules?}` |
 | `backup.restore.dry_run` | owner:write | 是 | 只读恢复 dry-run 校验，参数 `{manifest_key, password?}` |
 
+### 2.7 个人健康管理（`zzz/wellness`，2026-12-21 同步）
+
+| 动作 | 作用域 | 写 | 说明 |
+|---|---|---|---|
+| `wellness.profiles.list` | owner:read | 否 | 健康档案列表，参数 `{page?, page_size?, subject_id?, keyword?}` |
+| `wellness.profile.get` | owner:read | 否 | 档案详情，参数 `{id}` |
+| `wellness.profile.create` | owner:write | 是 | 创建档案，参数 `CreateProfileReq` |
+| `wellness.profile.update` | owner:write | 是 | 更新档案，参数 `{id, ...UpdateProfileReq}` |
+| `wellness.profile.delete` | owner:write | 是 | 软删除档案及子预算/情景，参数 `{id}` |
+| `wellness.budgets.list` | owner:read | 否 | 预算列表，参数 `{page?, page_size?, profile_id?, subject_id?}` |
+| `wellness.budget.create` | owner:write | 是 | 创建医疗/长期照护预算，参数 `CreateBudgetReq` |
+| `wellness.budget.update` | owner:write | 是 | 更新预算，参数 `{id, ...UpdateBudgetReq}` |
+| `wellness.budget.delete` | owner:write | 是 | 删除预算，参数 `{id}` |
+| `wellness.scenarios.list` | owner:read | 否 | 健康寿命情景列表，参数 `{page?, page_size?, profile_id?, subject_id?}` |
+| `wellness.scenario.create` | owner:write | 是 | 创建情景，参数 `CreateScenarioReq` |
+| `wellness.scenario.update` | owner:write | 是 | 更新情景，参数 `{id, ...UpdateScenarioReq}` |
+| `wellness.scenario.delete` | owner:write | 是 | 删除情景，参数 `{id}` |
+| `wellness.retirement_suggestions` | owner:read | 否 | 只读退休事件建议，参数 `{id, start_month?}`；不写退休方案 |
+
+财务健康 `finance.health.findings` 已支持 `category=wellness` 只读分类（档案不完整/预算未确认/保险保障参考缺口）。
+
 ---
 
 ## 3. 注册与调用路径
@@ -86,6 +107,6 @@
 
 ## 4. 测试状态
 
-- 单元测试：`zzz/financehealth/integration_actions_test.go`、`zzz/goals/integration_actions_test.go`、`zzz/wealth/integration_actions_test.go`、`zzz/rebalance/integration_actions_test.go`、`internal/modules/backup/integration_actions_test.go` 验证动作注册、作用域与 Mutating 标记；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./internal/modules/backup` 通过。
+- 单元测试：`zzz/financehealth/integration_actions_test.go`、`zzz/goals/integration_actions_test.go`、`zzz/wealth/integration_actions_test.go`、`zzz/rebalance/integration_actions_test.go`、`internal/modules/backup/integration_actions_test.go`、`zzz/wellness/integration_actions_test.go` 验证动作注册、作用域与 Mutating 标记；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./zzz/wellness ./internal/modules/backup` 通过。2026-12-21 新增 wellness 14 个动作（原集成动作目录 110 个，预计发布后 124 个；以实际 `/integration/actions` 为准）。
 - 生产验收（2026-12-17 通过）：`GET /integration/actions` 返回 110 个动作，包含 financehealth/goals/wealth/rebalance/backup/observability 全部新动作；创建 `UATPROD-` `owner:read` OpenClaw API Key（id=14）调用 MCP `tools/list` 返回 55 个工具（含 `goals_list`/`wealth_overview`/`observability_status`/`backup_modules_list` 等），`tools/call` 调用 `wealth_overview` 成功（`isError=false`）；验收后删除 API Key，残留 0；管理员生产动作目录页面回归通过。
 - 前端动作目录（本地实现）：`Go-Frontend-Core` 集成管理新增「动作目录」页签，读取 `GET /api/v1/integration/actions`，支持按动作名/说明关键字、作用域（owner:read/owner:write）与只读/写入类型筛选，展示作用域、`mutating` 标记、MCP 工具名（`.` 转 `_`）与参数 Schema JSON；本地 `npm run typecheck`、`npm run build`（12.87s，1608 modules）通过；真实页面联调与权限验收待网络恢复后执行。

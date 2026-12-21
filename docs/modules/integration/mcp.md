@@ -300,6 +300,27 @@ curl -s -X POST http://gobackendcore:29090/api/v1/integration/mcp \
 | `food_stored_value_txn` | `owner:write` | 储值卡充值/消费/退款/退卡/调整 |
 | `food_recipe_list` | `owner:read` | 菜谱/菜单 |
 
+个人健康管理模块（`zzz/wellness`，2026-12-21 新同步）注册的 MCP 工具：
+
+| 工具名 | 作用域 | 说明 |
+|---|---|---|
+| `wellness_profiles_list` | `owner:read` | 健康档案列表（分页/主体/关键词过滤） |
+| `wellness_profile_get` | `owner:read` | 健康档案详情，参数 `{id}` |
+| `wellness_profile_create` | `owner:write` | 创建健康档案（最小化规划信息，不保存病历/影像原文） |
+| `wellness_profile_update` | `owner:write` | 更新健康档案，参数 `{id, ...UpdateProfileReq}` |
+| `wellness_profile_delete` | `owner:write` | 软删除健康档案并级联软删除预算/情景，参数 `{id}` |
+| `wellness_budgets_list` | `owner:read` | 医疗/长期照护预算列表（可按 profile_id/subject_id 过滤） |
+| `wellness_budget_create` | `owner:write` | 创建预算假设（金额固定 4 位小数，含起始年龄/通胀率/数据质量/来源） |
+| `wellness_budget_update` | `owner:write` | 更新预算，参数 `{id, ...UpdateBudgetReq}` |
+| `wellness_budget_delete` | `owner:write` | 删除健康预算，参数 `{id}` |
+| `wellness_scenarios_list` | `owner:read` | 健康寿命情景列表（默认优先） |
+| `wellness_scenario_create` | `owner:write` | 创建健康寿命情景（健康寿命年限/照护持续年数/启用/默认） |
+| `wellness_scenario_update` | `owner:write` | 更新健康寿命情景，参数 `{id, ...UpdateScenarioReq}` |
+| `wellness_scenario_delete` | `owner:write` | 删除健康寿命情景，参数 `{id}` |
+| `wellness_retirement_suggestions` | `owner:read` | 只读生成医疗/长期照护退休现金流事件建议，参数 `{id, start_month?}`；不自动写入退休方案 |
+
+财务健康模块 `finance.health.findings` 支持 `category=wellness`，返回 `wellness.profile_incomplete` / `wellness.budget_unconfirmed` / `wellness.insurance_coverage_gap` 等只读建议。
+
 示例：OpenClaw 写一笔分类支出
 
 ```json

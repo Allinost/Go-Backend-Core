@@ -9,6 +9,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/modules"
 	coreAuth "github.com/Allinost/go-backend-core/internal/modules/auth"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
+	"github.com/Allinost/go-backend-core/internal/services/action"
 	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
 	"github.com/gin-gonic/gin"
 )
@@ -48,6 +49,16 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.h = NewHandler(m.svc, m.rbac)
 	if err := SeedPermissions(m.rbac); err != nil {
 		return err
+	}
+	type actionProvider interface {
+		Actions() *action.Registry
+	}
+	if provider, ok := modules.Get("integration").(actionProvider); ok {
+		if registry := provider.Actions(); registry != nil {
+			if err := RegisterActions(registry, m.svc); err != nil {
+				logger.Error().Err(err).Msg("wellness: 注册集成动作失败")
+			}
+		}
 	}
 	logger.Info().Msg("wellness: 个人健康管理模块初始化完成")
 	return nil
