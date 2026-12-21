@@ -612,6 +612,8 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | RET-11 | 真实券商脱敏对账单验证与 SQL/XSS/依赖安全扫描闭环 | 部分完成（本地解析/PG/规则与 CI 代码完成；待服务端工具执行与真实脱敏样本终验） | 新增脱敏券商对账单样本 `zzz/ia/testdata/statements/{tonghuashun_sanitized.csv,citic_sanitized.csv,guojin_sanitized.tsv}`（同花顺/中信/国金样式，UTF-8 BOM/中文表头/斜杠日期/TSV/GBK，全为 `UATPROD-` 前缀）；解析器增强表头 BOM/空白/`(元)` 后缀归一与常见基金/两融/红利/银证流水别名；`TestSanitizedBrokerStatementFixturesParse` 与 `TestSanitizedBrokerStatementsImportAndReconcilePostgres`（73.23s：导入创建/重复跳过/持仓 600000=1000、000001=300、600519=60、510300=700、8 笔确认流水、SQL/XSS 载荷仅作参数值落库且 JSON 转义）通过；新增 `scripts/security-scan.sh`、`.semgrep/sql-xss.yml`、`make security-scan` 与 `.github/workflows/verify.yml` 的 security job（gosec + govulncheck + Semgrep，报告输出 `security-reports/` 不入库）；本地无 gosec/govulncheck/semgrep，需在服务器/CI 执行并按报告修复闭环。 |
 | M3-01 | wellness 跨模块洞察：FinanceHealth 只读检查与退休事件建议 | 本机通过（单测/构建）；PG 待网络恢复 | 新增 `zzz/financehealth/wellness_checks.go`：`CategoryWellness` + `wellness.profile_incomplete`/`wellness.budget_unconfirmed`/`wellness.insurance_coverage_gap`（owner+主体成员隔离、不自动改保单/方案）；`zzz/wellness` 新增 `GET /profiles/:id/retirement-suggestions?start_month=` 只读返回 `medical`/`long_term_care` 现金流事件建议、来源/质量/健康寿命情景/警告与免责声明，不写入退休方案；单测 `TestWellnessProfileScopeFilter`/`TestWellnessBudgetIssues`/`TestWellnessInsuranceGap`/`TestBuildRetirementSuggestions` 通过；`go build`/`go vet`/`go test -short ./zzz/financehealth ./zzz/wellness` 通过；PG 用例 `TestFinanceHealthWellnessCheckersPostgres`/`TestWellnessRetirementSuggestionsPostgres` 已编写，待 `TEST_DATABASE_URL` 网络恢复后执行；前端 `WellnessTab.vue` 新增退休事件建议只读卡片、`src/api/wellness.ts` 类型/接口、FinanceHealth `retirement`/`wellness` 分类标签与 `/asset?tab=wellness` 跳转映射，`npm run typecheck`/`build` 通过（生产网络恢复后真实页面复验）。 |
 
+| RET-16-LOCAL | 本地安全扫描与依赖漏洞修复 | 通过（gosec/govulncheck）；Semgrep 待服务端/CI | 安装 gosec/govulncheck 本地执行：gosec high/medium 0 issues；govulncheck 从 8 项可达漏洞（stdlib/go1.26.4、x/net v0.62.0、gobwas/ws v1.4.0、klauspost/compress v1.18.6、grpc、x/image、quic-go、ollama 8 项）修复为 0 vulnerabilities found；升级 `go 1.26.12` 及依赖、重写 `internal/services/ai/ollama.go` 为标准库 HTTP 客户端并移除 ollama SDK；新增 `ollama_test.go`（httptest 覆盖 chat/stream/embed/models/错误校验），`go build`/`go vet`/`go test -short -p 1 ./...` 通过；`scripts/security-scan.sh` 改用 stdout 重定向生成 gosec 报告并限定生产包路径。 |
+
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |
@@ -745,6 +747,7 @@ make security-scan
 - `Semgrep`：`.semgrep/sql-xss.yml` 专用 SQL 注入/XSS 规则，报告 `security-reports/semgrep.json`。
 - `.github/workflows/verify.yml` 已加入手动触发的 `security` job 并上传报告；任一工具失败或发现风险时脚本非 0 退出，修复后重跑形成闭环。`security-reports/` 已加入 `.gitignore`。
 - 真实券商脱敏对账单验证可在服务器上用同花顺/中信/国金等导出的脱敏文件走 `/zzz-ia/import/transactions`（见 7.1 API 账号与前缀约定），样本参考 `zzz/ia/testdata/statements/`；只使用脱敏数据且不得写入非 `UATPROD-` 业务数据。
+- 本地执行记录（2026-12-21，Windows 无 semgrep）：安装 gosec/govulncheck 后，`gosec -severity high -confidence medium -fmt=json ./zzz/... ./internal/... ./cmd/... ./pkg/...` 输出 `Stats.found=0`、`Issues=[]`；`govulncheck ./...` 从 8 项可达漏洞修复为 **0 vulnerabilities found**（Go 工具链升级 `go 1.26.12`，升级 `golang.org/x/net@v0.64.0`、`github.com/gobwas/ws@v1.5.0`、`github.com/klauspost/compress@v1.20.3`、`google.golang.org/grpc@v1.83.1`、`golang.org/x/image@v0.47.0`、`github.com/quic-go/quic-go@v0.64.1`，并将 `OllamaProvider` 改为标准库 HTTP 实现移除 `github.com/ollama/ollama` SDK）；`go build`/`go vet`/`go test -short` 通过；Semgrep 仍需在含 Python/CLI 的服务端或 CI 执行。
 
 ## 8. 验收标准
 

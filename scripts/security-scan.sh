@@ -11,9 +11,9 @@ status=0
 
 echo "==> gosec SAST (SQL injection / unsafe patterns)"
 if command -v gosec >/dev/null 2>&1; then
-  rm -f "$REPORT_DIR/gosec.json"
-  # 不使用 -quiet：gosec 在 -quiet 且无问题时不会写出 JSON 报告文件。
-  if ! gosec -severity high -confidence medium -fmt=json -out="$REPORT_DIR/gosec.json" ./...; then
+  rm -f "$REPORT_DIR/gosec.json" "$REPORT_DIR/gosec.stderr"
+  # 直接将 JSON 写 stdout（-out 在无问题时可能不落盘），并显式限定生产包路径避免扫描 .tmp 临时脚本。
+  if ! gosec -severity high -confidence medium -fmt=json ./zzz/... ./internal/... ./cmd/... ./pkg/... >"$REPORT_DIR/gosec.json" 2>"$REPORT_DIR/gosec.stderr"; then
     echo "gosec 发现高风险问题或执行失败，查看 $REPORT_DIR/gosec.json"
     status=1
   fi
@@ -37,7 +37,7 @@ fi
 echo "==> Semgrep SQL/XSS rules"
 if command -v semgrep >/dev/null 2>&1; then
   rm -f "$REPORT_DIR/semgrep.json"
-  if ! SEMGREP_SEND_METRICS=off semgrep scan --config .semgrep/sql-xss.yml --json --output "$REPORT_DIR/semgrep.json" --error --metrics=off .; then
+  if ! SEMGREP_SEND_METRICS=off semgrep scan --config .semgrep/sql-xss.yml --json --output "$REPORT_DIR/semgrep.json" --error --metrics=off --exclude .tmp --exclude security-reports --exclude reports --exclude backups .; then
     echo "Semgrep 发现 SQL/XSS 风险或执行失败，查看 $REPORT_DIR/semgrep.json"
     status=1
   fi
