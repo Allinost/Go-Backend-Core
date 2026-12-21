@@ -610,4 +610,65 @@ func (s *Service) ReimportImportRow(ctx context.Context, id int64, item *ImportT
 	return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, nil
 }
 
+func (s *Service) BatchReviewImportRows(ctx context.Context, req *BatchImportReviewReq, actor string) (*BatchImportReviewResp, error) {
+	if req == nil || len(req.IDs) == 0 {
+		return nil, NewIAError(ErrInvalidParams, "ids 不能为空")
+	}
+	action := strings.ToLower(strings.TrimSpace(req.Action))
+	if action != "confirm" && action != "ignore" {
+		return nil, NewIAError(ErrInvalidParams, "action 仅支持 confirm/ignore")
+	}
+	if len(req.IDs) > 200 {
+		return nil, NewIAError(ErrInvalidParams, "单次批量复核最多 200 行")
+	}
+	note := strings.TrimSpace(req.Note)
+	seen := make(map[int64]bool, len(req.IDs))
+	ids := make([]int64, 0, len(req.IDs))
+	for _, id := range req.IDs {
+		if id <= 0 {
+			return nil, NewIAError(ErrInvalidParams, "行 ID 必须是正整数")
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	resp := &BatchImportReviewResp{
+		Action: action,
+		Total:  len(ids),
+		Items:  make([]BatchImportReviewItem, 0, len(ids)),
+	}
+	for _, id := range ids {
+		var ar *ImportReviewActionResp
+		var err error
+		if action == "confirm" {
+			ar, err = s.ConfirmImportRow(ctx, id, note, actor)
+		} else {
+			ar, err = s.IgnoreImportRow(ctx, id, note, actor)
+		}
+		item := BatchImportReviewItem{ID: id, OK: err == nil}
+		if ar != nil {
+			row := ar.Row
+			item.Row = &row
+			item.Status = row.Status
+		}
+		if err != nil {
+			item.Message = importRowErrorMessage(err)
+			resp.Failed++
+		} else {
+			resp.Succeeded++
+			if action == "confirm" && item.Status == ImportRowDuplicate {
+				item.Message = "重复交易，未新增流水"
+			} else if action == "confirm" {
+				item.Message = "已确认导入"
+			} else {
+				item.Message = "已忽略"
+			}
+		}
+		resp.Items = append(resp.Items, item)
+	}
+	return resp, nil
+}
+
 var _ = sql.ErrNoRows

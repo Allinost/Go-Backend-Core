@@ -271,6 +271,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	// 导入待复核队列
 	r.GET("/import/review/batches", m.h.ListImportBatches)
 	r.GET("/import/review/batches/:id", m.h.GetImportBatch)
+	r.POST("/import/review/batch", m.h.BatchReviewImportRows)
 	r.GET("/import/review/rows", m.h.ListImportReviewRows)
 	r.GET("/import/review/rows/:id", m.h.GetImportReviewRow)
 	r.POST("/import/review/rows/:id/confirm", m.h.ConfirmImportRow)

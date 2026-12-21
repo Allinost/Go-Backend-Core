@@ -90,6 +90,7 @@ POST   /api/v1/zzz-food/stored-values/:id/transactions
 - 流水类型：`recharge` 充值、`consume` 消费、`refund` 退款、`withdraw` 退卡、`adjust` 调整。
 - 充值同时增加余额/本金；消费/退卡校验余额；调整支持正负；余额不允许为负。
 - 余额/本金/赠送、币种、有效期、状态、备注。
+- 前端储值卡卡片对 active 且余额 > 0 的卡片标注到期状态（已过期/今天到期/30 天内到期），并支持通过 FinanceHealth `food.stored_value_expiring` 只读提示跳转 `/modules/zzz/food?tab=stored`。
 - 流水与卡片余额在同一数据库事务内更新。
 
 ### 1.4 标签

@@ -119,3 +119,28 @@ type ImportReviewActionResp struct {
 	Row   ImportReviewRow `json:"row"`
 	Batch ImportBatch     `json:"batch"`
 }
+
+// BatchImportReviewReq 批量确认/忽略导入待复核行请求。
+type BatchImportReviewReq struct {
+	IDs    []int64 `json:"ids"`
+	Action string  `json:"action"`
+	Note   string  `json:"note"`
+}
+
+// BatchImportReviewItem 批量复核单行结果。
+type BatchImportReviewItem struct {
+	ID      int64            `json:"id"`
+	OK      bool             `json:"ok"`
+	Status  string           `json:"status,omitempty"`
+	Message string           `json:"message,omitempty"`
+	Row     *ImportReviewRow `json:"row,omitempty"`
+}
+
+// BatchImportReviewResp 批量复核汇总（单行失败不影响其他行）。
+type BatchImportReviewResp struct {
+	Action    string                  `json:"action"`
+	Total     int                     `json:"total"`
+	Succeeded int                     `json:"succeeded"`
+	Failed    int                     `json:"failed"`
+	Items     []BatchImportReviewItem `json:"items"`
+}

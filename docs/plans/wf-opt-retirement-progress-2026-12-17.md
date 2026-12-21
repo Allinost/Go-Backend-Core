@@ -168,3 +168,17 @@
 - **其他优化**：
   - 美食店铺标签前端管理弹窗接入 `merchant-tags` API（新增/编辑/删除/排序、类型标签、刷新店铺聚合 `pros/cons`）；同步 `src/api/food.ts`、`src/types/food.ts`、美食文档。
 - **本地验证**：`go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 -timeout 600s ./...` 通过；前端 `npm run typecheck`、`npm run build` 通过；`gosec -severity high -confidence medium` 0 issues；`govulncheck ./...` 0 vulnerabilities found。Semgrep/PG/生产部署仍待网络与 CI/服务器。
+
+---
+
+## 7. 2026-12-21 功能性优化（各模块阅读后补强）
+
+- **IA 导入复核批量处理 + MCP 补全**：
+  - 新增 `POST /api/v1/zzz-ia/import/review/batch`：`{ids, action:'confirm'|'ignore', note?}`，最多 200 行、重复 ID 去重、逐行复用单行确认/忽略逻辑，单行失败不阻断其他行，返回 `{action,total,succeeded,failed,items[]}`；重复交易确认明确返回未新增流水提示。
+  - IA MCP 新增 7 个动作：`ia.import.review.batches/rows/row.get/confirm/ignore/reimport/batch`，补齐待复核队列读写闭环。
+  - 前端 `ImportReviewView.vue` 复核明细增加复选框、全选/清空、批量确认导入/批量忽略按钮与结果汇总；Swagger 补全 8 个导入复核路由注释；文档/测试矩阵/动作目录同步。
+- **FinanceHealth 储值卡到期/余额提示**：
+  - 新增只读检查 `food.stored_value_expiring`（`zzz/financehealth/food_checks.go`）：余额 >0 且在 30 天内到期或已过期的 active 储值卡，输出余额/到期日/剩余天数（已过期/今天到期/N 天后到期），不自动修改余额或状态；`NavigateTo=/food?tab=stored`。
+  - 前端 FinanceHealth 跳转映射补充 `/food?tab=stored`；美食页读取 `?tab=` 初始页签并展示储值卡临期/过期标签。
+- **模块阅读结论**：投资分析、资产、美食、健康、运维等模块已按现有文档逐项核对，本轮优先补齐“导入复核批量闭环”和“储值卡到期只读洞察”，避免与 Observability 已有导入待复核统计重复。
+- **验证**：本地全量 `go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 -timeout 600s ./...`、前端 `npm run typecheck`/`build`、`gosec`/`govulncheck` 通过；PG/真实页面与生产部署仍待网络恢复。

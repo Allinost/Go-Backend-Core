@@ -56,6 +56,7 @@
 | POST | `/import/review/rows/:id/confirm` | 确认导入待复核行；body 可选 `{ "note": "" }`；重复交易标记 `duplicate` 不重复写入 |
 | POST | `/import/review/rows/:id/ignore` | 忽略待复核行；body 可选 `{ "note": "" }` |
 | POST | `/import/review/rows/:id/reimport` | 提交修正后的 `ImportTransactionItem`，页面重新解析并尝试导入 |
+| POST | `/import/review/batch` | 批量确认/忽略待复核行；body `{ "ids": [1,2], "action": "confirm", "note": "" }`（`action` 支持 `confirm`/`ignore`，单次最多 200 行，重复 ID 去重） |
 
 修正重导请求体字段（与既有 JSON 导入一致）：
 
@@ -83,6 +84,7 @@
 - `confirm` 若发现同一交易元组已存在：行状态改为 `duplicate`，追加重复警告，不重复写入。
 - `reimport` 解析失败时保留提交的修正内容在 `parsed`、更新 `errors` 并返回参数错误；成功/重复/失败都会刷新批次统计。
 - `ignore` 仅允许 `needs_review` 行；`confirm` 仅允许 `needs_review`（已确认行幂等返回）；`reimport` 允许 `needs_review` 或 `ignored` 行；非法状态返回冲突。
+- 批量复核逐行复用单行确认/忽略逻辑，单行失败不阻断其他行，返回 `{action,total,succeeded,failed,items:[{id,ok,status,message,row?}]}`；重复交易确认的 `message` 明确提示未新增流水。
 - 批次状态在每次行变更后按行状态重新聚合：仍有 `needs_review` → `pending_review`，否则 `completed`。
 - 复核接口错误映射：批次/行不存在 → 404；状态冲突 → 409；参数/解析/缺标的/写入失败等 → 400 或既有业务错误映射。
 
@@ -98,3 +100,4 @@
 - 已通过（2026-12-16 网络恢复后，随 `./zzz/ia` PG 套件 `-p 1` 执行 399.2s 全通过）：`TestImportReviewQueuePostgres` 覆盖导入批次/重复/坏日期/缺标的行、待复核列表、修正重导成功、缺标的确认失败、忽略与批次统计刷新。
 - 尚未部署生产，未执行生产接口与前端待复核页面验收；前端页面本地实现见下条，真实页面回归待网络恢复。
 - 前端导入待复核页签（WFO-13，本地实现）：`Go-Frontend-Core` `631c348` 新增 `ImportReviewView.vue`、类型/API 封装，并在「数据与任务」增加「导入待复核」Tab（`review` 路由兼容）。页面覆盖批次列表/账户与状态筛选/分页、复核明细（按批次、状态、账户筛选，展示解析字段、错误/警告、复核信息）、确认导入/忽略（带备注）/修正重导（编辑解析字段后提交），以及确认导入后按后端返回的 `duplicate` 提示；`ImportView` 导入结果补充 `batch_id/pending_review` 展示与「去复核」跳转。本地 `npm run typecheck`、`npm run build`（12.31s，1567 modules）通过；真实页面操作与生产/开发库联调验收待网络恢复后执行。
+- 2026-12-21 批量复核增强：新增 `POST /import/review/batch` 与 7 个 MCP 动作（`ia.import.review.batches/rows/row.get/confirm/ignore/reimport/batch`）；前端复核明细增加复选框、全选/清空与「批量确认导入/批量忽略」，结果汇总展示并刷新批次/行；新增 Swagger 注释与 `TestBatchReviewImportRowsValidation`（无 DB 校验用例）。全仓短测与前端 typecheck/build 通过；PG/真实页面待网络恢复后回归。

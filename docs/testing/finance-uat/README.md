@@ -621,6 +621,8 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-107 | 资产/运维子域融合：Goals/Wealth/Rebalance/FinanceHealth 入资产，Observability 入运维 | 通过（本地单测/构建/Swagger/前端）；生产待部署 | 移除 5 个独立顶层模块注册；`zzz/asset` 统一初始化并挂载 `/api/v1/zzz-asset/{goals,wealth,rebalance,financehealth}/*` 与退休规划；`internal/modules/ops` 挂载 `/api/v1/ops/observability/*` 并注册权限/动作/调度任务；旧顶层路由全部移除，权限点与 MCP 动作名不变；新增路由挂载测试与 32 个 Swagger 注释；前端全部 API 路径同步，资产导航将退休规划移入总览与规划。 |
 | WFO-BE-108 | 备份口令加密（scrypt + AES-256-GCM）与前端/文档闭环 | 通过（本地单测/构建/扫描）；生产维护窗口待演练 | `backup` 导出支持可选 `password`（≥8 字符，仅内存传递不落库）使用随机盐 + scrypt + AES-256-GCM 加密归档，manifest 记录 `encrypted/encryption_salt`，密文 SHA256 校验；dry-run 支持解密并拒绝缺密码/错误密码/篡改；新增 `TestStartExportJobEncryptedArchiveAndDryRun`；前端备份页新增加密口令输入与加密标记，文档同步。 |
 | WFO-BE-109 | 美食标签前端管理与资产页细节打磨 | 通过（本地 typecheck/build） | 美食店铺行增加「标签」弹窗，对接 `merchant-tags` CRUD，保存后刷新店铺 `pros/cons` 聚合；资产页副标题与导航分组统一，`embeddedTabs` 纳入 retirement。 |
+| WFO-BE-110 | IA 导入复核批量确认/忽略与 MCP 补全 | 通过（本地单测/构建/Swagger/前端）；PG 待网络 | 新增 `POST /zzz-ia/import/review/batch`（最多 200 行、去重、逐行结果、重复提示）；新增 7 个 `ia.import.review.*` MCP 动作，动作总数预计 140；前端 ImportReviewView 增加复选框/全选/批量操作与结果汇总；补 8 个 Swagger 路由注释与 `TestBatchReviewImportRowsValidation`。 |
+| WFO-BE-111 | FinanceHealth 储值卡到期/余额只读洞察与前端提示 | 通过（本地单测/构建/前端类型检查）；PG 待网络 | `food.stored_value_expiring` 检查 active、余额>0、30 天内到期或已过期储值卡，输出余额/到期日/剩余天数，不自动改余额状态；跳转 `/food?tab=stored`；美食页支持 `?tab=` 初始页签与临期/过期标签；FinanceHealth 跳转映射同步。 |
 
 ## 6. 缺陷记录
 

@@ -314,6 +314,18 @@ curl -s -X POST http://gobackendcore:29090/api/v1/integration/mcp \
 | `calendar_holidays` | `owner:read` | 年度法定节假日区间，参数 `{year}` |
 | `calendar_meta` | `owner:read` | 数据源、支持年份与今日日历 |
 
+投资分析 IA 模块（`zzz/ia`，2026-12-21 同步导入复核动作）的 MCP 工具：
+
+| 工具名 | 作用域 | 说明 |
+|---|---|---|
+| `ia_import_review_batches` | `owner:read` | 导入待复核批次列表 |
+| `ia_import_review_rows` | `owner:read` | 待复核行列表 |
+| `ia_import_review_row_get` | `owner:read` | 单行详情，参数 `{id}` |
+| `ia_import_review_confirm` | `owner:write` | 确认导入单行，参数 `{id, note?}` |
+| `ia_import_review_ignore` | `owner:write` | 忽略单行，参数 `{id, note?}` |
+| `ia_import_review_reimport` | `owner:write` | 修正后重导，参数 `{id, ...ImportTransactionItem}` |
+| `ia_import_review_batch` | `owner:write` | 批量确认/忽略，参数 `{ids, action, note?}`，单次最多 200 行 |
+
 个人健康管理模块（`zzz/wellness`，2026-12-21 新同步）注册的 MCP 工具：
 
 | 工具名 | 作用域 | 说明 |

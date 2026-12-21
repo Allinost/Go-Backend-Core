@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/Allinost/go-backend-core/internal/pkg/authz"
 	"github.com/Allinost/go-backend-core/internal/services/action"
@@ -149,6 +150,105 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				return svc.ListPositionSnapshots(ctx, &params)
 			},
 		},
+		{
+			Name:        "ia.import.review.batches",
+			Description: "查询导入待复核批次列表，参数 {status?, account_id?, page?, page_size?}",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListImportBatchesReq
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListImportBatches(ctx, &params)
+			},
+		},
+		{
+			Name:        "ia.import.review.rows",
+			Description: "查询导入待复核行列表，参数 {batch_id?, status?: needs_review|all|..., account_id?, page?, page_size?}",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListImportReviewRowsReq
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListImportReviewRows(ctx, &params)
+			},
+		},
+		{
+			Name:        "ia.import.review.row.get",
+			Description: "查询单个导入待复核行详情，参数 {id}",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID int64 `json:"id"`
+				}
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.GetImportReviewRow(ctx, params.ID)
+			},
+		},
+		{
+			Name:        "ia.import.review.confirm",
+			Description: "确认导入单个待复核行，参数 {id, note?}；重复交易不新增流水",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID   int64  `json:"id"`
+					Note string `json:"note"`
+				}
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ConfirmImportRow(ctx, params.ID, params.Note, iaActionActor(req))
+			},
+		},
+		{
+			Name:        "ia.import.review.ignore",
+			Description: "忽略单个导入待复核行，参数 {id, note?}",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID   int64  `json:"id"`
+					Note string `json:"note"`
+				}
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.IgnoreImportRow(ctx, params.ID, params.Note, iaActionActor(req))
+			},
+		},
+		{
+			Name:        "ia.import.review.reimport",
+			Description: "提交修正后的交易数据重新导入，参数 {id, ...ImportTransactionItem}",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID int64 `json:"id"`
+					ImportTransactionItem
+				}
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ReimportImportRow(ctx, params.ID, &params.ImportTransactionItem, iaActionActor(req))
+			},
+		},
+		{
+			Name:        "ia.import.review.batch",
+			Description: "批量确认/忽略待复核行，参数 {ids:[], action:'confirm'|'ignore', note?}，单次最多 200 行，返回逐行结果",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params BatchImportReviewReq
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.BatchReviewImportRows(ctx, &params, iaActionActor(req))
+			},
+		},
 	}
 	for _, def := range definitions {
 		if err := registry.Register(def); err != nil {
@@ -156,6 +256,13 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 		}
 	}
 	return nil
+}
+
+func iaActionActor(req action.Request) string {
+	if actor := strings.TrimSpace(req.Actor); actor != "" {
+		return actor
+	}
+	return "openclaw"
 }
 
 func decodeIAParams(req action.Request, target any) error {

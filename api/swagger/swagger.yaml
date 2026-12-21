@@ -23073,6 +23073,126 @@ paths:
       summary: 录入或更新汇率（同币对同日期覆盖）
       tags:
       - zzz-ia
+  /zzz-ia/import/review/batch:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: BatchReviewImportRows
+      tags:
+      - zzz-ia
+  /zzz-ia/import/review/batches:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: ListImportBatches
+      tags:
+      - zzz-ia
+  /zzz-ia/import/review/batches/{id}:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: GetImportBatch
+      tags:
+      - zzz-ia
+  /zzz-ia/import/review/rows:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: ListImportReviewRows
+      tags:
+      - zzz-ia
+  /zzz-ia/import/review/rows/{id}:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: GetImportReviewRow
+      tags:
+      - zzz-ia
+  /zzz-ia/import/review/rows/{id}/confirm:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: ConfirmImportRow
+      tags:
+      - zzz-ia
+  /zzz-ia/import/review/rows/{id}/ignore:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: IgnoreImportRow
+      tags:
+      - zzz-ia
+  /zzz-ia/import/review/rows/{id}/reimport:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: ReimportImportRow
+      tags:
+      - zzz-ia
   /zzz-ia/import/transactions:
     post:
       consumes:

@@ -93,6 +93,7 @@
 | `investments.ia_negative_position` | `investments` | `error` | IA 持仓 `shares/available_shares/locked_shares` 为负 |
 | `investments.ia_position_mismatch` | `investments` | `error` | IA 持仓份额与已确认流水重放合计不一致 |
 | `food.bridge_mismatch` | `food` | `warning` | 资产条目与关联美食储值卡余额不一致，或卡片已删除 |
+| `food.stored_value_expiring` | `food` | `warning` | 余额 > 0 且在 30 天内到期或已过期的 active 储值卡（只读提示，跳转 `/food?tab=stored`，不自动改余额/状态） |
 | `insurance.overdue_premium` | `insurance` | `warning` | 待缴保费 `due_date < CURRENT_DATE` |
 | `retirement.plan_incomplete` | `retirement` | `error`/`warning` | 退休方案缺阶段（error）或缺转轨/完全退休日期（warning） |
 | `retirement.account_missing` | `retirement` | `error` | 退休方案关联资产/IA 账户不存在或已删除 |
@@ -110,6 +111,8 @@
 | `auth.api_key_expiring` | `auth` | `warning` | 活跃 API Key 将在 7 天内过期（仅管理员） |
 
 说明：当前 `fx`、`accounts.duplicate_external_id`、`food.bridge_mismatch` 属于全局检查项；其余与账务/投资/保险相关的检查项按财务主体归属过滤。后续可继续为全局检查项补充主体归属字段。
+
+2026-12-21 新增 `food.stored_value_expiring`：查询 `zzz_food_stored_value` 中 `deleted=false/status=active/balance>0/expire_at <= CURRENT_DATE+30` 的卡片，返回剩余天数（已过期/今天到期/N 天后到期）与余额，只读提示不写业务数据；前端 FinanceHealth 跳转映射补充 `/food?tab=stored`，美食储值卡卡片同步显示临期/过期标签。
 
 ---
 

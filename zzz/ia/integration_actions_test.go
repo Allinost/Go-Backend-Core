@@ -20,6 +20,8 @@ func TestRegisterActions(t *testing.T) {
 		"ia.import.transactions_json", "ia.import.transactions_csv",
 		"ia.position.opening.list", "ia.position.opening.import",
 		"ia.position.snapshot.import", "ia.position.snapshot.list",
+		"ia.import.review.batches", "ia.import.review.rows", "ia.import.review.row.get",
+		"ia.import.review.confirm", "ia.import.review.ignore", "ia.import.review.reimport", "ia.import.review.batch",
 	} {
 		require.True(t, names[name], "missing action %s", name)
 	}
