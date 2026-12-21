@@ -62,7 +62,7 @@
 
 ## 5. 前端
 
-`Go-Frontend-Core/src/views/modules/zzz/asset/components/WellnessTab.vue` 在资产页「个人健康」Tab 提供只读视图：健康档案列表、选中档案的预算与健康寿命情景明细、来源/质量展示与免责声明；路由 `/wellness`、`/modules/zzz/wellness` 重定向到资产页 `tab=wellness`。不修改 NKUI。
+`Go-Frontend-Core/src/views/modules/zzz/asset/components/WellnessTab.vue` 在资产页「个人健康」Tab 提供只读视图：健康档案列表、选中档案的预算与健康寿命情景明细、来源/质量展示与免责声明；新增「退休事件建议（只读）」卡片消费 `GET /profiles/:id/retirement-suggestions`，展示医疗/长期照护建议事件、起始月、金额、频率、增长率、警告与免责声明，并提供前往退休方案页手工采用的链接（不提供自动写入按钮；旧后端无建议接口时自动降级为暂无建议，不影响档案/预算/情景展示）；路由 `/wellness`、`/modules/zzz/wellness` 重定向到资产页 `tab=wellness`。财务健康前端补充 `retirement`/`wellness` 分类标签与 `/asset?tab=wellness` 等跳转映射。不修改 NKUI。
 
 ## 6. 验证
 
