@@ -17,7 +17,9 @@ import (
 	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
 	"github.com/Allinost/go-backend-core/internal/services/configcenter"
 	"github.com/Allinost/go-backend-core/internal/services/outbox"
+	"github.com/Allinost/go-backend-core/zzz/financehealth"
 	"github.com/Allinost/go-backend-core/zzz/goals"
+	"github.com/Allinost/go-backend-core/zzz/rebalance"
 	ret "github.com/Allinost/go-backend-core/zzz/retirement"
 	"github.com/Allinost/go-backend-core/zzz/wealth"
 	"github.com/Allinost/go-backend-core/zzz/wellness"
@@ -25,14 +27,25 @@ import (
 )
 
 type Module struct {
-	repo      *Repository
-	svc       *Service
-	h         *Handler
-	retireSvc *ret.Service
-	retireH   *ret.Handler
-	authMW    gin.HandlerFunc
-	rbac      *svcAuth.RBACService
+	repo         *Repository
+	svc          *Service
+	h            *Handler
+	retireSvc    *ret.Service
+	retireH      *ret.Handler
+	goalsSvc     *goals.Service
+	goalsH       *goals.Handler
+	wealthSvc    *wealth.Service
+	wealthH      *wealth.Handler
+	rebalanceSvc *rebalance.Service
+	rebalanceH   *rebalance.Handler
+	financeSvc   *financehealth.Service
+	financeH     *financehealth.Handler
+	authMW       gin.HandlerFunc
+	rbac         *svcAuth.RBACService
 }
+
+// GetFinanceHealthService 暴露财务健康服务，供可观测性等宿主动态读取。
+func (m *Module) GetFinanceHealthService() *financehealth.Service { return m.financeSvc }
 
 func NewModule() *Module { return &Module{} }
 
@@ -78,17 +91,24 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.authMW = am.AuthMiddleware()
 	m.rbac = am.RBAC()
 	m.h.rbac = m.rbac
-	// 独立退休规划领域：纯引擎 + service + 资产/财富/IA/Goals/保险 Provider 适配
+	// 资产管理宿主：统一承载目标/财富/再平衡/财务健康/退休规划等子域。
 	retRepo := ret.NewRepository(pg.SQLDB)
 	m.retireSvc = ret.NewService(retRepo)
-	wealthSvc := wealth.NewService(wealth.NewRepository(pg.SQLDB))
-	goalsSvc := goals.NewService(goals.NewRepository(pg.SQLDB))
-	providers := newAssetRetirementProviders(m.repo, m.svc, wealthSvc, goalsSvc)
+	m.wealthSvc = wealth.NewService(wealth.NewRepository(pg.SQLDB))
+	m.goalsSvc = goals.NewService(goals.NewRepository(pg.SQLDB))
+	m.rebalanceSvc = rebalance.NewService(rebalance.NewRepository(pg.SQLDB))
+	m.financeSvc = financehealth.NewService(financehealth.NewRepository(pg.SQLDB))
+	m.financeSvc.SetFxRefresher(m)
+	providers := newAssetRetirementProviders(m.repo, m.svc, m.wealthSvc, m.goalsSvc)
 	wellnessSvc := wellness.NewService(wellness.NewRepository(pg.SQLDB))
 	healthProvider := newWellnessHealthProvider(wellnessSvc)
 	m.retireSvc.SetProviders(providers, providers, providers, providers, providers, providers, healthProvider)
 	m.svc.SetRetirementService(m.retireSvc)
 	m.retireH = ret.NewHandler(m.retireSvc, m.rbac)
+	m.goalsH = goals.NewHandler(m.goalsSvc, m.rbac)
+	m.wealthH = wealth.NewHandler(m.wealthSvc, m.rbac)
+	m.rebalanceH = rebalance.NewHandler(m.rebalanceSvc, m.rbac)
+	m.financeH = financehealth.NewHandler(m.financeSvc, m.rbac)
 	if foodMod := modules.Get("zzz-food"); foodMod != nil {
 		if bridge, ok := foodMod.(interface {
 			AddStoredValueTxnByID(ctx context.Context, cardID int64, txnType string, amount float64, note string) error
@@ -97,6 +117,18 @@ func (m *Module) Init(cfg *config.Config) error {
 		}
 	}
 	if err := SeedPermissions(m.rbac); err != nil {
+		return err
+	}
+	if err := goals.SeedPermissions(m.rbac); err != nil {
+		return err
+	}
+	if err := wealth.SeedPermissions(m.rbac); err != nil {
+		return err
+	}
+	if err := rebalance.SeedPermissions(m.rbac); err != nil {
+		return err
+	}
+	if err := financehealth.SeedPermissions(m.rbac); err != nil {
 		return err
 	}
 
@@ -115,6 +147,18 @@ func (m *Module) Init(cfg *config.Config) error {
 		if registry := provider.Actions(); registry != nil {
 			if err := RegisterActions(registry, m.svc); err != nil {
 				logger.Error().Err(err).Msg("asset: 注册集成动作失败")
+			}
+			if err := goals.RegisterActions(registry, m.goalsSvc); err != nil {
+				logger.Error().Err(err).Msg("asset: 注册理财目标动作失败")
+			}
+			if err := wealth.RegisterActions(registry, m.wealthSvc); err != nil {
+				logger.Error().Err(err).Msg("asset: 注册统一财富动作失败")
+			}
+			if err := rebalance.RegisterActions(registry, m.rebalanceSvc); err != nil {
+				logger.Error().Err(err).Msg("asset: 注册再平衡动作失败")
+			}
+			if err := financehealth.RegisterActions(registry, m.financeSvc); err != nil {
+				logger.Error().Err(err).Msg("asset: 注册财务健康动作失败")
 			}
 		}
 	}
@@ -296,6 +340,12 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.PUT("/retirement/plans/:id/asset-links", need("asset.retirement", "update"), rh.ReplaceAssetLinks)
 	r.PUT("/retirement/plans/:id/liabilities", need("asset.retirement", "update"), rh.ReplaceLiabilities)
 	r.PUT("/retirement/plans/:id/scenarios", need("asset.retirement", "update"), rh.ReplaceScenarios)
+
+	// 资产宿主的规划/分析子域：目标、统一财富、再平衡、财务健康
+	goals.RegisterRoutes(r.Group("/goals"), m.goalsH, m.rbac)
+	wealth.RegisterRoutes(r.Group("/wealth"), m.wealthH, m.rbac)
+	rebalance.RegisterRoutes(r.Group("/rebalance"), m.rebalanceH, m.rbac)
+	financehealth.RegisterRoutes(r.Group("/financehealth"), m.financeH, m.rbac)
 }
 
 var _ interface {

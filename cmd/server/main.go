@@ -6,16 +6,11 @@ import (
 
 	"github.com/Allinost/go-backend-core/internal/modules/ops"
 	"github.com/Allinost/go-backend-core/zzz/asset"
-	"github.com/Allinost/go-backend-core/zzz/financehealth"
 	"github.com/Allinost/go-backend-core/zzz/food"
-	"github.com/Allinost/go-backend-core/zzz/goals"
 	"github.com/Allinost/go-backend-core/zzz/goodser"
 	"github.com/Allinost/go-backend-core/zzz/ia"
 	"github.com/Allinost/go-backend-core/zzz/login3rd"
-	"github.com/Allinost/go-backend-core/zzz/observability"
-	"github.com/Allinost/go-backend-core/zzz/rebalance"
 	"github.com/Allinost/go-backend-core/zzz/shopchecker"
-	"github.com/Allinost/go-backend-core/zzz/wealth"
 	"github.com/Allinost/go-backend-core/zzz/wellness"
 	"html/template"
 	"net/http"
@@ -153,20 +148,8 @@ func main() {
 	// V3 PG 版投资分析（ia）已迁入 PostgreSQL，独立于 V2 MySQL 模块。
 	modules.Register(&ia.Module{})
 
-	// 财务健康中心：跨账务/投资/保险/调度/认证的可解释检查与安全修复。
-	modules.Register(financehealth.NewModule())
-
-	// 理财目标：目标金额/账户份额估值/三情景储蓄投影与 CSV 导出。
-	modules.Register(goals.NewModule())
-
-	// 统一财富总览：资产账户/独立条目与投资分析账户统一 CNY 聚合与去重对账。
-	modules.Register(wealth.NewModule())
-
-	// 资产配置再平衡：配置模型与目标权重模型。
-	modules.Register(rebalance.NewModule())
-
-	// 可观测性与告警：财务健康/调度/备份/导入待复核统一状态、Prometheus 指标与 Webhook 告警扫描。
-	modules.Register(observability.NewModule())
+	// 财务健康、理财目标、统一财富、资产再平衡与退休规划作为 zzz-asset 子域挂载，
+	// 可观测性作为 ops 子域挂载；不再注册独立顶层模块。
 
 	// ShopChecker 已迁到 V3 PostgreSQL，不再依赖 V2 MySQL。
 	modules.Register(&shopchecker.Module{})

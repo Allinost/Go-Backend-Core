@@ -25,7 +25,10 @@ func (h *alertScanHandler) Execute(ctx context.Context, _ json.RawMessage) error
 	return err
 }
 
-func (m *Module) registerSchedulerTask() {
+func RegisterSchedulerTask(svc *Service) {
+	if svc == nil {
+		return
+	}
 	schedMod := modules.Get("scheduler")
 	if schedMod == nil {
 		return
@@ -38,7 +41,7 @@ func (m *Module) registerSchedulerTask() {
 	if s == nil {
 		return
 	}
-	centralscheduler.RegisterHandler(&alertScanHandler{svc: m.svc})
+	centralscheduler.RegisterHandler(&alertScanHandler{svc: svc})
 	tasks, err := s.ListTasks()
 	if err == nil {
 		for _, t := range tasks {

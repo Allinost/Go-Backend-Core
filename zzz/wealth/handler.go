@@ -21,6 +21,13 @@ func NewHandler(svc *Service, rbac *svcAuth.RBACService) *Handler {
 }
 
 // Overview 统一财富总览：资产 + 投资 + 对账 + 口径质量。
+// Overview /zzz-asset/wealth/overview
+// @Summary      Overview
+// @Tags         zzz-asset-wealth
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/wealth/overview [get]
 func (h *Handler) Overview(c *gin.Context) {
 	var subjectID *int64
 	if raw := strings.TrimSpace(c.Query("subject_id")); raw != "" {

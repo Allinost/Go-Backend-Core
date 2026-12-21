@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
@@ -31,9 +32,10 @@ var (
 const exportJobTimeout = 30 * time.Minute
 
 type Service struct {
-	adapter svcMigrate.DBAdapter
-	store   storage.Storage
-	jobs    JobStore
+	adapter   svcMigrate.DBAdapter
+	store     storage.Storage
+	jobs      JobStore
+	passwords sync.Map // jobID(int64) -> 本次异步导出的加密密码（仅内存，不落库）
 }
 
 func NewService(adapter svcMigrate.DBAdapter, store storage.Storage, jobs JobStore) *Service {
@@ -173,11 +175,22 @@ func (s *Service) CreateExportJob(ctx context.Context, req *ExportReq, actor str
 	return s.jobs.Create(ctx, job)
 }
 
-// StartExportJob 创建并异步执行导出任务。
+// StartExportJob 创建并异步执行导出任务；若提供密码则仅在内存传递并在执行后清除。
 func (s *Service) StartExportJob(ctx context.Context, req *ExportReq, actor string) (*Job, error) {
+	password := ""
+	if req != nil {
+		password = req.Password
+	}
+	password, err := validateExportPassword(password)
+	if err != nil {
+		return nil, err
+	}
 	job, err := s.CreateExportJob(ctx, req, actor)
 	if err != nil {
 		return nil, err
+	}
+	if password != "" {
+		s.passwords.Store(job.ID, password)
 	}
 	go func(jobID int64) { // #nosec G118 -- background export job must outlive the request context
 		runCtx, cancel := context.WithTimeout(context.Background(), exportJobTimeout)
@@ -210,7 +223,13 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID int64) error {
 	}
 	switch job.Type {
 	case JobTypeExport:
-		manifest, err := s.exportArchive(ctx, job)
+		password := ""
+		if v, ok := s.passwords.LoadAndDelete(job.ID); ok {
+			if p, ok := v.(string); ok {
+				password = p
+			}
+		}
+		manifest, err := s.exportArchive(ctx, job, password)
 		if err != nil {
 			finish := time.Now()
 			job.Status = StatusFailed
@@ -331,7 +350,7 @@ func toInt(value any) (int, bool) {
 	}
 }
 
-func (s *Service) exportArchive(ctx context.Context, job *Job) (*ExportManifest, error) {
+func (s *Service) exportArchive(ctx context.Context, job *Job, password string) (*ExportManifest, error) {
 	if s.adapter == nil || s.store == nil {
 		return nil, ErrServiceUnavailable
 	}
@@ -398,7 +417,18 @@ func (s *Service) exportArchive(ctx context.Context, job *Job) (*ExportManifest,
 		return nil, err
 	}
 	archiveData := dumpResult.Data
-	archiveChecksum := sha256Hex(archiveData)
+	uploadData := archiveData
+	encrypted := false
+	salt := ""
+	if password != "" {
+		var err error
+		uploadData, salt, err = encryptBackupArchive(password, archiveData)
+		if err != nil {
+			return nil, fmt.Errorf("backup: 加密导出数据失败: %w", err)
+		}
+		encrypted = true
+	}
+	archiveChecksum := sha256Hex(uploadData)
 	base := manifestDataKeyBase(job.ID)
 	dataKey := base + "data.json"
 	manifestKey := base + "manifest.json"
@@ -408,14 +438,21 @@ func (s *Service) exportArchive(ctx context.Context, job *Job) (*ExportManifest,
 		CreatedAt: now, CreatedBy: job.CreatedBy, DBType: string(s.adapter.Type()),
 		MigrationVersion: migrationVersion, Modules: moduleNames, ModuleSummaries: moduleSummaries,
 		Tables: tableManifests, TotalTables: len(tableManifests), TotalRows: totalRows,
-		ArchiveSize: int64(len(archiveData)), ArchiveSHA256: archiveChecksum,
-		DataKey: dataKey, Encrypted: false,
+		ArchiveSize: int64(len(uploadData)), ArchiveSHA256: archiveChecksum,
+		DataKey: dataKey, Encrypted: encrypted, EncryptionSalt: salt,
 	}
-	if _, err := s.store.Upload(ctx, dataKey, bytes.NewReader(archiveData),
-		storage.WithContentType("application/json"),
-		storage.WithMetadata(map[string]string{
-			"backup-job-id": strconv.FormatInt(job.ID, 10), "kind": "backup-data", "sha256": archiveChecksum,
-		})); err != nil {
+	dataMeta := map[string]string{
+		"backup-job-id": strconv.FormatInt(job.ID, 10), "kind": "backup-data", "sha256": archiveChecksum,
+	}
+	contentType := "application/json"
+	if encrypted {
+		dataMeta["encrypted"] = "true"
+		dataMeta["encryption"] = "scrypt-aes-256-gcm"
+		contentType = "application/octet-stream"
+	}
+	if _, err := s.store.Upload(ctx, dataKey, bytes.NewReader(uploadData),
+		storage.WithContentType(contentType),
+		storage.WithMetadata(dataMeta)); err != nil {
 		return nil, fmt.Errorf("backup: 上传导出数据失败: %w", err)
 	}
 	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
@@ -515,22 +552,27 @@ func (s *Service) dryRun(ctx context.Context, manifestKey, password string) (*Re
 	if strings.TrimSpace(manifest.DataKey) == "" {
 		return nil, nil, fmt.Errorf("%w: manifest 缺少 data_key", ErrManifestInvalid)
 	}
-	if manifest.Encrypted {
-		if strings.TrimSpace(password) == "" {
-			return nil, nil, fmt.Errorf("%w: 加密备份需要提供 password", ErrInvalidRequest)
-		}
-		return nil, nil, fmt.Errorf("%w: 当前版本暂不支持加密归档的 dry-run", ErrInvalidRequest)
+	if manifest.Encrypted && strings.TrimSpace(password) == "" {
+		return nil, nil, fmt.Errorf("%w: 加密备份需要提供 password", ErrInvalidRequest)
 	}
-	dataBytes, err := s.downloadObject(ctx, manifest.DataKey)
+	archiveBytes, err := s.downloadObject(ctx, manifest.DataKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: 读取归档数据失败: %v", ErrManifestInvalid, err)
 	}
-	if int64(len(dataBytes)) != manifest.ArchiveSize {
-		return nil, nil, fmt.Errorf("%w: 归档大小不一致，期望 %d 实际 %d", ErrManifestInvalid, manifest.ArchiveSize, len(dataBytes))
+	if int64(len(archiveBytes)) != manifest.ArchiveSize {
+		return nil, nil, fmt.Errorf("%w: 归档大小不一致，期望 %d 实际 %d", ErrManifestInvalid, manifest.ArchiveSize, len(archiveBytes))
 	}
-	actualChecksum := sha256Hex(dataBytes)
+	actualChecksum := sha256Hex(archiveBytes)
 	if actualChecksum != manifest.ArchiveSHA256 {
 		return nil, nil, fmt.Errorf("%w: 归档 SHA256 校验失败，期望 %s 实际 %s", ErrManifestInvalid, manifest.ArchiveSHA256, actualChecksum)
+	}
+	dataBytes := archiveBytes
+	if manifest.Encrypted {
+		plain, err := decryptBackupArchive(password, manifest.EncryptionSalt, archiveBytes)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w: %v", ErrManifestInvalid, err)
+		}
+		dataBytes = plain
 	}
 	var parsed map[string][]map[string]any
 	if err := json.Unmarshal(dataBytes, &parsed); err != nil {

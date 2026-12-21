@@ -31,15 +31,15 @@ func (s *Service) currentTime() time.Time {
 }
 
 func (s *Service) healthService() *financehealth.Service {
-	mod := modules.Get("financehealth")
+	mod := modules.Get("zzz-asset")
 	if mod == nil {
 		return nil
 	}
-	provider, ok := mod.(interface{ GetService() *financehealth.Service })
+	provider, ok := mod.(interface{ GetFinanceHealthService() *financehealth.Service })
 	if !ok {
 		return nil
 	}
-	return provider.GetService()
+	return provider.GetFinanceHealthService()
 }
 
 func (s *Service) webhookService() *webhook.Service {

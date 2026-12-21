@@ -472,9 +472,9 @@ npm run dev -- --host 127.0.0.1 --port 3000
 
 | ID | 用例 | 状态 | 备注 |
 |---|---|---|---|
-| WFO-BE-50 | 资产/投资统一聚合与容器去重 | 通过（单测/编译） | 新增 `zzz/wealth` 与 `GET /api/v1/zzz-wealth/overview`：资产账户/独立条目按 `zzz_asset_fx_rate`、投资账户持仓市值+现金净额按 `zzz_ia_fx_rates` 折算 CNY；关联 IA 包装账户不再计入资产部分；缺汇率跳过并告警；`TestBuildWealthOverviewConsistencyAndDedup` 通过 |
+| WFO-BE-50 | 资产/投资统一聚合与容器去重 | 通过（单测/编译） | 新增 `zzz/wealth` 与 `GET /api/v1/zzz-asset/wealth/overview`：资产账户/独立条目按 `zzz_asset_fx_rate`、投资账户持仓市值+现金净额按 `zzz_ia_fx_rates` 折算 CNY；关联 IA 包装账户不再计入资产部分；缺汇率跳过并告警；`TestBuildWealthOverviewConsistencyAndDedup` 通过 |
 | WFO-BE-51 | 对账差异/缺失与口径一致性/指标质量 | 通过（单测/编译） | 关联资产余额 vs IA 价值输出 `ok/diff/missing` 与差异；总资产/净资产/流动资产/投资价值合并口径断言通过；`metrics/data_quality/warnings` 使用 `dataquality` 契约（缺汇率等告警为 `partial`）；`TestBuildWealthOverviewNoDoubleCountMatched`、`TestSeedPermissionsWealth` 通过 |
-| WFO-BE-52 | 统一财富总览 PG/生产验证 | 通过（PG/开发库）；生产待部署 | 2026-12-17 `TestWealthOverviewAggregationPostgres` 与完整 `./zzz/wealth` PG 包通过（55.5s）；本地真实页面回归通过；无新增迁移，生产部署后验收 `/zzz-wealth/overview` |
+| WFO-BE-52 | 统一财富总览 PG/生产验证 | 通过（PG/开发库）；生产待部署 | 2026-12-17 `TestWealthOverviewAggregationPostgres` 与完整 `./zzz/wealth` PG 包通过（55.5s）；本地真实页面回归通过；无新增迁移，生产部署后验收 `/zzz-asset/wealth/overview` |
 
 ### 5.32 2026-12-17 资产分类字段与配置再平衡模型（WF-OPT WFO-25）
 
@@ -569,7 +569,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 
 | ID | 用例 | 状态 | 备注 |
 |---|---|---|---|
-| WFO-BE-77 | 财务健康旧短路径跳转映射与前端旧路径重定向 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `eb10b6f` 将 finding `navigate_to` 的 `/asset`、`/ia` 等后端短路径映射到 `/modules/zzz/*` 路由，并添加 `/asset`、`/ia`、`/financehealth`、`/goals`、`/wealth`、`/rebalance` 兼容重定向；`npm run typecheck`、`npm run build`（17.13s，1590 modules）通过 |
+| WFO-BE-77 | 财务健康旧短路径跳转映射与前端旧路径重定向 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` `eb10b6f` 将 finding `navigate_to` 的 `/asset`、`/ia` 等后端短路径映射到 `/modules/zzz/*` 路由，并添加 `/asset`、`/ia`、`/zzz-asset/financehealth`、`/goals`、`/wealth`、`/rebalance` 兼容重定向；`npm run typecheck`、`npm run build`（17.13s，1590 modules）通过 |
 | WFO-BE-78 | 绩效归因解释面板（分项/币种/指标质量） | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 在收益与风险新增「绩效归因」Tab（`AttributionView.vue`、`types/ia.ts`、`api/ia.ts`），支持账户/区间筛选、期初/期末资产与净外部流/总损益/残差校验、分项卡片与恒等式校验、分币种敞口/汇率/FX 明细表、指标质量契约表及 IA 旧链接 `?tab=attribution` 映射；`npm run typecheck`、`npm run build`（15.44s，1593 modules）通过；真实页面联调与生产验收待网络恢复后执行 |
 | WFO-BE-79 | 标的 canonical 元数据与 Provider Symbol 覆盖编辑 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 标的页面新增规范标识/MIC/统一分类/地区/Provider Symbol 覆盖编辑与列表展示；解析标的仅回填空字段，保存留空字段不发送（避免覆盖后端自动派生/自定义值），`provider_symbols` 支持清除覆盖；`npm run typecheck`、`npm run build`（11.72s，1593 modules）通过；真实页面联调待网络恢复后执行 |
 | WFO-BE-80 | IA 收益率/风险指标质量契约与窗口/回撤明细展示 | 通过（本地构建/类型检查）；真实页面待执行 | `Go-Frontend-Core` 新增通用 `MetricQualityPanel.vue`，收益率页展示 metrics/data_quality/warnings/as_of/method 与 XIRR 窗口，风险页展示质量表、最大回撤恢复明细与年化窗口，并对 N/A 指标显示原因而非 0 值；`npm run typecheck`、`npm run build`（11.95s，1596 modules）通过；真实页面联调待网络恢复后执行 |
@@ -617,6 +617,10 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-104 | 美食店铺标签独立 CRUD 与 MCP 动作 | 通过（本地单测/构建/Swagger）；PG/生产待网络恢复 | `GET/POST /zzz-food/merchant-tags`、`GET/PUT/DELETE /zzz-food/merchant-tags/:id`，`tag_type=pro/con`、标签非空≤64、`sort_order`、按店铺/类型过滤，复用 `food.merchant` 权限与既有表；新增错误码 `ErrMerchantTagNotFound`；注册 `food.merchant_tag.list/create/update/delete` 4 个 MCP 动作；预计集成动作总数 110+14+5+4=133。 |
 | WFO-BE-105 | wellness 前端档案/预算/情景 CRUD 与权限显隐 | 通过（本地 typecheck/build）；真实页面/生产待网络恢复 | `WellnessTab.vue` 增加档案、预算、情景的新建/编辑/删除弹窗与表单校验，viewer 隐藏写按钮并显示「只读视图」，写接口仍 RBAC 403；`src/api/wellness.ts` 补齐 CRUD 类型/函数；保留退休事件建议只读卡片与退休页手工采用链接。 |
 | WFO-BE-106 | 运维模块本地单测补强与本地回归 | 通过（本地单测/构建/扫描） | 新增 `internal/modules/ops/service_extra_test.go` 覆盖内存存储上传/信息/下载/列表/批量删除、主机创建校验、维护模式校验；全仓 `go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 -timeout 600s ./...` 通过；前端 `npm run typecheck`/`build` 通过；本地 gosec high/medium 0 issues、govulncheck 0 vulnerabilities found；PG/Semgrep/生产仍待网络与 CI/服务器。 |
+
+| WFO-BE-107 | 资产/运维子域融合：Goals/Wealth/Rebalance/FinanceHealth 入资产，Observability 入运维 | 通过（本地单测/构建/Swagger/前端）；生产待部署 | 移除 5 个独立顶层模块注册；`zzz/asset` 统一初始化并挂载 `/api/v1/zzz-asset/{goals,wealth,rebalance,financehealth}/*` 与退休规划；`internal/modules/ops` 挂载 `/api/v1/ops/observability/*` 并注册权限/动作/调度任务；旧顶层路由全部移除，权限点与 MCP 动作名不变；新增路由挂载测试与 32 个 Swagger 注释；前端全部 API 路径同步，资产导航将退休规划移入总览与规划。 |
+| WFO-BE-108 | 备份口令加密（scrypt + AES-256-GCM）与前端/文档闭环 | 通过（本地单测/构建/扫描）；生产维护窗口待演练 | `backup` 导出支持可选 `password`（≥8 字符，仅内存传递不落库）使用随机盐 + scrypt + AES-256-GCM 加密归档，manifest 记录 `encrypted/encryption_salt`，密文 SHA256 校验；dry-run 支持解密并拒绝缺密码/错误密码/篡改；新增 `TestStartExportJobEncryptedArchiveAndDryRun`；前端备份页新增加密口令输入与加密标记，文档同步。 |
+| WFO-BE-109 | 美食标签前端管理与资产页细节打磨 | 通过（本地 typecheck/build） | 美食店铺行增加「标签」弹窗，对接 `merchant-tags` CRUD，保存后刷新店铺 `pros/cons` 聚合；资产页副标题与导航分组统一，`embeddedTabs` 纳入 retirement。 |
 
 ## 6. 缺陷记录
 

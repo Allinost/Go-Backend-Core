@@ -11,10 +11,13 @@ import (
 	"github.com/Allinost/go-backend-core/internal/modules"
 	coreAuth "github.com/Allinost/go-backend-core/internal/modules/auth"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
+	"github.com/Allinost/go-backend-core/internal/services/action"
 	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
 	cryptoSvc "github.com/Allinost/go-backend-core/internal/services/crypto"
 	"github.com/Allinost/go-backend-core/internal/services/fileref"
+	"github.com/Allinost/go-backend-core/internal/services/monitor"
 	"github.com/Allinost/go-backend-core/internal/services/storage"
+	"github.com/Allinost/go-backend-core/zzz/observability"
 	"github.com/gin-gonic/gin"
 )
 
@@ -27,6 +30,8 @@ type Module struct {
 	maintH  *MaintenanceHandler
 	hostSvc *HostService
 	hostH   *HostHandler
+	obsSvc  *observability.Service
+	obsH    *observability.Handler
 	authMW  gin.HandlerFunc
 	rbac    *svcAuth.RBACService
 	store   *storage.FallbackStore
@@ -140,6 +145,27 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.svc = NewService(sqlDB, s3Bucket, store, s3Endpoint, s3UseSSL, m.refSvc)
 	m.h = NewHandler(m.svc)
 
+	// 可观测性作为运维模块子域：状态聚合、Prometheus 指标、告警扫描与调度任务。
+	if sqlDB != nil && m.rbac != nil {
+		m.obsSvc = observability.NewService(observability.NewRepository(sqlDB))
+		metrics := monitor.NewMetricsRegistry("go_backend_core", "observability")
+		m.obsH = observability.NewHandler(m.obsSvc, m.rbac, metrics)
+		if err := observability.SeedPermissions(m.rbac); err != nil {
+			return err
+		}
+		type actionProvider interface {
+			Actions() *action.Registry
+		}
+		if provider, ok := modules.Get("integration").(actionProvider); ok {
+			if registry := provider.Actions(); registry != nil {
+				if err := observability.RegisterActions(registry, m.obsSvc); err != nil {
+					logger.Error().Err(err).Msg("ops: 注册可观测性动作失败")
+				}
+			}
+		}
+		observability.RegisterSchedulerTask(m.obsSvc)
+	}
+
 	logger.Info().
 		Str("endpoint", s3Endpoint).
 		Str("bucket", s3Bucket).
@@ -233,6 +259,13 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 		hosts.DELETE("/:id", need("manage"), m.hostH.Delete)
 		hosts.POST("/:id/test", need("connect"), m.hostH.Test)
 		hosts.GET("/:id/status", need("connect"), m.hostH.Status)
+	}
+
+	// 可观测性 / 告警
+	if m.obsH != nil && m.authMW != nil {
+		obs := r.Group("/observability")
+		obs.Use(m.authMW)
+		observability.RegisterRoutes(obs, m.obsH, m.rbac)
 	}
 }
 

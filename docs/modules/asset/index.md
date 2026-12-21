@@ -7,7 +7,8 @@
 > 汇率同步：[05-fx-sync.md](05-fx-sync.md)
 > 券商导入：[07-broker-import.md](07-broker-import.md)
 > 定位：资产总账 + 储值/续费 + 收支账单 + 资产统计；投资交易/持仓真值仍在 `zzz/ia`。
-> 前端入口（2026-12-17）：`/modules/zzz/asset` 左侧分组导航融合总览与规划（资产总览/财富总览/财务健康/理财目标/资产再平衡）、账户与资产、账务与预算、保障与提醒；旧 `goals`/`wealth`/`financehealth`/`rebalance` 路径重定向到对应 `?tab=`。
+> 前端入口（2026-12-17）：`/modules/zzz/asset` 左侧分组导航融合总览与规划（资产总览/财富总览/财务健康/理财目标/资产再平衡/退休规划/个人健康）、账户与资产、账务与预算、保障与提醒；旧 `goals`/`wealth`/`financehealth`/`rebalance` 路径重定向到对应 `?tab=`。
+> 子域融合（2026-12-21）：`zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/financehealth` 与 `zzz/retirement` 一样作为 `zzz/asset` 子域由同一宿主初始化/权限播种/集成动作注册并挂载路由，不再在 `cmd/server/main.go` 注册独立顶层模块；旧 `/api/v1/zzz-goals`、`/api/v1/zzz-wealth`、`/api/v1/zzz-rebalance`、`/api/v1/financehealth` 已移除，统一迁移为 `/api/v1/zzz-asset/{goals,wealth,rebalance,financehealth,retirement}`。
 
 ---
 

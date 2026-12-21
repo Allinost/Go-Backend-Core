@@ -70,8 +70,8 @@
 | `backup.modules.list` | owner:read | 否 | 可备份模块与表清单 |
 | `backup.jobs.list` | owner:read | 否 | 任务列表，参数 `{type?, status?, page?, page_size?}` |
 | `backup.job.get` | owner:read | 否 | 任务详情，参数 `{id}` |
-| `backup.export.create` | owner:write | 是 | 创建模块化导出任务，参数 `{modules?}` |
-| `backup.restore.dry_run` | owner:write | 是 | 只读恢复 dry-run 校验，参数 `{manifest_key, password?}` |
+| `backup.export.create` | owner:write | 是 | 创建模块化导出任务，参数 `{modules?, password?}`；`password` ≥8 字符启用 scrypt+AES-256-GCM 加密，仅内存传递 |
+| `backup.restore.dry_run` | owner:write | 是 | 只读恢复 dry-run 校验，参数 `{manifest_key, password?}`；加密备份必须提供导出时口令 |
 
 ### 2.7 个人健康管理（`zzz/wellness`，2026-12-21 同步）
 

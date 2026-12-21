@@ -130,3 +130,13 @@
 - Webhook 标签路由审计与矩阵：[`wf-opt-notification-routing-2026-12-17.md`](wf-opt-notification-routing-2026-12-17.md)
 - 生产更新状态与待办：[`wf-opt-server-network-todo-2026-12-17.md`](wf-opt-server-network-todo-2026-12-17.md)
 - 测试矩阵：[`docs/testing/finance-uat/README.md`](../testing/finance-uat/README.md)
+
+## 8. 2026-12-21 模块融合落位（资产 / 运维宿主）
+
+- **资产宿主 `zzz/asset`**：`zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/financehealth` 与 `zzz/retirement` 一起由资产模块统一初始化、权限播种、集成动作注册与路由挂载；`cmd/server/main.go` 不再注册 5 个独立顶层模块。
+  - 路由统一：`/api/v1/zzz-asset/goals/*`、`/api/v1/zzz-asset/wealth/overview`、`/api/v1/zzz-asset/rebalance/*`、`/api/v1/zzz-asset/financehealth/*`、`/api/v1/zzz-asset/retirement/*`；旧顶层路由已移除（无双轨）。
+  - 前端资产页「总览与规划」融合 7 个规划/分析 Tab：资产总览、财富总览、财务健康、理财目标、资产再平衡、退休规划、个人健康；旧 `goals/wealth/financehealth/rebalance` 页面路由仅重定向到资产页 `?tab=`，不重复注册。
+  - Swagger 已补全 goals/wealth/rebalance/financehealth 32 个路由注释并重建。
+- **运维宿主 `internal/modules/ops`**：`zzz/observability` 作为 ops 子域挂载于 `/api/v1/ops/observability/*`（旧 `/api/v1/zzz-observability/*` 已移除），权限播种、2 个集成动作与 `observability_alert_scan` 调度任务由 ops 统一注册；状态聚合通过资产宿主导出的 `GetFinanceHealthService` 动态读取财务健康服务，避免反向模块依赖。
+- **契约一致性**：MCP 动作名称保持不变（资产/运维子域共 133 个预期动作）；RBAC 权限点保持 `goals.*`、`wealth.read`、`rebalance.*`、`finance.health.*`、`observability.*` 不变，已有授权无需迁移；数据库迁移编号不变。
+- **前端融合打磨**：资产导航将退休规划移入「总览与规划」，统一副标题；`embeddedTabs` 纳入退休规划；备份页面与 `backup` API 增加导出加密口令与加密标记展示；美食店铺增加标签管理弹窗与 `merchant-tags` API 封装。

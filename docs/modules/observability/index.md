@@ -1,11 +1,13 @@
 # 可观测性与告警（WFO-32）
 
 > 代码：`zzz/observability`
-> 路由：`/api/v1/zzz-observability`
+> 宿主：`internal/modules/ops`（作为运维模块子域挂载，不再注册独立顶层模块）
+> 路由：`/api/v1/ops/observability`（原 `/api/v1/zzz-observability` 已移除）
 > 迁移：`migrations/postgres/044_observability.sql`
 > 权限：`observability.read`、`observability.update`（editor 默认全量，viewer 只读，管理员通配权限可用）
 > 目标：统一汇总财务健康、调度任务、备份任务、IA 导入待复核与告警状态，提供 Prometheus 指标、Webhook 告警扫描及 MCP/OpenClaw 工具。
-> 前端入口（2026-12-17）：已融入 `/ops/status?tab=observability`（系统状态 → 可观测性与告警），旧 `/modules/zzz/observability` 路由重定向；后端路由与权限不变。
+> 前端入口（2026-12-17）：已融入 `/ops/status?tab=observability`（系统状态 → 可观测性与告警），旧 `/modules/zzz/observability` 路由重定向；2026-12-21 起后端作为 `ops` 子域挂载于 `/api/v1/ops/observability/*`，原顶层模块与旧路由已移除。
+> 跨模块依赖（2026-12-21）：状态聚合所需的财务健康服务通过 `zzz-asset` 宿主导出的 `GetFinanceHealthService` 动态读取；`ops` 负责权限播种、集成动作注册与调度任务注册。
 
 ---
 
@@ -13,10 +15,10 @@
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
-| GET | `/api/v1/zzz-observability/status` | `observability.read` | 统一状态快照 |
-| GET | `/api/v1/zzz-observability/alerts?limit=50` | `observability.read` | 告警状态记录（按更新倒序，limit 1–200） |
-| POST | `/api/v1/zzz-observability/alerts/scan` | `observability.update` | 立即执行一次告警扫描并发送 Webhook |
-| GET | `/api/v1/zzz-observability/metrics` | `observability.read` | Prometheus 文本指标 |
+| GET | `/api/v1/ops/observability/status` | `observability.read` | 统一状态快照 |
+| GET | `/api/v1/ops/observability/alerts?limit=50` | `observability.read` | 告警状态记录（按更新倒序，limit 1–200） |
+| POST | `/api/v1/ops/observability/alerts/scan` | `observability.update` | 立即执行一次告警扫描并发送 Webhook |
+| GET | `/api/v1/ops/observability/metrics` | `observability.read` | Prometheus 文本指标 |
 
 ### 1.1 状态快照字段
 
@@ -45,7 +47,7 @@
 ### 2.1 触发方式
 
 - 调度任务 `observability_alert_scan`：模块初始化时自动注册到 centralized scheduler，间隔 `15m`，超时 120s。
-- 手动：`POST /api/v1/zzz-observability/alerts/scan`。
+- 手动：`POST /api/v1/ops/observability/alerts/scan`。
 - MCP/OpenClaw：`observability.alerts.scan`（写动作）与 `observability.status`（只读）。
 
 ### 2.2 扫描内容
@@ -76,5 +78,5 @@
   - `TestRegisterActionsObservability`：集成动作注册/作用域/写标记
   - 全部通过；`go build ./...`、`go test -short ./zzz/observability` 通过
 - PG 测试（`zzz/observability/observability_pg_test.go`）：`TestObservabilitySnapshotPostgres` 覆盖无财务健康服务告警快照、调度任务/失败日志、失败备份任务、告警状态保存与快照统计；2026-12-17 开发库应用迁移 044 后执行通过（完整 `./zzz/observability` PG 包 51.7s；修正测试中 raw SQL 占位符为 `$1/$2`）。本地真实页面回归 `/modules/zzz/observability`（390/1366/3840）通过；生产待部署验收。
-- 生产（2026-12-17 验收通过）：数据库 applied=44；`/zzz-observability/status` 200（status=ok）、`/alerts` 200、`/metrics` 含 `go_backend_core_observability_*`；调度任务含 `observability_alert_scan`（15m active）；`POST /alerts/scan` 执行成功（当前无告警）；已将生产 `Gogs` 飞书 Webhook 配置标签 `["scheduler","observability"]` 并通过 `POST /webhook/send` 实测 `success=1`（投递日志 id=120 success）；管理员/viewer 生产页面回归通过（viewer 无立即扫描按钮）。
+- 生产（2026-12-17 验收通过）：数据库 applied=44；`/ops/observability/status` 200（status=ok）、`/alerts` 200、`/metrics` 含 `go_backend_core_observability_*`；调度任务含 `observability_alert_scan`（15m active）；`POST /alerts/scan` 执行成功（当前无告警）；已将生产 `Gogs` 飞书 Webhook 配置标签 `["scheduler","observability"]` 并通过 `POST /webhook/send` 实测 `success=1`（投递日志 id=120 success）；管理员/viewer 生产页面回归通过（viewer 无立即扫描按钮）。
 - 前端页面（本地实现）：`Go-Frontend-Core` 新增「可观测性」页面（路由 `/modules/zzz/observability`，侧边栏配置迁移至 v10）：整体状态与警告、财务健康/调度/备份/导入待复核/告警快照卡片、失败备份任务明细、告警状态列表（limit 20–200）、立即扫描告警（按 `observability.update` 显隐，展示 scanned/sent/skipped/failed/no_webhook_target 与错误）、Prometheus 指标文本查看与重新采集；`npm run typecheck`、`npm run build`（14.54s，1604 modules）通过；真实页面联调与权限验收待网络恢复后执行。

@@ -27,18 +27,19 @@
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
 | GET | `/modules` | `ops.backup.read` | 返回逻辑模块与表目录 |
-| POST | `/exports` | `ops.backup.execute` | 创建异步导出任务；body `{ "modules": ["asset", "auth"] }`，`modules` 为空或 `all` 表示全量 |
+| POST | `/exports` | `ops.backup.execute` | 创建异步导出任务；body `{ "modules": ["asset", "auth"], "password": "可选，至少 8 字符" }`，`modules` 为空或 `all` 表示全量；`password` 非空时启用加密 |
 | GET | `/jobs?type=&status=&page=&page_size=` | `ops.backup.read` | 分页查询任务 |
 | GET | `/jobs/:id` | `ops.backup.read` | 查询任务详情，`report` 为导出 manifest 或 dry-run 报告 |
 | GET | `/jobs/:id/artifact?part=manifest\|data` | `ops.backup.read` | 获取 15 分钟有效的产物签名下载地址（对象存储需支持预签名） |
-| POST | `/restore/dry-run` | `ops.backup.execute` | body `{ "manifest_key": "backup/exports/1/manifest.json", "password": "" }`；只读校验并返回报告 |
+| POST | `/restore/dry-run` | `ops.backup.execute` | body `{ "manifest_key": "backup/exports/1/manifest.json", "password": "" }`；加密备份需传 `password`；只读校验并返回报告 |
 
 ### 2.1 导出流程
 
 1. `POST /exports` 校验模块并创建 `pending` 任务，立即返回任务 ID。
 2. 后台将任务置为 `running`，按模块表清单调用 `migrate.Dump` 生成 JSON 数据。
 3. 计算每表行数、每表 SHA256、模块汇总 SHA256、总行数与归档 SHA256，生成 manifest。
-4. 上传 `backup/exports/<job_id>/data.json` 与 `backup/exports/<job_id>/manifest.json`。
+   - 指定 `password` 时：使用随机 16 字节盐 + scrypt(N=32768,r=8,p=1) 派生 256 位密钥，AES-256-GCM 加密归档（`nonce || ciphertext`）；密码仅保存在服务内存直到任务执行并立即清除，不写入数据库或日志；manifest 记录 `encrypted=true`、`encryption_salt`（base64）、加密后归档大小与 SHA256。
+4. 上传 `backup/exports/<job_id>/data.json` 与 `backup/exports/<job_id>/manifest.json`；加密归档以 `application/octet-stream` 上传并带 `encrypted=true` 元数据。
 5. 任务更新为 `success`（含表数/行数/大小/checksum/manifest 报告）或 `failed`（含错误信息）。
 
 ### 2.2 manifest 结构（manifest.json）
@@ -69,14 +70,16 @@
   "archive_size": 210,
   "archive_sha256": "…",
   "data_key": "backup/exports/1/data.json",
-  "encrypted": false
+  "encrypted": false,
+  "encryption_salt": ""
 }
 ```
 
 ### 2.3 恢复 dry-run 校验项
 
 - manifest `schema_version` 必须为 `backup-export/v1`；`data_key` 必填。
-- 下载归档后校验大小与 `archive_sha256`；失败直接报错并记录 failed 任务。
+- 下载归档后校验大小与 `archive_sha256`（加密备份先对密文校验）；失败直接报错并记录 failed 任务。
+- 加密备份（`encrypted=true`）必须提供 `password`：缺少密码返回参数错误；密码错误/密文篡改/盐非法返回 manifest 无效并记录 failed 任务；解密后按明文校验表数据。
 - 解析归档并逐表校验：表存在、行数一致、单表 SHA256 一致、归档不含未声明表、汇总一致。
 - 对比目标库：`_migrations` 最大版本不低于备份版本，否则 `migration_compatible=false` 并写入 issues；目标版本更高写入 warnings。
 - 逐表对比字段：目标库缺表/缺列写入 `missing_tables`/`column_diffs`/`issues` 且 `ok=false`；目标库额外列写入 warnings。
@@ -84,7 +87,8 @@
 
 ### 2.4 当前限制
 
-- 导出暂不启用口令加密（`encrypted=false`）；产物依赖 RustFS 访问控制与管理员权限。manifest 已预留 `encrypted`/`encryption_salt` 字段，后续接入加密需同时实现导出与 dry-run 解密。
+- 加密备份采用口令派生密钥，密码丢失后无法恢复；最低 8 字符，推荐使用长随机口令并纳入密钥管理；尚未实现服务端托管密钥轮换。
+- 任务重启恢复（pending 任务在进程重启后继续执行）时内存密码不会保留，届时需重新创建加密导出任务；当前导出为全量 JSON 快照，增量备份/定时恢复演练仍待后续迭代。
 - dry-run 不与维护模式强制联动；生产恢复演练前仍需按运维手册进入维护/备份窗口，并使用 `scripts/pg-restore-drill.sh` 做目标临时库演练。
 
 ---
@@ -119,9 +123,10 @@
 
 ---
 
-## 5. 校验状态（2026-12-16）
+## 5. 校验状态（2026-12-16，2026-12-21 补加密）
 
 - 已通过：`go build ./...`、`go test -short ./internal/modules/backup ./cmd/server`，覆盖：
+  - 2026-12-21 新增口令加密导出与 dry-run 解密：`TestStartExportJobEncryptedArchiveAndDryRun`（短密码拒绝、加密归档非明文 JSON、缺少密码 400、错误密码失败、正确密码 `ok=true/checksum_verified=true`、manifest 含 `encryption_salt`）；
   - 模块目录分类与未知模块拒绝；
   - 导出任务 pending/running/success、manifest 表清单/模块汇总/行数/checksum 与对象存储上传；
   - dry-run 正常通过、归档篡改校验失败并记录 failed 任务；

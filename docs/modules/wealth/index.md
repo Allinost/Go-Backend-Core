@@ -1,7 +1,8 @@
 # 统一财富总览（Wealth，WFO-23 后端）
 
 > 代码：`zzz/wealth`
-> 路由：`/api/v1/zzz-wealth`
+> 宿主：`zzz/asset`（作为资产管理子域挂载，不再注册独立顶层模块）
+> 路由：`/api/v1/zzz-asset/wealth`（原 `/api/v1/zzz-wealth` 已移除）
 > 迁移：无（读取已有资产/投资表）
 > 权限：`wealth.read`（editor/viewer 默认补只读；管理员通配权限可用）
 > 目标：在资产账户与投资分析账户之间建立统一 CNY 财富聚合口径，避免关联 IA 包装账户重复计入，并输出对账差异与指标质量。
@@ -11,7 +12,7 @@
 ## 1. API
 
 ```http
-GET /api/v1/zzz-wealth/overview?subject_id=
+GET /api/v1/zzz-asset/wealth/overview?subject_id=
 ```
 
 - `wealth.read` 权限；登录后访问。

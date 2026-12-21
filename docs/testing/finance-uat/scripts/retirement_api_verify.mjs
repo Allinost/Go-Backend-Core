@@ -44,9 +44,9 @@ const cleanup = async () => {
     }
   } catch (e) { out.cleanup.push({ planErr: String(e) }) }
   try {
-    const goals = await api('/zzz-goals?page=1&page_size=100')
+    const goals = await api('/zzz-asset/goals?page=1&page_size=100')
     for (const g of (goals.body?.data?.items || [])) if (g.name?.startsWith('UATPROD-RETIRE-')) {
-      const r = await api(`/zzz-goals/${g.id}`, { method: 'DELETE' })
+      const r = await api(`/zzz-asset/goals/${g.id}`, { method: 'DELETE' })
       out.cleanup.push({ goal: g.id, status: r.status })
     }
   } catch (e) { out.cleanup.push({ goalErr: String(e) }) }
@@ -130,7 +130,7 @@ try {
   const policy = polRes.body.data
 
   // Goals 目标 + 账户 50% 份额
-  const goalRes = await api('/zzz-goals', {
+  const goalRes = await api('/zzz-asset/goals', {
     method: 'POST', body: {
       subject_id: subjectID, name: prefix + '-GOAL', description: 'UATPROD retirement share conflict verify',
       goal_type: 'custom', target_amount: 100000, target_date: '2030-12-31', currency: 'CNY',
@@ -139,7 +139,7 @@ try {
   })
   check('create goal', goalRes.status === 200 && goalRes.body?.code === 0 && goalRes.body?.data?.id > 0, goalRes)
   const goal = goalRes.body.data
-  const goalSharesRes = await api(`/zzz-goals/${goal.id}/shares`, {
+  const goalSharesRes = await api(`/zzz-asset/goals/${goal.id}/shares`, {
     method: 'PUT', body: { items: [{ account_kind: 'asset', account_id: String(cnyAcc.id), share_percent: 50 }] },
   })
   check('replace goal shares 50%', goalSharesRes.status === 200 && goalSharesRes.body?.code === 0, goalSharesRes)

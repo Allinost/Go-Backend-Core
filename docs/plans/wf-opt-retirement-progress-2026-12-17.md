@@ -149,3 +149,22 @@
 - **wellness 前端补全 CRUD**：`WellnessTab.vue` 增加档案/预算/情景新建、编辑、删除弹窗与权限显隐（viewer 仍只读，写接口强制 403），保留退休事件建议只读卡片与手工采用链接；`src/api/wellness.ts` 增加完整 CRUD 类型与接口。
 - **测试与质量**：新增日历服务/handler/MCP 测试、美食日历与标签测试、`internal/modules/ops/service_extra_test.go`（内存对象存储文件操作、主机创建校验、维护模式校验）提升运维模块本地覆盖；`go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 -timeout 600s ./...` 全通过；前端 `npm run typecheck`、`npm run build` 通过；本地 `gosec -severity high -confidence medium` 0 issues、`govulncheck ./...` 0 vulnerabilities found（Semgrep 仍缺 CLI）。
 - **仍阻塞**：家庭服务器 API/PG 网络不可达，M3 PG 用例与生产部署/验收/PM 同步仍待网络恢复；本地无 Semgrep 与 gcc，`make security-scan`/`go test -race` 需服务端/CI 执行；本地 5432/5433 无 PG、`TEST_DATABASE_URL` 未设置。
+
+---
+
+## 6. 2026-12-21 模块融合与中长期优化（生产仍未恢复）
+
+- **资产/运维模块融合**：
+  - `zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/financehealth` 改为 `zzz/asset` 子域，由资产模块统一 `Init`（Repository/Service/Handler、RBAC 权限播种、Outbox/集成动作注册）和 `RegisterRoutes`；`cmd/server/main.go` 移除 5 个独立模块注册，新路由为 `/api/v1/zzz-asset/{goals,wealth,rebalance,financehealth}/*`，旧 `/api/v1/zzz-goals|zzz-wealth|zzz-rebalance|financehealth` 路由删除。
+  - `zzz/observability` 改为 `internal/modules/ops` 子域，挂载 `/api/v1/ops/observability/*`，由 ops 统一初始化/权限/动作/调度任务；财务健康服务通过资产宿主 `GetFinanceHealthService` 动态读取；旧 `/api/v1/zzz-observability` 路由删除。
+  - 各子包移除 `Module`/`NewModule`，只保留领域 Service/Handler + `RegisterRoutes`；权限资源名保持不变，动作名称保持不变；新增资产/运维路由挂载测试（`zzz/asset/module_test.go`、`internal/modules/ops/module_routes_test.go`）。
+  - 为上述子域 32 个 handler 补 Swagger 注释（`/zzz-asset/*`、`/ops/observability/*`），`swag init` 重建 `api/swagger`。
+- **前端融合**：
+  - 全部 API 路径同步到新宿主前缀（goals/wealth/rebalance/financehealth/observability）；资产导航「总览与规划」纳入退休规划并统一副标题，`embeddedTabs` 纳入 retirement；旧页面路径继续重定向到资产页 `?tab=`；管理/业务组件物理归位：`GoalsTab/WealthTab/FinanceHealthTab/RebalanceTab.vue` 移入 `asset/components/`，可观测性组件移入 `admin/ops/ObservabilityPanel.vue`。
+- **备份加密（中长期优化）**：
+  - 新增 `internal/modules/backup/crypto.go`：scrypt（N=32768,r=8,p=1）+ AES-256-GCM 口令加密，随机 16 字节盐/nonce；密码仅在内存临时传递并在任务执行后删除，不落库不写日志；清单记录 `encrypted/encryption_salt`；加密归档密文 SHA256 校验。
+  - dry-run 支持加密归档：缺密码 400、错误密码/篡改/盐非法报 manifest invalid 并记录 failed；正确密码解密后按明文逐表校验。
+  - 新增 `TestStartExportJobEncryptedArchiveAndDryRun`（短密码拒绝、密文非 JSON、缺/错/正确密码路径）；前端备份页增加可选加密口令输入、加密标记与 dry-run 提示；更新 `docs/modules/backup/index.md` 与集成动作文档。
+- **其他优化**：
+  - 美食店铺标签前端管理弹窗接入 `merchant-tags` API（新增/编辑/删除/排序、类型标签、刷新店铺聚合 `pros/cons`）；同步 `src/api/food.ts`、`src/types/food.ts`、美食文档。
+- **本地验证**：`go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 -timeout 600s ./...` 通过；前端 `npm run typecheck`、`npm run build` 通过；`gosec -severity high -confidence medium` 0 issues；`govulncheck ./...` 0 vulnerabilities found。Semgrep/PG/生产部署仍待网络与 CI/服务器。

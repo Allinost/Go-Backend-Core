@@ -104,7 +104,7 @@ DELETE /api/v1/zzz-food/merchant-tags/:id
 
 - `zzz_food_merchant_tag` 支持独立标签 CRUD（优点 `pro` / 缺点 `con`），字段 `merchant_id`、`tag_type`、`tag`（非空、最多 64 字符）、`sort_order`。
 - 按 `merchant_id` 查询时校验店铺存在且未删除；列表支持 `tag_type=pro/con` 过滤，按 `sort_order, id` 排序。
-- 店铺创建/修改时的 `pros`/`cons` 仍作为整组标签替换入口，与标签 CRUD 共用同一张表。
+- 店铺创建/修改时的 `pros`/`cons` 仍作为整组标签替换入口，与标签 CRUD 共用同一张表；前端美食页店铺行增加「标签」入口，弹窗支持新增/编辑/删除并按类型展示。
 - 权限复用 `food.merchant` 的 read/create/update/delete；标签不存在返回 404。
 
 ### 1.5 私人厨房 / 菜谱

@@ -72,9 +72,10 @@ type ModuleCatalog struct {
 	Tables []string `json:"tables"`
 }
 
-// ExportReq 创建模块化导出任务请求。Modules 为空表示全量导出。
+// ExportReq 创建模块化导出任务请求。Modules 为空表示全量导出；Password 非空时启用密码加密（至少 8 个字符）。
 type ExportReq struct {
-	Modules []string `json:"modules"`
+	Modules  []string `json:"modules"`
+	Password string   `json:"password,omitempty"`
 }
 
 // TableManifest 单表导出清单。

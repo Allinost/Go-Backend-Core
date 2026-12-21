@@ -36,6 +36,13 @@ func NewHandler(svc *Service, rbac *svcAuth.RBACService, metrics *monitor.Metric
 	return h
 }
 
+// Status /ops/observability/status
+// @Summary      Status
+// @Tags         ops-observability
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /ops/observability/status [get]
 func (h *Handler) Status(c *gin.Context) {
 	snap, err := h.svc.BuildSnapshot(c.Request.Context())
 	if err != nil {
@@ -45,6 +52,13 @@ func (h *Handler) Status(c *gin.Context) {
 	response.Success(c, snap)
 }
 
+// Alerts /ops/observability/alerts
+// @Summary      Alerts
+// @Tags         ops-observability
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /ops/observability/alerts [get]
 func (h *Handler) Alerts(c *gin.Context) {
 	limit := 50
 	if raw := strings.TrimSpace(c.Query("limit")); raw != "" {
@@ -60,6 +74,14 @@ func (h *Handler) Alerts(c *gin.Context) {
 	response.Success(c, gin.H{"items": items})
 }
 
+// ScanAlerts /ops/observability/alerts/scan
+// @Summary      ScanAlerts
+// @Tags         ops-observability
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /ops/observability/alerts/scan [post]
 func (h *Handler) ScanAlerts(c *gin.Context) {
 	res, err := h.svc.RunAlertScan(c.Request.Context())
 	if err != nil {
@@ -69,6 +91,13 @@ func (h *Handler) ScanAlerts(c *gin.Context) {
 	response.Success(c, res)
 }
 
+// Metrics /ops/observability/metrics
+// @Summary      Metrics
+// @Tags         ops-observability
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /ops/observability/metrics [get]
 func (h *Handler) Metrics(c *gin.Context) {
 	snap, err := h.svc.BuildSnapshot(c.Request.Context())
 	if err != nil {

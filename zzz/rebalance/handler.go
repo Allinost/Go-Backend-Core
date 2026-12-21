@@ -45,6 +45,13 @@ func parseProfileID(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
+// ListProfiles /zzz-asset/rebalance/profiles
+// @Summary      ListProfiles
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles [get]
 func (h *Handler) ListProfiles(c *gin.Context) {
 	var req ListProfilesReq
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -59,6 +66,14 @@ func (h *Handler) ListProfiles(c *gin.Context) {
 	response.Success(c, resp)
 }
 
+// CreateProfile /zzz-asset/rebalance/profiles
+// @Summary      CreateProfile
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles [post]
 func (h *Handler) CreateProfile(c *gin.Context) {
 	var req CreateProfileReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -73,6 +88,13 @@ func (h *Handler) CreateProfile(c *gin.Context) {
 	response.Success(c, view)
 }
 
+// GetProfile /zzz-asset/rebalance/profiles/{id}
+// @Summary      GetProfile
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles/{id} [get]
 func (h *Handler) GetProfile(c *gin.Context) {
 	id, ok := parseProfileID(c)
 	if !ok {
@@ -86,6 +108,14 @@ func (h *Handler) GetProfile(c *gin.Context) {
 	response.Success(c, view)
 }
 
+// UpdateProfile /zzz-asset/rebalance/profiles/{id}
+// @Summary      UpdateProfile
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles/{id} [put]
 func (h *Handler) UpdateProfile(c *gin.Context) {
 	id, ok := parseProfileID(c)
 	if !ok {
@@ -104,6 +134,14 @@ func (h *Handler) UpdateProfile(c *gin.Context) {
 	response.Success(c, view)
 }
 
+// DeleteProfile /zzz-asset/rebalance/profiles/{id}
+// @Summary      DeleteProfile
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles/{id} [delete]
 func (h *Handler) DeleteProfile(c *gin.Context) {
 	id, ok := parseProfileID(c)
 	if !ok {
@@ -116,6 +154,13 @@ func (h *Handler) DeleteProfile(c *gin.Context) {
 	response.Success(c, gin.H{})
 }
 
+// ListTargets /zzz-asset/rebalance/profiles/{id}/targets
+// @Summary      ListTargets
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles/{id}/targets [get]
 func (h *Handler) ListTargets(c *gin.Context) {
 	id, ok := parseProfileID(c)
 	if !ok {
@@ -129,6 +174,14 @@ func (h *Handler) ListTargets(c *gin.Context) {
 	response.Success(c, resp)
 }
 
+// ReplaceTargets /zzz-asset/rebalance/profiles/{id}/targets
+// @Summary      ReplaceTargets
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles/{id}/targets [put]
 func (h *Handler) ReplaceTargets(c *gin.Context) {
 	id, ok := parseProfileID(c)
 	if !ok {
@@ -147,6 +200,13 @@ func (h *Handler) ReplaceTargets(c *gin.Context) {
 	response.Success(c, view)
 }
 
+// Worksheet /zzz-asset/rebalance/profiles/{id}/worksheet
+// @Summary      Worksheet
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles/{id}/worksheet [get]
 func (h *Handler) Worksheet(c *gin.Context) {
 	id, ok := parseProfileID(c)
 	if !ok {
@@ -160,6 +220,13 @@ func (h *Handler) Worksheet(c *gin.Context) {
 	response.Success(c, ws)
 }
 
+// ExportWorksheetCSV /zzz-asset/rebalance/profiles/{id}/worksheet.csv
+// @Summary      ExportWorksheetCSV
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles/{id}/worksheet.csv [get]
 func (h *Handler) ExportWorksheetCSV(c *gin.Context) {
 	id, ok := parseProfileID(c)
 	if !ok {
@@ -175,6 +242,14 @@ func (h *Handler) ExportWorksheetCSV(c *gin.Context) {
 	c.Data(http.StatusOK, "text/csv; charset=utf-8", data)
 }
 
+// CreateDraft /zzz-asset/rebalance/profiles/{id}/drafts
+// @Summary      CreateDraft
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles/{id}/drafts [post]
 func (h *Handler) CreateDraft(c *gin.Context) {
 	id, ok := parseProfileID(c)
 	if !ok {
@@ -193,6 +268,13 @@ func (h *Handler) CreateDraft(c *gin.Context) {
 	response.Success(c, draft)
 }
 
+// ListDrafts /zzz-asset/rebalance/profiles/{id}/drafts
+// @Summary      ListDrafts
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/profiles/{id}/drafts [get]
 func (h *Handler) ListDrafts(c *gin.Context) {
 	id, ok := parseProfileID(c)
 	if !ok {
@@ -215,6 +297,13 @@ func parseDraftID(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
+// GetDraft /zzz-asset/rebalance/drafts/{id}
+// @Summary      GetDraft
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/drafts/{id} [get]
 func (h *Handler) GetDraft(c *gin.Context) {
 	id, ok := parseDraftID(c)
 	if !ok {
@@ -228,6 +317,14 @@ func (h *Handler) GetDraft(c *gin.Context) {
 	response.Success(c, draft)
 }
 
+// DeleteDraft /zzz-asset/rebalance/drafts/{id}
+// @Summary      DeleteDraft
+// @Tags         zzz-asset-rebalance
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/rebalance/drafts/{id} [delete]
 func (h *Handler) DeleteDraft(c *gin.Context) {
 	id, ok := parseDraftID(c)
 	if !ok {

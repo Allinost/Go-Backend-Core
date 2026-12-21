@@ -290,6 +290,67 @@ func TestExportAndDryRun(t *testing.T) {
 	require.Contains(t, list.Items[0].Error, "SHA256")
 }
 
+func TestStartExportJobEncryptedArchiveAndDryRun(t *testing.T) {
+	ctx := context.Background()
+	db := chattyAdapter()
+	store := storage.NewMemoryStore()
+	jobs := newMemoryJobStore()
+	svc := NewService(db, store, jobs)
+
+	_, err := svc.StartExportJob(ctx, &ExportReq{Modules: []string{"auth"}, Password: "short"}, "tester")
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ErrInvalidRequest))
+
+	job, err := svc.StartExportJob(ctx, &ExportReq{
+		Modules: []string{"auth"}, Password: "backup-pass-2026",
+	}, "tester")
+	require.NoError(t, err)
+
+	var saved *Job
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		saved, err = svc.GetJob(ctx, job.ID)
+		require.NoError(t, err)
+		if saved.Status == StatusSuccess || saved.Status == StatusFailed {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("export job did not finish: %+v", saved)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	require.Equal(t, StatusSuccess, saved.Status, saved.Error)
+	require.True(t, saved.Encrypted)
+	require.NotEmpty(t, saved.Checksum)
+	require.NotEmpty(t, saved.ManifestKey)
+	require.NotEmpty(t, saved.DataKey)
+
+	// 加密归档不应以明文 JSON 上传。
+	raw, err := svc.downloadObject(ctx, saved.DataKey)
+	require.NoError(t, err)
+	require.False(t, json.Valid(raw))
+
+	var manifest ExportManifest
+	require.NoError(t, json.Unmarshal(saved.Report, &manifest))
+	require.True(t, manifest.Encrypted)
+	require.NotEmpty(t, manifest.EncryptionSalt)
+
+	_, err = svc.DryRunRestore(ctx, &RestoreDryRunReq{ManifestKey: saved.ManifestKey}, "tester")
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ErrInvalidRequest))
+
+	_, err = svc.DryRunRestore(ctx, &RestoreDryRunReq{ManifestKey: saved.ManifestKey, Password: "wrong-password"}, "tester")
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ErrManifestInvalid))
+
+	dry, err := svc.DryRunRestore(ctx, &RestoreDryRunReq{ManifestKey: saved.ManifestKey, Password: "backup-pass-2026"}, "tester")
+	require.NoError(t, err)
+	require.True(t, dry.Report.OK)
+	require.True(t, dry.Report.ChecksumVerified)
+	require.Equal(t, saved.Checksum, dry.Report.ArchiveSHA256)
+	require.True(t, dry.Job.Encrypted)
+}
+
 func TestDryRunDetectsSchemaAndMigrationDrift(t *testing.T) {
 	ctx := context.Background()
 	db := chattyAdapter()

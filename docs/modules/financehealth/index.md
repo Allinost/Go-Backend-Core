@@ -1,7 +1,8 @@
 # 财务健康中心（financehealth）
 
 > 代码：`zzz/financehealth`
-> 路由：`/api/v1/financehealth`
+> 宿主：`zzz/asset`（作为资产管理子域挂载，不再注册独立顶层模块）
+> 路由：`/api/v1/zzz-asset/financehealth`（原 `/api/v1/financehealth` 已移除）
 > 迁移：`migrations/postgres/032_finance_health.sql`
 > 权限：`finance.health.read`、`finance.health.update`
 > 定位：跨资产复式账、投资分析、保险、美食储值桥接、调度与认证的可扩展健康检查与安全修复中心。
@@ -21,7 +22,7 @@
 
 ## 2. API
 
-前缀：`/api/v1/financehealth`
+前缀：`/api/v1/zzz-asset/financehealth`
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
@@ -155,4 +156,4 @@
 - 生产验收（2026-12-17）：生产已部署最新版，`GET /financehealth/findings` 返回 200（8 分类、当前 findings=0）；完整 PG 包 62.2s 通过；管理员生产页面（财务健康/立即检查入口）与 viewer 页面（无立即检查/忽略/修复按钮）回归通过，390/1366/3840 无错误；因生产无 open finding，未执行生产 dismiss/fix 写操作（PG 已覆盖）。
 - 退休分类补充（2026-12-18）：新增 `CategoryRetirement = "retirement"` 与 `zzz/financehealth/retirement_checks.go`；`TestFinanceHealthRetirementCheckersPostgres`（开发库临时 schema 全量迁移，62.7s；后续补充检查后 58.8s 复测通过）覆盖 plan_incomplete / premium_duplicate_risk / high_swr / benefit_unconfirmed / account_missing / share_exceeded / stress_depleted / risk_gate_failed / simulation_stale / **spending_baseline_stale** / **simulation_source_stale** 及非管理员 owner/主体过滤；`go test -short ./...`、`go vet ./...` 通过。退休检查器只读给出 finding，不自动修改财务假设。
 - wellness 跨模块检查（M3，2026-12-21 本机实现）：新增 `CategoryWellness = "wellness"` 与 `zzz/financehealth/wellness_checks.go`（`wellness.profile_incomplete` / `wellness.budget_unconfirmed` / `wellness.insurance_coverage_gap`，按 owner+主体成员隔离、只读不自动修改保单/方案）；单测 `wellness_checks_test.go` 与 `go build`/`go vet`/`go test -short ./zzz/financehealth ./zzz/wellness` 通过；PG 用例 `TestFinanceHealthWellnessCheckersPostgres` 已编写，待家庭服务器网络/DB 恢复后执行。
-- 前端页面（WFO-05，本地实现）：`Go-Frontend-Core` `971c02e` 新增「财务健康」页面（路由 `/modules/zzz/financehealth`，侧边栏配置迁移至 v7）与仪表盘健康摘要卡片：汇总/严重级别计数、分类与级别筛选、显示已忽略、findings 列表（问题/实体/详情/忽略信息/跳转）、立即检查、忽略备注弹窗、自动修复按钮（按 `finance.health.update` 显隐）、忽略记录列表；仪表盘卡片按 `finance.health.read` 显隐；后续修复后端旧短路径 `navigate_to`（`/asset`、`/ia` 等）到前端模块路由的映射，并在路由层添加 `/asset`、`/ia`、`/financehealth`、`/goals`、`/wealth`、`/rebalance` 兼容重定向；本地 typecheck/build 通过；生产真实页面回归通过。
+- 前端页面（WFO-05，本地实现）：`Go-Frontend-Core` `971c02e` 新增「财务健康」页面（路由 `/modules/zzz/financehealth`，侧边栏配置迁移至 v7）与仪表盘健康摘要卡片：汇总/严重级别计数、分类与级别筛选、显示已忽略、findings 列表（问题/实体/详情/忽略信息/跳转）、立即检查、忽略备注弹窗、自动修复按钮（按 `finance.health.update` 显隐）、忽略记录列表；仪表盘卡片按 `finance.health.read` 显隐；后续修复后端旧短路径 `navigate_to`（`/asset`、`/ia` 等）到前端模块路由的映射，并在路由层添加 `/asset`、`/ia`、`/zzz-asset/financehealth`、`/goals`、`/wealth`、`/rebalance` 兼容重定向；本地 typecheck/build 通过；生产真实页面回归通过。

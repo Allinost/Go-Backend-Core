@@ -47,6 +47,13 @@ func parseGoalID(c *gin.Context) (int64, bool) {
 }
 
 // ListGoals 查询理财目标列表与汇总。
+// ListGoals /zzz-asset/goals
+// @Summary      ListGoals
+// @Tags         zzz-asset-goals
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/goals [get]
 func (h *Handler) ListGoals(c *gin.Context) {
 	var req ListGoalsReq
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -62,6 +69,14 @@ func (h *Handler) ListGoals(c *gin.Context) {
 }
 
 // CreateGoal 创建理财目标。
+// CreateGoal /zzz-asset/goals
+// @Summary      CreateGoal
+// @Tags         zzz-asset-goals
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/goals [post]
 func (h *Handler) CreateGoal(c *gin.Context) {
 	var req CreateGoalReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -77,6 +92,13 @@ func (h *Handler) CreateGoal(c *gin.Context) {
 }
 
 // GetGoal 获取理财目标详情。
+// GetGoal /zzz-asset/goals/{id}
+// @Summary      GetGoal
+// @Tags         zzz-asset-goals
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/goals/{id} [get]
 func (h *Handler) GetGoal(c *gin.Context) {
 	id, ok := parseGoalID(c)
 	if !ok {
@@ -91,6 +113,14 @@ func (h *Handler) GetGoal(c *gin.Context) {
 }
 
 // UpdateGoal 更新理财目标。
+// UpdateGoal /zzz-asset/goals/{id}
+// @Summary      UpdateGoal
+// @Tags         zzz-asset-goals
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/goals/{id} [put]
 func (h *Handler) UpdateGoal(c *gin.Context) {
 	id, ok := parseGoalID(c)
 	if !ok {
@@ -110,6 +140,14 @@ func (h *Handler) UpdateGoal(c *gin.Context) {
 }
 
 // DeleteGoal 删除理财目标。
+// DeleteGoal /zzz-asset/goals/{id}
+// @Summary      DeleteGoal
+// @Tags         zzz-asset-goals
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/goals/{id} [delete]
 func (h *Handler) DeleteGoal(c *gin.Context) {
 	id, ok := parseGoalID(c)
 	if !ok {
@@ -123,6 +161,13 @@ func (h *Handler) DeleteGoal(c *gin.Context) {
 }
 
 // ListGoalShares 查询目标关联的账户份额与估值明细。
+// ListGoalShares /zzz-asset/goals/{id}/shares
+// @Summary      ListGoalShares
+// @Tags         zzz-asset-goals
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/goals/{id}/shares [get]
 func (h *Handler) ListGoalShares(c *gin.Context) {
 	id, ok := parseGoalID(c)
 	if !ok {
@@ -137,6 +182,14 @@ func (h *Handler) ListGoalShares(c *gin.Context) {
 }
 
 // ReplaceGoalShares 全量替换目标关联的账户份额。
+// ReplaceGoalShares /zzz-asset/goals/{id}/shares
+// @Summary      ReplaceGoalShares
+// @Tags         zzz-asset-goals
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/goals/{id}/shares [put]
 func (h *Handler) ReplaceGoalShares(c *gin.Context) {
 	id, ok := parseGoalID(c)
 	if !ok {
@@ -169,6 +222,13 @@ func parseProjectionQuery(c *gin.Context) (string, int, bool) {
 }
 
 // GetGoalProjection 计算目标储蓄投影（三情景、里程碑与曲线）。
+// GetGoalProjection /zzz-asset/goals/{id}/projection
+// @Summary      GetGoalProjection
+// @Tags         zzz-asset-goals
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/goals/{id}/projection [get]
 func (h *Handler) GetGoalProjection(c *gin.Context) {
 	id, ok := parseGoalID(c)
 	if !ok {
@@ -187,6 +247,13 @@ func (h *Handler) GetGoalProjection(c *gin.Context) {
 }
 
 // ExportGoalProjection 导出目标三情景月度投影 CSV。
+// ExportGoalProjection /zzz-asset/goals/{id}/export.csv
+// @Summary      ExportGoalProjection
+// @Tags         zzz-asset-goals
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200  {object}  response.Response
+// @Router       /zzz-asset/goals/{id}/export.csv [get]
 func (h *Handler) ExportGoalProjection(c *gin.Context) {
 	id, ok := parseGoalID(c)
 	if !ok {
