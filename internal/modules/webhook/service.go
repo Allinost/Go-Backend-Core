@@ -5,6 +5,7 @@ package webhook
 import (
 	"context"
 	"database/sql"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -32,11 +33,35 @@ func NewService(repo *Repository, senderFactory *sender.Factory, rateLimiter lim
 	}
 }
 
-// CreateConfig 创建 Webhook 配置（校验类型）
+// validateWebhookURL 校验 Webhook 目标地址：仅允许 http/https、必须含 host、不允许内嵌用户信息。
+func validateWebhookURL(raw string) error {
+	cleaned := strings.TrimSpace(raw)
+	if cleaned == "" {
+		return NewWebhookError(ErrInvalidURL)
+	}
+	u, err := url.ParseRequestURI(cleaned)
+	if err != nil {
+		return NewWebhookError(ErrInvalidURL)
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return NewWebhookError(ErrInvalidURL)
+	}
+	if u.Host == "" || u.User != nil {
+		return NewWebhookError(ErrInvalidURL)
+	}
+	return nil
+}
+
+// CreateConfig 创建 Webhook 配置（校验类型与 URL）。
 func (s *Service) CreateConfig(ctx context.Context, req *CreateConfigReq) (*WebhookConfig, error) {
 	if !isValidType(req.Type) {
 		return nil, NewWebhookError(ErrInvalidType)
 	}
+	if err := validateWebhookURL(req.URL); err != nil {
+		return nil, err
+	}
+	req.URL = strings.TrimSpace(req.URL)
 	return s.repo.CreateConfig(ctx, req)
 }
 
@@ -44,6 +69,13 @@ func (s *Service) CreateConfig(ctx context.Context, req *CreateConfigReq) (*Webh
 func (s *Service) UpdateConfig(ctx context.Context, id string, req *UpdateConfigReq) (*WebhookConfig, error) {
 	if req.Type != nil && !isValidType(*req.Type) {
 		return nil, NewWebhookError(ErrInvalidType)
+	}
+	if req.URL != nil {
+		if err := validateWebhookURL(*req.URL); err != nil {
+			return nil, err
+		}
+		trimmed := strings.TrimSpace(*req.URL)
+		req.URL = &trimmed
 	}
 	c, err := s.repo.UpdateConfig(ctx, id, req)
 	if err == sql.ErrNoRows {
@@ -211,6 +243,12 @@ func (s *Service) sendToWebhook(ctx context.Context, wh *WebhookConfig, req *Sen
 	if err != nil {
 		status = "failed"
 		errMsg = err.Error()
+		if s.deduper != nil && wh.DedupWindow > 0 {
+			// 发送失败释放去重占位，允许后续重试同内容消息
+			releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+			_ = s.deduper.Release(releaseCtx, wh.ID, contentHash)
+			cancel()
+		}
 	}
 
 	bodyStr := ""

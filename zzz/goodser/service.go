@@ -909,6 +909,21 @@ func (s *Service) ConfirmOutbound(ctx context.Context, req *ConfirmOutboundReq) 
 
 // CancelOutbound 取消出库单。
 // D1：quantity += n、reserved_quantity -= n，把锁定库存释放回可用库存。
+// CancelOrder 按单据类型分派取消：预留单释放预留，出库单撤销出库并回补可用库存。
+func (s *Service) CancelOrder(ctx context.Context, id string) (*OutboundOrder, error) {
+	order, err := s.repo.GetOutboundOrder(ctx, id)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, NewGoodserError(ErrOrderNotFound)
+		}
+		return nil, err
+	}
+	if order.Type == string(OrderTypeReserve) {
+		return s.CancelReserve(ctx, &CancelReserveReq{ID: id})
+	}
+	return s.CancelOutbound(ctx, &CancelOutboundReq{ID: id})
+}
+
 func (s *Service) CancelOutbound(ctx context.Context, req *CancelOutboundReq) (*OutboundOrder, error) {
 	tx, err := s.repo.BeginTx(ctx)
 	if err != nil {

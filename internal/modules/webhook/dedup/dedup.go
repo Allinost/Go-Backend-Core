@@ -35,3 +35,12 @@ func (d *Deduper) IsDuplicate(ctx context.Context, webhookID, contentHash string
 	}
 	return !existed, nil
 }
+
+// Release 释放去重占位（发送失败时调用，允许同内容消息后续重试）。
+func (d *Deduper) Release(ctx context.Context, webhookID, contentHash string) error {
+	if d == nil {
+		return nil
+	}
+	key := fmt.Sprintf("webhook:dedup:%s:%s", webhookID, contentHash)
+	return d.client.Del(ctx, key).Err()
+}

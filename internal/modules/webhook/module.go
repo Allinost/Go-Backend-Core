@@ -8,19 +8,25 @@ import (
 
 	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/database"
+	"github.com/Allinost/go-backend-core/internal/middleware"
+	"github.com/Allinost/go-backend-core/internal/modules"
+	coreAuth "github.com/Allinost/go-backend-core/internal/modules/auth"
 	"github.com/Allinost/go-backend-core/internal/modules/webhook/dedup"
 	"github.com/Allinost/go-backend-core/internal/modules/webhook/limiter"
 	"github.com/Allinost/go-backend-core/internal/modules/webhook/sender"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
+	svcAuth "github.com/Allinost/go-backend-core/internal/services/auth"
 	"github.com/gin-gonic/gin"
 )
 
 // Module Webhook 模块，实现 modules.Module 接口
 type Module struct {
-	cfg  *config.Config
-	h    *Handler
-	svc  *Service
-	repo *Repository
+	cfg    *config.Config
+	h      *Handler
+	svc    *Service
+	repo   *Repository
+	authMW gin.HandlerFunc
+	rbac   *svcAuth.RBACService
 }
 
 // Name 返回模块名称，用于路由前缀 /api/v1/webhook/*
@@ -53,6 +59,13 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.svc = NewService(m.repo, senderFactory, rateLimiter, deduper)
 
 	m.h = NewHandler(m.svc)
+
+	if authMod := modules.Get("auth"); authMod != nil {
+		if am, ok := authMod.(*coreAuth.Module); ok {
+			m.authMW = am.AuthMiddleware()
+			m.rbac = am.RBAC()
+		}
+	}
 	return nil
 }
 
@@ -68,6 +81,12 @@ func (m *Module) GetService() *Service {
 
 // RegisterRoutes 注册 webhook 模块路由到 /api/v1/webhook/* 下
 func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
+	if m.authMW != nil {
+		r.Use(m.authMW)
+	}
+	if m.rbac != nil {
+		r.Use(middleware.RequirePermission(m.rbac, "*", "*"))
+	}
 	r.GET("/configs", m.h.ListConfigs)
 	r.POST("/configs", m.h.CreateConfig)
 	r.GET("/configs/:id", m.h.GetConfig)

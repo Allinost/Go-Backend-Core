@@ -16,7 +16,12 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 	if registry == nil || svc == nil {
 		return nil
 	}
-	scope := AccessScope{All: true}
+	actionScope := func(req action.Request) AccessScope {
+		if req.Admin {
+			return AccessScope{All: true, UserID: req.UserID}
+		}
+		return AccessScope{UserID: req.UserID}
+	}
 	definitions := []action.Definition{
 		{
 			Name:        "wellness.profiles.list",
@@ -27,7 +32,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.ListProfiles(ctx, &params, scope)
+				return svc.ListProfiles(ctx, &params, actionScope(req))
 			},
 		},
 		{
@@ -41,7 +46,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.GetProfile(ctx, params.ID, scope)
+				return svc.GetProfile(ctx, params.ID, actionScope(req))
 			},
 		},
 		{
@@ -54,7 +59,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.CreateProfile(ctx, &params, wellnessActionActor(req), scope)
+				return svc.CreateProfile(ctx, &params, wellnessActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -70,7 +75,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.UpdateProfile(ctx, params.ID, &params.UpdateProfileReq, wellnessActionActor(req), scope)
+				return svc.UpdateProfile(ctx, params.ID, &params.UpdateProfileReq, wellnessActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -85,7 +90,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				if err := svc.DeleteProfile(ctx, params.ID, wellnessActionActor(req), scope); err != nil {
+				if err := svc.DeleteProfile(ctx, params.ID, wellnessActionActor(req), actionScope(req)); err != nil {
 					return nil, err
 				}
 				return map[string]any{"ok": true}, nil
@@ -100,7 +105,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.ListBudgets(ctx, &params, scope)
+				return svc.ListBudgets(ctx, &params, actionScope(req))
 			},
 		},
 		{
@@ -113,7 +118,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.CreateBudget(ctx, &params, wellnessActionActor(req), scope)
+				return svc.CreateBudget(ctx, &params, wellnessActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -129,7 +134,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.UpdateBudget(ctx, params.ID, &params.UpdateBudgetReq, wellnessActionActor(req), scope)
+				return svc.UpdateBudget(ctx, params.ID, &params.UpdateBudgetReq, wellnessActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -144,7 +149,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				if err := svc.DeleteBudget(ctx, params.ID, wellnessActionActor(req), scope); err != nil {
+				if err := svc.DeleteBudget(ctx, params.ID, wellnessActionActor(req), actionScope(req)); err != nil {
 					return nil, err
 				}
 				return map[string]any{"ok": true}, nil
@@ -159,7 +164,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.ListScenarios(ctx, &params, scope)
+				return svc.ListScenarios(ctx, &params, actionScope(req))
 			},
 		},
 		{
@@ -172,7 +177,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.CreateScenario(ctx, &params, wellnessActionActor(req), scope)
+				return svc.CreateScenario(ctx, &params, wellnessActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -188,7 +193,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.UpdateScenario(ctx, params.ID, &params.UpdateScenarioReq, wellnessActionActor(req), scope)
+				return svc.UpdateScenario(ctx, params.ID, &params.UpdateScenarioReq, wellnessActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -203,7 +208,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				if err := svc.DeleteScenario(ctx, params.ID, wellnessActionActor(req), scope); err != nil {
+				if err := svc.DeleteScenario(ctx, params.ID, wellnessActionActor(req), actionScope(req)); err != nil {
 					return nil, err
 				}
 				return map[string]any{"ok": true}, nil
@@ -221,7 +226,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeWellnessActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.RetirementSuggestions(ctx, params.ID, params.StartMonth, scope)
+				return svc.RetirementSuggestions(ctx, params.ID, params.StartMonth, actionScope(req))
 			},
 		},
 	}

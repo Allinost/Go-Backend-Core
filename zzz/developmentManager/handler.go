@@ -65,14 +65,19 @@ func statusForCode(code int) int {
 		ErrContainerNotFound, ErrResourceNotFound, ErrVolumeNotFound, ErrAccessPointNotFound,
 		ErrWhitelistNotFound, ErrWhitelistMemberNotFound, ErrBackupNotFound,
 		ErrTableNotFound, ErrColumnNotFound,
-		ErrRequirementNotFound, ErrRequirementVersionNotFound, ErrGenerationNotFound:
+		ErrRequirementNotFound, ErrRequirementVersionNotFound, ErrGenerationNotFound,
+		ErrMilestoneNotFound, ErrTaskNotFound, ErrTaskDependencyNotFound, ErrIterationNotFound,
+		ErrRiskNotFound, ErrReleaseNotFound, ErrBaselineNotFound, ErrCommentNotFound,
+		ErrChecklistNotFound, ErrLabelNotFound, ErrTaskLabelNotFound, ErrTaskAssetNotFound:
 		return 404
 	case ErrDuplicateProjectKey, ErrProjectHasDependents, ErrSelfRelation,
 		ErrDuplicateContainerName, ErrDuplicateWhitelistName,
 		ErrContainerInWhitelist, ErrWhitelistInUse,
 		ErrDuplicateTable, ErrDuplicateColumn,
 		ErrInvalidRequirementTransition, ErrRequirementDeleted,
-		ErrAutoCommitUnsafe, ErrGenerationAlreadySuccess:
+		ErrAutoCommitUnsafe, ErrGenerationAlreadySuccess,
+		ErrInvalidTaskTransition, ErrTaskDependencyCycle, ErrTaskDependencyExists,
+		ErrTaskSelfDependency, ErrLabelExists, ErrTaskLabelExists, ErrTaskAssetExists:
 		return 409
 	case ErrInvalidProjectKey, ErrInvalidProjectType, ErrInvalidRelationType,
 		ErrInvalidAssetCategory, ErrInvalidProjectName, ErrAssetDirectoryInvalid,
@@ -84,7 +89,13 @@ func statusForCode(code int) int {
 		ErrInvalidColumnName, ErrScanUnsupported,
 		ErrInvalidRequirementType, ErrInvalidRequirementPriority, ErrInvalidRequirementStatus,
 		ErrInvalidRequirementTitle, ErrInvalidRequirementSource,
-		ErrInvalidGenerationKind, ErrInvalidGenerationEngine, ErrAutoCommitKind:
+		ErrInvalidGenerationKind, ErrInvalidGenerationEngine, ErrAutoCommitKind,
+		ErrInvalidMilestoneStatus, ErrInvalidTaskType, ErrInvalidTaskStatus,
+		ErrTaskCodeRequired, ErrTaskCrossProject, ErrMilestoneVersionRequired,
+		ErrMilestoneNameRequired, ErrTaskTitleRequired, ErrInvalidTaskPriority, ErrInvalidTaskHours,
+		ErrInvalidIterationStatus, ErrInvalidRiskProbability, ErrInvalidRiskImpact, ErrInvalidRiskLevel,
+		ErrInvalidRiskStatus, ErrInvalidReleaseType, ErrInvalidReleaseStatus,
+		ErrInvalidCommentTarget, ErrInvalidTaskAssetRelation:
 		return 400
 	default:
 		return 500

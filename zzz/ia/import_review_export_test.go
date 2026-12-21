@@ -7,6 +7,22 @@ import (
 	"time"
 )
 
+func TestCSVSafeTextLeadingWhitespaceAndControls(t *testing.T) {
+	cases := map[string]string{
+		"=SUM(A1)":    "'=SUM(A1)",
+		"  @cmd":      "'  @cmd",
+		"\t+1":        "'\t+1",
+		"\r-2":        "'\r-2",
+		"normal text": "normal text",
+		"600519":      "600519",
+	}
+	for in, want := range cases {
+		if got := csvSafeText(in); got != want {
+			t.Errorf("csvSafeText(%q)=%q want %q", in, got, want)
+		}
+	}
+}
+
 func TestBuildImportReviewCSV(t *testing.T) {
 	reviewed := time.Date(2026, 12, 21, 10, 30, 0, 0, time.UTC)
 	rows := []ImportReviewRow{{

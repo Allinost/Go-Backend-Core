@@ -61,17 +61,17 @@
 | 动作 | 作用域 | 写 | 说明 |
 |---|---|---|---|
 | `observability.status` | owner:read | 否 | 统一可观测性状态快照（财务健康/调度/备份/导入待复核/告警统计） |
-| `observability.alerts.scan` | owner:write | 是 | 扫描 critical/error findings 与近 24h 失败备份任务并发送 Webhook（12h 冷却去重） |
+| `observability.alerts.scan` | integration:manage | 是 | 扫描 critical/error findings 与近 24h 失败备份任务并发送 Webhook（12h 冷却去重）；仅管理员/全局集成 Key 可调用 |
 
 ### 2.6 备份与恢复演练（`internal/modules/backup`）
 
 | 动作 | 作用域 | 写 | 说明 |
 |---|---|---|---|
-| `backup.modules.list` | owner:read | 否 | 可备份模块与表清单 |
-| `backup.jobs.list` | owner:read | 否 | 任务列表，参数 `{type?, status?, page?, page_size?}` |
-| `backup.job.get` | owner:read | 否 | 任务详情，参数 `{id}` |
-| `backup.export.create` | owner:write | 是 | 创建模块化导出任务，参数 `{modules?, password?}`；`password` ≥8 字符启用 scrypt+AES-256-GCM 加密，仅内存传递 |
-| `backup.restore.dry_run` | owner:write | 是 | 只读恢复 dry-run 校验，参数 `{manifest_key, password?}`；加密备份必须提供导出时口令 |
+| `backup.modules.list` | integration:manage | 否 | 可备份模块与表清单（仅管理员/全局集成 Key） |
+| `backup.jobs.list` | integration:manage | 否 | 任务列表，参数 `{type?, status?, page?, page_size?}` |
+| `backup.job.get` | integration:manage | 否 | 任务详情，参数 `{id}` |
+| `backup.export.create` | integration:manage | 是 | 创建模块化导出任务，参数 `{modules?, password?}`；`password` ≥8 字符启用 scrypt+AES-256-GCM 加密，仅内存传递 |
+| `backup.restore.dry_run` | integration:manage | 是 | 只读恢复 dry-run 校验，参数 `{manifest_key, password?}`；加密备份必须提供导出时口令 |
 
 ### 2.7 个人健康管理（`zzz/wellness`，2026-12-21 同步）
 
@@ -141,6 +141,6 @@
 
 ## 4. 测试状态
 
-- 单元测试：`zzz/financehealth/integration_actions_test.go`、`zzz/goals/integration_actions_test.go`、`zzz/wealth/integration_actions_test.go`、`zzz/rebalance/integration_actions_test.go`、`internal/modules/backup/integration_actions_test.go`、`zzz/wellness/integration_actions_test.go`、`internal/modules/calendar/calendar_test.go`、`zzz/food/integration_actions_test.go`、`zzz/ia/integration_actions_test.go` 验证动作注册、作用域与 Mutating 标记；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./zzz/wellness ./zzz/food ./zzz/ia ./internal/modules/backup ./internal/modules/calendar` 通过。2026-12-21 新增 wellness 14 个动作、calendar 5 个只读动作、food 店铺标签 4 个动作、IA 导入复核 8 个动作（原集成动作目录 110 个，预计发布后 141 个；以实际 `/integration/actions` 为准）。
+- 单元测试：`zzz/financehealth/integration_actions_test.go`、`zzz/goals/integration_actions_test.go`、`zzz/wealth/integration_actions_test.go`、`zzz/rebalance/integration_actions_test.go`、`internal/modules/backup/integration_actions_test.go`、`zzz/wellness/integration_actions_test.go`、`internal/modules/calendar/calendar_test.go`、`zzz/food/integration_actions_test.go`、`zzz/ia/integration_actions_test.go` 验证动作注册、作用域与 Mutating 标记；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./zzz/wellness ./zzz/food ./zzz/ia ./internal/modules/backup ./internal/modules/calendar` 通过。2026-12-21 实际注册表核对（含 `internal/modules/integration` 自身注册的 `integration.ping`）：动作总数 **145**（asset 46 / goodser 20 / ia 18 / food 14 / wellness 14 / rebalance 8 / goals 7 / backup 5 / calendar 5 / financehealth 4 / observability 2 / wealth 1 / integration 1），此前文档中的 110 基线少计 3 个，已按注册表实测修正；以实际 `/integration/actions` 为准。动作网关向业务动作透传调用者 `user_id` 与管理员标记，Wellness/Goals/Rebalance/FinanceHealth 的 MCP 动作按真实用户范围过滤（管理员才拥有全局范围）；管理员 JWT 才视为全量作用域，普通 JWT 仅获得常规个人作用域；动作日志中的口令/密钥字段会递归脱敏。
 - 生产验收（2026-12-17 通过）：`GET /integration/actions` 返回 110 个动作，包含 financehealth/goals/wealth/rebalance/backup/observability 全部新动作；创建 `UATPROD-` `owner:read` OpenClaw API Key（id=14）调用 MCP `tools/list` 返回 55 个工具（含 `goals_list`/`wealth_overview`/`observability_status`/`backup_modules_list` 等），`tools/call` 调用 `wealth_overview` 成功（`isError=false`）；验收后删除 API Key，残留 0；管理员生产动作目录页面回归通过。
 - 前端动作目录（本地实现）：`Go-Frontend-Core` 集成管理新增「动作目录」页签，读取 `GET /api/v1/integration/actions`，支持按动作名/说明关键字、作用域（owner:read/owner:write）与只读/写入类型筛选，展示作用域、`mutating` 标记、MCP 工具名（`.` 转 `_`）与参数 Schema JSON；本地 `npm run typecheck`、`npm run build`（12.87s，1608 modules）通过；真实页面联调与权限验收待网络恢复后执行。

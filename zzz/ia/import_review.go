@@ -629,8 +629,15 @@ func csvSafeText(value string) string {
 	if value == "" {
 		return value
 	}
-	switch value[0] {
-	case '=', '+', '-', '@', '\t', '\r':
+	if strings.HasPrefix(value, "\t") || strings.HasPrefix(value, "\r") {
+		return "'" + value
+	}
+	trimmed := strings.TrimLeft(value, " \t")
+	if trimmed == "" {
+		return value
+	}
+	switch trimmed[0] {
+	case '=', '+', '-', '@':
 		return "'" + value
 	}
 	return value
@@ -661,25 +668,25 @@ func buildImportReviewCSV(rows []ImportReviewRow) ([]byte, error) {
 			strconv.FormatInt(row.ID, 10),
 			strconv.FormatInt(row.BatchID, 10),
 			strconv.Itoa(row.LineNo),
-			row.Status,
-			p.TradeDate,
-			p.TradeType,
+			csvSafeText(row.Status),
+			csvSafeText(p.TradeDate),
+			csvSafeText(p.TradeType),
 			csvSafeText(p.Code),
 			csvSafeText(p.Name),
 			csvSafeText(p.Market),
-			p.AssetType,
+			csvSafeText(p.AssetType),
 			strconv.FormatFloat(p.Shares, 'f', -1, 64),
 			strconv.FormatFloat(p.Price, 'f', -1, 64),
 			strconv.FormatFloat(p.Amount, 'f', -1, 64),
 			strconv.FormatFloat(p.Fee, 'f', -1, 64),
 			strconv.FormatFloat(p.Tax, 'f', -1, 64),
-			p.SettleDate,
+			csvSafeText(p.SettleDate),
 			csvSafeText(p.Remark),
 			csvSafeText(strings.Join(row.Errors, " | ")),
 			csvSafeText(strings.Join(row.Warnings, " | ")),
 			txID,
 			csvSafeText(row.ReviewedBy),
-			reviewedAt,
+			csvSafeText(reviewedAt),
 			csvSafeText(row.ReviewNote),
 		}
 		if err := w.Write(rec); err != nil {

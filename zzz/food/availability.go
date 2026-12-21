@@ -2,6 +2,7 @@ package food
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -99,6 +100,14 @@ func offerRuleMatches(rule OfferRule, date time.Time, dayPart string) bool {
 	default:
 		return false
 	}
+	if rule.StartTime != nil || rule.EndTime != nil {
+		// 仅当传入时间带有具体时刻（非零点）时评估时段窗口；按日期查询由 day_part 控制。
+		if date.Hour() != 0 || date.Minute() != 0 || date.Second() != 0 {
+			if !clockInWindow(date, rule.StartTime, rule.EndTime) {
+				return false
+			}
+		}
+	}
 	if dayPart != "" && len(rule.DayPart) > 0 {
 		matched := false
 		for _, part := range rule.DayPart {
@@ -112,6 +121,49 @@ func offerRuleMatches(rule OfferRule, date time.Time, dayPart string) bool {
 		}
 	}
 	return true
+}
+
+func parseClockMinutes(raw string) (int, bool) {
+	parts := strings.Split(strings.TrimSpace(raw), ":")
+	if len(parts) != 2 {
+		return 0, false
+	}
+	h, err1 := strconv.Atoi(parts[0])
+	m, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil || h < 0 || h > 23 || m < 0 || m > 59 {
+		return 0, false
+	}
+	return h*60 + m, true
+}
+
+// clockInWindow 判断时刻是否落在 start_time~end_time 窗口内（支持跨午夜）；空边界表示不限。
+func clockInWindow(t time.Time, start, end *string) bool {
+	mins := t.Hour()*60 + t.Minute()
+	startSet, endSet := false, false
+	startMin, endMin := 0, 0
+	if start != nil && strings.TrimSpace(*start) != "" {
+		if v, ok := parseClockMinutes(*start); ok {
+			startMin, startSet = v, true
+		}
+	}
+	if end != nil && strings.TrimSpace(*end) != "" {
+		if v, ok := parseClockMinutes(*end); ok {
+			endMin, endSet = v, true
+		}
+	}
+	if !startSet && !endSet {
+		return true
+	}
+	if startSet && !endSet {
+		return mins >= startMin
+	}
+	if !startSet && endSet {
+		return mins <= endMin
+	}
+	if startMin <= endMin {
+		return mins >= startMin && mins <= endMin
+	}
+	return mins >= startMin || mins <= endMin
 }
 
 func isWorkday(t time.Time) bool {

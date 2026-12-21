@@ -40,6 +40,10 @@ type Request struct {
 	Params    json.RawMessage   `json:"params,omitempty"`
 	RequestID string            `json:"request_id,omitempty"` // 写操作幂等键
 	Metadata  map[string]string `json:"metadata,omitempty"`
+	// UserID 为调用者所属用户（JWT 用户或 API Key 归属用户），Admin 表示调用者具备全局管理员权限。
+	// 业务动作应据此构造数据访问范围，避免使用 All:true 越权读取其他用户数据。
+	UserID int64 `json:"-"`
+	Admin  bool  `json:"-"`
 }
 
 // Handler 动作处理函数

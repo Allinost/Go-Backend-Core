@@ -97,7 +97,7 @@
 
 ### 4.3 CSV 导出
 
-`GET /zzz-goals/:id/export.csv` 返回 UTF-8 CSV，列：
+`GET /api/v1/zzz-asset/goals/:id/export.csv` 返回 UTF-8 CSV，列：
 
 `month,date,conservative_value,base_value,optimistic_value,target_amount,base_progress_percent`
 

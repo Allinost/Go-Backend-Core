@@ -848,12 +848,13 @@ func (r *Repository) AddStoredValueTxn(ctx context.Context, cardID int64, txnTyp
 
 // AllOffersForRecommendation 拉取候选优惠（默认最多 500 条），由服务层做可用性/排序。
 func (r *Repository) AllOffersForRecommendation(ctx context.Context, req *ListOffersReq) ([]Offer, error) {
-	req.Page = 1
-	req.PageSize = 100
+	local := *req
+	local.Page = 1
+	local.PageSize = 100
 	var all []Offer
 	for page := 1; page <= 5; page++ {
-		req.Page = page
-		items, hasMore, _, err := r.ListOffers(ctx, req)
+		local.Page = page
+		items, hasMore, _, err := r.ListOffers(ctx, &local)
 		if err != nil {
 			return nil, err
 		}

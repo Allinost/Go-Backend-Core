@@ -12,18 +12,20 @@ const (
 	ErrInvalidInterval = 30102
 	ErrInvalidCronExpr = 30103
 
-	ErrFetchFailed = 30200
+	ErrFetchFailed          = 30200
+	ErrProductFieldsInvalid = 30104
 )
 
 var errMsgs = map[int]string{
-	ErrProductNotFound:     "商品不存在",
-	ErrPriceRecordNotFound: "价格记录不存在",
-	ErrNotifLogNotFound:    "通知记录不存在",
-	ErrInvalidURL:          "无效的商品 URL",
-	ErrInvalidPlatform:     "不支持的平台",
-	ErrInvalidInterval:     "无效的检查间隔",
-	ErrInvalidCronExpr:     "无效的 Cron 表达式",
-	ErrFetchFailed:         "价格抓取失败",
+	ErrProductFieldsInvalid: "商品字段不合法",
+	ErrProductNotFound:      "商品不存在",
+	ErrPriceRecordNotFound:  "价格记录不存在",
+	ErrNotifLogNotFound:     "通知记录不存在",
+	ErrInvalidURL:           "无效的商品 URL",
+	ErrInvalidPlatform:      "不支持的平台",
+	ErrInvalidInterval:      "无效的检查间隔",
+	ErrInvalidCronExpr:      "无效的 Cron 表达式",
+	ErrFetchFailed:          "价格抓取失败",
 }
 
 type ShopCheckerError struct {

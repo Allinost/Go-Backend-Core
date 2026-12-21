@@ -16,7 +16,12 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 	if registry == nil || svc == nil {
 		return nil
 	}
-	scope := AccessScope{All: true}
+	actionScope := func(req action.Request) AccessScope {
+		if req.Admin {
+			return AccessScope{All: true, UserID: req.UserID}
+		}
+		return AccessScope{UserID: req.UserID}
+	}
 	definitions := []action.Definition{
 		{
 			Name:        "finance.health.findings",
@@ -29,15 +34,15 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeHealthParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.Run(ctx, params.Category, scope)
+				return svc.Run(ctx, params.Category, actionScope(req))
 			},
 		},
 		{
 			Name:        "finance.health.dismissals",
 			Description: "列出已忽略的财务健康 finding 及其失效绑定哈希",
 			Scopes:      []string{authz.ScopeOwnerRead},
-			Handler: func(ctx context.Context, _ action.Request) (any, error) {
-				return svc.ListDismissals(ctx, scope)
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				return svc.ListDismissals(ctx, actionScope(req))
 			},
 		},
 		{
@@ -50,7 +55,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeHealthParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.Dismiss(ctx, &params, actionActor(req), scope)
+				return svc.Dismiss(ctx, &params, actionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -63,7 +68,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeHealthParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.Fix(ctx, &params, actionActor(req), scope)
+				return svc.Fix(ctx, &params, actionActor(req), actionScope(req))
 			},
 		},
 	}

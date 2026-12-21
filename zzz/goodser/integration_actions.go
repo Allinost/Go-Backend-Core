@@ -99,7 +99,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.CancelOutbound(ctx, &params)
+				return svc.CancelOrder(ctx, params.ID)
 			},
 		},
 		{

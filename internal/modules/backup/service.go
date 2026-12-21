@@ -45,8 +45,20 @@ func NewService(adapter svcMigrate.DBAdapter, store storage.Storage, jobs JobSto
 // classifyTable 将表归入逻辑导出模块，未识别表归入 system。
 func classifyTable(table string) string {
 	switch {
-	case strings.HasPrefix(table, "zzz_asset_"), strings.HasPrefix(table, "zzz_insurance_"):
+	case strings.HasPrefix(table, "zzz_asset_"), strings.HasPrefix(table, "zzz_insurance_"),
+		strings.HasPrefix(table, "zzz_retirement_"), strings.HasPrefix(table, "zzz_rebalance_"),
+		strings.HasPrefix(table, "zzz_goal"), strings.HasPrefix(table, "zzz_budget_"),
+		strings.HasPrefix(table, "zzz_finance_health_"):
 		return "asset"
+	case strings.HasPrefix(table, "zzz_wellness_"):
+		return "wellness"
+	case strings.HasPrefix(table, "zzz_webhook_"):
+		return "webhook"
+	case strings.HasPrefix(table, "zzz_observability_"), strings.HasPrefix(table, "zzz_ops_"),
+		strings.HasPrefix(table, "zzz_servicenav_"):
+		return "ops"
+	case strings.HasPrefix(table, "zzz_integration_"):
+		return "integration"
 	case strings.HasPrefix(table, "zzz_ia_"):
 		return "ia"
 	case strings.HasPrefix(table, "zzz_food_"):
@@ -193,6 +205,20 @@ func (s *Service) StartExportJob(ctx context.Context, req *ExportReq, actor stri
 		s.passwords.Store(job.ID, password)
 	}
 	go func(jobID int64) { // #nosec G118 -- background export job must outlive the request context
+		defer func() {
+			if r := recover(); r != nil {
+				logger.Error().Interface("panic", r).Int64("job_id", jobID).Msg("backup: 导出任务异常终止")
+				finishCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if failed, err := s.jobs.Get(finishCtx, jobID); err == nil && failed.Status == StatusRunning {
+					finish := time.Now()
+					failed.Status = StatusFailed
+					failed.FinishedAt = &finish
+					failed.Error = fmt.Sprintf("导出任务异常终止: %v", r)
+					_ = s.jobs.Update(finishCtx, failed)
+				}
+			}
+		}()
 		runCtx, cancel := context.WithTimeout(context.Background(), exportJobTimeout)
 		defer cancel()
 		if err := s.ExecuteJob(runCtx, jobID); err != nil {
@@ -207,6 +233,7 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID int64) error {
 	if s.jobs == nil {
 		return ErrServiceUnavailable
 	}
+	defer s.passwords.Delete(jobID)
 	job, err := s.jobs.Get(ctx, jobID)
 	if err != nil {
 		return err
@@ -221,6 +248,15 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID int64) error {
 	if err := s.jobs.Update(ctx, job); err != nil {
 		return err
 	}
+	finishFailed := func(job *Job, err error) {
+		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		finish := time.Now()
+		job.Status = StatusFailed
+		job.FinishedAt = &finish
+		job.Error = err.Error()
+		_ = s.jobs.Update(finishCtx, job)
+	}
 	switch job.Type {
 	case JobTypeExport:
 		password := ""
@@ -231,11 +267,7 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID int64) error {
 		}
 		manifest, err := s.exportArchive(ctx, job, password)
 		if err != nil {
-			finish := time.Now()
-			job.Status = StatusFailed
-			job.FinishedAt = &finish
-			job.Error = err.Error()
-			_ = s.jobs.Update(ctx, job)
+			finishFailed(job, err)
 			return err
 		}
 		report, _ := json.Marshal(manifest)
@@ -253,12 +285,8 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID int64) error {
 		job.Modules = manifest.Modules
 		return s.jobs.Update(ctx, job)
 	default:
-		finish := time.Now()
 		err := fmt.Errorf("%w: 不支持异步执行的任务类型 %s", ErrInvalidRequest, job.Type)
-		job.Status = StatusFailed
-		job.FinishedAt = &finish
-		job.Error = err.Error()
-		_ = s.jobs.Update(ctx, job)
+		finishFailed(job, err)
 		return err
 	}
 }
@@ -507,11 +535,13 @@ func (s *Service) DryRunRestore(ctx context.Context, req *RestoreDryRunReq, acto
 	}
 	report, manifest, err := s.dryRun(ctx, manifestKey, req.Password)
 	if err != nil {
+		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
 		finish := time.Now()
 		created.Status = StatusFailed
 		created.FinishedAt = &finish
 		created.Error = err.Error()
-		_ = s.jobs.Update(ctx, created)
+		_ = s.jobs.Update(finishCtx, created)
 		return nil, err
 	}
 	reportJSON, _ := json.Marshal(report)

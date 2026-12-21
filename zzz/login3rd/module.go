@@ -52,7 +52,11 @@ func (m *Module) Init(cfg *config.Config) error {
 	}
 	m.whSvc = whMod.(*webhook.Module).GetService()
 
-	m.svc = NewService(m.repo, m.whSvc)
+	svc, err := NewService(m.repo, m.whSvc)
+	if err != nil {
+		return err
+	}
+	m.svc = svc
 
 	// 依赖 auth 模块，账号与平台管理 API 要求登录；远程浏览器 token 页面单独公开。
 	authMod := modules.Get("auth")

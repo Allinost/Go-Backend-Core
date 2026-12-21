@@ -2,7 +2,10 @@ package financehealth
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -184,12 +187,14 @@ func checkAccountBalanceMismatch(ctx context.Context, repo *Repository, scope Ac
 }
 
 func checkDuplicateLedgerExternalID(ctx context.Context, repo *Repository, scope AccessScope) ([]Finding, error) {
-	rows, err := repo.query(ctx, `SELECT COALESCE(source, ''), COALESCE(external_id, ''), COUNT(*)
-		FROM zzz_asset_ledger
-		WHERE COALESCE(source, 'manual') <> 'manual' AND COALESCE(external_id, '') <> ''
+	cond, args := subjectFilter("a.subject_id", scope)
+	rows, err := repo.query(ctx, `SELECT COALESCE(l.source, ''), COALESCE(l.external_id, ''), COUNT(*)
+		FROM zzz_asset_ledger l
+		LEFT JOIN zzz_asset_account a ON a.id = l.account_id
+		WHERE COALESCE(l.source, 'manual') <> 'manual' AND COALESCE(l.external_id, '') <> '' AND `+cond+`
 		GROUP BY 1, 2
 		HAVING COUNT(*) > 1
-		ORDER BY 1, 2`)
+		ORDER BY 1, 2`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -296,49 +301,116 @@ func checkIANegativePositions(ctx context.Context, repo *Repository, scope Acces
 	return findings, rows.Err()
 }
 
+type iaShareFlow struct {
+	tradeType string
+	shares    float64
+}
+
+// deriveIAPositionShares 按 IA 回放口径推导持仓份额：期初持仓 + 已确认流水（含送转/拆股/划转）。
+func deriveIAPositionShares(openingShares float64, flows []iaShareFlow) float64 {
+	shares := openingShares
+	for _, f := range flows {
+		switch f.tradeType {
+		case "buy", "rights_issue", "dividend_reinvest", "bonus_shares", "transfer_in":
+			shares += f.shares
+		case "sell", "transfer_out":
+			shares -= f.shares
+		case "stock_split":
+			if f.shares > 0 {
+				shares *= f.shares
+			}
+		}
+		if math.Abs(shares) < 1e-6 {
+			shares = 0
+		}
+	}
+	if shares <= 0 {
+		return 0
+	}
+	return math.Round(shares*1e6) / 1e6
+}
+
 func checkIAPositionMismatch(ctx context.Context, repo *Repository, scope AccessScope) ([]Finding, error) {
 	cond, args := subjectFilter("acc.subject_id", scope)
-	rows, err := repo.query(ctx, `WITH derived AS (
-			SELECT account_id, asset_id,
-				ROUND(SUM(CASE trade_type
-					WHEN 'buy' THEN shares
-					WHEN 'rights_issue' THEN shares
-					WHEN 'dividend_reinvest' THEN shares
-					WHEN 'bonus_shares' THEN shares
-					WHEN 'sell' THEN -shares
-					ELSE 0 END), 6) AS shares
-			FROM zzz_ia_transactions
-			WHERE status = 'confirmed'
-			GROUP BY account_id, asset_id
-		)
-		SELECT p.account_id, p.asset_id, COALESCE(a.code, ''), COALESCE(a.name, ''),
-			p.shares::text, COALESCE(d.shares, 0)::text, (p.shares - COALESCE(d.shares, 0))::text
+	rows, err := repo.query(ctx, `SELECT p.account_id, p.asset_id, COALESCE(a.code, ''), COALESCE(a.name, ''), p.shares::text
 		FROM zzz_ia_positions p
-		LEFT JOIN derived d ON d.account_id = p.account_id AND d.asset_id = p.asset_id
 		LEFT JOIN zzz_ia_assets a ON a.id = p.asset_id
 		LEFT JOIN zzz_ia_accounts acc ON acc.id = p.account_id
-		WHERE ABS(p.shares - COALESCE(d.shares, 0)) > 0.000001 AND `+cond+`
+		WHERE `+cond+`
 		ORDER BY p.account_id, p.asset_id`, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	findings := make([]Finding, 0)
+	type posRow struct {
+		accountID, assetID, code, name, storedText string
+		stored                                     float64
+	}
+	positions := make([]posRow, 0)
 	for rows.Next() {
-		var accountID, assetID, code, name, stored, derived, diff string
-		if err := rows.Scan(&accountID, &assetID, &code, &name, &stored, &derived, &diff); err != nil {
+		var pos posRow
+		if err := rows.Scan(&pos.accountID, &pos.assetID, &pos.code, &pos.name, &pos.storedText); err != nil {
+			rows.Close()
 			return nil, err
+		}
+		pos.stored, _ = strconv.ParseFloat(strings.TrimSpace(pos.storedText), 64)
+		positions = append(positions, pos)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	findings := make([]Finding, 0)
+	for _, pos := range positions {
+		var opening float64
+		openRow := repo.queryRow(ctx, `SELECT shares FROM zzz_ia_opening_positions WHERE account_id = ? AND asset_id = ?`,
+			pos.accountID, pos.assetID)
+		var openingText string
+		if err := openRow.Scan(&openingText); err == nil {
+			opening, _ = strconv.ParseFloat(strings.TrimSpace(openingText), 64)
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+
+		txRows, err := repo.query(ctx, `SELECT trade_type, shares::text FROM zzz_ia_transactions
+			WHERE account_id = ? AND asset_id = ? AND status = 'confirmed'
+			ORDER BY trade_at ASC, id ASC`, pos.accountID, pos.assetID)
+		if err != nil {
+			return nil, err
+		}
+		flows := make([]iaShareFlow, 0)
+		for txRows.Next() {
+			var f iaShareFlow
+			var sharesText string
+			if err := txRows.Scan(&f.tradeType, &sharesText); err != nil {
+				txRows.Close()
+				return nil, err
+			}
+			f.shares, _ = strconv.ParseFloat(strings.TrimSpace(sharesText), 64)
+			flows = append(flows, f)
+		}
+		if err := txRows.Err(); err != nil {
+			txRows.Close()
+			return nil, err
+		}
+		txRows.Close()
+
+		derived := deriveIAPositionShares(opening, flows)
+		if math.Abs(pos.stored-derived) <= 0.000001 {
+			continue
 		}
 		findings = append(findings, Finding{
 			Code: "investments.ia_position_mismatch", Severity: SeverityError, Category: CategoryInvestments,
-			EntityType: "ia_position", EntityID: accountID + ":" + assetID,
-			EntityName: strings.TrimSpace(code + " " + name),
+			EntityType: "ia_position", EntityID: pos.accountID + ":" + pos.assetID,
+			EntityName: strings.TrimSpace(pos.code + " " + pos.name),
 			Message:    "投资持仓与已确认流水重放结果不一致",
-			Detail:     fmt.Sprintf("持仓份额 %s，流水推导 %s，差额 %s", stored, derived, diff),
+			Detail: fmt.Sprintf("持仓份额 %s，期初/流水推导 %.6f，差额 %.6f",
+				pos.storedText, derived, pos.stored-derived),
 			NavigateTo: "/ia",
 		})
 	}
-	return findings, rows.Err()
+	return findings, nil
 }
 
 func checkFoodBridgeMismatch(ctx context.Context, repo *Repository, scope AccessScope) ([]Finding, error) {

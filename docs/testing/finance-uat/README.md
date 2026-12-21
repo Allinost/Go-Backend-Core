@@ -631,7 +631,12 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-117 | FinanceHealth 过期优惠只读检查与美食列表标记 | 通过（本地单测/构建/前端类型检查）；PG 待网络 | 新增 `food.offer_expired_active`（active 且 `valid_to < CURRENT_DATE`）只读检查，跳转 `/food?tab=offers`；美食优惠列表显示「已过期」标签；不自动修改优惠状态。 |
 | WFO-BE-118 | 基础日历补充 2027 年法定节假日与调休数据 | 通过（本地单测/构建） | 按国办发明电〔2026〕10 号内置 2027 放假与调休安排（源标识 `builtin_cn_2025_2027`），支持年份 2025-2027；补 2027 日历断言与 2028 兜底用例；同步日历/美食文档。 |
 | WFO-BE-119 | IA 导入复核重复交易解释 | 通过（本地单测/构建）；PG 待网络 | 重复交易命中时警告包含已有交易 ID、成交日与原备注摘要（`FindDuplicateTxSummary` + `duplicateTransactionWarning`），缺省回退旧文案；补 `TestDuplicateTransactionWarning`；同步导入复核文档。 |
-
+| WFO-BE-120 | 模块复核：FinanceHealth 持仓重放/重复外部键范围/IA CSV 转义/美食规则与分页 | 通过（本地单测/构建） | 修正 investments.ia_position_mismatch 期初+流水顺序重放（拆股/送转/划转），ccounts.duplicate_external_id 补主体过滤；IA CSV 全文本列安全转义（含前导空白/解析失败字段）；美食规则时间窗与同规则周几+餐段匹配、过滤分页不再污染；补对应单测。 |
+| WFO-BE-121 | 模块复核：MCP 动作权限/作用域/日志脱敏/计数 | 通过（本地单测/构建） | 动作请求透传 user_id/admin，Wellness/Goals/Rebalance/FinanceHealth 按真实范围过滤；普通 JWT 仅常规个人作用域；Backup 5 动作与 observability.alerts.scan 改 integration:manage；动作日志递归脱敏密码/密钥；实测动作总数 145（含 integration.ping）。 |
+| WFO-BE-122 | 模块复核：认证与 login3rd 加固 | 通过（本地单测/构建） | 通用 API Key 非管理员禁 */*:*/integration:manage 且更新校验 scope/status；login3rd 主密钥缺失/非法 fail closed；账号创建校验平台、更新校验状态枚举；login3rd 业务码独立 HTTP 状态映射。 |
+| WFO-BE-123 | 模块复核：Webhook/servicenav/ops 鉴权与加固 | 通过（本地单测/构建） | webhook/servicenav 路由补管理员鉴权，ops status/rustfs/references/scan-targets 补管理员鉴权；Webhook 列表/创建脱敏、URL 校验、Sender 错误处理防 panic、去重失败释放、飞书/钉钉签名与本地日统计；servicenav 名称 trim/非空与类型重命名事务联动。 |
+| WFO-BE-124 | 模块复核：业务错误码映射/搜索 SQL/Goodser 预留取消 | 通过（本地单测/构建） | goodser/shopchecker/developmentManager V3 PM 业务码补 HTTP 状态映射；developmentManager IILIKE 改 ILIKE；goodser.order.cancel 分派取消预留单/出库单；ShopChecker 输入校验与空检查错误；补状态映射单测。 |
+| WFO-BE-125 | 模块复核：退休引擎/备份任务/Wellness 写权限 | 通过（本地单测/构建） | 退休 etireYM 取最后非工作阶段并兼容阶段类型；自有福利锁定余额随领取递减；备份任务终态超时更新/口令清理/panic recover/表分类补齐；Wellness 档案/预算/情景写操作 owner/admin 限制。 |
 ## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |

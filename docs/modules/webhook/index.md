@@ -25,3 +25,9 @@
 - ShopChecker 不再需要 `zzz_shopchecker_channels` 表，改用 `zzz_webhook_configs` + tags
 - 商品自定义 Webhook 字段改为存储 `webhook_id` 数组，而非完整 URL
 - ShopChecker 的降价通知通过 `webhook.Service.Send()` 实现，复用该模块的限流、重试、日志能力
+
+## 2026-12-21 加固
+
+- Webhook 模块路由统一挂管理员鉴权（uthMW + 全局 RBAC 权限）。
+- URL 创建/更新仅允许 http/https、需含 host 且不允许 userinfo；所有 Sender 正确返回 NewRequestWithContext 错误，避免非法 URL 触发子协程 panic。
+- 去重占位在发送失败时释放；飞书签名改为官方 body 内 	imestamp+sign（Base64），钉钉支持加签 query；今日统计按本地零点截断。

@@ -372,11 +372,8 @@ func filterOffers(items []Offer, req *ListOffersReq) ([]Offer, error) {
 				continue
 			}
 		} else {
-			// 列表筛选不按“今天”判断，只按周几/餐段规则过滤。
-			if req.Weekday > 0 && !offerMatchesWeekday(item, req.Weekday) {
-				continue
-			}
-			if req.DayPart != "" && !offerMatchesDayPart(item, req.DayPart) {
+			// 列表筛选不按“今天”判断，只按周几/餐段规则过滤（同一条规则需同时满足）。
+			if (req.Weekday > 0 || req.DayPart != "") && !offerMatchesRuleFilters(item, req.Weekday, req.DayPart) {
 				continue
 			}
 		}
@@ -385,6 +382,40 @@ func filterOffers(items []Offer, req *ListOffersReq) ([]Offer, error) {
 		result = append(result, item)
 	}
 	return result, nil
+}
+
+// offerMatchesRuleFilters 校验周几/餐段筛选：规则之间 OR，但同一条规则内需同时满足两个条件。
+func offerMatchesRuleFilters(offer Offer, weekday int, dayPart string) bool {
+	if len(offer.Rules) == 0 {
+		return true
+	}
+	for _, rule := range offer.Rules {
+		weekdayOK := weekday == 0 || len(rule.Weekday) == 0
+		if !weekdayOK {
+			for _, w := range rule.Weekday {
+				if int(w) == weekday {
+					weekdayOK = true
+					break
+				}
+			}
+		}
+		if !weekdayOK {
+			continue
+		}
+		dayPartOK := dayPart == "" || len(rule.DayPart) == 0
+		if !dayPartOK {
+			for _, part := range rule.DayPart {
+				if part == dayPart {
+					dayPartOK = true
+					break
+				}
+			}
+		}
+		if dayPartOK {
+			return true
+		}
+	}
+	return false
 }
 
 func offerMatchesDayPart(offer Offer, dayPart string) bool {

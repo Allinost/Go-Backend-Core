@@ -14,7 +14,7 @@
 - 复用 `internal/services/migrate` 的 PostgreSQL 适配器与 JSON dump 能力，不另建存储格式。
 - 导出产物写入对象存储（生产优先 RustFS，其次 MinIO；未配置对象存储时开发环境使用内存存储并告警）。
 - 导出为异步任务，状态持久化在 `zzz_backup_job`；恢复 dry-run 为同步只读校验并写入任务历史，不写业务数据。
-- 按逻辑模块导出：`asset`、`finance`、`ia`、`food`、`development`、`auth`、`login3rd`、`shopchecker`、`geo`、`goodser`、`system`。
+- 按逻辑模块导出：`asset`（含退休/再平衡/目标/预算/健康）、`wellness`、`webhook`、`ops`（可观测性/运维/服务导航）、`integration`、`finance`、`ia`、`food`、`development`、`auth`、`login3rd`、`shopchecker`、`geo`、`goodser`、`system`。
 - 默认仅管理员通配权限可调用；`ops.backup.read/execute` 为后续细粒度授权保留。
 - 不吸收 Wealthfolio 的 SQLite/Tauri/本地优先、Activity 替代复式账本、桌面 Addon SDK、自建券商聚合等不建议部分。
 
@@ -135,3 +135,10 @@
 - 已通过（2026-12-16 网络恢复后复测）：`TestPostgresJobStoreCRUD`（PG，`-p 1`，约 50.6s；修正 JSONB 报告断言为反序列化校验）。
 - 生产演练（2026-12-17 完成）：`POST /backup/exports`（modules=["auth"]）任务 id=1 success，`total_tables=6 / total_rows=323 / total_size=58124`，manifest/checksum 可读取；`POST /backup/restore/dry-run` 返回 `ok=true / checksum_verified=true / migration_compatible=true / warnings=[]`；管理员备份页面生产回归通过，viewer 访问 `/modules/zzz/backup` 被重定向到 `/dashboard`。全量导出（modules:[]）建议维护窗口执行。
 - 前端页面（本地实现）：`Go-Frontend-Core` 新增「备份与恢复演练」页面（路由 `/modules/zzz/backup`，路由与侧边栏仅管理员可见，侧边栏配置迁移至 v11）：模块目录与模块选择（空=全量）创建导出任务、任务列表 type/status 筛选与分页、任务详情与 report JSON、manifest/data 临时产物地址获取与复制、将导出任务 manifest_key 填入只读恢复 dry-run 并展示校验报告（ok/checksum/migration 兼容/表行/大小/缺失表/字段差异/警告/问题）；按 `ops.backup.read`/`ops.backup.execute` 控制操作；本地 typecheck/build 通过；生产管理员真实页面回归通过（390/1366/3840）。
+
+
+## 2026-12-21 加固
+
+- 备份/恢复 MCP 动作统一要求 integration:manage（管理员或全局集成 Key），普通 owner:write Key 不可导出/校验全库。
+- 导出任务执行结束/异常均清理内存口令；终态失败更新使用独立超时上下文，避免父上下文超时导致任务永久 running；异步 goroutine 增加 panic 兜底。
+- 动作日志对 password/secret/signing_key/auth_value/access_token 等字段递归脱敏后落库。

@@ -99,12 +99,13 @@ func (r *Repository) CreateType(ctx context.Context, req *CreateTypeReq) (*Servi
 	return t, nil
 }
 
-// UpdateType 更新服务类型（仅更新非 nil 字段），返回更新后的对象
+// UpdateType 更新服务类型（仅更新非 nil 字段），重命名时在同一事务内联动更新条目 types 引用
 func (r *Repository) UpdateType(ctx context.Context, id string, req *UpdateTypeReq) (*ServiceType, error) {
 	t, err := r.GetType(ctx, id)
 	if err != nil {
 		return nil, err
 	}
+	oldName := t.Name
 	if req.Name != nil {
 		t.Name = *req.Name
 	}
@@ -113,10 +114,32 @@ func (r *Repository) UpdateType(ctx context.Context, id string, req *UpdateTypeR
 	}
 	t.UpdatedAt = time.Now()
 
-	_, err = r.execContext(ctx,
-		`UPDATE `+tableType+` SET name = ?, remark = ?, updated_at = ? WHERE id = ?`,
-		t.Name, t.Remark, t.UpdatedAt, t.ID)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	row := tx.QueryRowContext(ctx, dbutil.Rebind(
+		`UPDATE `+tableType+` SET name = ?, remark = ?, updated_at = ? WHERE id = ?
+		 RETURNING id, name, remark, created_at, updated_at`),
+		t.Name, t.Remark, t.UpdatedAt, t.ID)
+	if err := row.Scan(&t.ID, &t.Name, &t.Remark, &t.CreatedAt, &t.UpdatedAt); err != nil {
+		return nil, err
+	}
+	if oldName != t.Name {
+		if _, err := tx.ExecContext(ctx, dbutil.Rebind(
+			`UPDATE `+tableItem+`
+			 SET types = (
+			   SELECT COALESCE(jsonb_agg(CASE WHEN elem = to_jsonb(?::text) THEN to_jsonb(?::text) ELSE elem END ORDER BY ord), '[]'::jsonb)
+			   FROM jsonb_array_elements(types) WITH ORDINALITY AS t(elem, ord)
+			 ), updated_at = ?
+			 WHERE types @> jsonb_build_array(?::text)`),
+			oldName, t.Name, t.UpdatedAt, oldName); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return t, nil

@@ -25,7 +25,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 		{
 			Name:        "observability.alerts.scan",
 			Description: "扫描财务健康 critical/error findings 与近 24h 失败备份任务并发送 Webhook 告警（12h 冷却去重）",
-			Scopes:      []string{authz.ScopeOwnerWrite},
+			Scopes:      []string{authz.ScopeIntegrationManage},
 			Mutating:    true,
 			Handler: func(ctx context.Context, _ action.Request) (any, error) {
 				return svc.RunAlertScan(ctx)

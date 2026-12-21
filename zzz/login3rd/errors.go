@@ -36,6 +36,7 @@ const (
 	ErrCodeWebhookSendFailed
 	ErrCodeEncryptFailed
 	ErrCodeDecryptFailed
+	ErrCodeInvalidParams
 )
 
 // 错误构造函数
@@ -87,8 +88,13 @@ func errDecryptFailed(err error) *Login3rdError {
 	return &Login3rdError{Code: ErrCodeDecryptFailed, Message: "解密失败", Err: err}
 }
 
+func errInvalidParams(message string) *Login3rdError {
+	return &Login3rdError{Code: ErrCodeInvalidParams, Message: message}
+}
+
 // 标准错误
 var (
 	ErrNoMySQLConnection = errors.New("login3rd: MySQL 连接不可用")
 	ErrNoWebhookModule   = errors.New("login3rd: webhook 模块未注册")
+	ErrInvalidMasterKey  = errors.New("login3rd: 加密主密钥缺失或非法（需 32 字节 hex）")
 )

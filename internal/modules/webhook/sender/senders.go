@@ -6,11 +6,13 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 )
@@ -22,6 +24,11 @@ func (s *FeishuSender) Type() WebhookType { return TypeFeishu }
 
 func (s *FeishuSender) Send(ctx context.Context, cfg *Config, msg *Message) (int, string, error) {
 	body := s.buildMessage(msg.Title, msg.Content, msg.MsgType)
+	if cfg.SigningKey != "" {
+		timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+		body["timestamp"] = timestamp
+		body["sign"] = feishuSign(cfg.SigningKey, timestamp)
+	}
 	jsonBody, _ := json.Marshal(body)
 
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", cfg.URL, bytes.NewReader(jsonBody))
@@ -29,13 +36,6 @@ func (s *FeishuSender) Send(ctx context.Context, cfg *Config, msg *Message) (int
 		return 0, "", err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-
-	if cfg.SigningKey != "" {
-		timestamp := time.Now().Unix()
-		sign := s.sign(cfg.SigningKey, timestamp)
-		httpReq.Header.Set("X-Timestamp", strconv.FormatInt(timestamp, 10))
-		httpReq.Header.Set("X-Sign", sign)
-	}
 
 	timeout := cfg.TimeoutMS
 	if timeout <= 0 {
@@ -51,11 +51,12 @@ func (s *FeishuSender) Send(ctx context.Context, cfg *Config, msg *Message) (int
 	return resp.StatusCode, string(respBody), nil
 }
 
-func (s *FeishuSender) sign(secret string, timestamp int64) string {
-	stringToSign := fmt.Sprintf("%d\n%s", timestamp, secret)
+// feishuSign 飞书自定义机器人签名：以 timestamp+"\n"+secret 为 HMAC-SHA256 密钥，对空消息签名后 Base64。
+func feishuSign(secret, timestamp string) string {
+	stringToSign := timestamp + "\n" + secret
 	mac := hmac.New(sha256.New, []byte(stringToSign))
 	mac.Write([]byte(""))
-	return hex.EncodeToString(mac.Sum(nil))
+	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 
 func (s *FeishuSender) buildMessage(title, content, msgType string) map[string]any {
@@ -92,7 +93,32 @@ func (s *DingtalkSender) Send(ctx context.Context, cfg *Config, msg *Message) (i
 			"text":  msg.Content,
 		},
 	}
-	return doPost(ctx, cfg.URL, body, cfg.TimeoutMS)
+	target := cfg.URL
+	if cfg.SigningKey != "" {
+		signed, err := dingtalkSignedURL(target, cfg.SigningKey, time.Now().UnixMilli())
+		if err != nil {
+			return 0, "", fmt.Errorf("构造钉钉签名地址失败: %w", err)
+		}
+		target = signed
+	}
+	return doPost(ctx, target, body, cfg.TimeoutMS)
+}
+
+// dingtalkSignedURL 钉钉加签：stringToSign=timestamp+"\n"+secret，以 secret 为 HMAC-SHA256 密钥签名并 Base64 后追加 query。
+func dingtalkSignedURL(rawURL, secret string, millis int64) (string, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "", err
+	}
+	q := u.Query()
+	timestamp := strconv.FormatInt(millis, 10)
+	stringToSign := timestamp + "\n" + secret
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(stringToSign))
+	q.Set("timestamp", timestamp)
+	q.Set("sign", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+	u.RawQuery = q.Encode()
+	return u.String(), nil
 }
 
 // WecomSender 企业微信机器人 Webhook 发送器
@@ -127,7 +153,10 @@ func (s *GitHubSender) Send(ctx context.Context, cfg *Config, msg *Message) (int
 	}
 	jsonBody, _ := json.Marshal(payload)
 
-	httpReq, _ := http.NewRequestWithContext(ctx, "POST", cfg.URL, bytes.NewReader(jsonBody))
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", cfg.URL, bytes.NewReader(jsonBody))
+	if err != nil {
+		return 0, "", fmt.Errorf("构造请求失败: %w", err)
+	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("X-GitHub-Event", "push")
 	httpReq.Header.Set("X-GitHub-Delivery", newUUID())
@@ -168,7 +197,10 @@ func (s *GenericSender) Send(ctx context.Context, cfg *Config, msg *Message) (in
 	}
 	jsonBody, _ := json.Marshal(body)
 
-	httpReq, _ := http.NewRequestWithContext(ctx, "POST", cfg.URL, bytes.NewReader(jsonBody))
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", cfg.URL, bytes.NewReader(jsonBody))
+	if err != nil {
+		return 0, "", fmt.Errorf("构造请求失败: %w", err)
+	}
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	for k, v := range cfg.CustomHeaders {
@@ -202,7 +234,10 @@ func (s *GenericSender) Send(ctx context.Context, cfg *Config, msg *Message) (in
 
 func doPost(ctx context.Context, url string, body any, timeoutMS int) (int, string, error) {
 	jsonBody, _ := json.Marshal(body)
-	httpReq, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(jsonBody))
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(jsonBody))
+	if err != nil {
+		return 0, "", fmt.Errorf("构造请求失败: %w", err)
+	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	if timeoutMS <= 0 {
 		timeoutMS = 10000

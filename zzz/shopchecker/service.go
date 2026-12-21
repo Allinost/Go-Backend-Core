@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net/url"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Allinost/go-backend-core/internal/modules"
 	"github.com/Allinost/go-backend-core/internal/modules/webhook"
+	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 	"github.com/Allinost/go-backend-core/zzz/login3rd"
 	"github.com/Allinost/go-backend-core/zzz/shopchecker/collector"
 )
@@ -61,13 +63,36 @@ func (s *Service) isPlatformLoginExpired(ctx context.Context, platformID string)
 	return expired
 }
 
+func validateShopProduct(name, rawURL string, targetPrice, priceDropRatio float64) error {
+	if strings.TrimSpace(name) == "" {
+		return NewShopCheckerError(ErrProductFieldsInvalid)
+	}
+	u, err := url.ParseRequestURI(strings.TrimSpace(rawURL))
+	if err != nil || u.Host == "" || (strings.ToLower(u.Scheme) != "http" && strings.ToLower(u.Scheme) != "https") {
+		return NewShopCheckerError(ErrInvalidURL)
+	}
+	if targetPrice < 0 || priceDropRatio < 0 || priceDropRatio > 100 {
+		return NewShopCheckerError(ErrProductFieldsInvalid)
+	}
+	return nil
+}
+
 // CreateProduct 创建商品监控（校验平台/URL/间隔，计算下次检查时间）
 func (s *Service) CreateProduct(ctx context.Context, req *CreateProductReq) (*Product, error) {
 	if !isSupportedPlatform(req.Platform) {
 		return nil, NewShopCheckerError(ErrInvalidPlatform)
 	}
-	if req.URL == "" {
-		return nil, NewShopCheckerError(ErrInvalidURL)
+	req.Name = strings.TrimSpace(req.Name)
+	req.URL = strings.TrimSpace(req.URL)
+	targetPrice, ratio := 0.0, 0.0
+	if req.TargetPrice != nil {
+		targetPrice = *req.TargetPrice
+	}
+	if req.PriceDropRatio != nil {
+		ratio = *req.PriceDropRatio
+	}
+	if err := validateShopProduct(req.Name, req.URL, targetPrice, ratio); err != nil {
+		return nil, err
 	}
 	interval, err := normalizeCheckInterval(req.CheckInterval)
 	if err != nil {
@@ -126,6 +151,26 @@ func (s *Service) UpdateProduct(ctx context.Context, id string, req *UpdateProdu
 	if req.Platform != nil && !isSupportedPlatform(*req.Platform) {
 		return nil, NewShopCheckerError(ErrInvalidPlatform)
 	}
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		if name == "" {
+			return nil, NewShopCheckerError(ErrProductFieldsInvalid)
+		}
+		req.Name = &name
+	}
+	if req.URL != nil {
+		u := strings.TrimSpace(*req.URL)
+		if err := validateShopProduct("placeholder", u, 0, 0); err != nil {
+			return nil, err
+		}
+		req.URL = &u
+	}
+	if req.TargetPrice != nil && *req.TargetPrice < 0 {
+		return nil, NewShopCheckerError(ErrProductFieldsInvalid)
+	}
+	if req.PriceDropRatio != nil && (*req.PriceDropRatio < 0 || *req.PriceDropRatio > 100) {
+		return nil, NewShopCheckerError(ErrProductFieldsInvalid)
+	}
 	if req.CheckInterval != nil {
 		interval, err := normalizeCheckInterval(*req.CheckInterval)
 		if err != nil {
@@ -177,7 +222,9 @@ func (s *Service) ExecuteCheck(ctx context.Context, p *Product, col collector.Co
 		if backoff := now.Add(6 * time.Hour); nextCheck.Before(backoff) {
 			nextCheck = backoff
 		}
-		s.repo.UpdateCheckFailure(ctx, p.ID, now, nextCheck)
+		if err := s.repo.UpdateCheckFailure(ctx, p.ID, now, nextCheck); err != nil {
+			logger.Warn().Err(err).Str("product_id", p.ID).Msg("shopchecker: 更新检查失败状态失败")
+		}
 		return fmt.Errorf("平台 %s 登录已失效，已跳过价格检查，请先登录", p.Platform)
 	}
 
@@ -200,7 +247,9 @@ func (s *Service) ExecuteCheck(ctx context.Context, p *Product, col collector.Co
 			}
 		}
 		// 失败时保留上次有效价格/库存，避免历史价格被清零导致下一轮误判降价。
-		s.repo.UpdateCheckFailure(ctx, p.ID, now, nextCheck)
+		if err := s.repo.UpdateCheckFailure(ctx, p.ID, now, nextCheck); err != nil {
+			logger.Warn().Err(err).Str("product_id", p.ID).Msg("shopchecker: 更新检查失败状态失败")
+		}
 
 		// 登录失效/反爬拦截 → 通过商品绑定的 webhook 发送告警（与价格通知同一链路）
 		if isLoginFailure(errMsg) {
@@ -330,7 +379,9 @@ func (s *Service) ExecuteCheck(ctx context.Context, p *Product, col collector.Co
 	}
 
 	nextCheck := s.computeNextCheck(time.Now(), p.CheckInterval, p.CronExpr)
-	s.repo.UpdateCheckResult(ctx, p.ID, newPrice, stockStatus, time.Now(), nextCheck)
+	if err := s.repo.UpdateCheckResult(ctx, p.ID, newPrice, stockStatus, time.Now(), nextCheck); err != nil {
+		logger.Warn().Err(err).Str("product_id", p.ID).Msg("shopchecker: 更新检查结果失败")
+	}
 
 	return nil
 }
@@ -470,8 +521,11 @@ func (s *Service) ManualCheck(ctx context.Context, productID string) (*PriceReco
 	}
 
 	records, _, _, err := s.repo.ListPriceRecords(ctx, productID, &ListPriceRecordsReq{Page: 1, PageSize: 1})
-	if err != nil || len(records) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	if len(records) == 0 {
+		return nil, NewShopCheckerError(ErrFetchFailed)
 	}
 	return &records[0], nil
 }

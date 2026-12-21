@@ -191,6 +191,27 @@ func (s *Service) ensureProfileAccess(ctx context.Context, p *Profile, scope Acc
 	return newErr(ErrProfileForbidden, "无权访问该健康档案")
 }
 
+func (s *Service) ensureProfileOwner(ctx context.Context, p *Profile, scope AccessScope) error {
+	if p == nil {
+		return newErr(ErrProfileNotFound, "健康档案不存在")
+	}
+	if scope.All || p.OwnerUserID == scope.UserID {
+		return nil
+	}
+	return newErr(ErrProfileForbidden, "无权修改该健康档案")
+}
+
+func (s *Service) ensureProfileOwnerByID(ctx context.Context, profileID int64, scope AccessScope) error {
+	p, err := s.repo.GetProfile(ctx, profileID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return newErr(ErrProfileNotFound, "健康档案不存在")
+	}
+	if err != nil {
+		return err
+	}
+	return s.ensureProfileOwner(ctx, p, scope)
+}
+
 func (s *Service) loadAccessibleProfile(ctx context.Context, id int64, scope AccessScope) (*Profile, error) {
 	p, err := s.repo.GetProfile(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -289,6 +310,9 @@ func (s *Service) UpdateProfile(ctx context.Context, id int64, req *UpdateProfil
 	if err != nil {
 		return nil, err
 	}
+	if err := s.ensureProfileOwner(ctx, p, scope); err != nil {
+		return nil, err
+	}
 	if req.SubjectID != nil {
 		p.SubjectID = normalizeSubjectID(req.SubjectID)
 	}
@@ -326,7 +350,11 @@ func (s *Service) UpdateProfile(ctx context.Context, id int64, req *UpdateProfil
 }
 
 func (s *Service) DeleteProfile(ctx context.Context, id int64, actor string, scope AccessScope) error {
-	if _, err := s.loadAccessibleProfile(ctx, id, scope); err != nil {
+	p, err := s.loadAccessibleProfile(ctx, id, scope)
+	if err != nil {
+		return err
+	}
+	if err := s.ensureProfileOwner(ctx, p, scope); err != nil {
 		return err
 	}
 	if err := s.repo.DeleteProfile(ctx, id, actor); err != nil {
@@ -362,7 +390,11 @@ func (s *Service) CreateBudget(ctx context.Context, req *CreateBudgetReq, actor 
 	if req.ProfileID <= 0 {
 		return nil, newErr(ErrInvalidParams, "profile_id 必须是正整数")
 	}
-	if _, err := s.loadAccessibleProfile(ctx, req.ProfileID, scope); err != nil {
+	p, err := s.loadAccessibleProfile(ctx, req.ProfileID, scope)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureProfileOwner(ctx, p, scope); err != nil {
 		return nil, err
 	}
 	startAge := 0
@@ -405,6 +437,9 @@ func (s *Service) UpdateBudget(ctx context.Context, id int64, req *UpdateBudgetR
 	}
 	b, err := s.loadAccessibleBudget(ctx, id, scope)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureProfileOwnerByID(ctx, b.ProfileID, scope); err != nil {
 		return nil, err
 	}
 	if req.Name != nil {
@@ -457,6 +492,9 @@ func (s *Service) DeleteBudget(ctx context.Context, id int64, actor string, scop
 	if err != nil {
 		return err
 	}
+	if err := s.ensureProfileOwnerByID(ctx, b.ProfileID, scope); err != nil {
+		return err
+	}
 	if err := s.repo.DeleteBudget(ctx, id, actor); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return newErr(ErrBudgetNotFound, "健康预算不存在")
@@ -490,7 +528,11 @@ func (s *Service) CreateScenario(ctx context.Context, req *CreateScenarioReq, ac
 	if req.ProfileID <= 0 {
 		return nil, newErr(ErrInvalidParams, "profile_id 必须是正整数")
 	}
-	if _, err := s.loadAccessibleProfile(ctx, req.ProfileID, scope); err != nil {
+	p, err := s.loadAccessibleProfile(ctx, req.ProfileID, scope)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureProfileOwner(ctx, p, scope); err != nil {
 		return nil, err
 	}
 	enabled := true
@@ -529,6 +571,9 @@ func (s *Service) UpdateScenario(ctx context.Context, id int64, req *UpdateScena
 	}
 	sc, err := s.loadAccessibleScenario(ctx, id, scope)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureProfileOwnerByID(ctx, sc.ProfileID, scope); err != nil {
 		return nil, err
 	}
 	if req.Name != nil {
@@ -572,6 +617,9 @@ func (s *Service) UpdateScenario(ctx context.Context, id int64, req *UpdateScena
 func (s *Service) DeleteScenario(ctx context.Context, id int64, actor string, scope AccessScope) error {
 	sc, err := s.loadAccessibleScenario(ctx, id, scope)
 	if err != nil {
+		return err
+	}
+	if err := s.ensureProfileOwnerByID(ctx, sc.ProfileID, scope); err != nil {
 		return err
 	}
 	if err := s.repo.DeleteScenario(ctx, id, actor); err != nil {

@@ -504,7 +504,8 @@ func (r *Repository) GetStats(ctx context.Context) (*StatsResp, error) {
 	r.queryRowContext(ctx,
 		`SELECT COUNT(*) FROM `+tableConfigs+` WHERE status = 'active'`).Scan(&stats.ActiveConfigs)
 
-	todayStart := time.Now().Truncate(24 * time.Hour)
+	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
 	r.queryRowContext(ctx,
 		`SELECT COUNT(*) FROM `+tableDeliveryLogs+` WHERE created_at >= ?`, todayStart).Scan(&stats.TotalSentToday)
 	r.queryRowContext(ctx,

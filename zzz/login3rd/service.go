@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/Allinost/go-backend-core/internal/config"
@@ -23,15 +24,15 @@ type Service struct {
 	masterKey []byte
 }
 
-// NewService 创建 Service
-func NewService(repo *Repository, whSvc *webhook.Service) *Service {
-	masterKeyHex := config.Get().Crypto.MasterKeyHex
-	var masterKey []byte
-	if masterKeyHex != "" {
-		masterKey, _ = hex.DecodeString(masterKeyHex)
+// NewService 创建 Service；主密钥缺失或非法时 fail closed，避免退化为全零密钥加密敏感数据。
+func NewService(repo *Repository, whSvc *webhook.Service) (*Service, error) {
+	masterKeyHex := strings.TrimSpace(config.Get().Crypto.MasterKeyHex)
+	if masterKeyHex == "" {
+		return nil, ErrInvalidMasterKey
 	}
-	if len(masterKey) == 0 {
-		masterKey = make([]byte, 32) // 默认零密钥（非生产环境）
+	masterKey, err := hex.DecodeString(masterKeyHex)
+	if err != nil || len(masterKey) != 32 {
+		return nil, ErrInvalidMasterKey
 	}
 
 	remoteURL := config.Get().Net.ChromeRemoteURL
@@ -42,7 +43,7 @@ func NewService(repo *Repository, whSvc *webhook.Service) *Service {
 		providers: make(map[string]provider.Provider),
 		remoteMgr: browser.NewRemoteManager(remoteURL),
 		masterKey: masterKey,
-	}
+	}, nil
 }
 
 // RegisterProvider 注册 Provider
@@ -68,6 +69,10 @@ func (s *Service) ListPlatforms(ctx context.Context) ([]Platform, error) {
 
 // CreateAccount 创建账号
 func (s *Service) CreateAccount(ctx context.Context, req *CreateAccountReq) (*Account, error) {
+	platform, err := s.repo.GetPlatform(ctx, req.PlatformID)
+	if err != nil || platform == nil {
+		return nil, errPlatformNotFound()
+	}
 	a := &Account{
 		PlatformID:     req.PlatformID,
 		Label:          req.Label,
@@ -151,7 +156,11 @@ func (s *Service) UpdateAccount(ctx context.Context, id int64, req *UpdateAccoun
 		updates["webhook_ids"] = nullJSON(whJSON)
 	}
 	if req.Status != nil {
-		updates["status"] = *req.Status
+		status := strings.TrimSpace(*req.Status)
+		if status != "active" && status != "expired" && status != "disabled" {
+			return nil, errInvalidParams("status 仅支持 active / expired / disabled")
+		}
+		updates["status"] = status
 	}
 
 	if err := s.repo.UpdateAccount(ctx, id, updates); err != nil {

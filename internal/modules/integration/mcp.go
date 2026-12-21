@@ -245,7 +245,7 @@ func (h *Handler) mcpInitializeResult(params json.RawMessage) map[string]any {
 }
 
 func (h *Handler) mcpToolsList(c *gin.Context) map[string]any {
-	scopes := callerScopes(c)
+	scopes := h.callerScopes(c)
 	tools := make([]mcpTool, 0)
 	for _, def := range h.gateway.Registry().List() {
 		if !authz.Has(scopes, def.Scopes...) {
@@ -273,7 +273,7 @@ func (h *Handler) mcpToolsCall(c *gin.Context, id json.RawMessage, params json.R
 	if !ok {
 		return mcpErrorResponse(id, -32602, "未知工具: "+req.Name)
 	}
-	if !authz.Has(callerScopes(c), def.Scopes...) {
+	if !authz.Has(h.callerScopes(c), def.Scopes...) {
 		return mcpToolErrorResult(id, fmt.Sprintf("缺少作用域: %s 需要 %s", def.Name, strings.Join(def.Scopes, " 或 ")))
 	}
 
@@ -281,9 +281,11 @@ func (h *Handler) mcpToolsCall(c *gin.Context, id json.RawMessage, params json.R
 	result, err := h.gateway.Invoke(c.Request.Context(), action.Request{
 		Action:    def.Name,
 		Actor:     callerIdentity(c),
-		Scopes:    callerScopes(c),
+		Scopes:    h.callerScopes(c),
 		Params:    actionParams,
 		RequestID: requestID,
+		UserID:    callerUserID(c),
+		Admin:     h.callerIsAdmin(c),
 	})
 	h.recordAction(c, def.Name, actionParams, requestID, result, err)
 	if err != nil {

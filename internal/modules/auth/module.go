@@ -836,6 +836,43 @@ func parseAPIKeyExpiresIn(raw *string) (*time.Time, error) {
 	return &t, nil
 }
 
+func hasUnsafeAPIKeyName(name string) bool {
+	return strings.ContainsAny(name, "\r\n\t")
+}
+
+// normalizeUserAPIKeyScopes 规范化普通 API Key 作用域：非管理员不得申请 *:* / * / integration:manage，
+// 缺省为常规读写作用域（管理员缺省 *:*）。
+func normalizeUserAPIKeyScopes(raw string, allowGlobal bool) (string, error) {
+	seen := map[string]bool{}
+	var scopes []string
+	for _, item := range strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ' ' || r == ';'
+	}) {
+		item = strings.TrimSpace(item)
+		if item == "" || seen[item] {
+			continue
+		}
+		if item == "*" || item == "*:*" || item == "integration:manage" {
+			if !allowGlobal {
+				return "", fmt.Errorf("非管理员 API Key 不允许使用全局作用域 %s", item)
+			}
+			seen[item] = true
+			scopes = append(scopes, item)
+			continue
+		}
+		// 保留历史自定义作用域（如 task:read），它们不会触发模块级写权限。
+		seen[item] = true
+		scopes = append(scopes, item)
+	}
+	if len(scopes) == 0 {
+		if allowGlobal {
+			return "*:*", nil
+		}
+		return "owner:read,owner:write", nil
+	}
+	return strings.Join(scopes, ","), nil
+}
+
 func normalizeAPIKeyScopes(raw string) string {
 	seen := map[string]bool{}
 	var scopes []string
@@ -915,6 +952,7 @@ func openClawKeyResponse(key *auth.GeneratedKey) gin.H {
 // @Router       /auth/api-keys [post]
 func (m *Module) createAPIKey(c *gin.Context) {
 	userID := c.GetUint("user_id")
+	isAdmin := m.rbac != nil && m.rbac.HasPermission(userID, "*", "*")
 
 	var req struct {
 		Name      string  `json:"name" binding:"required"`
@@ -930,7 +968,11 @@ func (m *Module) createAPIKey(c *gin.Context) {
 		return
 	}
 
-	scopes := normalizeAPIKeyScopes(req.Scopes)
+	scopes, err := normalizeUserAPIKeyScopes(req.Scopes, isAdmin)
+	if err != nil {
+		response.ParamErr(c, err.Error())
+		return
+	}
 	expiresAt, err := parseAPIKeyExpiresIn(req.ExpiresIn)
 	if err != nil {
 		response.ParamErr(c, err.Error())
@@ -1096,13 +1138,28 @@ func (m *Module) updateAPIKey(c *gin.Context) {
 
 	updates := map[string]any{}
 	if req.Name != nil {
-		updates["name"] = *req.Name
+		name := strings.TrimSpace(*req.Name)
+		if name == "" {
+			response.ParamErr(c, "密钥名称不能为空")
+			return
+		}
+		updates["name"] = name
 	}
 	if req.Scopes != nil {
-		updates["scopes"] = *req.Scopes
+		scopes, err := normalizeUserAPIKeyScopes(*req.Scopes, isAdmin)
+		if err != nil {
+			response.ParamErr(c, err.Error())
+			return
+		}
+		updates["scopes"] = scopes
 	}
 	if req.Status != nil {
-		updates["status"] = *req.Status
+		status := strings.TrimSpace(*req.Status)
+		if status != "active" && status != "disabled" {
+			response.ParamErr(c, "status 仅支持 active / disabled")
+			return
+		}
+		updates["status"] = status
 	}
 
 	if err := m.apiKeys.Update(id, updates); err != nil {

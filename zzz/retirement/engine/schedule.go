@@ -609,6 +609,18 @@ func resolveBenefitAvail(b Benefit, birthYM, baseYM int) int {
 	return 0
 }
 
+func stageRequiresWork(st Stage) bool {
+	if st.WorkRequired {
+		return true
+	}
+	switch st.StageType {
+	case StageCurrentJob, StageCareer, StageSemiRetirement, StageWLB:
+		return true
+	default:
+		return false
+	}
+}
+
 func buildSchedule(in SimulationInput, sc Scenario, opts Options) (*schedule, error) {
 	baseYM, _ := parseMonth(in.BaseDate)
 	birthYM, _ := parseMonth(in.BirthDate)
@@ -625,12 +637,14 @@ func buildSchedule(in SimulationInput, sc Scenario, opts Options) (*schedule, er
 		}
 		retireYM = ym
 	} else {
-		// derive from last non-work stage
+		// 取最后一个非工作阶段的开始月（兼容未显式传 work_required 的阶段类型）
 		for _, st := range in.Stages {
-			if !st.WorkRequired {
-				ym, _ := parseMonth(st.StartDate)
+			if stageRequiresWork(st) {
+				continue
+			}
+			ym, err := parseMonth(st.StartDate)
+			if err == nil && ym > 0 {
 				retireYM = ym
-				break
 			}
 		}
 	}
@@ -765,16 +779,24 @@ func buildSchedule(in SimulationInput, sc Scenario, opts Options) (*schedule, er
 				}
 				bp.payoutGross = gross
 				netBase := gross.MulRate(1 - b.TaxRate)
+				remainingBalance := vested
 				for m := availIdx; m < months; m++ {
 					factor := moneyIndexFactor(bp.indexation, m-availIdx)
-					if b.PayoutMode == PayoutAnnual {
-						if (m-availIdx)%12 == 0 {
-							payout[m] = payout[m].Add(netBase.MulFactor(factor))
-						}
-					} else {
+					payThis := b.PayoutMode == PayoutMonthly || (m-availIdx)%12 == 0
+					if payThis {
+						grossThis := gross.MulFactor(factor)
 						payout[m] = payout[m].Add(netBase.MulFactor(factor))
+						// 自有余额领取：发放的税前金额从锁定余额扣除，避免同一笔资产既作收入又计入总资产
+						withdraw := grossThis
+						if remainingBalance < withdraw {
+							withdraw = remainingBalance
+						}
+						remainingBalance = remainingBalance.Sub(withdraw)
 					}
-					bp.lockedBalance[m] = vested
+					if remainingBalance < 0 {
+						remainingBalance = 0
+					}
+					bp.lockedBalance[m] = remainingBalance
 				}
 			}
 		} else if availIdx < 0 {

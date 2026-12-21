@@ -34,8 +34,9 @@ func (s *Service) GetType(ctx context.Context, id string) (*ServiceType, error) 
 	return t, err
 }
 
-// CreateType 创建服务类型（校验名称唯一）
+// CreateType 创建服务类型（校验名称非空且唯一）
 func (s *Service) CreateType(ctx context.Context, req *CreateTypeReq) (*ServiceType, error) {
+	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" {
 		return nil, NewNavError(ErrParamNameRequired)
 	}
@@ -49,10 +50,15 @@ func (s *Service) CreateType(ctx context.Context, req *CreateTypeReq) (*ServiceT
 	return s.repo.CreateType(ctx, req)
 }
 
-// UpdateType 更新服务类型（校验名称唯一）
+// UpdateType 更新服务类型（校验名称非空唯一；重命名时联动更新条目引用）
 func (s *Service) UpdateType(ctx context.Context, id string, req *UpdateTypeReq) (*ServiceType, error) {
 	if req.Name != nil {
-		exists, err := s.repo.TypeNameExists(ctx, *req.Name, id)
+		name := strings.TrimSpace(*req.Name)
+		if name == "" {
+			return nil, NewNavError(ErrParamNameRequired)
+		}
+		req.Name = &name
+		exists, err := s.repo.TypeNameExists(ctx, name, id)
 		if err != nil {
 			return nil, err
 		}
@@ -105,6 +111,7 @@ func (s *Service) GetItem(ctx context.Context, id string) (*ServiceItem, error) 
 
 // CreateItem 创建服务条目（校验名称唯一 + 类型存在 + 端口范围）
 func (s *Service) CreateItem(ctx context.Context, req *CreateItemReq) (*ServiceItem, error) {
+	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" {
 		return nil, NewNavError(ErrParamNameRequired)
 	}
@@ -146,7 +153,12 @@ func (s *Service) UpdateItem(ctx context.Context, id string, req *UpdateItemReq)
 
 	newName := cur.Name
 	if req.Name != nil {
-		newName = *req.Name
+		trimmed := strings.TrimSpace(*req.Name)
+		if trimmed == "" {
+			return nil, NewNavError(ErrParamNameRequired)
+		}
+		req.Name = &trimmed
+		newName = trimmed
 	}
 	if newName != cur.Name {
 		dup, err := s.repo.GetItemByName(ctx, newName)

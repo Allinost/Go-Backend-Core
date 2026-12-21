@@ -15,7 +15,12 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 	if registry == nil || svc == nil {
 		return nil
 	}
-	scope := AccessScope{All: true}
+	actionScope := func(req action.Request) AccessScope {
+		if req.Admin {
+			return AccessScope{All: true, UserID: req.UserID}
+		}
+		return AccessScope{UserID: req.UserID}
+	}
 	definitions := []action.Definition{
 		{
 			Name:        "rebalance.profiles.list",
@@ -26,7 +31,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeRebalanceActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.ListProfiles(ctx, &params, scope)
+				return svc.ListProfiles(ctx, &params, actionScope(req))
 			},
 		},
 		{
@@ -40,7 +45,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeRebalanceActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.GetProfile(ctx, params.ID, scope)
+				return svc.GetProfile(ctx, params.ID, actionScope(req))
 			},
 		},
 		{
@@ -53,7 +58,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeRebalanceActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.CreateProfile(ctx, &params, rebalanceActionActor(req), scope)
+				return svc.CreateProfile(ctx, &params, rebalanceActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -69,7 +74,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeRebalanceActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.UpdateProfile(ctx, params.ID, &params.UpdateProfileReq, rebalanceActionActor(req), scope)
+				return svc.UpdateProfile(ctx, params.ID, &params.UpdateProfileReq, rebalanceActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -85,7 +90,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeRebalanceActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.ReplaceTargets(ctx, params.ID, &params.ReplaceTargetsReq, scope)
+				return svc.ReplaceTargets(ctx, params.ID, &params.ReplaceTargetsReq, actionScope(req))
 			},
 		},
 		{
@@ -100,7 +105,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeRebalanceActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.Worksheet(ctx, params.ID, scope, params.AsOf)
+				return svc.Worksheet(ctx, params.ID, actionScope(req), params.AsOf)
 			},
 		},
 		{
@@ -116,7 +121,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeRebalanceActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.CreateDraft(ctx, params.ID, &params.CreateDraftReq, rebalanceActionActor(req), scope)
+				return svc.CreateDraft(ctx, params.ID, &params.CreateDraftReq, rebalanceActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -130,7 +135,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeRebalanceActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.ListDrafts(ctx, params.ID, scope)
+				return svc.ListDrafts(ctx, params.ID, actionScope(req))
 			},
 		},
 	}

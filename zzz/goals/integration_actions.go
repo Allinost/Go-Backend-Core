@@ -15,7 +15,12 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 	if registry == nil || svc == nil {
 		return nil
 	}
-	scope := AccessScope{All: true}
+	actionScope := func(req action.Request) AccessScope {
+		if req.Admin {
+			return AccessScope{All: true, UserID: req.UserID}
+		}
+		return AccessScope{UserID: req.UserID}
+	}
 	definitions := []action.Definition{
 		{
 			Name:        "goals.list",
@@ -26,7 +31,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeGoalActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.ListGoals(ctx, &params, scope)
+				return svc.ListGoals(ctx, &params, actionScope(req))
 			},
 		},
 		{
@@ -40,7 +45,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeGoalActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.GetGoal(ctx, params.ID, scope)
+				return svc.GetGoal(ctx, params.ID, actionScope(req))
 			},
 		},
 		{
@@ -56,7 +61,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeGoalActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.GetGoalProjection(ctx, params.ID, scope, params.AsOf, params.Months)
+				return svc.GetGoalProjection(ctx, params.ID, actionScope(req), params.AsOf, params.Months)
 			},
 		},
 		{
@@ -69,7 +74,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeGoalActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.CreateGoal(ctx, &params, goalActionActor(req), scope)
+				return svc.CreateGoal(ctx, &params, goalActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -85,7 +90,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeGoalActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.UpdateGoal(ctx, params.ID, &params.UpdateGoalReq, goalActionActor(req), scope)
+				return svc.UpdateGoal(ctx, params.ID, &params.UpdateGoalReq, goalActionActor(req), actionScope(req))
 			},
 		},
 		{
@@ -101,7 +106,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeGoalActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.ReplaceGoalShares(ctx, params.ID, &params.ReplaceSharesReq, scope)
+				return svc.ReplaceGoalShares(ctx, params.ID, &params.ReplaceSharesReq, actionScope(req))
 			},
 		},
 		{
@@ -116,7 +121,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeGoalActionParams(req, &params); err != nil {
 					return nil, err
 				}
-				if err := svc.DeleteGoal(ctx, params.ID, goalActionActor(req), scope); err != nil {
+				if err := svc.DeleteGoal(ctx, params.ID, goalActionActor(req), actionScope(req)); err != nil {
 					return nil, err
 				}
 				return map[string]any{"ok": true}, nil

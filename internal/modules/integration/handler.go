@@ -11,6 +11,7 @@ import (
 	appErrors "github.com/Allinost/go-backend-core/internal/pkg/errors"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	"github.com/Allinost/go-backend-core/internal/services/action"
+	"github.com/Allinost/go-backend-core/internal/services/auth"
 	"github.com/Allinost/go-backend-core/internal/services/connector"
 	"github.com/Allinost/go-backend-core/internal/services/outbox"
 	"github.com/gin-gonic/gin"
@@ -24,6 +25,7 @@ type Handler struct {
 	connectorMgr *ConnectorManager
 	dispatcher   *outbox.Dispatcher
 	logger       ActionLogger
+	rbac         *auth.RBACService
 	now          func() time.Time
 }
 
@@ -41,6 +43,9 @@ func (h *Handler) SetConnectorManager(manager *ConnectorManager) {
 func (h *Handler) SetDispatcher(dispatcher *outbox.Dispatcher) {
 	h.dispatcher = dispatcher
 }
+
+// SetRBAC 注入 RBAC 服务，用于计算调用者是否具备管理员权限。
+func (h *Handler) SetRBAC(rbac *auth.RBACService) { h.rbac = rbac }
 
 // ListActions 返回已注册动作
 // @Summary     查询已注册集成动作
@@ -73,9 +78,11 @@ func (h *Handler) InvokeAction(c *gin.Context) {
 	result, err := h.gateway.Invoke(c.Request.Context(), action.Request{
 		Action:    c.Param("name"),
 		Actor:     callerIdentity(c),
-		Scopes:    callerScopes(c),
+		Scopes:    h.callerScopes(c),
 		Params:    body.Params,
 		RequestID: body.RequestID,
+		UserID:    callerUserID(c),
+		Admin:     h.callerIsAdmin(c),
 	})
 	h.recordAction(c, c.Param("name"), body.Params, body.RequestID, result, err)
 	if err != nil {
@@ -293,6 +300,15 @@ func (h *Handler) Ping(c *gin.Context) {
 	})
 }
 
+func callerUserID(c *gin.Context) int64 {
+	id := c.GetUint("user_id")
+	const maxUserID = uint64(1<<63 - 1)
+	if id == 0 || uint64(id) > maxUserID {
+		return 0
+	}
+	return int64(id)
+}
+
 func callerIdentity(c *gin.Context) string {
 	if username := c.GetString("username"); username != "" {
 		return username
@@ -303,12 +319,28 @@ func callerIdentity(c *gin.Context) string {
 	return ""
 }
 
-// callerScopes 返回当前调用方作用域。控制台 JWT 视为 owner，不受 API Key 作用域限制。
-func callerScopes(c *gin.Context) string {
+// callerIsAdmin 判断当前调用者是否具备全局管理员权限（未注入 RBAC 时按否处理）。
+func (h *Handler) callerIsAdmin(c *gin.Context) bool {
+	if h.rbac == nil {
+		return false
+	}
+	uid := c.GetUint("user_id")
+	if uid == 0 {
+		return false
+	}
+	return h.rbac.HasPermission(uid, "*", "*")
+}
+
+// callerScopes 返回当前调用方作用域。管理员 JWT 视为全量；非管理员 JWT 仅授予常规个人作用域；
+// API Key 使用签发时绑定的作用域。
+func (h *Handler) callerScopes(c *gin.Context) string {
 	if c.GetString("auth_method") == "apikey" {
 		return c.GetString("api_key_scopes")
 	}
-	return "*"
+	if h.rbac == nil || h.callerIsAdmin(c) {
+		return "*"
+	}
+	return "owner:read,owner:write,customer:read,customer:order_request"
 }
 
 func toString(v any) string {

@@ -19,7 +19,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 		{
 			Name:        "backup.modules.list",
 			Description: "列出可模块化备份导出/恢复校验的模块与表清单",
-			Scopes:      []string{authz.ScopeOwnerRead},
+			Scopes:      []string{authz.ScopeIntegrationManage},
 			Handler: func(ctx context.Context, _ action.Request) (any, error) {
 				return svc.ModuleCatalog(ctx)
 			},
@@ -27,7 +27,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 		{
 			Name:        "backup.jobs.list",
 			Description: "查询备份导出/恢复演练任务列表",
-			Scopes:      []string{authz.ScopeOwnerRead},
+			Scopes:      []string{authz.ScopeIntegrationManage},
 			Handler: func(ctx context.Context, req action.Request) (any, error) {
 				var filter JobFilter
 				if err := decodeBackupParams(req, &filter); err != nil {
@@ -39,7 +39,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 		{
 			Name:        "backup.job.get",
 			Description: "查看单个备份导出/恢复演练任务详情",
-			Scopes:      []string{authz.ScopeOwnerRead},
+			Scopes:      []string{authz.ScopeIntegrationManage},
 			Handler: func(ctx context.Context, req action.Request) (any, error) {
 				var params struct {
 					ID int64 `json:"id"`
@@ -53,7 +53,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 		{
 			Name:        "backup.export.create",
 			Description: "创建模块化备份导出任务（异步执行并生成 manifest/校验和/产物）",
-			Scopes:      []string{authz.ScopeOwnerWrite},
+			Scopes:      []string{authz.ScopeIntegrationManage},
 			Mutating:    true,
 			Handler: func(ctx context.Context, req action.Request) (any, error) {
 				var params ExportReq
@@ -66,7 +66,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 		{
 			Name:        "backup.restore.dry_run",
 			Description: "执行只读恢复 dry-run 校验并生成报告（不改业务数据）",
-			Scopes:      []string{authz.ScopeOwnerWrite},
+			Scopes:      []string{authz.ScopeIntegrationManage},
 			Mutating:    true,
 			Handler: func(ctx context.Context, req action.Request) (any, error) {
 				var params RestoreDryRunReq

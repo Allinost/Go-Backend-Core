@@ -102,5 +102,5 @@ func TestRegisterActionsObservability(t *testing.T) {
 	scan, ok := registry.Get("observability.alerts.scan")
 	require.True(t, ok)
 	require.True(t, scan.Mutating)
-	require.Contains(t, scan.Scopes, authz.ScopeOwnerWrite)
+	require.Contains(t, scan.Scopes, authz.ScopeIntegrationManage)
 }

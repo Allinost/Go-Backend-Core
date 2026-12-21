@@ -187,8 +187,25 @@
 - **Wellness 退休建议手工采用向导**：`RetirementTab.vue` 事件页新增「采用健康建议」弹窗，加载可访问健康档案与只读退休事件建议，支持勾选/全选未重复事件、重复检测标记、展示来源/质量/警告/免责声明；仅加入本地事件草稿并需用户点击「保存事件」后才通过退休 API 写入，不自动修改方案。
 - **开发管理项目恢复 PG 用例**：新增 `TestRestoreProjectRestoresSameBatchChildrenPostgres`（`zzz/developmentManager/restore_pg_test.go`），验证恢复项目及同批关联/资产、提前删除子项不复生、已启用项目幂等返回；本地短测编译通过，PG 执行待 `TEST_DATABASE_URL`/网络恢复。
 - **基础日历 2027 数据**：按国办发明电〔2026〕10 号补充 2027 元旦/春节/清明/劳动/端午/中秋/国庆及调休上班（1/31、2/14、5/8、9/26、10/9），内置支持年份更新为 2025-2027，源标识 `builtin_cn_2025_2027`；补 2027 单测并将未收录年份兜底用例切换到 2028。
-- **IA 导入复核 CSV 导出**：新增 `GET /api/v1/zzz-ia/import/review/export.csv`（按当前批次/状态/账户筛选，最多 5000 行，公式前缀字符安全转义）与 `ia.import.review.export` MCP 动作；前端复核明细增加「导出 CSV」；新增 `TestBuildImportReviewCSV`；MCP 预期动作数 141。
+- **IA 导入复核 CSV 导出**：新增 `GET /api/v1/zzz-ia/import/review/export.csv`（按当前批次/状态/账户筛选，最多 5000 行，公式前缀字符安全转义）与 `ia.import.review.export` MCP 动作；前端复核明细增加「导出 CSV」；新增 `TestBuildImportReviewCSV`；注册表实测动作总数（含 `integration.ping`）为 **145**（原文档基线少计 3 个，已统一修正）。
 - **FinanceHealth 过期优惠提示**：新增 `food.offer_expired_active` 只读检查（已过 `valid_to` 仍为 active），跳转 `/food?tab=offers`；美食列表标注「已过期」标签；不自动修改优惠状态。
 - **IA 导入复核重复交易解释**：确认/重导命中重复交易元组时，通过 `FindDuplicateTxSummary` 返回已有交易 ID、成交日与原备注摘要，写入行 `warnings`（缺省回退旧文案）；新增 `TestDuplicateTransactionWarning`。
 - **模块阅读结论**：投资分析、资产、美食、健康、运维、服务导航等模块已按现有文档逐项核对，本轮继续补齐导入复核批量闭环、储值卡到期/理财目标只读洞察与服务导航端口校验，避免与 Observability 已有统计重复。
 - **验证**：本地全量 `go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 -timeout 600s ./...`、前端 `npm run typecheck`/`build`、`gosec`/`govulncheck` 通过；PG/真实页面与生产部署仍待网络恢复。
+
+---
+
+## 8. 2026-12-21 全模块复核与加固
+
+- **FinanceHealth 持仓一致性检查修正**：investments.ia_position_mismatch 改为按期初持仓 + 确认流水顺序重放（buy/rights_issue/dividend_reinvest/bonus_shares/transfer_in 加、sell/transfer_out 减、stock_split 累乘），不再把拆股/划转/期初持仓误报为不一致；ccounts.duplicate_external_id 补主体范围过滤。
+- **MCP 动作与作用域加固**：注册表实测动作总数 **145**（含 integration.ping）；动作网关向业务动作透传 user_id/dmin，Wellness/Goals/Rebalance/FinanceHealth 动作按真实用户/管理员范围过滤；普通 JWT 不再默认全量作用域；Backup 5 个动作与 observability.alerts.scan 改为要求 integration:manage；动作日志对 password/secret/signing_key/access_token/auth_value 等字段递归脱敏。
+- **认证与凭据安全**：通用 /auth/api-keys 限制非管理员申请 */*:*/integration:manage（缺省 owner:read,owner:write），更新接口校验作用域与 status 枚举；login3rd 主密钥缺失/非法时 fail closed，不再退化为全零 AES 密钥；账号创建校验平台存在、更新校验状态枚举。
+- **Webhook 加固**：路由补管理员鉴权；列表/创建脱敏返回；URL 仅允许 http/https 且需 host/禁止 userinfo；所有 Sender 正确处理 NewRequestWithContext 错误避免 panic；去重发送失败释放占位；飞书签名改为 body 内 	imestamp/sign（Base64），钉钉补加签；今日统计按本地零点。
+- **服务导航/运维路由加固**：servicenav/webhook 路由挂管理员鉴权；ops 的 status/reinit/rustfs/references/scan-targets 挂管理员鉴权；服务导航类型/条目名称 trim 非空校验，类型重命名事务内联动更新条目 	ypes。
+- **业务错误码映射**：goodser/shopchecker/developmentManager V3 PM 业务错误码补 HTTP 状态映射（404/409/400/502 等），login3rd 使用独立状态映射避免 1001-1008 与通用码冲突；修复 developmentManager 里程碑/任务关键词搜索 IILIKE 非法 SQL（改 ILIKE）。
+- **IA 导入复核**：CSV 公式前缀转义覆盖所有文本列、前导空白/制表符/回车与解析失败原始字段；重复交易警告已补原流水摘要（前次提交）。
+- **美食规则**：规则 start_time/end_time 在带具体时刻的评估中生效（支持跨午夜）；列表筛选周几+餐段要求同一规则同时满足；AllOffersForRecommendation 改为局部副本避免污染分页参数。
+- **退休引擎**：etireYM 取最后一个非工作阶段并兼容未显式 work_required 的阶段类型；按月/按年领取福利的自有锁定余额随领取递减，避免“收入 + 总资产”重复计数。
+- **备份任务**：ExecuteJob 结束/异常统一清理内存口令，失败/异常使用独立超时上下文更新终态并补 panic recover；classifyTable 补齐退休/再平衡/目标/预算/健康/wellness/webhook/ops/integration 归类。
+- **Goodser / Wellness / ShopChecker**：goodser.order.cancel 按单据类型分派释放预留单或出库单；Wellness 档案/预算/情景写操作限制为 owner/admin（共享成员只读）；ShopChecker 商品名称/URL/价格阈值校验、手动检查空记录返回明确错误、关键写库错误记录日志。
+- **验证**：本地 go build ./...、go vet ./...、go test -short -count=1 -p 1 -timeout 600s ./... 通过；安全扫描本地按可用工具执行；PG/真实页面/生产部署仍待网络恢复。

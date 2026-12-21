@@ -46,10 +46,11 @@ func (h *Handler) ListConfigs(c *gin.Context) {
 		h.handleError(c, err)
 		return
 	}
-	if items == nil {
-		items = []WebhookConfig{}
+	masked := make([]*WebhookConfigMasked, 0, len(items))
+	for i := range items {
+		masked = append(masked, items[i].Mask())
 	}
-	response.Success(c, PaginatedResp[WebhookConfig]{Items: items, HasMore: hasMore, Total: total})
+	response.Success(c, PaginatedResp[*WebhookConfigMasked]{Items: masked, HasMore: hasMore, Total: total})
 }
 
 // CreateConfig 创建 Webhook 配置
@@ -71,7 +72,7 @@ func (h *Handler) CreateConfig(c *gin.Context) {
 		h.handleError(c, err)
 		return
 	}
-	response.Success(c, config)
+	response.Success(c, config.Mask())
 }
 
 // GetConfig 获取单个 Webhook 配置详情（脱敏）

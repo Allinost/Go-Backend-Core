@@ -473,11 +473,32 @@ func (h *Handler) RemoteSessionWS(c *gin.Context) {
 
 // ---------- 错误处理 ----------
 
+// login3rdHTTPStatus 将 login3rd 业务码映射为 HTTP 状态码（该模块码段 1001-1015 与通用码存在重叠，不能走通用映射）。
+func login3rdHTTPStatus(code int) int {
+	switch code {
+	case ErrCodePlatformNotFound, ErrCodeAccountNotFound, ErrCodeRemoteSessionNotFound, ErrCodeRemoteSessionExpired:
+		return 404
+	case ErrCodeAccountDisabled:
+		return 403
+	case ErrCodeSessionExpired:
+		return 401
+	case ErrCodeAutoLoginNotSupported, ErrCodeInvalidParams:
+		return 400
+	case ErrCodeAutoLoginFailed, ErrCodeBrowserLoginFailed, ErrCodeSessionVerifyFailed,
+		ErrCodeRemoteSessionCreateFailed, ErrCodeWebhookSendFailed:
+		return 502
+	default:
+		return 500
+	}
+}
+
 func (h *Handler) handleError(c *gin.Context, err error) {
 	var lErr *Login3rdError
 	if errors.As(err, &lErr) {
 		logger.Error().Err(err).Int("login3rd_code", lErr.Code).Msg("login3rd 业务错误")
-		response.Fail(c, appErr.New(lErr.Code, lErr.Message))
+		c.AbortWithStatusJSON(login3rdHTTPStatus(lErr.Code), response.Response{
+			Code: lErr.Code, Message: lErr.Message,
+		})
 		return
 	}
 	if errors.Is(err, sql.ErrNoRows) {

@@ -196,12 +196,20 @@ func (m *Module) Close() error {
 }
 
 func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
+	// 运维诊断 / 对象存储 / 文件引用 / 扫描目标：仅管理员可访问
+	admin := r.Group("")
+	if m.authMW != nil {
+		admin.Use(m.authMW)
+	}
+	if m.rbac != nil {
+		admin.Use(middleware.RequirePermission(m.rbac, "*", "*"))
+	}
 	// 服务诊断
-	r.GET("/status", m.h.Status)
-	r.POST("/reinit", m.h.ReinitTables)
+	admin.GET("/status", m.h.Status)
+	admin.POST("/reinit", m.h.ReinitTables)
 
 	// RustFS 文件操作
-	rustfs := r.Group("/rustfs")
+	rustfs := admin.Group("/rustfs")
 	rustfs.GET("/files", m.h.ListFiles)
 	rustfs.GET("/info", m.h.GetFileInfo)
 	rustfs.GET("/url", m.h.GetSignedURL)
@@ -218,7 +226,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	rustfs.GET("/stats", m.h.BucketStats)
 
 	// 文件引用管理（跨模块，全局限用）
-	ref := r.Group("/references")
+	ref := admin.Group("/references")
 	ref.POST("", m.h.RegisterReferences)
 	ref.DELETE("/:id", m.h.RemoveReference)
 	ref.GET("", m.h.ListReferences)
@@ -226,7 +234,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	ref.POST("/sync", m.h.SyncReferences)
 
 	// 扫描目标管理
-	st := r.Group("/scan-targets")
+	st := admin.Group("/scan-targets")
 	st.GET("", m.h.ListScanTargets)
 	st.POST("", m.h.CreateScanTarget)
 	st.PUT("/:id", m.h.UpdateScanTarget)

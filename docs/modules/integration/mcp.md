@@ -71,7 +71,7 @@ curl -s -X POST "$BACKEND_URL/api/v1/auth/api-keys/openclaw" \
   -d '{"name":"OpenClaw 全局","access":"global"}'
 ```
 
-说明：普通用户试图在 `/auth/api-keys/openclaw` 中传 `*:*` / `integration:manage` 或 `access=global` 会返回 400/403；管理员可用 `{"access":"global"}` 或 `{"scopes":"*:*"}` 创建跨模块全局 Key。
+说明：普通用户试图在 `/auth/api-keys/openclaw` 中传 `*:*` / `integration:manage` 或 `access=global` 会返回 400/403；管理员可用 `{"access":"global"}` 或 `{"scopes":"*:*"}` 创建跨模块全局 Key。通用 `/auth/api-keys` 同样限制非管理员申请全局作用域（空作用域非管理员默认 `owner:read,owner:write`，管理员默认 `*:*`），更新接口校验作用域与 `status`（仅 `active`/`disabled`）。集成动作执行时透传调用者用户 ID 与管理员标记，非管理员 JWT 仅拥有常规个人作用域，Wellness/Goals/Rebalance/FinanceHealth 动作按真实用户隔离。
 
 前端入口：
 

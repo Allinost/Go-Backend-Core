@@ -24,5 +24,5 @@ func TestRegisterActionsBackup(t *testing.T) {
 	}
 	require.False(t, byName["backup.modules.list"].Mutating)
 	require.True(t, byName["backup.restore.dry_run"].Mutating)
-	require.Contains(t, byName["backup.export.create"].Scopes, authz.ScopeOwnerWrite)
+	require.Contains(t, byName["backup.export.create"].Scopes, authz.ScopeIntegrationManage)
 }

@@ -134,6 +134,7 @@ func (m *Module) Init(cfg *config.Config) error {
 
 	m.h = NewHandler(m.gateway, m.outbox, m.connectors, NewPostgresActionLogger(pg.SQLDB))
 	m.h.SetConnectorManager(m.connectorMgr)
+	m.h.SetRBAC(am.RBAC())
 
 	dc := cfg.Integration.Dispatcher
 	m.dispatcher = outbox.NewDispatcher(m.outbox, m.connectors, outbox.DispatcherConfig{

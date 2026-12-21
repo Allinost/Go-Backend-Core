@@ -138,5 +138,5 @@
   - 前端资产页「总览与规划」融合 7 个规划/分析 Tab：资产总览、财富总览、财务健康、理财目标、资产再平衡、退休规划、个人健康；旧 `goals/wealth/financehealth/rebalance` 页面路由仅重定向到资产页 `?tab=`，不重复注册。
   - Swagger 已补全 goals/wealth/rebalance/financehealth 32 个路由注释并重建。
 - **运维宿主 `internal/modules/ops`**：`zzz/observability` 作为 ops 子域挂载于 `/api/v1/ops/observability/*`（旧 `/api/v1/zzz-observability/*` 已移除），权限播种、2 个集成动作与 `observability_alert_scan` 调度任务由 ops 统一注册；状态聚合通过资产宿主导出的 `GetFinanceHealthService` 动态读取财务健康服务，避免反向模块依赖。
-- **契约一致性**：MCP 动作名称保持不变；加入 IA 导入复核动作后，资产/运维/平台子域共预计 141 个动作；RBAC 权限点保持 `goals.*`、`wealth.read`、`rebalance.*`、`finance.health.*`、`observability.*` 不变，已有授权无需迁移；数据库迁移编号不变。
+- **契约一致性**：MCP 动作名称保持不变；注册表实测共 145 个动作（含 `integration.ping`；asset 46 / goodser 20 / ia 18 / food 14 / wellness 14 / rebalance 8 / goals 7 / backup 5 / calendar 5 / financehealth 4 / observability 2 / wealth 1 / integration 1）；RBAC 权限点保持 `goals.*`、`wealth.read`、`rebalance.*`、`finance.health.*`、`observability.*` 不变，已有授权无需迁移；数据库迁移编号不变。
 - **前端融合打磨**：资产导航将退休规划移入「总览与规划」，统一副标题；`embeddedTabs` 纳入退休规划；备份页面与 `backup` API 增加导出加密口令与加密标记展示；美食店铺增加标签管理弹窗与 `merchant-tags` API 封装。
