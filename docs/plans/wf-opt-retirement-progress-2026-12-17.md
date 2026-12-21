@@ -189,5 +189,6 @@
 - **基础日历 2027 数据**：按国办发明电〔2026〕10 号补充 2027 元旦/春节/清明/劳动/端午/中秋/国庆及调休上班（1/31、2/14、5/8、9/26、10/9），内置支持年份更新为 2025-2027，源标识 `builtin_cn_2025_2027`；补 2027 单测并将未收录年份兜底用例切换到 2028。
 - **IA 导入复核 CSV 导出**：新增 `GET /api/v1/zzz-ia/import/review/export.csv`（按当前批次/状态/账户筛选，最多 5000 行，公式前缀字符安全转义）与 `ia.import.review.export` MCP 动作；前端复核明细增加「导出 CSV」；新增 `TestBuildImportReviewCSV`；MCP 预期动作数 141。
 - **FinanceHealth 过期优惠提示**：新增 `food.offer_expired_active` 只读检查（已过 `valid_to` 仍为 active），跳转 `/food?tab=offers`；美食列表标注「已过期」标签；不自动修改优惠状态。
+- **IA 导入复核重复交易解释**：确认/重导命中重复交易元组时，通过 `FindDuplicateTxSummary` 返回已有交易 ID、成交日与原备注摘要，写入行 `warnings`（缺省回退旧文案）；新增 `TestDuplicateTransactionWarning`。
 - **模块阅读结论**：投资分析、资产、美食、健康、运维、服务导航等模块已按现有文档逐项核对，本轮继续补齐导入复核批量闭环、储值卡到期/理财目标只读洞察与服务导航端口校验，避免与 Observability 已有统计重复。
 - **验证**：本地全量 `go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 -timeout 600s ./...`、前端 `npm run typecheck`/`build`、`gosec`/`govulncheck` 通过；PG/真实页面与生产部署仍待网络恢复。

@@ -82,10 +82,10 @@
 行为细节：
 
 - `confirm` / `reimport` 成功创建交易后行状态为 `confirmed`，记录 `transaction_id`、`asset_id`、`reviewed_by/at`，并调用持仓重放；若重放失败仍保留交易并写入警告。
-- `confirm` 若发现同一交易元组已存在：行状态改为 `duplicate`，追加重复警告，不重复写入。
+- `confirm` 若发现同一交易元组已存在：行状态改为 `duplicate`，追加重复警告（命中已有交易 ID、成交日与原备注摘要），不重复写入。
 - `reimport` 解析失败时保留提交的修正内容在 `parsed`、更新 `errors` 并返回参数错误；成功/重复/失败都会刷新批次统计。
 - `ignore` 仅允许 `needs_review` 行；`confirm` 仅允许 `needs_review`（已确认行幂等返回）；`reimport` 允许 `needs_review` 或 `ignored` 行；非法状态返回冲突。
-- 批量复核逐行复用单行确认/忽略逻辑，单行失败不阻断其他行，返回 `{action,total,succeeded,failed,items:[{id,ok,status,message,row?}]}`；重复交易确认的 `message` 明确提示未新增流水。
+- 批量复核逐行复用单行确认/忽略逻辑，单行失败不阻断其他行，返回 `{action,total,succeeded,failed,items:[{id,ok,status,message,row?}]}`；重复交易确认的 `message` 明确提示未新增流水（并附已有交易 ID/成交日）。
 - 批次状态在每次行变更后按行状态重新聚合：仍有 `needs_review` → `pending_review`，否则 `completed`。
 - 复核接口错误映射：批次/行不存在 → 404；状态冲突 → 409；参数/解析/缺标的/写入失败等 → 400 或既有业务错误映射。
 

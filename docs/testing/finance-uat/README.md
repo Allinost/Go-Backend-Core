@@ -630,6 +630,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-116 | IA 导入复核 CSV 导出与 MCP 动作 | 通过（本地单测/构建/Swagger/前端）；PG 待网络 | 新增 `GET /zzz-ia/import/review/export.csv`（缺省 needs_review，最多 5000 行，文本公式转义）与 `ia.import.review.export` MCP 动作（预计动作总数 141）；前端复核页增加导出按钮；补 `TestBuildImportReviewCSV` 与文档/Swagger。 |
 | WFO-BE-117 | FinanceHealth 过期优惠只读检查与美食列表标记 | 通过（本地单测/构建/前端类型检查）；PG 待网络 | 新增 `food.offer_expired_active`（active 且 `valid_to < CURRENT_DATE`）只读检查，跳转 `/food?tab=offers`；美食优惠列表显示「已过期」标签；不自动修改优惠状态。 |
 | WFO-BE-118 | 基础日历补充 2027 年法定节假日与调休数据 | 通过（本地单测/构建） | 按国办发明电〔2026〕10 号内置 2027 放假与调休安排（源标识 `builtin_cn_2025_2027`），支持年份 2025-2027；补 2027 日历断言与 2028 兜底用例；同步日历/美食文档。 |
+| WFO-BE-119 | IA 导入复核重复交易解释 | 通过（本地单测/构建）；PG 待网络 | 重复交易命中时警告包含已有交易 ID、成交日与原备注摘要（`FindDuplicateTxSummary` + `duplicateTransactionWarning`），缺省回退旧文案；补 `TestDuplicateTransactionWarning`；同步导入复核文档。 |
 
 ## 6. 缺陷记录
 

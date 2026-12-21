@@ -362,6 +362,15 @@ func appendUniqueString(items []string, value string) []string {
 	return append(items, value)
 }
 
+func duplicateTransactionWarning(existingID int64, tradeAt time.Time, remark string) string {
+	msg := fmt.Sprintf("重复交易：命中已有交易 #%d（成交日 %s，账户+标的+类型+日期+份额+价格一致）",
+		existingID, tradeAt.In(time.Local).Format("2006-01-02"))
+	if hint := strings.TrimSpace(remark); hint != "" {
+		msg += "；原备注：" + truncateStr(hint, 80)
+	}
+	return msg
+}
+
 // importReviewRowAttempt 尝试把一行解析数据落入交易表；重复则标记 duplicate，写入成功标记 confirmed。
 func (s *Service) importReviewRowAttempt(ctx context.Context, batch *ImportBatch, row *ImportReviewRow, r csvRow, actor, note string) error {
 	req := &ImportTxReq{
@@ -385,7 +394,12 @@ func (s *Service) importReviewRowAttempt(ctx context.Context, batch *ImportBatch
 	if exists {
 		row.Status = ImportRowDuplicate
 		row.Errors = []string{}
-		row.Warnings = appendUniqueString(row.Warnings, "重复交易：已存在相同记录（账户+标的+类型+日期+份额+价格）")
+		warning := "重复交易：已存在相同记录（账户+标的+类型+日期+份额+价格）"
+		if existingID, existingAt, existingRemark, findErr := s.repo.FindDuplicateTxSummary(
+			ctx, batch.AccountID, asset.ID, r.Type, tradeAt, round6(r.Shares), round6(r.Price)); findErr == nil {
+			warning = duplicateTransactionWarning(existingID, existingAt, existingRemark)
+		}
+		row.Warnings = appendUniqueString(row.Warnings, warning)
 		return nil
 	}
 	amount := r.Amount

@@ -2471,6 +2471,23 @@ func (r *Repository) TxTupleExists(ctx context.Context, accountID, assetID, trad
 	return n > 0, err
 }
 
+// FindDuplicateTxSummary 返回命中的已有交易摘要，用于重复导入行给出可追溯提示。
+func (r *Repository) FindDuplicateTxSummary(ctx context.Context, accountID, assetID, tradeType string, tradeAt time.Time, shares, price float64) (int64, time.Time, string, error) {
+	var id int64
+	var at time.Time
+	var remark string
+	err := r.queryRow(ctx, fmt.Sprintf(`SELECT id, trade_at, COALESCE(remark, '') FROM %s
+		WHERE account_id = ? AND asset_id = ? AND trade_type = ? AND shares = ? AND price = ?
+		AND trade_at >= date_trunc('day', ?::timestamptz)
+		AND trade_at < date_trunc('day', ?::timestamptz) + INTERVAL '1 day'
+		ORDER BY id LIMIT 1`,
+		tableTxs), accountID, assetID, tradeType, shares, price, tradeAt, tradeAt).Scan(&id, &at, &remark)
+	if err != nil {
+		return 0, time.Time{}, "", err
+	}
+	return id, at, remark, nil
+}
+
 // ============================================================================
 // 内部工具
 // ============================================================================
