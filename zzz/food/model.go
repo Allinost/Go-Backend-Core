@@ -192,6 +192,11 @@ type CalendarDay struct {
 	Channel     string  `json:"channel,omitempty"`
 	Available   bool    `json:"available"`
 	EmptyReason string  `json:"empty_reason,omitempty"`
+	// 基础日历信息（用于前端标注节假日/调休工作日）。
+	DayType     string `json:"day_type,omitempty"`
+	IsWorkday   bool   `json:"is_workday"`
+	IsHoliday   bool   `json:"is_holiday"`
+	HolidayName string `json:"holiday_name,omitempty"`
 }
 
 // PaginatedResp 分页响应。
@@ -243,6 +248,24 @@ type UpdateMerchantReq struct {
 	Status         *string   `json:"status"`
 	Pros           *[]string `json:"pros"`
 	Cons           *[]string `json:"cons"`
+}
+
+type ListMerchantTagsReq struct {
+	MerchantID int64  `form:"merchant_id"`
+	TagType    string `form:"tag_type"`
+}
+
+type CreateMerchantTagReq struct {
+	MerchantID int64  `json:"merchant_id"`
+	TagType    string `json:"tag_type"`
+	Tag        string `json:"tag"`
+	SortOrder  *int   `json:"sort_order"`
+}
+
+type UpdateMerchantTagReq struct {
+	TagType   *string `json:"tag_type"`
+	Tag       *string `json:"tag"`
+	SortOrder *int    `json:"sort_order"`
 }
 
 type CreateBranchReq struct {

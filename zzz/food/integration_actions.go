@@ -103,6 +103,71 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 			},
 		},
 		{
+			Name:        "food.merchant_tag.list",
+			Description: "查询店铺优缺点/标签，参数 {merchant_id, tag_type?: pro/con}",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListMerchantTagsReq
+				if err := decodeFoodParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.ListMerchantTags(ctx, &params)
+			},
+		},
+		{
+			Name:        "food.merchant_tag.create",
+			Description: "新建店铺标签，参数 {merchant_id, tag_type: pro/con, tag, sort_order?}",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params CreateMerchantTagReq
+				if err := decodeFoodParams(req, &params); err != nil {
+					return nil, err
+				}
+				return svc.CreateMerchantTag(ctx, &params)
+			},
+		},
+		{
+			Name:        "food.merchant_tag.update",
+			Description: "修改店铺标签，参数 {id, tag_type?, tag?, sort_order?}",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID int64 `json:"id"`
+					UpdateMerchantTagReq
+				}
+				if err := decodeFoodParams(req, &params); err != nil {
+					return nil, err
+				}
+				if params.ID <= 0 {
+					return nil, newFoodErrorDetail(ErrParam, "id 必须为正整数")
+				}
+				return svc.UpdateMerchantTag(ctx, params.ID, &params.UpdateMerchantTagReq)
+			},
+		},
+		{
+			Name:        "food.merchant_tag.delete",
+			Description: "删除店铺标签，参数 {id}",
+			Scopes:      []string{authz.ScopeOwnerWrite},
+			Mutating:    true,
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params struct {
+					ID int64 `json:"id"`
+				}
+				if err := decodeFoodParams(req, &params); err != nil {
+					return nil, err
+				}
+				if params.ID <= 0 {
+					return nil, newFoodErrorDetail(ErrParam, "id 必须为正整数")
+				}
+				if err := svc.DeleteMerchantTag(ctx, params.ID); err != nil {
+					return nil, err
+				}
+				return map[string]any{"deleted": true, "id": params.ID}, nil
+			},
+		},
+		{
 			Name:        "food.recipe.list",
 			Description: "查询菜谱/菜单，支持分类、关键词、模板筛选",
 			Scopes:      []string{authz.ScopeOwnerRead},

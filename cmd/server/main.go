@@ -30,6 +30,7 @@ import (
 	"github.com/Allinost/go-backend-core/internal/modules"
 	"github.com/Allinost/go-backend-core/internal/modules/auth"
 	"github.com/Allinost/go-backend-core/internal/modules/backup"
+	calendarmodule "github.com/Allinost/go-backend-core/internal/modules/calendar"
 	geomodule "github.com/Allinost/go-backend-core/internal/modules/geo"
 	"github.com/Allinost/go-backend-core/internal/modules/goodsercatalog"
 	"github.com/Allinost/go-backend-core/internal/modules/health"
@@ -135,6 +136,7 @@ func main() {
 	modules.Register(backup.NewModule())
 	modules.Register(&webhook.Module{})
 	modules.Register(&servicenav.Module{})
+	modules.Register(calendarmodule.NewModule())
 	modules.Register(geomodule.NewModule())
 	modules.Register(food.NewModule())
 	modules.Register(wellness.NewModule())

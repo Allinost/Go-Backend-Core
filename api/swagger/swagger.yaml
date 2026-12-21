@@ -4154,6 +4154,39 @@ definitions:
       whitelist_id:
         type: integer
     type: object
+  zzz_food.CreateMerchantTagReq:
+    properties:
+      merchant_id:
+        type: integer
+      sort_order:
+        type: integer
+      tag:
+        type: string
+      tag_type:
+        type: string
+    type: object
+  zzz_food.MerchantTag:
+    properties:
+      id:
+        type: integer
+      merchant_id:
+        type: integer
+      sort_order:
+        type: integer
+      tag:
+        type: string
+      tag_type:
+        type: string
+    type: object
+  zzz_food.UpdateMerchantTagReq:
+    properties:
+      sort_order:
+        type: integer
+      tag:
+        type: string
+      tag_type:
+        type: string
+    type: object
   zzz_goodser.AddStatusCodeReq:
     properties:
       code:
@@ -10877,6 +10910,205 @@ paths:
       summary: 移除用户角色
       tags:
       - auth-管理
+  /calendar/day:
+    get:
+      description: 返回指定日期的星期、是否工作日/周末/法定节假日、节假日名称与调休标记；未收录年份按工作日兜底并返回 supported=false。
+      parameters:
+      - description: 日期 YYYY-MM-DD
+        in: query
+        name: date
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    date:
+                      type: string
+                    day_type:
+                      type: string
+                    holiday_name:
+                      type: string
+                    is_adjusted_workday:
+                      type: boolean
+                    is_holiday:
+                      type: boolean
+                    is_weekend:
+                      type: boolean
+                    is_workday:
+                      type: boolean
+                    source:
+                      type: string
+                    supported:
+                      type: boolean
+                    weekday:
+                      type: integer
+                  type: object
+              type: object
+      summary: 单日日历
+      tags:
+      - calendar
+  /calendar/holidays:
+    get:
+      description: 返回指定年份内置法定节假日区间；未收录年份返回 supported=false 与空列表。
+      parameters:
+      - description: 年份，如 2026
+        in: query
+        name: year
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    items:
+                      items:
+                        type: object
+                      type: array
+                    source:
+                      type: string
+                    supported:
+                      type: boolean
+                    supported_years:
+                      items:
+                        type: integer
+                      type: array
+                    year:
+                      type: integer
+                  type: object
+              type: object
+      summary: 节假日区间
+      tags:
+      - calendar
+  /calendar/meta:
+    get:
+      description: 返回数据源、内置支持年份与当前服务时间。
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    fallback_rule:
+                      type: string
+                    source:
+                      type: string
+                    supported_years:
+                      items:
+                        type: integer
+                      type: array
+                    today:
+                      type: object
+                  type: object
+              type: object
+      summary: 日历元信息
+      tags:
+      - calendar
+  /calendar/month:
+    get:
+      description: 返回指定年月每天的日历信息，用于前端日历/优惠排期展示。
+      parameters:
+      - description: 年份，如 2026
+        in: query
+        name: year
+        required: true
+        type: integer
+      - description: 月份 1-12
+        in: query
+        name: month
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    items:
+                      items:
+                        type: object
+                      type: array
+                    month:
+                      type: integer
+                    source:
+                      type: string
+                    supported:
+                      type: boolean
+                    supported_years:
+                      items:
+                        type: integer
+                      type: array
+                    year:
+                      type: integer
+                  type: object
+              type: object
+      summary: 月度日历
+      tags:
+      - calendar
+  /calendar/range:
+    get:
+      description: 返回 [from,to] 每天的日历信息（含首尾，最多 366 天）。
+      parameters:
+      - description: 开始日期 YYYY-MM-DD
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: 结束日期 YYYY-MM-DD
+        in: query
+        name: to
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    days:
+                      type: integer
+                    from:
+                      type: string
+                    items:
+                      items:
+                        type: object
+                      type: array
+                    to:
+                      type: string
+                  type: object
+              type: object
+      summary: 范围日历
+      tags:
+      - calendar
   /crypto/compress:
     post:
       consumes:
@@ -18308,6 +18540,135 @@ paths:
       summary: 移除主体成员
       tags:
       - zzz-asset
+  /zzz-food/merchant-tags:
+    get:
+      parameters:
+      - description: 店铺 ID
+        in: query
+        name: merchant_id
+        required: true
+        type: integer
+      - description: pro/con
+        in: query
+        name: tag_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.MerchantTag'
+                  type: array
+              type: object
+      summary: 店铺标签列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 标签
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateMerchantTagReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.MerchantTag'
+              type: object
+      summary: 新建店铺标签
+      tags:
+      - food
+  /zzz-food/merchant-tags/{id}:
+    delete:
+      parameters:
+      - description: 标签 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+      summary: 删除店铺标签
+      tags:
+      - food
+    get:
+      parameters:
+      - description: 标签 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.MerchantTag'
+              type: object
+      summary: 店铺标签详情
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 标签 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 标签更新
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.UpdateMerchantTagReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.MerchantTag'
+              type: object
+      summary: 修改店铺标签
+      tags:
+      - food
   /zzz-food/merchants:
     get:
       parameters:

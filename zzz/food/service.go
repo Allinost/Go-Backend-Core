@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Service 美食管理业务逻辑。
@@ -106,6 +107,109 @@ func (s *Service) DeleteMerchant(ctx context.Context, id int64) error {
 	if err := s.repo.DeleteMerchant(ctx, id); err != nil {
 		if isNotFound(err) {
 			return newFoodError(ErrMerchantNotFound)
+		}
+		return err
+	}
+	return nil
+}
+
+// ---------- 店铺优缺点/标签 ----------
+
+func validateMerchantTag(tagType, tag string) (string, string, error) {
+	tagType = strings.ToLower(strings.TrimSpace(tagType))
+	if tagType == "" {
+		tagType = "pro"
+	}
+	if tagType != "pro" && tagType != "con" {
+		return "", "", newFoodErrorDetail(ErrParam, "tag_type 仅支持 pro/con")
+	}
+	tag = strings.TrimSpace(tag)
+	if tag == "" {
+		return "", "", newFoodErrorDetail(ErrParam, "标签内容不能为空")
+	}
+	if utf8.RuneCountInString(tag) > 64 {
+		return "", "", newFoodErrorDetail(ErrParam, "标签内容不能超过 64 个字符")
+	}
+	return tagType, tag, nil
+}
+
+func (s *Service) ListMerchantTags(ctx context.Context, req *ListMerchantTagsReq) ([]MerchantTag, error) {
+	if req == nil || req.MerchantID <= 0 {
+		return nil, newFoodErrorDetail(ErrParam, "merchant_id 必须为正整数")
+	}
+	tagType := strings.ToLower(strings.TrimSpace(req.TagType))
+	if tagType != "" && tagType != "pro" && tagType != "con" {
+		return nil, newFoodErrorDetail(ErrParam, "tag_type 仅支持 pro/con")
+	}
+	if _, err := s.GetMerchant(ctx, req.MerchantID); err != nil {
+		return nil, err
+	}
+	return s.repo.ListMerchantTags(ctx, req.MerchantID, tagType)
+}
+
+func (s *Service) GetMerchantTag(ctx context.Context, id int64) (*MerchantTag, error) {
+	t, err := s.repo.GetMerchantTag(ctx, id)
+	if isNotFound(err) {
+		return nil, newFoodError(ErrMerchantTagNotFound)
+	}
+	return t, err
+}
+
+func (s *Service) CreateMerchantTag(ctx context.Context, req *CreateMerchantTagReq) (*MerchantTag, error) {
+	if req == nil || req.MerchantID <= 0 {
+		return nil, newFoodErrorDetail(ErrParam, "merchant_id 必须为正整数")
+	}
+	tagType, tag, err := validateMerchantTag(req.TagType, req.Tag)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.GetMerchant(ctx, req.MerchantID); err != nil {
+		return nil, err
+	}
+	sortOrder := 0
+	if req.SortOrder != nil {
+		sortOrder = *req.SortOrder
+	}
+	return s.repo.CreateMerchantTag(ctx, &MerchantTag{
+		MerchantID: req.MerchantID, TagType: tagType, Tag: tag, SortOrder: sortOrder,
+	})
+}
+
+func (s *Service) UpdateMerchantTag(ctx context.Context, id int64, req *UpdateMerchantTagReq) (*MerchantTag, error) {
+	if req == nil {
+		return nil, newFoodErrorDetail(ErrParam, "请求不能为空")
+	}
+	t, err := s.GetMerchantTag(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if req.TagType != nil {
+		t.TagType = *req.TagType
+	}
+	if req.Tag != nil {
+		t.Tag = *req.Tag
+	}
+	if req.SortOrder != nil {
+		t.SortOrder = *req.SortOrder
+	}
+	tagType, tag, err := validateMerchantTag(t.TagType, t.Tag)
+	if err != nil {
+		return nil, err
+	}
+	t.TagType, t.Tag = tagType, tag
+	if err := s.repo.UpdateMerchantTag(ctx, t); err != nil {
+		if isNotFound(err) {
+			return nil, newFoodError(ErrMerchantTagNotFound)
+		}
+		return nil, err
+	}
+	return s.GetMerchantTag(ctx, id)
+}
+
+func (s *Service) DeleteMerchantTag(ctx context.Context, id int64) error {
+	if err := s.repo.DeleteMerchantTag(ctx, id); err != nil {
+		if isNotFound(err) {
+			return newFoodError(ErrMerchantTagNotFound)
 		}
 		return err
 	}

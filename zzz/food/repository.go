@@ -259,6 +259,75 @@ func (r *Repository) replaceTags(ctx context.Context, merchantID int64, pros, co
 	return tx.Commit()
 }
 
+// ---------- 店铺优缺点/标签 ----------
+
+func (r *Repository) ListMerchantTags(ctx context.Context, merchantID int64, tagType string) ([]MerchantTag, error) {
+	q := `SELECT id, merchant_id, tag_type, tag, sort_order FROM ` + tableTag + ` WHERE merchant_id = ?`
+	args := []any{merchantID}
+	if tagType != "" {
+		q += ` AND tag_type = ?`
+		args = append(args, tagType)
+	}
+	q += ` ORDER BY sort_order, id`
+	rows, err := r.query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]MerchantTag, 0)
+	for rows.Next() {
+		var t MerchantTag
+		if err := rows.Scan(&t.ID, &t.MerchantID, &t.TagType, &t.Tag, &t.SortOrder); err != nil {
+			return nil, err
+		}
+		items = append(items, t)
+	}
+	return items, rows.Err()
+}
+
+func (r *Repository) GetMerchantTag(ctx context.Context, id int64) (*MerchantTag, error) {
+	var t MerchantTag
+	err := r.queryRow(ctx, `SELECT id, merchant_id, tag_type, tag, sort_order FROM `+tableTag+` WHERE id = ?`, id).
+		Scan(&t.ID, &t.MerchantID, &t.TagType, &t.Tag, &t.SortOrder)
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (r *Repository) CreateMerchantTag(ctx context.Context, t *MerchantTag) (*MerchantTag, error) {
+	var id int64
+	err := r.queryRow(ctx, `INSERT INTO `+tableTag+` (merchant_id, tag_type, tag, sort_order) VALUES (?, ?, ?, ?) RETURNING id`,
+		t.MerchantID, t.TagType, t.Tag, t.SortOrder).Scan(&id)
+	if err != nil {
+		return nil, err
+	}
+	return r.GetMerchantTag(ctx, id)
+}
+
+func (r *Repository) UpdateMerchantTag(ctx context.Context, t *MerchantTag) error {
+	res, err := r.exec(ctx, `UPDATE `+tableTag+` SET tag_type = ?, tag = ?, sort_order = ? WHERE id = ?`,
+		t.TagType, t.Tag, t.SortOrder, t.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *Repository) DeleteMerchantTag(ctx context.Context, id int64) error {
+	res, err := r.exec(ctx, `DELETE FROM `+tableTag+` WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 // ---------- 分店 ----------
 
 func (r *Repository) ListBranches(ctx context.Context, merchantID int64, includeDeleted bool) ([]Branch, error) {

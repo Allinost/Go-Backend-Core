@@ -43,10 +43,14 @@ GET    /api/v1/zzz-food/offers/calendar/low-price
 
 - 渠道：`groupbuy` / `delivery` / `dinein`。
 - 可用规则：周几（1=周一...7=周日）、餐段（breakfast/lunch/dinner/late_night）、工作日/周末/节假日、时段、有效期。
+- 节假日判定复用基础日历 `docs/modules/calendar/index.md`（内置 2025/2026 中国法定节假日与调休上班安排，未收录年份按工作日兜底）。
 - 筛选：关键词、店铺/分店、渠道、平台、价格区间、省/市/区、指定日期、餐段、周几。
 - 今日推荐：按评分降序、价格升序；返回未来 7 天可用日期。
-- 低价日历：按天返回最低可用价；无可用优惠返回 `available=false`。
-- 规则语义：规则之间 OR；单规则内周几/餐段/工作日周末/有效期 AND；`holiday` 暂未接节假日日历。
+- 低价日历：按天返回最低可用价；无可用优惠返回 `available=false`，并附带基础日历字段（`day_type`/`is_workday`/`is_holiday`/`holiday_name`）。
+- 规则语义：规则之间 OR；单规则内周几/餐段/工作日/周末/节假日/有效期 AND。
+  - `workday`：法定工作日（含调休上班日，不含法定节假日）；
+  - `weekend`：自然周六/周日；
+  - `holiday`：法定节假日（已接入基础日历 `internal/services/calendar`，内置 2025/2026 数据，未收录年份按周一至周五兜底）。
 
 ### 1.2.1 美食历史（已吃记录）
 
@@ -90,7 +94,18 @@ POST   /api/v1/zzz-food/stored-values/:id/transactions
 
 ### 1.4 标签
 
-- `zzz_food_merchant_tag` 已建表；优缺点随店铺创建/修改时保存，暂未提供独立标签 CRUD。
+```text
+GET    /api/v1/zzz-food/merchant-tags?merchant_id=&tag_type=
+POST   /api/v1/zzz-food/merchant-tags
+GET    /api/v1/zzz-food/merchant-tags/:id
+PUT    /api/v1/zzz-food/merchant-tags/:id
+DELETE /api/v1/zzz-food/merchant-tags/:id
+```
+
+- `zzz_food_merchant_tag` 支持独立标签 CRUD（优点 `pro` / 缺点 `con`），字段 `merchant_id`、`tag_type`、`tag`（非空、最多 64 字符）、`sort_order`。
+- 按 `merchant_id` 查询时校验店铺存在且未删除；列表支持 `tag_type=pro/con` 过滤，按 `sort_order, id` 排序。
+- 店铺创建/修改时的 `pros`/`cons` 仍作为整组标签替换入口，与标签 CRUD 共用同一张表。
+- 权限复用 `food.merchant` 的 read/create/update/delete；标签不存在返回 404。
 
 ### 1.5 私人厨房 / 菜谱
 
@@ -187,7 +202,7 @@ Go-Frontend-Core 已接入：
 - 类型：`src/types/food.ts`
 - 页面：`src/views/modules/zzz/food/index.vue`、`HistoryView.vue`
 - Tab：今日推荐 / 低价日历 / 店铺 / 优惠 / 历史 / 储值 / 菜谱 / 厨具 / 食材调料 / 地图
-- 支持：今日推荐、未来 30 天低价日历、店铺/分店、优惠规则、美食历史、储值卡与流水抽屉、菜谱列表
+- 支持：今日推荐、未来 30 天低价日历（标注法定节假日/调休上班日）、店铺/分店、优惠规则、美食历史、储值卡与流水抽屉、菜谱列表
 - 美食历史：统计卡片（总数/平均评分/累计花费/来源分布）、关键词/类型/评分/日期筛选、卡片列表（星级、金额、评价、标签）、记录/导入弹窗（可选已有优惠或菜谱自动带入）、编辑/删除
 - 菜谱列表：关键词搜索（菜名/食材/厨具）、分类筛选、模板筛选、复制、存为模板、从模板创建
 - 菜谱构建器：`/modules/zzz/food/recipes/:id/builder`
@@ -222,6 +237,5 @@ Go-Frontend-Core 已接入：
 ## 5. 待办
 
 - 与 geo 的区域筛选/导航按钮联动。
-- 节日日历（`holiday` 规则）。
 - 食材价格接 Shopchecker V3（字段/表已预留）。
-- 浏览器端到端冒烟与性能基线。
+- 浏览器端到端回归与性能基线。

@@ -48,7 +48,7 @@
 - 只读（`owner:read`）：`wellness_profiles_list`、`wellness_profile_get`、`wellness_budgets_list`、`wellness_scenarios_list`、`wellness_retirement_suggestions`
 - 写入（`owner:write`，`Mutating=true`）：`wellness_profile_create/update/delete`、`wellness_budget_create/update/delete`、`wellness_scenario_create/update/delete`
 - 财务健康 `finance.health.findings` 可传 `category=wellness` 读取 M3 只读检查；`finance.health.dismissals/dismiss/fix` 继续处理 finding。
-- 动作目录详见 [集成 MCP 文档](../integration/mcp.md) 与 [wfo-tools](../integration/wfo-tools.md)；生产部署后通过 `GET /api/v1/integration/actions` 或 MCP `tools/list` 复核动作数量（原 110 + wellness 14）。
+- 动作目录详见 [集成 MCP 文档](../integration/mcp.md) 与 [wfo-tools](../integration/wfo-tools.md)；生产部署后通过 `GET /api/v1/integration/actions` 或 MCP `tools/list` 复核动作数量（原 110 + wellness 14 + calendar 5 + food 标签 4，预计 133）。
 
 ## 4. 退休规划适配（M2）
 
@@ -71,7 +71,14 @@
 
 ## 5. 前端
 
-`Go-Frontend-Core/src/views/modules/zzz/asset/components/WellnessTab.vue` 在资产页「个人健康」Tab 提供只读视图：健康档案列表、选中档案的预算与健康寿命情景明细、来源/质量展示与免责声明；新增「退休事件建议（只读）」卡片消费 `GET /profiles/:id/retirement-suggestions`，展示医疗/长期照护建议事件、起始月、金额、频率、增长率、警告与免责声明，并提供前往退休方案页手工采用的链接（不提供自动写入按钮；旧后端无建议接口时自动降级为暂无建议，不影响档案/预算/情景展示）；路由 `/wellness`、`/modules/zzz/wellness` 重定向到资产页 `tab=wellness`。财务健康前端补充 `retirement`/`wellness` 分类标签与 `/asset?tab=wellness` 等跳转映射。不修改 NKUI。
+`Go-Frontend-Core/src/views/modules/zzz/asset/components/WellnessTab.vue` 在资产页「个人健康」Tab 提供完整管理视图：
+
+- 健康档案列表、创建/编辑/删除（软删除提示级联预算/情景），出生年、性别、基础保障备注与备注；不保存病历/影像原文。
+- 选中档案的医疗/长期照护预算列表与创建/编辑/删除，金额按字符串提交固定精度，支持基准日、数据质量、来源、通胀率与照护起始年龄。
+- 健康寿命情景列表与创建/编辑/删除，支持启用、设为默认（后端保证同档案默认互斥）。
+- 权限控制：`viewer` 等只读用户隐藏新建/编辑/删除按钮并显示「只读视图」标签；写接口仍强制 RBAC 403；`src/api/wellness.ts` 增加完整 CRUD 类型与函数。
+- 保留「退休事件建议（只读）」卡片，展示医疗/长期照护建议事件、起始月、金额、频率、增长率、警告与免责声明，并提供前往退休方案页手工采用的链接（不提供自动写入按钮；旧后端无建议接口时自动降级为暂无建议，不影响档案/预算/情景展示）；路由 `/wellness`、`/modules/zzz/wellness` 重定向到资产页 `tab=wellness`。
+- 财务健康前端补充 `retirement`/`wellness` 分类标签与 `/asset?tab=wellness` 等跳转映射。不修改 NKUI。
 
 ## 6. 验证
 

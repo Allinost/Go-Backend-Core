@@ -132,3 +132,20 @@
   - **验证**：`go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 ./...` 全通过；前端 typecheck/build 通过；生产力/CI 待办：在 Linux 跑 `make test-race`、部署 `58e979a` 后复验 RET-13 迁移列表、在 CI/服务器运行安全扫描与真实脱敏样本最终核验。
   - **2026-12-21 M3 本地开发（网络恢复前）**：`zzz/financehealth/wellness_checks.go` 新增只读分类 `wellness`（`wellness.profile_incomplete`/`wellness.budget_unconfirmed`/`wellness.insurance_coverage_gap`，owner+主体成员隔离）；`zzz/wellness` 新增 `GET /profiles/:id/retirement-suggestions?start_month=` 只读返回医疗/长期照护退休现金流事件建议（不自动写入退休方案，缺出生年回退当前起始月并 warning）；`api/swagger` 重建；前端 `WellnessTab.vue` 消费建议接口（只读事件表/警告/免责声明、旧后端降级），FinanceHealth 补 `retirement`/`wellness` 标签与跳转映射；单测 `TestWellnessProfileScopeFilter`/`TestWellnessBudgetIssues`/`TestWellnessInsuranceGap`/`TestBuildRetirementSuggestions` 及 `go build`/`go vet`/`go test -short -count=1 -p 1 ./...`、前端 typecheck/build 全通过；PG 用例 `TestFinanceHealthWellnessCheckersPostgres`/`TestWellnessRetirementSuggestionsPostgres` 已编写，因家庭服务器网络不可达（PG `10.144.144.10:58432`）待恢复后执行。
   - **2026-12-21 本地安全扫描与依赖修复**：安装 gosec/govulncheck（本地无 semgrep）；gosec high/medium 0 issues；govulncheck 修复至 **0 vulnerabilities found**：升级 `go 1.26.12`、`x/net@v0.64.0`、`gobwas/ws@v1.5.0`、`klauspost/compress@v1.20.3`、`grpc@v1.83.1`、`x/image@v0.47.0`、`quic-go@v0.64.1`；重写 `internal/services/ai/ollama.go` 为 `net/http` 客户端移除 `github.com/ollama/ollama` SDK 并补 `ollama_test.go`；`scripts/security-scan.sh` 修正 gosec JSON 输出与扫描路径；Semgrep 与服务端/生产验收仍待网络恢复。同日补同步 OpenClaw/MCP：`zzz/wellness/integration_actions.go` 注册 14 个 wellness 动作（只读 5 + 写入 9，`owner:read`/`owner:write`、写动作 `Mutating=true`），`module.go` 接入 integration 动作注册表，补 `TestRegisterActionsWellness`，更新 `docs/modules/integration/mcp.md`、`wfo-tools.md`、wellness 文档与测试矩阵；生产部署后复核 `/integration/actions` 与 MCP `tools/list` 数量。同步将 `deploy/docker/Dockerfile` 构建镜像与 `.github/workflows/{ci,verify}.yml` Go 版本固定为 `1.26.12`，与 `go.mod` 及安全修复后的标准库版本一致。
+
+---
+
+## 5. 2026-12-21 基础能力与可优化空间开发（网络仍不可达）
+
+- **基础日历能力**：
+  - 新增 `internal/services/calendar`：内置 2025/2026 中国法定节假日与调休上班安排（2026 为国务院办公厅国办发明电〔2025〕7 号），提供单日/月度/范围/节假日区间/支持年份/元数据查询；未收录年份按周一至周五工作日兜底并标记 `supported=false`、`source=weekday_fallback`；`DayInfo` 区分 `workday/adjusted_workday/weekend/holiday`。
+  - 新增 `internal/modules/calendar`（`/api/v1/calendar/{day,month,range,holidays,meta}`，BearerAuth + Swagger 注释），并在 `cmd/server/main.go` 注册模块。
+  - 注册 5 个 `owner:read` 只读 MCP 动作：`calendar.day/month/range/holidays/meta`（`calendar_*`）。
+  - 美食优惠接入日历：`zzz/food/availability.go` 的 `workday` 使用法定工作日（含调休上班、排除法定节假日）、`weekend` 使用自然周末、`holiday` 使用法定节假日；低价日历 `CalendarDay` 增加 `day_type/is_workday/is_holiday/holiday_name`；前端低价日历标注法定节假日名称与「调休上班」。
+  - 新增 `docs/modules/calendar/index.md`，更新美食/MCP/集成动作文档与 Swagger。
+- **美食店铺标签 CRUD**：
+  - `zzz/food` 新增 `GET/POST /merchant-tags`、`GET/PUT/DELETE /merchant-tags/:id`，标签类型 `pro/con`、非空≤64 字符、支持 `sort_order` 与按店铺/类型过滤；复用 `food.merchant` 权限与既有 `zzz_food_merchant_tag` 表；新增错误码 `ErrMerchantTagNotFound`（404）。
+  - 新增 4 个 MCP 动作：`food.merchant_tag.list/create/update/delete`；预计集成动作目录 110 + wellness 14 + calendar 5 + food 标签 4 = **133**（以部署后 `/integration/actions` 为准）。
+- **wellness 前端补全 CRUD**：`WellnessTab.vue` 增加档案/预算/情景新建、编辑、删除弹窗与权限显隐（viewer 仍只读，写接口强制 403），保留退休事件建议只读卡片与手工采用链接；`src/api/wellness.ts` 增加完整 CRUD 类型与接口。
+- **测试与质量**：新增日历服务/handler/MCP 测试、美食日历与标签测试、`internal/modules/ops/service_extra_test.go`（内存对象存储文件操作、主机创建校验、维护模式校验）提升运维模块本地覆盖；`go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 -timeout 600s ./...` 全通过；前端 `npm run typecheck`、`npm run build` 通过；本地 `gosec -severity high -confidence medium` 0 issues、`govulncheck ./...` 0 vulnerabilities found（Semgrep 仍缺 CLI）。
+- **仍阻塞**：家庭服务器 API/PG 网络不可达，M3 PG 用例与生产部署/验收/PM 同步仍待网络恢复；本地无 Semgrep 与 gcc，`make security-scan`/`go test -race` 需服务端/CI 执行；本地 5432/5433 无 PG、`TEST_DATABASE_URL` 未设置。

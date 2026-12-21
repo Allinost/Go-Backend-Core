@@ -94,6 +94,27 @@
 
 财务健康 `finance.health.findings` 已支持 `category=wellness` 只读分类（档案不完整/预算未确认/保险保障参考缺口）。
 
+### 2.8 基础日历（`internal/modules/calendar`，2026-12-21 新增）
+
+| 动作 | 作用域 | 写 | 说明 |
+|---|---|---|---|
+| `calendar.day` | owner:read | 否 | 查询单日日历（工作日/周末/法定节假日/调休），参数 `{date:'YYYY-MM-DD'}` |
+| `calendar.month` | owner:read | 否 | 查询整月日历，参数 `{year, month}` |
+| `calendar.range` | owner:read | 否 | 查询日期范围日历（最多 366 天），参数 `{from, to}` |
+| `calendar.holidays` | owner:read | 否 | 查询年度法定节假日区间，参数 `{year}` |
+| `calendar.meta` | owner:read | 否 | 查询数据源、内置支持年份与今日日历，无参数 |
+
+基础日历为平台只读能力，不写业务数据；美食优惠规则 `workday/weekend/holiday` 已接入同一数据源。详见 [基础日历](../calendar/index.md)。
+
+### 2.9 美食店铺标签（`zzz/food`，2026-12-21 新增）
+
+| 动作 | 作用域 | 写 | 说明 |
+|---|---|---|---|
+| `food.merchant_tag.list` | owner:read | 否 | 店铺标签列表，参数 `{merchant_id, tag_type?}` |
+| `food.merchant_tag.create` | owner:write | 是 | 新建店铺标签，参数 `{merchant_id, tag_type: pro/con, tag, sort_order?}` |
+| `food.merchant_tag.update` | owner:write | 是 | 修改店铺标签，参数 `{id, tag_type?, tag?, sort_order?}` |
+| `food.merchant_tag.delete` | owner:write | 是 | 删除店铺标签，参数 `{id}` |
+
 ---
 
 ## 3. 注册与调用路径
@@ -107,6 +128,6 @@
 
 ## 4. 测试状态
 
-- 单元测试：`zzz/financehealth/integration_actions_test.go`、`zzz/goals/integration_actions_test.go`、`zzz/wealth/integration_actions_test.go`、`zzz/rebalance/integration_actions_test.go`、`internal/modules/backup/integration_actions_test.go`、`zzz/wellness/integration_actions_test.go` 验证动作注册、作用域与 Mutating 标记；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./zzz/wellness ./internal/modules/backup` 通过。2026-12-21 新增 wellness 14 个动作（原集成动作目录 110 个，预计发布后 124 个；以实际 `/integration/actions` 为准）。
+- 单元测试：`zzz/financehealth/integration_actions_test.go`、`zzz/goals/integration_actions_test.go`、`zzz/wealth/integration_actions_test.go`、`zzz/rebalance/integration_actions_test.go`、`internal/modules/backup/integration_actions_test.go`、`zzz/wellness/integration_actions_test.go`、`internal/modules/calendar/calendar_test.go`、`zzz/food/integration_actions_test.go` 验证动作注册、作用域与 Mutating 标记；`go build ./...` 与 `go test -short ./zzz/financehealth ./zzz/goals ./zzz/wealth ./zzz/rebalance ./zzz/wellness ./zzz/food ./internal/modules/backup ./internal/modules/calendar` 通过。2026-12-21 新增 wellness 14 个动作、calendar 5 个只读动作与 food 店铺标签 4 个动作（原集成动作目录 110 个，预计发布后 133 个；以实际 `/integration/actions` 为准）。
 - 生产验收（2026-12-17 通过）：`GET /integration/actions` 返回 110 个动作，包含 financehealth/goals/wealth/rebalance/backup/observability 全部新动作；创建 `UATPROD-` `owner:read` OpenClaw API Key（id=14）调用 MCP `tools/list` 返回 55 个工具（含 `goals_list`/`wealth_overview`/`observability_status`/`backup_modules_list` 等），`tools/call` 调用 `wealth_overview` 成功（`isError=false`）；验收后删除 API Key，残留 0；管理员生产动作目录页面回归通过。
 - 前端动作目录（本地实现）：`Go-Frontend-Core` 集成管理新增「动作目录」页签，读取 `GET /api/v1/integration/actions`，支持按动作名/说明关键字、作用域（owner:read/owner:write）与只读/写入类型筛选，展示作用域、`mutating` 标记、MCP 工具名（`.` 转 `_`）与参数 Schema JSON；本地 `npm run typecheck`、`npm run build`（12.87s，1608 modules）通过；真实页面联调与权限验收待网络恢复后执行。

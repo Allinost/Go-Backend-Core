@@ -4,6 +4,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Allinost/go-backend-core/internal/services/calendar"
 )
 
 const dateLayout = "2006-01-02"
@@ -26,8 +28,9 @@ func ISOWeekday(t time.Time) int {
 }
 
 // OfferAvailableOn 判断优惠在指定日期/餐段是否可用。
-// 规则为空表示不限制。规则之间 OR；单条规则内周几/餐段/工作日周末/有效期 AND。
-// holiday 规则暂未接节假日日历，返回 false（避免误判可用）。
+// 规则为空表示不限制。规则之间 OR；单条规则内周几/餐段/工作日周末/节假日/有效期 AND。
+// 日历语义：workday=法定工作日（含调休上班日，不含法定节假日），weekend=自然周六/周日，
+// holiday=法定节假日；未收录年份自动按周一至周五工作日兜底。
 func OfferAvailableOn(offer *Offer, date time.Time, dayPart string) bool {
 	if offer == nil || offer.Deleted {
 		return false
@@ -86,11 +89,14 @@ func offerRuleMatches(rule OfferRule, date time.Time, dayPart string) bool {
 			return false
 		}
 	case DayScopeWeekend:
-		if isWorkday(date) {
+		if !isWeekend(date) {
 			return false
 		}
 	case DayScopeHoliday:
-		// TODO: 接节假日日历后再支持
+		if !calendar.Default().IsHoliday(date) {
+			return false
+		}
+	default:
 		return false
 	}
 	if dayPart != "" && len(rule.DayPart) > 0 {
@@ -109,8 +115,11 @@ func offerRuleMatches(rule OfferRule, date time.Time, dayPart string) bool {
 }
 
 func isWorkday(t time.Time) bool {
-	w := ISOWeekday(t)
-	return w >= 1 && w <= 5
+	return calendar.Default().IsWorkday(t)
+}
+
+func isWeekend(t time.Time) bool {
+	return calendar.Default().IsWeekend(t)
 }
 
 // dateOrdinal 将年月日编码为可比较整数，忽略时区与时分秒。
@@ -174,7 +183,12 @@ func BuildLowPriceCalendar(offers []Offer, from, to time.Time) []CalendarDay {
 	result := make([]CalendarDay, 0, days)
 	for i := 0; i < days; i++ {
 		date := from.AddDate(0, 0, i)
-		best := CalendarDay{Date: formatDate(date), Weekday: ISOWeekday(date)}
+		dayInfo := calendar.Default().Day(date)
+		best := CalendarDay{
+			Date: formatDate(date), Weekday: ISOWeekday(date),
+			DayType: dayInfo.DayType, IsWorkday: dayInfo.IsWorkday,
+			IsHoliday: dayInfo.IsHoliday, HolidayName: dayInfo.HolidayName,
+		}
 		for j := range offers {
 			offer := &offers[j]
 			if !OfferAvailableOn(offer, date, "") {

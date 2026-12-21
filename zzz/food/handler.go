@@ -122,6 +122,118 @@ func (h *Handler) DeleteMerchant(c *gin.Context) {
 	response.Success(c, gin.H{})
 }
 
+// ---------- 店铺优缺点/标签 ----------
+
+// ListMerchantTags 查询店铺标签。
+// @Summary 店铺标签列表
+// @Tags food
+// @Produce json
+// @Param merchant_id query int true "店铺 ID"
+// @Param tag_type query string false "pro/con"
+// @Success 200 {object} response.Response{data=[]MerchantTag}
+// @Router /zzz-food/merchant-tags [get]
+func (h *Handler) ListMerchantTags(c *gin.Context) {
+	var req ListMerchantTagsReq
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	items, err := h.svc.ListMerchantTags(c.Request.Context(), &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, items)
+}
+
+// CreateMerchantTag 新建店铺标签。
+// @Summary 新建店铺标签
+// @Tags food
+// @Accept json
+// @Produce json
+// @Param body body CreateMerchantTagReq true "标签"
+// @Success 200 {object} response.Response{data=MerchantTag}
+// @Router /zzz-food/merchant-tags [post]
+func (h *Handler) CreateMerchantTag(c *gin.Context) {
+	var req CreateMerchantTagReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.CreateMerchantTag(c.Request.Context(), &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+// GetMerchantTag 查询店铺标签详情。
+// @Summary 店铺标签详情
+// @Tags food
+// @Produce json
+// @Param id path int true "标签 ID"
+// @Success 200 {object} response.Response{data=MerchantTag}
+// @Router /zzz-food/merchant-tags/{id} [get]
+func (h *Handler) GetMerchantTag(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	item, err := h.svc.GetMerchantTag(c.Request.Context(), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+// UpdateMerchantTag 修改店铺标签。
+// @Summary 修改店铺标签
+// @Tags food
+// @Accept json
+// @Produce json
+// @Param id path int true "标签 ID"
+// @Param body body UpdateMerchantTagReq true "标签更新"
+// @Success 200 {object} response.Response{data=MerchantTag}
+// @Router /zzz-food/merchant-tags/{id} [put]
+func (h *Handler) UpdateMerchantTag(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var req UpdateMerchantTagReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	item, err := h.svc.UpdateMerchantTag(c.Request.Context(), id, &req)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
+// DeleteMerchantTag 删除店铺标签。
+// @Summary 删除店铺标签
+// @Tags food
+// @Produce json
+// @Param id path int true "标签 ID"
+// @Success 200 {object} response.Response{data=object}
+// @Router /zzz-food/merchant-tags/{id} [delete]
+func (h *Handler) DeleteMerchantTag(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteMerchantTag(c.Request.Context(), id); err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, gin.H{})
+}
+
 // ---------- 分店 ----------
 
 func (h *Handler) ListBranches(c *gin.Context) {
@@ -1054,7 +1166,8 @@ func (h *Handler) fail(c *gin.Context, err error) {
 		code := appErr.CodeParamErr
 		switch fe.Code {
 		case ErrMerchantNotFound, ErrBranchNotFound, ErrOfferNotFound, ErrStoredValueNotFound,
-			ErrUtensilNotFound, ErrUtensilFuncNotFound, ErrItemNotFound, ErrCategoryNotFound, ErrHistoryNotFound:
+			ErrUtensilNotFound, ErrUtensilFuncNotFound, ErrItemNotFound, ErrCategoryNotFound, ErrHistoryNotFound,
+			ErrMerchantTagNotFound:
 			code = appErr.CodeNotFound
 		}
 		response.Fail(c, appErr.New(code, fe.Message()).WithDetail(fe.Detail))

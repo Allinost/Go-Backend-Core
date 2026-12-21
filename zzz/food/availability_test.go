@@ -110,6 +110,59 @@ func TestRankRecommendations(t *testing.T) {
 	}
 }
 
+func TestOfferHolidayRuleUsesCalendar(t *testing.T) {
+	// 2026-10-01 国庆节（周四，法定节假日）
+	holiday := mustDate(t, "2026-10-01")
+	workdayOffer := Offer{Status: "active", Rules: []OfferRule{{DayScope: DayScopeWorkday}}}
+	holidayOffer := Offer{Status: "active", Rules: []OfferRule{{DayScope: DayScopeHoliday}}}
+	if OfferAvailableOn(&workdayOffer, holiday, "") {
+		t.Fatal("statutory holiday should not match workday rule")
+	}
+	if !OfferAvailableOn(&holidayOffer, holiday, "") {
+		t.Fatal("statutory holiday should match holiday rule")
+	}
+	// 普通周四应为工作日，不匹配 holiday 规则
+	normal := mustDate(t, "2026-10-08")
+	if !OfferAvailableOn(&workdayOffer, normal, "") {
+		t.Fatal("normal thursday should match workday rule")
+	}
+	if OfferAvailableOn(&holidayOffer, normal, "") {
+		t.Fatal("normal thursday should not match holiday rule")
+	}
+}
+
+func TestOfferAdjustedWorkdayRule(t *testing.T) {
+	// 2026-02-28 周六调休上班：workday 应匹配；自然周末仍匹配 weekend。
+	workday := mustDate(t, "2026-02-28")
+	workdayOffer := Offer{Status: "active", Rules: []OfferRule{{DayScope: DayScopeWorkday}}}
+	weekendOffer := Offer{Status: "active", Rules: []OfferRule{{DayScope: DayScopeWeekend}}}
+	if !OfferAvailableOn(&workdayOffer, workday, "") {
+		t.Fatal("adjusted saturday should match workday rule")
+	}
+	if !OfferAvailableOn(&weekendOffer, workday, "") {
+		t.Fatal("saturday should still match natural weekend rule")
+	}
+	// 2026-02-14 周六同样调休上班；2026-02-15 周日春节假期
+	if OfferAvailableOn(&weekendOffer, mustDate(t, "2026-02-15"), "") == false {
+		t.Fatal("sunday holiday should match natural weekend rule")
+	}
+}
+
+func TestLowPriceCalendarIncludesHolidayMetadata(t *testing.T) {
+	from := mustDate(t, "2026-10-01")
+	to := mustDate(t, "2026-10-02")
+	days := BuildLowPriceCalendar(nil, from, to)
+	if len(days) != 2 {
+		t.Fatalf("expected 2 days, got %d", len(days))
+	}
+	if !days[0].IsHoliday || days[0].HolidayName != "国庆节" || days[0].DayType != "holiday" {
+		t.Fatalf("expected holiday metadata on first day: %+v", days[0])
+	}
+	if days[0].IsWorkday {
+		t.Fatalf("holiday should not be workday: %+v", days[0])
+	}
+}
+
 func TestBuildRulesValidation(t *testing.T) {
 	_, err := buildRules([]OfferRuleReq{{Weekday: []int16{8}}})
 	if err == nil {

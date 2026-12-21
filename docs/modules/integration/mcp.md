@@ -299,6 +299,20 @@ curl -s -X POST http://gobackendcore:29090/api/v1/integration/mcp \
 | `food_stored_value_list` | `owner:read` | 储值卡 |
 | `food_stored_value_txn` | `owner:write` | 储值卡充值/消费/退款/退卡/调整 |
 | `food_recipe_list` | `owner:read` | 菜谱/菜单 |
+| `food_merchant_tag_list` | `owner:read` | 店铺优缺点/标签列表，参数 `{merchant_id, tag_type?}` |
+| `food_merchant_tag_create` | `owner:write` | 新建店铺标签，参数 `{merchant_id, tag_type, tag, sort_order?}` |
+| `food_merchant_tag_update` | `owner:write` | 修改店铺标签，参数 `{id, tag_type?, tag?, sort_order?}` |
+| `food_merchant_tag_delete` | `owner:write` | 删除店铺标签，参数 `{id}` |
+
+基础日历模块（`internal/modules/calendar`，2026-12-21 新同步）注册的只读 MCP 工具：
+
+| 工具名 | 作用域 | 说明 |
+|---|---|---|
+| `calendar_day` | `owner:read` | 单日日历（工作日/周末/法定节假日/调休），参数 `{date}` |
+| `calendar_month` | `owner:read` | 整月日历，参数 `{year, month}` |
+| `calendar_range` | `owner:read` | 日期范围日历（最多 366 天），参数 `{from, to}` |
+| `calendar_holidays` | `owner:read` | 年度法定节假日区间，参数 `{year}` |
+| `calendar_meta` | `owner:read` | 数据源、支持年份与今日日历 |
 
 个人健康管理模块（`zzz/wellness`，2026-12-21 新同步）注册的 MCP 工具：
 

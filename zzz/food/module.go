@@ -92,6 +92,13 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.PUT("/merchants/:id", need("food.merchant", "update"), m.h.UpdateMerchant)
 	r.DELETE("/merchants/:id", need("food.merchant", "delete"), m.h.DeleteMerchant)
 
+	// 店铺优缺点/标签
+	r.GET("/merchant-tags", need("food.merchant", "read"), m.h.ListMerchantTags)
+	r.POST("/merchant-tags", need("food.merchant", "create"), m.h.CreateMerchantTag)
+	r.GET("/merchant-tags/:id", need("food.merchant", "read"), m.h.GetMerchantTag)
+	r.PUT("/merchant-tags/:id", need("food.merchant", "update"), m.h.UpdateMerchantTag)
+	r.DELETE("/merchant-tags/:id", need("food.merchant", "delete"), m.h.DeleteMerchantTag)
+
 	// 分店
 	r.GET("/branches", need("food.merchant", "read"), m.h.ListBranches)
 	r.POST("/branches", need("food.merchant", "create"), m.h.CreateBranch)
