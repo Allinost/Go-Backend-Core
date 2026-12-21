@@ -626,6 +626,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-112 | FinanceHealth 理财目标只读检查与服务导航端口校验 | 通过（本地单测/构建/前端类型检查）；PG 待网络 | 新增 `goals.target_overdue`/`goals.no_account_shares`（owner+主体成员隔离、只读提醒、不自动改目标）与 `goals` 分类、前端标签/跳转；ServiceNav `validateItemPorts` 校验 1-65535（Create/Update，错误码 41201）并补 `TestValidateItemPorts`。 |
 | WFO-BE-113 | 开发管理项目恢复接口与前端恢复入口 | 通过（本地构建/类型检查/Swagger）；PG 待网络 | 新增 `POST /zzz-developmentmanager/projects/:id/restore`（`dm.project:restore`）：事务恢复项目及同批次 `deleted_at` 关联/资产，已启用幂等，记录审计；前端台账恢复按钮；文档/Swagger 更新。 |
 | WFO-BE-114 | FinanceHealth 再平衡目标权重只读检查 | 通过（本地单测/构建/前端类型检查）；PG 待网络 | 新增 `rebalance.target_weight_invalid`（`rebalance` 分类，owner+主体成员隔离）：活跃模型无目标或目标权重合计偏离 100%>0.01 时提示，只读不改目标；补 `TestRebalanceTargetIssue`，前端分类标签与 `/asset?tab=rebalance` 跳转同步。 |
+| WFO-BE-115 | 退休规划「采用健康建议」显式手工向导 | 通过（本地 typecheck/build）；真实页面待网络 | `RetirementTab.vue` 事件页新增 `NkDialog`：选择健康档案、加载只读建议、展示来源/质量/警告/免责声明、逐条勾选/全选未重复、重复事件标记、加入本地事件草稿；仅用户点击「保存事件」后调用退休 API 写入，不自动改方案；Wellness/Retirement/进度与测试矩阵文档同步。 |
 
 ## 6. 缺陷记录
 

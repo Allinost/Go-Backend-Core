@@ -62,7 +62,7 @@
   - 医疗月预算 >0 → `event_type=medical`、`frequency=monthly`、起始月 `start_month`、增长率为医疗通胀率；
   - 长期照护月预算 >0 → `event_type=long_term_care`、起始月优先按 `出生年 + 长护起始年龄` 的 1 月，缺出生年回退 `start_month` 并给出 warning；
   - 返回来源/数据质量/健康寿命年限/照护持续年数/警告与免责声明；不写任何退休方案/事件/寿命假设，不修改档案/预算。
-  - 手工采用仍须用户显式确认后调用退休 API `PUT /zzz-asset/retirement/plans/:id/events`（需 `asset.retirement.update`）并接受退休模块校验。
+  - 手工采用仍须用户显式确认后调用退休 API `PUT /zzz-asset/retirement/plans/:id/events`（需 `asset.retirement.update`）并接受退休模块校验；退休页 `RetirementTab.vue` 提供「采用健康建议」弹窗：选择档案→读取只读建议→逐条勾选/全选未重复→「加入事件草稿」，仅修改本地草稿，仍需点击「保存事件」才落库；重复事件按类型/名称/起始月/金额去重并标记「已存在」，弹窗展示来源/质量/警告/免责声明。
 - `zzz/financehealth` 新增只读分类 `wellness`（见 [财务健康中心](../financehealth/index.md)）：
   - `wellness.profile_incomplete`：档案缺预算或缺启用情景；
   - `wellness.budget_unconfirmed`：最新预算未由用户确认或医疗/长期照护月预算均为 0；
@@ -77,7 +77,7 @@
 - 选中档案的医疗/长期照护预算列表与创建/编辑/删除，金额按字符串提交固定精度，支持基准日、数据质量、来源、通胀率与照护起始年龄。
 - 健康寿命情景列表与创建/编辑/删除，支持启用、设为默认（后端保证同档案默认互斥）。
 - 权限控制：`viewer` 等只读用户隐藏新建/编辑/删除按钮并显示「只读视图」标签；写接口仍强制 RBAC 403；`src/api/wellness.ts` 增加完整 CRUD 类型与函数。
-- 保留「退休事件建议（只读）」卡片，展示医疗/长期照护建议事件、起始月、金额、频率、增长率、警告与免责声明，并提供前往退休方案页手工采用的链接（不提供自动写入按钮；旧后端无建议接口时自动降级为暂无建议，不影响档案/预算/情景展示）；路由 `/wellness`、`/modules/zzz/wellness` 重定向到资产页 `tab=wellness`。
+- 保留「退休事件建议（只读）」卡片，展示医疗/长期照护建议事件、起始月、金额、频率、增长率、警告与免责声明，并提供前往退休方案页手工采用的链接（退休方案事件页提供「采用健康建议」显式勾选向导，加入草稿后仍需保存事件确认；不自动写入）；旧后端无建议接口时自动降级为暂无建议，不影响档案/预算/情景展示；路由 `/wellness`、`/modules/zzz/wellness` 重定向到资产页 `tab=wellness`。
 - 财务健康前端补充 `retirement`/`wellness` 分类标签与 `/asset?tab=wellness` 等跳转映射。不修改 NKUI。
 
 ## 6. 验证
