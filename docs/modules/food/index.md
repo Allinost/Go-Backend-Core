@@ -47,6 +47,7 @@ GET    /api/v1/zzz-food/offers/calendar/low-price
 - 筛选：关键词、店铺/分店、渠道、平台、价格区间、省/市/区、指定日期、餐段、周几。
 - 今日推荐：按评分降序、价格升序；返回未来 7 天可用日期。
 - 低价日历：按天返回最低可用价；无可用优惠返回 `available=false`，并附带基础日历字段（`day_type`/`is_workday`/`is_holiday`/`holiday_name`）。
+- 美食优惠支持有效期内/过期状态展示：已过 `valid_to` 但仍为 active 的优惠在列表标注「已过期」，并由 FinanceHealth `food.offer_expired_active` 只读提醒跳转 `/modules/zzz/food?tab=offers`（不自动修改优惠状态）。
 - 规则语义：规则之间 OR；单规则内周几/餐段/工作日/周末/节假日/有效期 AND。
   - `workday`：法定工作日（含调休上班日，不含法定节假日）；
   - `weekend`：自然周六/周日；

@@ -325,6 +325,7 @@ curl -s -X POST http://gobackendcore:29090/api/v1/integration/mcp \
 | `ia_import_review_ignore` | `owner:write` | 忽略单行，参数 `{id, note?}` |
 | `ia_import_review_reimport` | `owner:write` | 修正后重导，参数 `{id, ...ImportTransactionItem}` |
 | `ia_import_review_batch` | `owner:write` | 批量确认/忽略，参数 `{ids, action, note?}`，单次最多 200 行 |
+| `ia_import_review_export` | `owner:read` | 按筛选导出复核行 CSV（最多 5000 行），参数 `{batch_id?, status?, account_id?}`，返回 `{content_type, csv}` |
 
 个人健康管理模块（`zzz/wellness`，2026-12-21 新同步）注册的 MCP 工具：
 

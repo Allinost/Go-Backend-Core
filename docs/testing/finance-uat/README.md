@@ -627,6 +627,8 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-113 | 开发管理项目恢复接口与前端恢复入口 | 通过（本地构建/类型检查/Swagger）；PG 待网络 | 新增 `POST /zzz-developmentmanager/projects/:id/restore`（`dm.project:restore`）：事务恢复项目及同批次 `deleted_at` 关联/资产，已启用幂等，记录审计；前端台账恢复按钮；文档/Swagger 更新。 |
 | WFO-BE-114 | FinanceHealth 再平衡目标权重只读检查 | 通过（本地单测/构建/前端类型检查）；PG 待网络 | 新增 `rebalance.target_weight_invalid`（`rebalance` 分类，owner+主体成员隔离）：活跃模型无目标或目标权重合计偏离 100%>0.01 时提示，只读不改目标；补 `TestRebalanceTargetIssue`，前端分类标签与 `/asset?tab=rebalance` 跳转同步。 |
 | WFO-BE-115 | 退休规划「采用健康建议」显式手工向导 | 通过（本地 typecheck/build）；真实页面待网络 | `RetirementTab.vue` 事件页新增 `NkDialog`：选择健康档案、加载只读建议、展示来源/质量/警告/免责声明、逐条勾选/全选未重复、重复事件标记、加入本地事件草稿；仅用户点击「保存事件」后调用退休 API 写入，不自动改方案；Wellness/Retirement/进度与测试矩阵文档同步。 |
+| WFO-BE-116 | IA 导入复核 CSV 导出与 MCP 动作 | 通过（本地单测/构建/Swagger/前端）；PG 待网络 | 新增 `GET /zzz-ia/import/review/export.csv`（缺省 needs_review，最多 5000 行，文本公式转义）与 `ia.import.review.export` MCP 动作（预计动作总数 141）；前端复核页增加导出按钮；补 `TestBuildImportReviewCSV` 与文档/Swagger。 |
+| WFO-BE-117 | FinanceHealth 过期优惠只读检查与美食列表标记 | 通过（本地单测/构建/前端类型检查）；PG 待网络 | 新增 `food.offer_expired_active`（active 且 `valid_to < CURRENT_DATE`）只读检查，跳转 `/food?tab=offers`；美食优惠列表显示「已过期」标签；不自动修改优惠状态。 |
 
 ## 6. 缺陷记录
 

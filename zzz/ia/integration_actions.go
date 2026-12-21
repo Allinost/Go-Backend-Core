@@ -249,6 +249,22 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				return svc.BatchReviewImportRows(ctx, &params, iaActionActor(req))
 			},
 		},
+		{
+			Name:        "ia.import.review.export",
+			Description: "按筛选导出导入复核行 CSV（最多 5000 行），参数 {batch_id?, status?, account_id?}，返回 {content_type, csv}",
+			Scopes:      []string{authz.ScopeOwnerRead},
+			Handler: func(ctx context.Context, req action.Request) (any, error) {
+				var params ListImportReviewRowsReq
+				if err := decodeIAParams(req, &params); err != nil {
+					return nil, err
+				}
+				data, err := svc.ExportImportReviewCSV(ctx, &params)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"content_type": "text/csv; charset=utf-8", "csv": string(data)}, nil
+			},
+		},
 	}
 	for _, def := range definitions {
 		if err := registry.Register(def); err != nil {

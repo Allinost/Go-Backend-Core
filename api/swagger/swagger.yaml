@@ -23142,6 +23142,33 @@ paths:
       summary: GetImportBatch
       tags:
       - zzz-ia
+  /zzz-ia/import/review/export.csv:
+    get:
+      parameters:
+      - description: 批次 ID
+        in: query
+        name: batch_id
+        type: integer
+      - description: 状态，缺省 needs_review；all 表示全部
+        in: query
+        name: status
+        type: string
+      - description: 账户 ID
+        in: query
+        name: account_id
+        type: string
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: 导出导入复核行 CSV
+      tags:
+      - zzz-ia
   /zzz-ia/import/review/rows:
     get:
       produces:

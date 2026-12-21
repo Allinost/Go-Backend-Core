@@ -185,5 +185,7 @@
 - **开发管理项目恢复**：补齐 `POST /api/v1/developmentmanager/projects/:id/restore`（`dm.project:restore`），事务恢复软删除项目并按同一 `deleted_at` 仅恢复同批关联/资产，已启用幂等返回，写审计；前端已删除筛选下提供「恢复」按钮；Swagger 与文档同步。
 - **FinanceHealth 再平衡模型只读检查**：新增 `rebalance` 分类 `rebalance.target_weight_invalid`（无目标或合计偏离 100%），owner/主体成员隔离、只读提醒；前端 FinanceHealth 增加分类标签与 `/asset?tab=rebalance` 跳转映射。
 - **Wellness 退休建议手工采用向导**：`RetirementTab.vue` 事件页新增「采用健康建议」弹窗，加载可访问健康档案与只读退休事件建议，支持勾选/全选未重复事件、重复检测标记、展示来源/质量/警告/免责声明；仅加入本地事件草稿并需用户点击「保存事件」后才通过退休 API 写入，不自动修改方案。
+- **IA 导入复核 CSV 导出**：新增 `GET /api/v1/zzz-ia/import/review/export.csv`（按当前批次/状态/账户筛选，最多 5000 行，公式前缀字符安全转义）与 `ia.import.review.export` MCP 动作；前端复核明细增加「导出 CSV」；新增 `TestBuildImportReviewCSV`；MCP 预期动作数 141。
+- **FinanceHealth 过期优惠提示**：新增 `food.offer_expired_active` 只读检查（已过 `valid_to` 仍为 active），跳转 `/food?tab=offers`；美食列表标注「已过期」标签；不自动修改优惠状态。
 - **模块阅读结论**：投资分析、资产、美食、健康、运维、服务导航等模块已按现有文档逐项核对，本轮继续补齐导入复核批量闭环、储值卡到期/理财目标只读洞察与服务导航端口校验，避免与 Observability 已有统计重复。
 - **验证**：本地全量 `go build ./...`、`go vet ./...`、`go test -short -count=1 -p 1 -timeout 600s ./...`、前端 `npm run typecheck`/`build`、`gosec`/`govulncheck` 通过；PG/真实页面与生产部署仍待网络恢复。

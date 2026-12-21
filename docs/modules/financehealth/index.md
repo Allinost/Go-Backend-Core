@@ -94,6 +94,7 @@
 | `investments.ia_position_mismatch` | `investments` | `error` | IA 持仓份额与已确认流水重放合计不一致 |
 | `food.bridge_mismatch` | `food` | `warning` | 资产条目与关联美食储值卡余额不一致，或卡片已删除 |
 | `food.stored_value_expiring` | `food` | `warning` | 余额 > 0 且在 30 天内到期或已过期的 active 储值卡（只读提示，跳转 `/food?tab=stored`，不自动改余额/状态） |
+| `food.offer_expired_active` | `food` | `warning` | 已过 `valid_to` 但仍为 active 的优惠（只读提示，跳转 `/food?tab=offers`，不自动改状态） |
 | `insurance.overdue_premium` | `insurance` | `warning` | 待缴保费 `due_date < CURRENT_DATE` |
 | `retirement.plan_incomplete` | `retirement` | `error`/`warning` | 退休方案缺阶段（error）或缺转轨/完全退休日期（warning） |
 | `retirement.account_missing` | `retirement` | `error` | 退休方案关联资产/IA 账户不存在或已删除 |

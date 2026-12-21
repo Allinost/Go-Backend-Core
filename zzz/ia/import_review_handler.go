@@ -2,7 +2,9 @@ package ia
 
 import (
 	"errors"
+	"net/http"
 	"strconv"
+	"time"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
@@ -207,6 +209,32 @@ func (h *Handler) BatchReviewImportRows(c *gin.Context) {
 		return
 	}
 	response.Success(c, resp)
+}
+
+// ExportImportReviewCSV 导出当前筛选的复核行 CSV。
+// @Summary      导出导入复核行 CSV
+// @Tags         zzz-ia
+// @Security     BearerAuth
+// @Produce      text/csv
+// @Param        batch_id    query  int     false  "批次 ID"
+// @Param        status      query  string  false  "状态，缺省 needs_review；all 表示全部"
+// @Param        account_id  query  string  false  "账户 ID"
+// @Success      200  {string}  string
+// @Router       /zzz-ia/import/review/export.csv [get]
+func (h *Handler) ExportImportReviewCSV(c *gin.Context) {
+	var req ListImportReviewRowsReq
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
+	}
+	data, err := h.svc.ExportImportReviewCSV(c.Request.Context(), &req)
+	if err != nil {
+		reviewFail(c, err)
+		return
+	}
+	filename := "ia-import-review-" + time.Now().Format("20060102-150405") + ".csv"
+	c.Header("Content-Disposition", "attachment; filename="+filename)
+	c.Data(http.StatusOK, "text/csv; charset=utf-8", data)
 }
 
 // ReimportImportRow /zzz-ia/import/review/rows/{id}/reimport

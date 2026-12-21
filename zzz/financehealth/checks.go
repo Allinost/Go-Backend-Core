@@ -41,6 +41,7 @@ func builtinCheckers() []Checker {
 		checkerFunc{code: "investments.ia_position_mismatch", category: CategoryInvestments, fn: checkIAPositionMismatch},
 		checkerFunc{code: "food.bridge_mismatch", category: CategoryFood, fn: checkFoodBridgeMismatch},
 		checkerFunc{code: "food.stored_value_expiring", category: CategoryFood, fn: checkFoodStoredValueExpiring},
+		checkerFunc{code: "food.offer_expired_active", category: CategoryFood, fn: checkFoodOfferExpiredActive},
 		checkerFunc{code: "insurance.overdue_premium", category: CategoryInsurance, fn: checkInsuranceOverduePremium},
 		checkerFunc{code: "retirement.plan_incomplete", category: CategoryRetirement, fn: checkRetirementPlanIncomplete},
 		checkerFunc{code: "retirement.account_missing", category: CategoryRetirement, fn: checkRetirementAccountLinks},

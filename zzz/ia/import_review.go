@@ -1,6 +1,7 @@
 package ia
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/csv"
@@ -608,6 +609,105 @@ func (s *Service) ReimportImportRow(ctx context.Context, id int64, item *ImportT
 		return nil, err
 	}
 	return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, nil
+}
+
+func csvSafeText(value string) string {
+	if value == "" {
+		return value
+	}
+	switch value[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + value
+	}
+	return value
+}
+
+func buildImportReviewCSV(rows []ImportReviewRow) ([]byte, error) {
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
+	header := []string{
+		"id", "batch_id", "line_no", "status", "trade_date", "trade_type", "code", "name", "market",
+		"asset_type", "shares", "price", "amount", "fee", "tax", "settle_date", "remark",
+		"errors", "warnings", "transaction_id", "reviewed_by", "reviewed_at", "review_note",
+	}
+	if err := w.Write(header); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		p := row.Parsed
+		reviewedAt := ""
+		if row.ReviewedAt != nil {
+			reviewedAt = row.ReviewedAt.Format(time.RFC3339)
+		}
+		txID := ""
+		if row.TransactionID > 0 {
+			txID = strconv.FormatInt(row.TransactionID, 10)
+		}
+		rec := []string{
+			strconv.FormatInt(row.ID, 10),
+			strconv.FormatInt(row.BatchID, 10),
+			strconv.Itoa(row.LineNo),
+			row.Status,
+			p.TradeDate,
+			p.TradeType,
+			csvSafeText(p.Code),
+			csvSafeText(p.Name),
+			csvSafeText(p.Market),
+			p.AssetType,
+			strconv.FormatFloat(p.Shares, 'f', -1, 64),
+			strconv.FormatFloat(p.Price, 'f', -1, 64),
+			strconv.FormatFloat(p.Amount, 'f', -1, 64),
+			strconv.FormatFloat(p.Fee, 'f', -1, 64),
+			strconv.FormatFloat(p.Tax, 'f', -1, 64),
+			p.SettleDate,
+			csvSafeText(p.Remark),
+			csvSafeText(strings.Join(row.Errors, " | ")),
+			csvSafeText(strings.Join(row.Warnings, " | ")),
+			txID,
+			csvSafeText(row.ReviewedBy),
+			reviewedAt,
+			csvSafeText(row.ReviewNote),
+		}
+		if err := w.Write(rec); err != nil {
+			return nil, err
+		}
+	}
+	w.Flush()
+	return buf.Bytes(), w.Error()
+}
+
+// ExportImportReviewCSV 按当前筛选导出待复核/历史复核行，最多 5000 行。
+func (s *Service) ExportImportReviewCSV(ctx context.Context, req *ListImportReviewRowsReq) ([]byte, error) {
+	if req == nil {
+		req = &ListImportReviewRowsReq{}
+	}
+	filter := *req
+	status := strings.ToLower(strings.TrimSpace(filter.Status))
+	if status == "" {
+		filter.Status = ImportRowNeedsReview
+	} else if status == "all" {
+		filter.Status = ""
+	} else {
+		filter.Status = status
+	}
+	filter.Page = 1
+	filter.PageSize = 100
+	rows := make([]ImportReviewRow, 0)
+	for {
+		items, hasMore, total, err := s.repo.ListImportReviewRows(ctx, &filter)
+		if err != nil {
+			return nil, err
+		}
+		if filter.Page == 1 && total > 5000 {
+			return nil, NewIAError(ErrInvalidParams, "导出最多支持 5000 行，请按批次或状态缩小范围")
+		}
+		rows = append(rows, items...)
+		if !hasMore {
+			break
+		}
+		filter.Page++
+	}
+	return buildImportReviewCSV(rows)
 }
 
 func (s *Service) BatchReviewImportRows(ctx context.Context, req *BatchImportReviewReq, actor string) (*BatchImportReviewResp, error) {
