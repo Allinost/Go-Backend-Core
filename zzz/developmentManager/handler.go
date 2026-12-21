@@ -258,6 +258,28 @@ func (h *Handler) DeleteProject(c *gin.Context) {
 	response.Success(c, gin.H{})
 }
 
+// RestoreProject 恢复软删除项目
+// @Summary      恢复项目
+// @Tags         developmentManager
+// @Produce      json
+// @Param        id   path  int  true  "项目 ID"
+// @Success      200  {object}  response.Response{data=Project}
+// @Router       /developmentmanager/projects/{id}/restore [post]
+// @Security     BearerAuth
+func (h *Handler) RestoreProject(c *gin.Context) {
+	id, ok := parseID(c, "id")
+	if !ok {
+		return
+	}
+	p, err := h.svc.RestoreProject(c.Request.Context(), id, actorName(c))
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+	recordAudit(c, "update", "developmentmanager:project", "restore id="+strconv.FormatInt(id, 10))
+	response.Success(c, p)
+}
+
 // ---------- 关联 ----------
 
 // ListRelations 获取项目关联列表

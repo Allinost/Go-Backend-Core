@@ -129,6 +129,24 @@ func (s *Service) DeleteProject(ctx context.Context, id int64, force bool) error
 	return s.repo.DeleteProjectTx(ctx, id, time.Now())
 }
 
+// RestoreProject 恢复软删除项目：已启用项目幂等返回；同一删除批次的级联关联/资产一并恢复。
+func (s *Service) RestoreProject(ctx context.Context, id int64, actor string) (*Project, error) {
+	p, err := s.repo.GetProject(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !p.Deleted {
+		return p, nil
+	}
+	if p.DeletedAt == nil {
+		return nil, NewDevelopmentManagerError(ErrProjectNotFound)
+	}
+	if err := s.repo.RestoreProjectTx(ctx, id, *p.DeletedAt, time.Now(), actor); err != nil {
+		return nil, err
+	}
+	return s.repo.GetProject(ctx, id)
+}
+
 // ListRelations 查询项目关联
 func (s *Service) ListRelations(ctx context.Context, projectID int64, req *ListRelationsReq) ([]ProjectRelation, bool, int, error) {
 	if _, err := s.repo.GetProject(ctx, projectID); err != nil {

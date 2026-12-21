@@ -65,3 +65,28 @@ func TestNewHandler_NotNil(t *testing.T) {
 	h := NewHandler(nil)
 	assert.NotNil(t, h)
 }
+
+func TestValidateItemPorts(t *testing.T) {
+	ptr := func(v int) *int { return &v }
+	assert.NoError(t, validateItemPorts(nil, nil))
+	assert.NoError(t, validateItemPorts(ptr(1), ptr(65535)))
+	for _, tc := range []struct {
+		intranet *int
+		easyTier *int
+		field    string
+	}{
+		{ptr(0), nil, "intranet_port"},
+		{ptr(-1), nil, "intranet_port"},
+		{ptr(65536), nil, "intranet_port"},
+		{nil, ptr(0), "easytier_port"},
+		{nil, ptr(70000), "easytier_port"},
+	} {
+		err := validateItemPorts(tc.intranet, tc.easyTier)
+		assert.Error(t, err)
+		var navErr *NavError
+		if assert.ErrorAs(t, err, &navErr) {
+			assert.Equal(t, ErrInvalidPort, navErr.Code)
+			assert.Contains(t, navErr.Message, tc.field)
+		}
+	}
+}

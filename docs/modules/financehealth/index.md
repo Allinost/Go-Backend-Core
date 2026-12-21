@@ -38,7 +38,7 @@
 {
   "checked_at": "2026-12-16T08:30:00Z",
   "duration_ms": 18,
-  "categories": ["ledger", "accounts", "fx", "investments", "food", "insurance", "retirement", "wellness", "scheduler", "auth"],
+  "categories": ["ledger", "accounts", "fx", "investments", "food", "insurance", "retirement", "wellness", "goals", "scheduler", "auth"],
   "findings": [
     {
       "id": "0f2c...",
@@ -106,6 +106,8 @@
 | `wellness.profile_incomplete` | `wellness` | `warning` | 健康档案缺医疗/长期照护预算或缺启用的健康寿命情景（只读建议，跳转 `/asset?tab=wellness`） |
 | `wellness.budget_unconfirmed` | `wellness` | `warning` | 最新健康预算 `data_quality` 非 `user_confirmed`，或医疗/长期照护月预算均为 0 |
 | `wellness.insurance_coverage_gap` | `wellness` | `warning` | 有正健康预算且绑定主体的档案缺少有效 CNY 保险保障记录（仅规划参考，不代表理赔/临床结论，不自动改保单） |
+| `goals.target_overdue` | `goals` | `warning` | 活跃理财目标已过 `target_date`（按 owner/主体成员隔离，只读提醒，跳转 `/asset?tab=goals`） |
+| `goals.no_account_shares` | `goals` | `warning` | 活跃理财目标未关联任何正份额 `zzz_goal_account_share`，无法计算当前价值/进度（只读提醒） |
 | `scheduler.last_run_failed` | `scheduler` | `error` | 活跃调度任务最近一次日志为 failed 且发生在 24 小时内（仅管理员） |
 | `auth.api_key_expired` | `auth` | `error` | 活跃 API Key 已过期（仅管理员） |
 | `auth.api_key_expiring` | `auth` | `warning` | 活跃 API Key 将在 7 天内过期（仅管理员） |
@@ -113,6 +115,8 @@
 说明：当前 `fx`、`accounts.duplicate_external_id`、`food.bridge_mismatch` 属于全局检查项；其余与账务/投资/保险相关的检查项按财务主体归属过滤。后续可继续为全局检查项补充主体归属字段。
 
 2026-12-21 新增 `food.stored_value_expiring`：查询 `zzz_food_stored_value` 中 `deleted=false/status=active/balance>0/expire_at <= CURRENT_DATE+30` 的卡片，返回剩余天数（已过期/今天到期/N 天后到期）与余额，只读提示不写业务数据；前端 FinanceHealth 跳转映射补充 `/food?tab=stored`，美食储值卡卡片同步显示临期/过期标签。
+
+同日新增 `goals` 分类只读检查：`goals.target_overdue`（活跃目标 `target_date < CURRENT_DATE`）与 `goals.no_account_shares`（活跃目标无任何正份额账户份额），均按 owner + 主体成员隔离、仅提醒不自动改目标；前端 FinanceHealth 增加「理财目标」分类标签与 `/asset?tab=goals` 跳转映射。
 
 ---
 

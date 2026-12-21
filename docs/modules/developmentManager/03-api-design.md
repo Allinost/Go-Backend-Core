@@ -13,6 +13,7 @@
 | GET | `/projects/:id` | dm.project:read | 详情（含已删除项，`deleted` 字段区分） |
 | PUT | `/projects/:id` | dm.project:update | 全量更新（body 同创建；唯一键未变时跳过查重） |
 | DELETE | `/projects/:id` | dm.project:delete | 软删除 + 事务级联标记关联与资产。query：`force=1` 时忽略被依赖保护 |
+| POST | `/projects/:id/restore` | dm.project:restore | 恢复软删除项目（已启用项目幂等返回）；按同一 `deleted_at` 精确恢复同批级联的关联与资产，较早单独删除的子项不恢复 |
 
 ### 项目关联（`dm.relation`）
 

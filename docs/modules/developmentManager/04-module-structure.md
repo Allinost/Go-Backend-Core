@@ -85,7 +85,7 @@ Go-Frontend-Core/src/
 
 ## 已知限制 / 待确认
 
-- `dm.project:restore` 权限点已播种，但项目恢复接口（`undelete`）规划在收尾阶段实现，暂未提供。
+- `dm.project:restore` 项目恢复接口已提供：`POST /projects/:id/restore`（`RestoreProjectTx` 在事务中恢复项目，并按 `deleted_at` 精确匹配级联恢复同一次删除的关联/资产；已启用项目幂等返回，恢复写审计）；前端项目台账已删除筛选下提供「恢复」按钮。
 - 部署资产的列表接口不分页（单项目内条目量级小），接入点支持按暴露范围/网络区域筛选；如需分页在 P7 统一补齐。
 - AI 生成器默认未注入（`Module.SetAIWriter` / `Service.SetAIWriter` 可接入 `services/ai.Manager`），此时 `engine=ai` 自动降级 `template`；接入后无需改任务流程。
 - 生成产物写入进程工作目录（`docs/projects/<项目 key>/`），部署时需保证服务对仓库目录有写权限；纯前端项目同样适用。

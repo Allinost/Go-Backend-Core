@@ -103,10 +103,13 @@ func (s *Service) GetItem(ctx context.Context, id string) (*ServiceItem, error) 
 	return item, err
 }
 
-// CreateItem 创建服务条目（校验名称唯一 + 类型存在）
+// CreateItem 创建服务条目（校验名称唯一 + 类型存在 + 端口范围）
 func (s *Service) CreateItem(ctx context.Context, req *CreateItemReq) (*ServiceItem, error) {
 	if req.Name == "" {
 		return nil, NewNavError(ErrParamNameRequired)
+	}
+	if err := validateItemPorts(req.IntranetPort, req.EasyTierPort); err != nil {
+		return nil, err
 	}
 	exists, err := s.repo.GetItemByName(ctx, req.Name)
 	if err != nil && err != sql.ErrNoRows {
@@ -121,8 +124,18 @@ func (s *Service) CreateItem(ctx context.Context, req *CreateItemReq) (*ServiceI
 	return s.repo.CreateItem(ctx, req)
 }
 
-// UpdateItem 更新服务条目（校验名称唯一 + 类型存在）
+// UpdateItem 更新服务条目（校验名称唯一 + 类型存在 + 端口范围）
 func (s *Service) UpdateItem(ctx context.Context, id string, req *UpdateItemReq) (*ServiceItem, error) {
+	intranetPort, easytierPort := req.IntranetPort, req.EasyTierPort
+	if req.ClearIntranetPort {
+		intranetPort = nil
+	}
+	if req.ClearEasyTierPort {
+		easytierPort = nil
+	}
+	if err := validateItemPorts(intranetPort, easytierPort); err != nil {
+		return nil, err
+	}
 	cur, err := s.repo.GetItem(ctx, id)
 	if err == sql.ErrNoRows {
 		return nil, NewNavError(ErrItemNotFound)
@@ -165,6 +178,17 @@ func (s *Service) DeleteItem(ctx context.Context, id string) error {
 		return err
 	}
 	return s.repo.DeleteItem(ctx, id)
+}
+
+// validateItemPorts 校验服务条目内网/EasyTier 端口，nil 表示留空，非空必须在 1-65535。
+func validateItemPorts(intranetPort, easytierPort *int) error {
+	if intranetPort != nil && (*intranetPort < 1 || *intranetPort > 65535) {
+		return NewNavError(ErrInvalidPort, "intranet_port")
+	}
+	if easytierPort != nil && (*easytierPort < 1 || *easytierPort > 65535) {
+		return NewNavError(ErrInvalidPort, "easytier_port")
+	}
+	return nil
 }
 
 // validateItemTypes 校验条目引用的类型名称均已在类型表中注册

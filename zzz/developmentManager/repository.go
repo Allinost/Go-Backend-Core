@@ -309,6 +309,36 @@ func (r *Repository) DeleteProjectTx(ctx context.Context, projectID int64, now t
 	return tx.Commit()
 }
 
+// RestoreProjectTx 在事务中恢复软删除项目，并仅恢复与项目同一删除批次的关联与资产。
+func (r *Repository) RestoreProjectTx(ctx context.Context, projectID int64, deletedAt, now time.Time, actor string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	res, err := execTx(ctx, tx,
+		"UPDATE "+tableProject+" SET deleted=false, deleted_at=NULL, updated_by=?, updated_at=? WHERE id=? AND deleted=true AND deleted_at=?",
+		actor, now, projectID, deletedAt)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return NewDevelopmentManagerError(ErrProjectNotFound)
+	}
+	if _, err := execTx(ctx, tx,
+		"UPDATE "+tableRelation+" SET deleted=false, deleted_at=NULL, updated_at=? WHERE deleted=true AND deleted_at=? AND (from_project_id=? OR to_project_id=?)",
+		now, deletedAt, projectID, projectID); err != nil {
+		return err
+	}
+	if _, err := execTx(ctx, tx,
+		"UPDATE "+tableAsset+" SET deleted=false, deleted_at=NULL, updated_at=? WHERE deleted=true AND deleted_at=? AND project_id=?",
+		now, deletedAt, projectID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // CascadeDeleteRelations 删除项目时级联标记其发出与收到的关联为已删除
 func (r *Repository) CascadeDeleteRelations(ctx context.Context, exec execer, projectID int64, now time.Time) error {
 	_, err := exec.ExecContext(ctx,

@@ -12432,6 +12432,31 @@ paths:
       summary: 新建需求
       tags:
       - developmentManager
+  /developmentmanager/projects/{id}/restore:
+    post:
+      parameters:
+      - description: 项目 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_developmentManager.Project'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 恢复项目
+      tags:
+      - developmentManager
   /developmentmanager/projects/{id}/tables:
     get:
       parameters:

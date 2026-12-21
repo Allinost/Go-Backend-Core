@@ -17,6 +17,7 @@ const (
 
 	// 参数错误 (41200-41299)
 	ErrParamNameRequired = 41200
+	ErrInvalidPort       = 41201
 )
 
 // errMsgs 错误码 → 中文消息映射
@@ -28,6 +29,7 @@ var errMsgs = map[int]string{
 	ErrTypeNameConflict:  "服务类型名称已存在",
 	ErrTypeInUse:         "该服务类型已被服务条目引用，无法删除",
 	ErrParamNameRequired: "名称不能为空",
+	ErrInvalidPort:       "端口 %s 必须在 1-65535 之间",
 }
 
 // NavError 业务错误，携带错误码和消息

@@ -623,6 +623,8 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-109 | 美食标签前端管理与资产页细节打磨 | 通过（本地 typecheck/build） | 美食店铺行增加「标签」弹窗，对接 `merchant-tags` CRUD，保存后刷新店铺 `pros/cons` 聚合；资产页副标题与导航分组统一，`embeddedTabs` 纳入 retirement。 |
 | WFO-BE-110 | IA 导入复核批量确认/忽略与 MCP 补全 | 通过（本地单测/构建/Swagger/前端）；PG 待网络 | 新增 `POST /zzz-ia/import/review/batch`（最多 200 行、去重、逐行结果、重复提示）；新增 7 个 `ia.import.review.*` MCP 动作，动作总数预计 140；前端 ImportReviewView 增加复选框/全选/批量操作与结果汇总；补 8 个 Swagger 路由注释与 `TestBatchReviewImportRowsValidation`。 |
 | WFO-BE-111 | FinanceHealth 储值卡到期/余额只读洞察与前端提示 | 通过（本地单测/构建/前端类型检查）；PG 待网络 | `food.stored_value_expiring` 检查 active、余额>0、30 天内到期或已过期储值卡，输出余额/到期日/剩余天数，不自动改余额状态；跳转 `/food?tab=stored`；美食页支持 `?tab=` 初始页签与临期/过期标签；FinanceHealth 跳转映射同步。 |
+| WFO-BE-112 | FinanceHealth 理财目标只读检查与服务导航端口校验 | 通过（本地单测/构建/前端类型检查）；PG 待网络 | 新增 `goals.target_overdue`/`goals.no_account_shares`（owner+主体成员隔离、只读提醒、不自动改目标）与 `goals` 分类、前端标签/跳转；ServiceNav `validateItemPorts` 校验 1-65535（Create/Update，错误码 41201）并补 `TestValidateItemPorts`。 |
+| WFO-BE-113 | 开发管理项目恢复接口与前端恢复入口 | 通过（本地构建/类型检查/Swagger）；PG 待网络 | 新增 `POST /zzz-developmentmanager/projects/:id/restore`（`dm.project:restore`）：事务恢复项目及同批次 `deleted_at` 关联/资产，已启用幂等，记录审计；前端台账恢复按钮；文档/Swagger 更新。 |
 
 ## 6. 缺陷记录
 

@@ -104,6 +104,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/projects/:id", need("dm.project", "read"), m.h.GetProject)
 	r.PUT("/projects/:id", need("dm.project", "update"), m.h.UpdateProject)
 	r.DELETE("/projects/:id", need("dm.project", "delete"), m.h.DeleteProject)
+	r.POST("/projects/:id/restore", need("dm.project", "restore"), m.h.RestoreProject)
 
 	// 项目关联
 	r.GET("/projects/:id/relations", need("dm.relation", "read"), m.h.ListRelations)
