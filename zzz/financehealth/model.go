@@ -17,6 +17,7 @@ const (
 	CategoryRetirement  = "retirement"
 	CategoryWellness    = "wellness"
 	CategoryGoals       = "goals"
+	CategoryRebalance   = "rebalance"
 	CategoryScheduler   = "scheduler"
 	CategoryAuth        = "auth"
 )

@@ -55,6 +55,7 @@ func builtinCheckers() []Checker {
 		checkerFunc{code: "wellness.insurance_coverage_gap", category: CategoryWellness, fn: checkWellnessInsuranceGap},
 		checkerFunc{code: "goals.target_overdue", category: CategoryGoals, fn: checkGoalsTargetOverdue},
 		checkerFunc{code: "goals.no_account_shares", category: CategoryGoals, fn: checkGoalsNoAccountShares},
+		checkerFunc{code: "rebalance.target_weight_invalid", category: CategoryRebalance, fn: checkRebalanceTargetWeights},
 		checkerFunc{code: "scheduler.last_run_failed", category: CategoryScheduler, adminOnly: true, fn: checkSchedulerFailed},
 		checkerFunc{code: "auth.api_key_expired", category: CategoryAuth, adminOnly: true, fn: checkAPIKeyExpired},
 		checkerFunc{code: "auth.api_key_expiring", category: CategoryAuth, adminOnly: true, fn: checkAPIKeyExpiring},
