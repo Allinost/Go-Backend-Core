@@ -535,7 +535,8 @@ func (s *Service) importRows(ctx context.Context, req *ImportTxReq, rows []csvRo
 		}
 
 		tradeAt := r.Date.Add(15 * time.Hour) // 统一记为当日 15:00
-		exists, derr := s.repo.TxTupleExists(ctx, req.AccountID, asset.ID, r.Type, tradeAt, round6(r.Shares), round6(r.Price))
+		amount := importRowAmount(r)
+		exists, derr := s.repo.TxTupleExists(ctx, req.AccountID, asset.ID, r.Type, tradeAt, round6(r.Shares), round6(r.Price), amount)
 		if derr != nil {
 			res.Failed++
 			res.Errors = append(res.Errors, fmt.Sprintf("第 %d 行: 查重失败 %v", r.Line, derr))
@@ -546,10 +547,6 @@ func (s *Service) importRows(ctx context.Context, req *ImportTxReq, rows []csvRo
 			continue
 		}
 
-		amount := r.Amount
-		if amount == 0 && r.Price > 0 {
-			amount = round4(r.Shares * r.Price)
-		}
 		if _, cerr := s.repo.CreateTransaction(ctx, &Transaction{
 			AccountID: req.AccountID, AssetID: asset.ID, TradeType: r.Type,
 			Shares: round6(r.Shares), Price: round6(r.Price), Amount: amount,
@@ -572,6 +569,48 @@ func (s *Service) importRows(ctx context.Context, req *ImportTxReq, rows []csvRo
 		}
 	}
 	return res, nil
+}
+
+func importRowAmount(r csvRow) float64 {
+	amount := r.Amount
+	if amount == 0 && r.Price > 0 {
+		amount = round4(r.Shares * r.Price)
+	}
+	return round4(amount)
+}
+
+// findOrCreateAssetTx 在事务内按 code+market 查找或创建标的；返回是否新建。
+func (s *Service) findOrCreateAssetTx(ctx context.Context, tx *sql.Tx, req *ImportTxReq, r csvRow) (*Asset, bool, error) {
+	a, err := s.repo.getAssetByCodeMarketTx(ctx, tx, r.Code, r.Market)
+	if err == nil {
+		return a, false, nil
+	}
+	if err != sql.ErrNoRows {
+		return nil, false, err
+	}
+	if !req.AutoCreate {
+		return nil, false, NewIAError(ErrAssetNotFound, "标的不存在且未开启 auto_create: %s.%s", r.Market, r.Code)
+	}
+	defType := req.DefaultType
+	if defType == "" {
+		defType = r.AssetType
+	}
+	if defType == "" {
+		defType = string(AssetTypeStock)
+	}
+	name := orDefault(r.Name, r.Code)
+	assetReq := &CreateAssetReq{
+		Code: r.Code, Name: name, AssetType: defType, Market: r.Market, Currency: "CNY",
+	}
+	if err := validateCreateAssetReq(assetReq); err != nil {
+		return nil, false, err
+	}
+	normalizeCreateAssetCanonical(assetReq)
+	created, isNew, err := s.repo.createAssetTx(ctx, tx, assetReq)
+	if err != nil {
+		return nil, false, err
+	}
+	return created, isNew, nil
 }
 
 // findOrCreateAsset 按 code+market 查找标的；auto_create 开启且不存在时创建。返回是否新建。

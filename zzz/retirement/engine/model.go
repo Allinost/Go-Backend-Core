@@ -455,13 +455,43 @@ type CurveMeta struct {
 }
 
 // InputHash 稳定输入哈希（map 键由 encoding/json 排序）。
-// 蒙特卡洛 paths/seed 属于模拟选项而非方案数据，不纳入 input_hash（可复现键为 input_hash + engine_version + seed）。
+// 仅哈希归一化后的稳定业务输入：排除数据源/缺口告警等随抓取时点变化的信息、
+// 蒙特卡洛 paths/seed 等模拟选项以及由场景派生的简化模型标记；
+// 日期统一为年月口径，避免等价的 YYYY-MM / YYYY-MM-DD 输入产生不同哈希。
 func InputHash(in SimulationInput) string {
-	cp := in
-	cp.MonteCarlo = MonteCarloConfig{}
+	base := cloneInput(in)
+	stripVolatileHashFields(&base)
+	cp := cloneInput(base)
+	if normalized, err := normalizeInput(cp); err == nil {
+		cp = normalized
+	} else {
+		cp = base
+	}
+	stripVolatileHashFields(&cp)
+	cp.BaseDate = normalizeHashMonth(cp.BaseDate)
+	cp.BirthDate = normalizeHashMonth(cp.BirthDate)
+	cp.PlannedTransitionDate = normalizeHashMonth(cp.PlannedTransitionDate)
+	cp.PlannedFullRetirementDate = normalizeHashMonth(cp.PlannedFullRetirementDate)
 	b, _ := json.Marshal(cp)
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
+}
+
+func stripVolatileHashFields(in *SimulationInput) {
+	in.MonteCarlo = MonteCarloConfig{}
+	in.DataSources = nil
+	in.DataGaps = nil
+	in.SimplifiedReturnModel = false
+}
+
+func normalizeHashMonth(value string) string {
+	if value == "" {
+		return ""
+	}
+	if ym, err := parseMonth(value); err == nil {
+		return formatYearMonth(ym)
+	}
+	return value
 }
 
 // NormalizeInput 暴露统一校验/归一化入口，供 service 校验配置与子资源配置。

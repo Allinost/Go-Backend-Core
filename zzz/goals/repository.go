@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -178,12 +179,92 @@ func (r *Repository) ListShares(ctx context.Context, goalID int64) ([]GoalAccoun
 	return items, rows.Err()
 }
 
+// ReplaceShares 在事务内锁定目标与关联账户后校验跨目标份额合计并替换份额，避免并发 TOCTOU 超配。
 func (r *Repository) ReplaceShares(ctx context.Context, goalID int64, items []GoalShareItem) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	var lockedGoalID int64
+	if err = tx.QueryRowContext(ctx, dbutil.Rebind(`SELECT id FROM `+tableGoals+` WHERE id = ? AND deleted = false FOR UPDATE`), goalID).Scan(&lockedGoalID); err != nil {
+		if err == sql.ErrNoRows {
+			return newErr(ErrGoalNotFound, "理财目标不存在")
+		}
+		return err
+	}
+	type shareAccountLock struct {
+		kind    string
+		account string
+		numeric int64
+	}
+	locks := make([]shareAccountLock, 0, len(items))
+	seenLock := make(map[string]bool, len(items))
+	for _, item := range items {
+		key := item.AccountKind + "|" + item.AccountID
+		if seenLock[key] {
+			continue
+		}
+		seenLock[key] = true
+		lock := shareAccountLock{kind: item.AccountKind, account: item.AccountID}
+		if item.AccountKind == AccountKindAsset {
+			id, perr := strconv.ParseInt(item.AccountID, 10, 64)
+			if perr != nil || id <= 0 {
+				return newErr(ErrAccountNotFound, "资产账户不存在")
+			}
+			lock.numeric = id
+		}
+		locks = append(locks, lock)
+	}
+	sort.Slice(locks, func(i, j int) bool {
+		if locks[i].kind != locks[j].kind {
+			return locks[i].kind < locks[j].kind
+		}
+		if locks[i].kind == AccountKindAsset {
+			return locks[i].numeric < locks[j].numeric
+		}
+		return locks[i].account < locks[j].account
+	})
+	for _, lock := range locks {
+		switch lock.kind {
+		case AccountKindAsset:
+			var id int64
+			err = tx.QueryRowContext(ctx, dbutil.Rebind(`SELECT id FROM zzz_asset_account WHERE id = ? AND deleted = false FOR UPDATE`), lock.numeric).Scan(&id)
+			if err == sql.ErrNoRows {
+				return newErr(ErrAccountNotFound, "资产账户不存在")
+			}
+			if err != nil {
+				return err
+			}
+		case AccountKindIA:
+			var id string
+			err = tx.QueryRowContext(ctx, dbutil.Rebind(`SELECT id FROM zzz_ia_accounts WHERE id = ? FOR UPDATE`), lock.account).Scan(&id)
+			if err == sql.ErrNoRows {
+				return newErr(ErrAccountNotFound, "投资分析账户不存在")
+			}
+			if err != nil {
+				return err
+			}
+		default:
+			return newErr(ErrInvalidAccountKind, "账户类型仅支持 asset 或 ia")
+		}
+	}
+	for _, item := range items {
+		var otherTotal float64
+		err = tx.QueryRowContext(ctx, dbutil.Rebind(fmt.Sprintf(`SELECT COALESCE(SUM(s.share_percent), 0)
+			FROM %s s JOIN %s g ON g.id = s.goal_id AND g.deleted = false
+			WHERE s.account_kind = ? AND s.account_id = ? AND s.goal_id <> ?`, tableShares, tableGoals)),
+			item.AccountKind, item.AccountID, goalID).Scan(&otherTotal)
+		if err != nil {
+			return err
+		}
+		if otherTotal+item.SharePercent > 100.0001 {
+			// 不返回其他目标的份额合计，避免向当前调用者泄露其他目标数据。
+			return newErrDetail(ErrShareExceeded,
+				"账户 %s 在其他目标的已分配份额与本次 %.2f%% 合计将超过 100%%，请先调整其他目标份额",
+				item.AccountID, item.SharePercent)
+		}
+	}
 	if _, err = tx.ExecContext(ctx, dbutil.Rebind(fmt.Sprintf(`DELETE FROM %s WHERE goal_id = ?`, tableShares)), goalID); err != nil {
 		return err
 	}
@@ -234,26 +315,175 @@ type GoalAccountInfo struct {
 	Name        string
 	Currency    string
 	Balance     float64
+	SubjectID   *int64
 }
 
 func (r *Repository) GetAssetAccountForGoal(ctx context.Context, id int64) (*GoalAccountInfo, error) {
-	info := &GoalAccountInfo{AccountKind: AccountKindAsset, AccountID: strconv.FormatInt(id, 10)}
-	err := r.queryRow(ctx, `SELECT name, COALESCE(currency, 'CNY'), COALESCE(balance, 0)
-		FROM zzz_asset_account WHERE id = ? AND deleted = false`, id).Scan(&info.Name, &info.Currency, &info.Balance)
-	if err != nil {
+	return scanGoalAccountInfo(r.queryRow(ctx, `SELECT name, COALESCE(currency, 'CNY'), COALESCE(balance, 0), subject_id
+		FROM zzz_asset_account WHERE id = ? AND deleted = false`, id), AccountKindAsset, strconv.FormatInt(id, 10))
+}
+
+func (r *Repository) GetIAAccountForGoal(ctx context.Context, id string) (*GoalAccountInfo, error) {
+	return scanGoalAccountInfo(r.queryRow(ctx, `SELECT name, COALESCE(currency, 'CNY'), 0, subject_id
+		FROM zzz_ia_accounts WHERE id = ?`, id), AccountKindIA, id)
+}
+
+func scanGoalAccountInfo(row *sql.Row, kind, accountID string) (*GoalAccountInfo, error) {
+	info := &GoalAccountInfo{AccountKind: kind, AccountID: accountID}
+	var subjectID sql.NullInt64
+	if err := row.Scan(&info.Name, &info.Currency, &info.Balance, &subjectID); err != nil {
 		return nil, err
+	}
+	if subjectID.Valid {
+		v := subjectID.Int64
+		info.SubjectID = &v
 	}
 	return info, nil
 }
 
-func (r *Repository) GetIAAccountForGoal(ctx context.Context, id string) (*GoalAccountInfo, error) {
-	info := &GoalAccountInfo{AccountKind: AccountKindIA, AccountID: id}
-	err := r.queryRow(ctx, `SELECT name, COALESCE(currency, 'CNY') FROM zzz_ia_accounts WHERE id = ?`, id).
-		Scan(&info.Name, &info.Currency)
+// ListSharesByGoals 批量读取多个目标的账户份额，按目标与账户排序。
+func (r *Repository) ListSharesByGoals(ctx context.Context, goalIDs []int64) (map[int64][]GoalAccountShare, error) {
+	out := make(map[int64][]GoalAccountShare, len(goalIDs))
+	if len(goalIDs) == 0 {
+		return out, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(goalIDs)), ",")
+	args := make([]any, len(goalIDs))
+	for i, id := range goalIDs {
+		args[i] = id
+	}
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE goal_id IN (%s)
+		ORDER BY goal_id ASC, account_kind ASC, account_id ASC`, shareColumns, tableShares, placeholders), args...)
 	if err != nil {
 		return nil, err
 	}
-	return info, nil
+	defer rows.Close()
+	for rows.Next() {
+		var s GoalAccountShare
+		if err := rows.Scan(&s.ID, &s.GoalID, &s.AccountKind, &s.AccountID, &s.SharePercent,
+			&s.CreatedAt, &s.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out[s.GoalID] = append(out[s.GoalID], s)
+	}
+	return out, rows.Err()
+}
+
+// GetAssetAccountsByIDs 批量读取未删除资产账户的基础信息与余额。
+func (r *Repository) GetAssetAccountsByIDs(ctx context.Context, ids []int64) (map[int64]*GoalAccountInfo, error) {
+	out := make(map[int64]*GoalAccountInfo, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT id, name, COALESCE(currency, 'CNY'), COALESCE(balance, 0)
+		FROM zzz_asset_account WHERE deleted = false AND id IN (%s)`, placeholders), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		info := &GoalAccountInfo{AccountKind: AccountKindAsset}
+		if err := rows.Scan(&id, &info.Name, &info.Currency, &info.Balance); err != nil {
+			return nil, err
+		}
+		info.AccountID = strconv.FormatInt(id, 10)
+		out[id] = info
+	}
+	return out, rows.Err()
+}
+
+// GetIAAccountsByIDs 批量读取投资分析账户基础信息。
+func (r *Repository) GetIAAccountsByIDs(ctx context.Context, ids []string) (map[string]*GoalAccountInfo, error) {
+	out := make(map[string]*GoalAccountInfo, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	rows, err := r.query(ctx, fmt.Sprintf(`SELECT id, name, COALESCE(currency, 'CNY')
+		FROM zzz_ia_accounts WHERE id IN (%s)`, placeholders), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		info := &GoalAccountInfo{AccountKind: AccountKindIA}
+		if err := rows.Scan(&id, &info.Name, &info.Currency); err != nil {
+			return nil, err
+		}
+		info.AccountID = id
+		out[id] = info
+	}
+	return out, rows.Err()
+}
+
+// IAAccountValuesByCurrencyBatch 批量返回投资分析账户各币种持仓市值 + 现金余额（原币口径）。
+func (r *Repository) IAAccountValuesByCurrencyBatch(ctx context.Context, accountIDs []string) (map[string]map[string]float64, error) {
+	out := make(map[string]map[string]float64, len(accountIDs))
+	if len(accountIDs) == 0 {
+		return out, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(accountIDs)), ",")
+	args := make([]any, len(accountIDs))
+	for i, id := range accountIDs {
+		args[i] = id
+	}
+	add := func(accountID, ccy string, val float64) {
+		values, ok := out[accountID]
+		if !ok {
+			values = map[string]float64{}
+			out[accountID] = values
+		}
+		values[strings.ToUpper(ccy)] += val
+	}
+	posRows, err := r.query(ctx, fmt.Sprintf(`SELECT account_id, currency, COALESCE(SUM(shares * CASE
+			WHEN COALESCE(last_price, 0) > 0 THEN last_price ELSE COALESCE(avg_cost, 0) END), 0)
+		FROM zzz_ia_positions WHERE account_id IN (%s) AND status = 'holding'
+		GROUP BY account_id, currency`, placeholders), args...)
+	if err != nil {
+		return nil, err
+	}
+	for posRows.Next() {
+		var accountID, ccy string
+		var val float64
+		if err := posRows.Scan(&accountID, &ccy, &val); err != nil {
+			posRows.Close()
+			return nil, err
+		}
+		add(accountID, ccy, val)
+	}
+	if err := posRows.Err(); err != nil {
+		posRows.Close()
+		return nil, err
+	}
+	posRows.Close()
+
+	cashRows, err := r.query(ctx, fmt.Sprintf(`SELECT account_id, currency, COALESCE(SUM(CASE
+			WHEN flow_type IN ('deposit', 'transfer_in') THEN amount ELSE -amount END), 0)
+		FROM zzz_ia_cash_flows WHERE account_id IN (%s) GROUP BY account_id, currency`, placeholders), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer cashRows.Close()
+	for cashRows.Next() {
+		var accountID, ccy string
+		var val float64
+		if err := cashRows.Scan(&accountID, &ccy, &val); err != nil {
+			return nil, err
+		}
+		add(accountID, ccy, val)
+	}
+	return out, cashRows.Err()
 }
 
 // AssetFxRatesToCNY 返回资产模块各币种最新汇率：1 单位币种 = rate_to_cny CNY。

@@ -512,8 +512,13 @@ func (r *Repository) CreateValuation(ctx context.Context, v *Valuation) (*Valuat
 // ---------- 流水 ----------
 
 func (r *Repository) ListLedger(ctx context.Context, req *ListLedgerReq) ([]Ledger, bool, int, error) {
+	return r.ListLedgerScoped(ctx, req, nil, false)
+}
+
+// ListLedgerScoped 按允许账户 ID 过滤流水；restricted=false 时保持全量。
+func (r *Repository) ListLedgerScoped(ctx context.Context, req *ListLedgerReq, accountIDs []int64, restricted bool) ([]Ledger, bool, int, error) {
 	req.Normalize()
-	where, args := ledgerWhere(req)
+	where, args := ledgerWhereScoped(req, accountIDs, restricted)
 	var total int
 	if err := r.queryRow(ctx, "SELECT COUNT(*) FROM "+tableLedger+" WHERE "+where, args...).Scan(&total); err != nil {
 		return nil, false, 0, err
@@ -540,7 +545,12 @@ func (r *Repository) ListLedger(ctx context.Context, req *ListLedgerReq) ([]Ledg
 }
 
 func (r *Repository) ExportLedger(ctx context.Context, req *ListLedgerReq) ([]Ledger, error) {
-	where, args := ledgerWhere(req)
+	return r.ExportLedgerScoped(ctx, req, nil, false)
+}
+
+// ExportLedgerScoped 按允许账户 ID 过滤导出流水。
+func (r *Repository) ExportLedgerScoped(ctx context.Context, req *ListLedgerReq, accountIDs []int64, restricted bool) ([]Ledger, error) {
+	where, args := ledgerWhereScoped(req, accountIDs, restricted)
 	rows, err := r.query(ctx, "SELECT "+ledgerColumns+" FROM "+tableLedger+" WHERE "+where+
 		" ORDER BY occurred_at DESC, id DESC", args...)
 	if err != nil {
@@ -559,6 +569,10 @@ func (r *Repository) ExportLedger(ctx context.Context, req *ListLedgerReq) ([]Le
 }
 
 func ledgerWhere(req *ListLedgerReq) (string, []any) {
+	return ledgerWhereScoped(req, nil, false)
+}
+
+func ledgerWhereScoped(req *ListLedgerReq, accountIDs []int64, restricted bool) (string, []any) {
 	conditions := []string{"1=1"}
 	args := []any{}
 	if req.From != "" {
@@ -588,6 +602,17 @@ func ledgerWhere(req *ListLedgerReq) (string, []any) {
 	if kw := strings.TrimSpace(req.Keyword); kw != "" {
 		conditions = append(conditions, "note ILIKE ?")
 		args = append(args, "%"+kw+"%")
+	}
+	if restricted {
+		if len(accountIDs) == 0 {
+			conditions = append(conditions, "account_id IS NULL")
+		} else {
+			placeholders := strings.TrimSuffix(strings.Repeat("?,", len(accountIDs)), ",")
+			conditions = append(conditions, "(account_id IS NULL OR account_id IN ("+placeholders+"))")
+			for _, id := range accountIDs {
+				args = append(args, id)
+			}
+		}
 	}
 	return strings.Join(conditions, " AND "), args
 }

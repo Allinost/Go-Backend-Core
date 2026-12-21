@@ -279,7 +279,7 @@ func (h *Handler) ApplyRulesToJournal(c *gin.Context) {
 	if !ok {
 		return
 	}
-	item, err := h.svc.ApplyRulesToJournal(c.Request.Context(), id)
+	item, err := h.svc.ApplyRulesToJournalScoped(c.Request.Context(), id, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return

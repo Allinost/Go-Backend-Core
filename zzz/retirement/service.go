@@ -1514,18 +1514,32 @@ type ExportJSONResp struct {
 	Simulation        *engine.SimulationResult `json:"simulation"`
 }
 
+// simulateForExport 复用与默认 simulate 一致的模拟选项（含默认蒙特卡洛），
+// 避免导出跳过 MC 导致 risk_gate 恒失败，并保持导出与模拟的风控语义一致。
+func (s *Service) simulateForExport(ctx context.Context, detail *PlanDetail, scope AccessScope) (*engine.SimulationResult, error) {
+	in, warnings, err := s.BuildSimulationInput(ctx, detail, scope)
+	if err != nil {
+		return nil, err
+	}
+	mcCfg := s.buildMonteCarloConfig(in, nil)
+	in.MonteCarlo = mcCfg
+	opts := engine.Options{IncludeCurve: true, IncludeMC: mcCfg.Enabled, MCConfig: &mcCfg, SkipSensitivity: true}
+	res, err := engine.SimulatePlan(ctx, in, opts)
+	if err != nil {
+		return nil, err
+	}
+	if len(warnings) > 0 {
+		res.Warnings = dedupeStrings(append(res.Warnings, warnings...))
+	}
+	return res, nil
+}
+
 func (s *Service) ExportJSON(ctx context.Context, planID int64, scope AccessScope) (*ExportJSONResp, error) {
 	detail, err := s.GetPlan(ctx, planID, scope)
 	if err != nil {
 		return nil, err
 	}
-	in, _, err := s.BuildSimulationInput(ctx, detail, scope)
-	if err != nil {
-		return nil, err
-	}
-	cfg := engine.DefaultMonteCarloConfig()
-	cfg.Enabled = false
-	res, err := engine.SimulatePlan(ctx, in, engine.Options{IncludeCurve: true, IncludeMC: false, SkipSensitivity: true})
+	res, err := s.simulateForExport(ctx, detail, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -1540,11 +1554,7 @@ func (s *Service) ExportCSV(ctx context.Context, planID int64, scope AccessScope
 	if err != nil {
 		return nil, "", err
 	}
-	in, _, err := s.BuildSimulationInput(ctx, detail, scope)
-	if err != nil {
-		return nil, "", err
-	}
-	res, err := engine.SimulatePlan(ctx, in, engine.Options{IncludeCurve: true, IncludeMC: false, SkipSensitivity: true})
+	res, err := s.simulateForExport(ctx, detail, scope)
 	if err != nil {
 		return nil, "", err
 	}

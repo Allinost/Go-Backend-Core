@@ -1,6 +1,9 @@
 package food
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestApplyStoredValueTxn(t *testing.T) {
 	cases := []struct {
@@ -45,5 +48,28 @@ func TestApplyStoredValueTxn(t *testing.T) {
 				t.Fatalf("got balance=%v principal=%v bonus=%v, want %v/%v/%v", bal, prin, bonus, tc.wantBal, tc.wantPrin, tc.wantBonus)
 			}
 		})
+	}
+}
+
+func TestNormalizeStoredValueStatus(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"active", StoredValueStatusActive},
+		{" ACTIVE ", StoredValueStatusActive},
+		{"inactive", StoredValueStatusInactive},
+	} {
+		got, err := normalizeStoredValueStatus(tc.in)
+		if err != nil || got != tc.want {
+			t.Fatalf("normalizeStoredValueStatus(%q) = %q, %v; want %q", tc.in, got, err, tc.want)
+		}
+	}
+	for _, bad := range []string{"", "disabled", "frozen"} {
+		if _, err := normalizeStoredValueStatus(bad); err == nil {
+			t.Fatalf("expected error for status %q", bad)
+		} else {
+			var fe *FoodError
+			if !errors.As(err, &fe) || fe.Code != ErrParam {
+				t.Fatalf("expected ErrParam for status %q, got %v", bad, err)
+			}
+		}
 	}
 }

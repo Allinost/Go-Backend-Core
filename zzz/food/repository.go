@@ -759,20 +759,72 @@ func (r *Repository) CreateStoredValue(ctx context.Context, s *StoredValue, acto
 	return r.GetStoredValue(ctx, id)
 }
 
-func (r *Repository) UpdateStoredValue(ctx context.Context, s *StoredValue, actor string) error {
-	res, err := r.exec(ctx, `UPDATE `+tableStoredValue+`
+// UpdateStoredValue 在同一事务内锁定储值卡、应用字段修改、按余额差额写入 adjust 流水并同步关联资产条目余额。
+func (r *Repository) UpdateStoredValue(ctx context.Context, id int64, actor string, apply func(*StoredValue) error) (*StoredValue, *StoredValueTxn, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback()
+
+	var lockedID int64
+	if err := tx.QueryRowContext(ctx, dbutil.Rebind(`SELECT id FROM `+tableStoredValue+` WHERE id = ? AND deleted = false FOR UPDATE`), id).Scan(&lockedID); err != nil {
+		return nil, nil, err
+	}
+	cur, err := scanStoredValue(tx.QueryRowContext(ctx, dbutil.Rebind("SELECT "+storedValueSelect+" WHERE s.id = ?"), id))
+	if err != nil {
+		return nil, nil, err
+	}
+	oldBalance := round2(cur.Balance)
+	if err := apply(cur); err != nil {
+		return nil, nil, err
+	}
+	cur.Balance = round2(cur.Balance)
+	cur.Principal = round2(cur.Principal)
+	cur.Bonus = round2(cur.Bonus)
+	cur.Status = strings.ToLower(strings.TrimSpace(cur.Status))
+	res, err := tx.ExecContext(ctx, dbutil.Rebind(`UPDATE `+tableStoredValue+`
 		SET branch_id = ?, card_name = ?, balance = ?, principal = ?, bonus = ?, currency = ?, expire_at = ?,
 		    status = ?, note = ?, updated_by = ?, updated_at = now()
-		WHERE id = ? AND deleted = false`,
-		s.BranchID, s.CardName, s.Balance, s.Principal, s.Bonus, s.Currency, s.ExpireAt,
-		s.Status, s.Note, actor, s.ID)
+		WHERE id = ? AND deleted = false`),
+		cur.BranchID, cur.CardName, cur.Balance, cur.Principal, cur.Bonus, cur.Currency, cur.ExpireAt,
+		cur.Status, cur.Note, actor, id)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return sql.ErrNoRows
+		return nil, nil, sql.ErrNoRows
 	}
-	return nil
+	delta := round2(cur.Balance - oldBalance)
+	var txn *StoredValueTxn
+	if delta != 0 {
+		newBalance, _, _, aerr := applyStoredValueTxn(oldBalance, cur.Principal, cur.Bonus, StoredTxnAdjust, delta)
+		if aerr != nil {
+			return nil, nil, aerr
+		}
+		if newBalance != cur.Balance {
+			return nil, nil, newFoodErrorDetail(ErrParam, "储值卡余额调整结果不一致")
+		}
+		occurredAt := time.Now()
+		note := "编辑储值卡调整余额"
+		var txnID int64
+		if err := tx.QueryRowContext(ctx, dbutil.Rebind(`INSERT INTO `+tableStoredTxn+`
+			(card_id, txn_type, amount, balance_after, occurred_at, note) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`),
+			id, StoredTxnAdjust, delta, cur.Balance, occurredAt, note).Scan(&txnID); err != nil {
+			return nil, nil, err
+		}
+		txn = &StoredValueTxn{
+			ID: txnID, CardID: id, TxnType: StoredTxnAdjust, Amount: delta,
+			BalanceAfter: cur.Balance, OccurredAt: occurredAt, Note: note, CreatedAt: time.Now(),
+		}
+	}
+	if _, err := tx.ExecContext(ctx, dbutil.Rebind(`UPDATE zzz_asset_item SET balance = ?, updated_at = now() WHERE food_card_id = ? AND deleted = false`), cur.Balance, id); err != nil {
+		return nil, nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	return cur, txn, nil
 }
 
 func (r *Repository) DeleteStoredValue(ctx context.Context, id int64) error {

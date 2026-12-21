@@ -25,7 +25,7 @@ func (h *Handler) ListJournals(c *gin.Context) {
 		response.ParamErr(c, err.Error())
 		return
 	}
-	items, hasMore, total, err := h.svc.ListJournals(c.Request.Context(), &req)
+	items, hasMore, total, err := h.svc.ListJournalsScoped(c.Request.Context(), &req, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -47,7 +47,7 @@ func (h *Handler) CreateJournal(c *gin.Context) {
 		response.ParamErr(c, "参数错误: "+err.Error())
 		return
 	}
-	item, err := h.svc.CreateJournal(c.Request.Context(), &req, actorName(c))
+	item, err := h.svc.CreateJournalScoped(c.Request.Context(), &req, actorName(c), h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -67,7 +67,7 @@ func (h *Handler) GetJournal(c *gin.Context) {
 	if !ok {
 		return
 	}
-	item, err := h.svc.GetJournal(c.Request.Context(), id)
+	item, err := h.svc.GetJournalScoped(c.Request.Context(), id, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -89,7 +89,7 @@ func (h *Handler) CreateTransfer(c *gin.Context) {
 		response.ParamErr(c, "参数错误: "+err.Error())
 		return
 	}
-	item, err := h.svc.CreateTransfer(c.Request.Context(), &req, actorName(c))
+	item, err := h.svc.CreateTransferScoped(c.Request.Context(), &req, actorName(c), h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -113,7 +113,7 @@ func (h *Handler) CreateRefund(c *gin.Context) {
 	}
 	var req RefundReq
 	_ = c.ShouldBindJSON(&req)
-	item, err := h.svc.CreateRefund(c.Request.Context(), id, &req, actorName(c))
+	item, err := h.svc.CreateRefundScoped(c.Request.Context(), id, &req, actorName(c), h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -139,7 +139,7 @@ func (h *Handler) TrashJournal(c *gin.Context) {
 		Reason string `json:"reason"`
 	}
 	_ = c.ShouldBindJSON(&body)
-	if err := h.svc.TrashJournal(c.Request.Context(), id, actorName(c), body.Reason); err != nil {
+	if err := h.svc.TrashJournalScoped(c.Request.Context(), id, actorName(c), body.Reason, h.scope(c)); err != nil {
 		h.fail(c, err)
 		return
 	}
@@ -153,7 +153,7 @@ func (h *Handler) TrashJournal(c *gin.Context) {
 // @Success      200  {object}  response.Response{data=[]TrashEntry}
 // @Router       /zzz-asset/journals/trash [get]
 func (h *Handler) ListTrash(c *gin.Context) {
-	items, err := h.svc.ListTrash(c.Request.Context())
+	items, err := h.svc.ListTrashScoped(c.Request.Context(), h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -173,7 +173,7 @@ func (h *Handler) RestoreJournal(c *gin.Context) {
 	if !ok {
 		return
 	}
-	item, err := h.svc.RestoreJournal(c.Request.Context(), id)
+	item, err := h.svc.RestoreJournalScoped(c.Request.Context(), id, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -203,7 +203,7 @@ func (h *Handler) PurgeTrash(c *gin.Context) {
 // @Success      200  {object}  response.Response
 // @Router       /zzz-asset/journals/reconciliation [get]
 func (h *Handler) JournalReconciliation(c *gin.Context) {
-	rows, err := h.svc.JournalReconciliation(c.Request.Context())
+	rows, err := h.svc.JournalReconciliationScoped(c.Request.Context(), h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -222,7 +222,7 @@ func (h *Handler) JournalReconciliation(c *gin.Context) {
 func (h *Handler) MonthlyJournalBill(c *gin.Context) {
 	year, _ := strconv.Atoi(c.Query("year"))
 	month, _ := strconv.Atoi(c.Query("month"))
-	item, err := h.svc.MonthlyJournalBill(c.Request.Context(), year, month)
+	item, err := h.svc.MonthlyJournalBillScoped(c.Request.Context(), year, month, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return

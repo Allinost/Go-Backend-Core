@@ -74,6 +74,9 @@ func TestNormalizeDataRejectsInvalid(t *testing.T) {
 		{PublicBaseURL: "ftp://example.com"},
 		{PublicBaseURL: "not-a-url"},
 		{FrontendAPIBase: "ftp://example.com"},
+		{FrontendAPIBase: "//evil.example.com"},
+		{FrontendAPIBase: `/\evil.example.com`},
+		{FrontendAPIBase: `/api\v1`},
 		{BrowserURL: "ftp://chrome"},
 		{N8nURL: "javascript:alert(1)"},
 	}
@@ -93,6 +96,15 @@ func TestNormalizeURL(t *testing.T) {
 	}
 	if got, err := normalizeURL(" wss://example.com/ ", true, "ws", "wss"); err != nil || got != "wss://example.com" {
 		t.Errorf("wss 地址异常：%q / %v", got, err)
+	}
+	for _, raw := range []string{
+		"https://user@example.com",
+		"https://user:pass@example.com",
+		"ws://admin:secret@example.com",
+	} {
+		if _, err := normalizeURL(raw, false, "http", "https", "ws", "wss"); err == nil {
+			t.Errorf("包含 userinfo 的地址应拒绝：%q", raw)
+		}
 	}
 }
 

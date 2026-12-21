@@ -307,21 +307,28 @@ func isDigitStr(s string) bool {
 }
 
 // CreateAsset 创建标的
-func (s *Service) CreateAsset(ctx context.Context, req *CreateAssetReq) (*Asset, error) {
+func validateCreateAssetReq(req *CreateAssetReq) error {
 	if !validAssetTypes[req.AssetType] {
-		return nil, NewIAError(ErrInvalidAssetType)
+		return NewIAError(ErrInvalidAssetType)
 	}
 	if !validMarkets[req.Market] {
-		return nil, NewIAError(ErrInvalidMarket)
+		return NewIAError(ErrInvalidMarket)
 	}
 	if req.Currency != "" && !validCurrency(req.Currency) {
-		return nil, NewIAError(ErrInvalidCurrencyCode)
+		return NewIAError(ErrInvalidCurrencyCode)
 	}
 	if req.StartDate != "" && !isDateStr(req.StartDate) {
-		return nil, NewIAError(ErrInvalidDate)
+		return NewIAError(ErrInvalidDate)
 	}
 	if req.MaturityDate != "" && !isDateStr(req.MaturityDate) {
-		return nil, NewIAError(ErrInvalidDate)
+		return NewIAError(ErrInvalidDate)
+	}
+	return nil
+}
+
+func (s *Service) CreateAsset(ctx context.Context, req *CreateAssetReq) (*Asset, error) {
+	if err := validateCreateAssetReq(req); err != nil {
+		return nil, err
 	}
 	dup, err := s.repo.AssetExistsByCode(ctx, req.Code, req.Market)
 	if err != nil {

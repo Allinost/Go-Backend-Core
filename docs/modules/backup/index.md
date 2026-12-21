@@ -77,7 +77,9 @@
 
 ### 2.3 恢复 dry-run 校验项
 
-- manifest `schema_version` 必须为 `backup-export/v1`；`data_key` 必填。
+- `manifest_key` 必须严格匹配 `backup/exports/<job_id>/manifest.json`（正整数 job_id，拒绝路径穿越、反斜杠、查询串等），`data_key` 同样限制为 `backup/exports/<job_id>/data.json`。
+- manifest `schema_version` 必须为 `backup-export/v1`；`data_key` 必填；`modules`、`module_summaries` 与 `tables` 的模块清单/表清单/行数/校验和必须一致。
+- 对象下载设置大小上限：manifest 4 MiB、归档 1 GiB，超限直接失败，避免无界读取。
 - 下载归档后校验大小与 `archive_sha256`（加密备份先对密文校验）；失败直接报错并记录 failed 任务。
 - 加密备份（`encrypted=true`）必须提供 `password`：缺少密码返回参数错误；密码错误/密文篡改/盐非法返回 manifest 无效并记录 failed 任务；解密后按明文校验表数据。
 - 解析归档并逐表校验：表存在、行数一致、单表 SHA256 一致、归档不含未声明表、汇总一致。

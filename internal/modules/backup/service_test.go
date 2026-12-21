@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -407,4 +408,108 @@ func TestExportAllModulesAndJobList(t *testing.T) {
 	require.Equal(t, job.ID, list.Items[0].ID)
 	_, err = svc.GetJob(ctx, 999)
 	require.True(t, errors.Is(err, ErrJobNotFound))
+}
+
+func TestDryRunRejectsInvalidManifestKey(t *testing.T) {
+	ctx := context.Background()
+	svc := NewService(chattyAdapter(), storage.NewMemoryStore(), newMemoryJobStore())
+	invalidKeys := []string{
+		"backup/exports/1/data.json",
+		"backup/exports/0/manifest.json",
+		"backup/exports/01/manifest.json",
+		"backup/exports/1/../manifest.json",
+		"../secrets/manifest.json",
+		"/backup/exports/1/manifest.json",
+		`backup\exports\1\manifest.json`,
+		"backup/exports/1/manifest.json?x=1",
+		"other/exports/1/manifest.json",
+	}
+	for _, key := range invalidKeys {
+		_, err := svc.DryRunRestore(ctx, &RestoreDryRunReq{ManifestKey: key}, "tester")
+		require.Error(t, err, key)
+		require.True(t, errors.Is(err, ErrInvalidRequest), key)
+		require.Contains(t, err.Error(), "backup/exports/<job_id>/manifest.json")
+	}
+	list, err := svc.ListJobs(ctx, &JobFilter{})
+	require.NoError(t, err)
+	require.Zero(t, list.Total, "非法 manifest_key 不应创建任务记录")
+}
+
+func TestDryRunRejectsInconsistentManifest(t *testing.T) {
+	ctx := context.Background()
+	db := chattyAdapter()
+	store := storage.NewMemoryStore()
+	svc := NewService(db, store, newMemoryJobStore())
+	job, err := svc.CreateExportJob(ctx, &ExportReq{Modules: []string{"asset", "auth"}}, "tester")
+	require.NoError(t, err)
+	require.NoError(t, svc.ExecuteJob(ctx, job.ID))
+	saved, err := svc.GetJob(ctx, job.ID)
+	require.NoError(t, err)
+	original, err := svc.downloadObject(ctx, saved.ManifestKey)
+	require.NoError(t, err)
+
+	cases := []struct {
+		name   string
+		mutate func(m *ExportManifest)
+	}{
+		{"modules 缺少模块", func(m *ExportManifest) { m.Modules = []string{"asset"} }},
+		{"modules 顺序不一致", func(m *ExportManifest) { m.Modules = []string{"auth", "asset"} }},
+		{"summary 行数不一致", func(m *ExportManifest) { m.ModuleSummaries[0].RowCount++ }},
+		{"summary 校验和不一致", func(m *ExportManifest) { m.ModuleSummaries[0].SHA256 = strings.Repeat("0", 64) }},
+		{"summary 表清单不一致", func(m *ExportManifest) { m.ModuleSummaries[0].Tables = []string{"users"} }},
+		{"summary 数量不一致", func(m *ExportManifest) { m.ModuleSummaries = m.ModuleSummaries[:1] }},
+		{"summary 重复模块", func(m *ExportManifest) { m.ModuleSummaries[1] = m.ModuleSummaries[0] }},
+		{"data_key 非备份对象键", func(m *ExportManifest) { m.DataKey = "../live/data.json" }},
+	}
+	for i, tc := range cases {
+		var manifest ExportManifest
+		require.NoError(t, json.Unmarshal(original, &manifest))
+		tc.mutate(&manifest)
+		raw, err := json.Marshal(&manifest)
+		require.NoError(t, err)
+		key := fmt.Sprintf("backup/exports/%d/manifest.json", 100+i)
+		_, err = store.Upload(ctx, key, bytes.NewReader(raw))
+		require.NoError(t, err)
+		_, err = svc.DryRunRestore(ctx, &RestoreDryRunReq{ManifestKey: key}, "tester")
+		require.Error(t, err, tc.name)
+		require.True(t, errors.Is(err, ErrManifestInvalid), "%s: %v", tc.name, err)
+	}
+}
+
+func TestDownloadObjectSizeLimit(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewMemoryStore()
+	svc := NewService(nil, store, nil)
+	oversized := bytes.Repeat([]byte("a"), int(maxManifestDownloadBytes)+1)
+	_, err := store.Upload(ctx, "backup/exports/1/manifest.json", bytes.NewReader(oversized))
+	require.NoError(t, err)
+	_, err = svc.downloadObject(ctx, "backup/exports/1/manifest.json")
+	require.Error(t, err)
+	require.True(t, errors.Is(err, errObjectTooLarge))
+
+	_, err = store.Upload(ctx, "backup/exports/1/data.json", strings.NewReader("0123456789"))
+	require.NoError(t, err)
+	_, err = svc.downloadObjectLimited(ctx, "backup/exports/1/data.json", 8)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, errObjectTooLarge))
+	data, err := svc.downloadObjectLimited(ctx, "backup/exports/1/data.json", 10)
+	require.NoError(t, err)
+	require.Equal(t, "0123456789", string(data))
+}
+
+func TestExecuteJobClearsPasswordForNonPendingJob(t *testing.T) {
+	ctx := context.Background()
+	svc := NewService(nil, storage.NewMemoryStore(), newMemoryJobStore())
+	job, err := svc.jobs.Create(ctx, &Job{Type: JobTypeExport, Status: StatusSuccess})
+	require.NoError(t, err)
+	svc.passwords.Store(job.ID, "backup-pass-2026")
+	require.NoError(t, svc.ExecuteJob(ctx, job.ID))
+	_, leaked := svc.passwords.Load(job.ID)
+	require.False(t, leaked, "非 pending 任务也不应残留内存密码")
+
+	svc.passwords.Store(int64(999), "backup-pass-2026")
+	err = svc.ExecuteJob(ctx, 999)
+	require.True(t, errors.Is(err, ErrJobNotFound))
+	_, leaked = svc.passwords.Load(int64(999))
+	require.False(t, leaked, "任务不存在时也不应残留内存密码")
 }

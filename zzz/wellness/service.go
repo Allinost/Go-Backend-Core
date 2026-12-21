@@ -677,6 +677,7 @@ func buildRetirementSuggestions(p *Profile, b *Budget, sc *Scenario, startMonth 
 			careStart := startMonth
 			if b.LongTermCareStartAge > 0 && p.BirthYear > 0 {
 				careStart = fmt.Sprintf("%04d-01", p.BirthYear+b.LongTermCareStartAge)
+				warnings = append(warnings, "档案仅记录出生年，长期照护事件起始月按 出生年+起始年龄 的 1 月保守估算；请人工确认具体起始月份")
 			} else if b.LongTermCareStartAge > 0 {
 				warnings = append(warnings, "档案缺少出生年份，长期照护事件起始月回退为 start_month；请人工确认起始年龄")
 			}

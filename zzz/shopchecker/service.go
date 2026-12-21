@@ -237,7 +237,10 @@ func (s *Service) ExecuteCheck(ctx context.Context, p *Product, col collector.Co
 	result, err := col.FetchPrice(ctx, fetchURL)
 	if err != nil {
 		errMsg := err.Error()
-		pr, _ := s.repo.SavePriceRecord(ctx, p.ID, 0, 0, "", "unknown", errMsg, nil)
+		pr, saveErr := s.repo.SavePriceRecord(ctx, p.ID, 0, 0, "", "unknown", errMsg, nil)
+		if saveErr != nil {
+			logger.Warn().Err(saveErr).Str("product_id", p.ID).Msg("shopchecker: 保存失败价格记录失败")
+		}
 		now := time.Now()
 		nextCheck := s.computeNextCheck(now, p.CheckInterval, p.CronExpr)
 		// 平台频率限制时强制退避至少 6 小时，避免继续触发风控。
@@ -358,7 +361,7 @@ func (s *Service) ExecuteCheck(ctx context.Context, p *Product, col collector.Co
 			}
 		}
 
-		s.repo.SaveNotificationLog(ctx, &NotificationLog{
+		if err := s.repo.SaveNotificationLog(ctx, &NotificationLog{
 			ProductID:      p.ID,
 			PriceRecordID:  pr.ID,
 			WebhookIDs:     p.CustomWebhookIDs,
@@ -368,9 +371,13 @@ func (s *Service) ExecuteCheck(ctx context.Context, p *Product, col collector.Co
 			NewStockStatus: newStock,
 			NotifyType:     notifyType,
 			ResultSummary:  string(summary),
-		})
+		}); err != nil {
+			logger.Warn().Err(err).Str("product_id", p.ID).Msg("shopchecker: 保存通知日志失败")
+		}
 
-		s.repo.MarkPriceRecordNotified(ctx, pr.ID)
+		if err := s.repo.MarkPriceRecordNotified(ctx, pr.ID); err != nil {
+			logger.Warn().Err(err).Str("product_id", p.ID).Int64("price_record_id", pr.ID).Msg("shopchecker: 标记价格记录已通知失败")
+		}
 	}
 
 	// 价格采集成功说明渠道登录态可用，顺延 login3rd 会话有效期，避免频繁检查期间会话失效
@@ -466,7 +473,7 @@ func (s *Service) saveLoginExpiredLog(ctx context.Context, p *Product, pr *Price
 	if p.LastStockStatus != "" {
 		stockStatus = p.LastStockStatus
 	}
-	s.repo.SaveNotificationLog(ctx, &NotificationLog{
+	if err := s.repo.SaveNotificationLog(ctx, &NotificationLog{
 		ProductID:      p.ID,
 		PriceRecordID:  priceRecordID,
 		WebhookIDs:     webhookIDs,
@@ -475,7 +482,9 @@ func (s *Service) saveLoginExpiredLog(ctx context.Context, p *Product, pr *Price
 		NotifyType:     "login_expired",
 		ResultSummary:  string(summary),
 		CreatedAt:      time.Now(),
-	})
+	}); err != nil {
+		logger.Warn().Err(err).Str("product_id", p.ID).Msg("shopchecker: 保存登录失效通知日志失败")
+	}
 }
 
 // FindDueProductIDs 返回需要检查的商品 ID 列表，用于调度器

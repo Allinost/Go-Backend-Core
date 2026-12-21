@@ -2,12 +2,15 @@ package health
 
 import (
 	"context"
+	"net/http"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/database"
 	"github.com/Allinost/go-backend-core/internal/modules"
+	appErrors "github.com/Allinost/go-backend-core/internal/pkg/errors"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
 	"github.com/Allinost/go-backend-core/internal/services/eventbus"
@@ -138,12 +141,21 @@ func (m *Module) Health(c *gin.Context) {
 		}
 	}
 
-	response.Success(c, gin.H{
+	payload := gin.H{
 		"status":  overall,
 		"version": m.cfg.Server.Version,
 		"uptime":  time.Since(m.startTime).String(),
 		"checks":  results,
-	})
+	}
+	if overall != "ok" {
+		c.JSON(http.StatusServiceUnavailable, response.Response{
+			Code:    appErrors.CodeSystemErr,
+			Message: "服务降级",
+			Data:    payload,
+		})
+		return
+	}
+	response.Success(c, payload)
 }
 
 // Metrics Prometheus 指标
@@ -168,9 +180,35 @@ func (m *Module) Echo(c *gin.Context) {
 		"method":    c.Request.Method,
 		"path":      c.Request.URL.Path,
 		"query":     c.Request.URL.RawQuery,
-		"headers":   c.Request.Header,
+		"headers":   redactedHeaders(c.Request.Header),
 		"client_ip": c.ClientIP(),
 	})
+}
+
+func redactedHeaders(headers map[string][]string) map[string][]string {
+	out := make(map[string][]string, len(headers))
+	for key, values := range headers {
+		if isSensitiveHeader(key) {
+			continue
+		}
+		out[key] = append([]string(nil), values...)
+	}
+	return out
+}
+
+func isSensitiveHeader(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	switch lower {
+	case "authorization", "proxy-authorization", "cookie", "set-cookie",
+		"x-api-key", "api-key", "x-auth-token", "x-access-token",
+		"x-refresh-token", "x-id-token", "x-csrf-token", "x-xsrf-token":
+		return true
+	}
+	return strings.Contains(lower, "token") ||
+		strings.Contains(lower, "secret") ||
+		strings.Contains(lower, "password") ||
+		strings.Contains(lower, "api-key") ||
+		strings.Contains(lower, "apikey")
 }
 
 // Info 服务信息

@@ -70,7 +70,11 @@ func (s *Service) CreateStoredValue(ctx context.Context, req *CreateStoredValueR
 	}
 	status := req.Status
 	if status == "" {
-		status = "active"
+		status = StoredValueStatusActive
+	}
+	status, err = normalizeStoredValueStatus(status)
+	if err != nil {
+		return nil, err
 	}
 	item := &StoredValue{
 		MerchantID: req.MerchantID, BranchID: req.BranchID, CardName: req.CardName,
@@ -82,10 +86,14 @@ func (s *Service) CreateStoredValue(ctx context.Context, req *CreateStoredValueR
 }
 
 func (s *Service) UpdateStoredValue(ctx context.Context, id int64, req *UpdateStoredValueReq, actor string) (*StoredValue, error) {
+	if req == nil {
+		return nil, newFoodErrorDetail(ErrParam, "请求不能为空")
+	}
 	item, err := s.GetStoredValue(ctx, id)
 	if err != nil {
 		return nil, err
 	}
+	// 事务外完成分店归属校验，避免在仓库事务持有连接时再次查询数据库。
 	if req.BranchID != nil {
 		b, err := s.GetBranch(ctx, *req.BranchID)
 		if err != nil {
@@ -94,53 +102,74 @@ func (s *Service) UpdateStoredValue(ctx context.Context, id int64, req *UpdateSt
 		if b.MerchantID != item.MerchantID {
 			return nil, newFoodError(ErrBranchMismatch)
 		}
-		item.BranchID = req.BranchID
 	}
-	if req.CardName != nil {
-		if strings.TrimSpace(*req.CardName) == "" {
-			return nil, newFoodErrorDetail(ErrParam, "储值卡名称不能为空")
-		}
-		item.CardName = *req.CardName
+	if req.CardName != nil && strings.TrimSpace(*req.CardName) == "" {
+		return nil, newFoodErrorDetail(ErrParam, "储值卡名称不能为空")
 	}
-	if req.Balance != nil {
-		if *req.Balance < 0 {
-			return nil, newFoodErrorDetail(ErrParam, "余额不能为负数")
-		}
-		item.Balance = round2(*req.Balance)
+	if req.Balance != nil && *req.Balance < 0 {
+		return nil, newFoodErrorDetail(ErrParam, "余额不能为负数")
 	}
-	if req.Principal != nil {
-		if *req.Principal < 0 {
-			return nil, newFoodErrorDetail(ErrParam, "本金不能为负数")
-		}
-		item.Principal = round2(*req.Principal)
+	if req.Principal != nil && *req.Principal < 0 {
+		return nil, newFoodErrorDetail(ErrParam, "本金不能为负数")
 	}
-	if req.Bonus != nil {
-		if *req.Bonus < 0 {
-			return nil, newFoodErrorDetail(ErrParam, "赠送不能为负数")
-		}
-		item.Bonus = round2(*req.Bonus)
+	if req.Bonus != nil && *req.Bonus < 0 {
+		return nil, newFoodErrorDetail(ErrParam, "赠送不能为负数")
 	}
+	var currency string
 	if req.Currency != nil {
-		currency := strings.ToUpper(strings.TrimSpace(*req.Currency))
+		currency = strings.ToUpper(strings.TrimSpace(*req.Currency))
 		if currency == "" {
 			currency = "CNY"
 		}
-		item.Currency = currency
 	}
+	var expireAt *time.Time
+	var expireAtSet bool
 	if req.ExpireAt != nil {
-		expireAt, err := parseOptionalDate(req.ExpireAt)
+		parsed, err := parseOptionalDate(req.ExpireAt)
 		if err != nil {
 			return nil, newFoodErrorDetail(ErrParam, "expire_at 格式应为 YYYY-MM-DD")
 		}
-		item.ExpireAt = expireAt
+		expireAt = parsed
+		expireAtSet = true
 	}
+	var status string
 	if req.Status != nil {
-		item.Status = *req.Status
+		status, err = normalizeStoredValueStatus(*req.Status)
+		if err != nil {
+			return nil, err
+		}
 	}
-	if req.Note != nil {
-		item.Note = *req.Note
-	}
-	if err := s.repo.UpdateStoredValue(ctx, item, actor); err != nil {
+	_, _, err = s.repo.UpdateStoredValue(ctx, id, actor, func(cur *StoredValue) error {
+		if req.BranchID != nil {
+			cur.BranchID = req.BranchID
+		}
+		if req.CardName != nil {
+			cur.CardName = *req.CardName
+		}
+		if req.Balance != nil {
+			cur.Balance = round2(*req.Balance)
+		}
+		if req.Principal != nil {
+			cur.Principal = round2(*req.Principal)
+		}
+		if req.Bonus != nil {
+			cur.Bonus = round2(*req.Bonus)
+		}
+		if req.Currency != nil {
+			cur.Currency = currency
+		}
+		if expireAtSet {
+			cur.ExpireAt = expireAt
+		}
+		if req.Status != nil {
+			cur.Status = status
+		}
+		if req.Note != nil {
+			cur.Note = *req.Note
+		}
+		return nil
+	})
+	if err != nil {
 		if isNotFound(err) {
 			return nil, newFoodError(ErrStoredValueNotFound)
 		}

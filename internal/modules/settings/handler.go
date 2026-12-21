@@ -198,6 +198,9 @@ func normalizeData(in Data) (Data, error) {
 		apiBase = "/api/v1"
 	}
 	if strings.HasPrefix(apiBase, "/") {
+		if strings.HasPrefix(apiBase, "//") || strings.Contains(apiBase, "\\") {
+			return out, fmt.Errorf("前端 API 地址不合法: 不能以 // 开头或包含反斜杠")
+		}
 		out.FrontendAPIBase = strings.TrimSuffix(apiBase, "/")
 	} else {
 		if out.FrontendAPIBase, err = normalizeURL(apiBase, false, "http", "https"); err != nil {
@@ -262,6 +265,9 @@ func normalizeURL(raw string, allowEmpty bool, schemes ...string) (string, error
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
 		return "", fmt.Errorf("格式错误")
+	}
+	if u.User != nil {
+		return "", fmt.Errorf("不能包含用户信息")
 	}
 	allowed := false
 	for _, s := range schemes {

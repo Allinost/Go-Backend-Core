@@ -1,6 +1,7 @@
 package health
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,7 +9,9 @@ import (
 
 	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/database"
+	appErrors "github.com/Allinost/go-backend-core/internal/pkg/errors"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
+	"github.com/Allinost/go-backend-core/internal/services/monitor"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 )
@@ -74,6 +77,30 @@ func TestModule_Health(t *testing.T) {
 	assert.Equal(t, "v0.0.0", data["version"])
 }
 
+func TestModule_HealthDegradedReturns503(t *testing.T) {
+	m, r := newTestModule(t)
+	m.checker.Register("test:down", func(ctx context.Context) monitor.CheckResult {
+		return monitor.CheckResult{Status: monitor.StatusDown, Error: "down"}
+	})
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("GET", "/api/v1/health/health", nil)
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+	var resp response.Response
+	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, appErrors.CodeSystemErr, resp.Code)
+	data := resp.Data.(map[string]interface{})
+	assert.Equal(t, "degraded", data["status"])
+	assert.Contains(t, data["checks"].(map[string]interface{}), "test:down")
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest("GET", "/api/v1/health/ping", nil)
+	r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+}
+
 func TestModule_Metrics(t *testing.T) {
 	_, r := newTestModule(t)
 
@@ -91,6 +118,10 @@ func TestModule_Echo(t *testing.T) {
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/api/v1/health/echo?foo=bar", nil)
 	req.Header.Set("X-Custom", "test-value")
+	req.Header.Set("Authorization", "Bearer top-secret-token")
+	req.Header.Set("Cookie", "session=secret-cookie")
+	req.Header.Set("X-API-Key", "secret-api-key")
+	req.Header.Set("X-Refresh-Token", "secret-refresh-token")
 	r.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -104,6 +135,16 @@ func TestModule_Echo(t *testing.T) {
 	assert.Equal(t, "GET", data["method"])
 	assert.Equal(t, "/api/v1/health/echo", data["path"])
 	assert.Equal(t, "foo=bar", data["query"])
+	headers := data["headers"].(map[string]interface{})
+	assert.Equal(t, []interface{}{"test-value"}, headers["X-Custom"])
+	for _, key := range []string{"Authorization", "Cookie", "X-Api-Key", "X-API-Key", "X-Refresh-Token"} {
+		_, exists := headers[key]
+		assert.False(t, exists, "敏感请求头不应回显: %s", key)
+	}
+	assert.NotContains(t, w.Body.String(), "top-secret-token")
+	assert.NotContains(t, w.Body.String(), "secret-cookie")
+	assert.NotContains(t, w.Body.String(), "secret-api-key")
+	assert.NotContains(t, w.Body.String(), "secret-refresh-token")
 }
 
 func TestModule_Name(t *testing.T) {

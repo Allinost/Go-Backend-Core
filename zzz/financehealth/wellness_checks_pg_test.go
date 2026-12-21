@@ -15,9 +15,11 @@ func TestFinanceHealthWellnessCheckersPostgres(t *testing.T) {
 	owner7 := AccessScope{UserID: 7}
 	owner8 := AccessScope{UserID: 8}
 
-	var subject7, subject8 int64
+	var subject7, subject7B, subject8 int64
 	require.NoError(t, repo.queryRow(ctx, `INSERT INTO zzz_fin_subject (name, subject_type, owner_user_id, status)
 		VALUES ('健康检查主体7', 'person', 7, 'active') RETURNING id`).Scan(&subject7))
+	require.NoError(t, repo.queryRow(ctx, `INSERT INTO zzz_fin_subject (name, subject_type, owner_user_id, status)
+		VALUES ('健康检查主体7B', 'person', 7, 'active') RETURNING id`).Scan(&subject7B))
 	require.NoError(t, repo.queryRow(ctx, `INSERT INTO zzz_fin_subject (name, subject_type, owner_user_id, status)
 		VALUES ('健康检查主体8', 'person', 8, 'active') RETURNING id`).Scan(&subject8))
 
@@ -26,10 +28,10 @@ func TestFinanceHealthWellnessCheckersPostgres(t *testing.T) {
 	require.NoError(t, repo.queryRow(ctx, `INSERT INTO zzz_wellness_profile (subject_id, owner_user_id, name)
 		VALUES (?, 7, 'UATPROD-健康检查档案A') RETURNING id`, subject7).Scan(&profileA))
 
-	// 档案 B：有预算但未确认，无保险
+	// 档案 B：有预算但未确认，无保险（独立主体，避免被档案 C 的保单覆盖）
 	var profileB, budgetB int64
 	require.NoError(t, repo.queryRow(ctx, `INSERT INTO zzz_wellness_profile (subject_id, owner_user_id, name)
-		VALUES (?, 7, 'UATPROD-健康检查档案B') RETURNING id`, subject7).Scan(&profileB))
+		VALUES (?, 7, 'UATPROD-健康检查档案B') RETURNING id`, subject7B).Scan(&profileB))
 	require.NoError(t, repo.queryRow(ctx, `INSERT INTO zzz_wellness_budget
 		(profile_id, name, medical_expense_monthly, long_term_care_monthly, data_quality, source)
 		VALUES (?, '估算预算', 500, 2000, 'estimated', 'manual') RETURNING id`, profileB).Scan(&budgetB))
@@ -93,7 +95,7 @@ func TestFinanceHealthWellnessCheckersPostgres(t *testing.T) {
 	// 补录有效 CNY 保单后保障参考缺口消失，且不修改 business 数据
 	_, err = repo.exec(ctx, `INSERT INTO zzz_insurance_policy
 		(subject_id, name, status, currency, coverage_amount)
-		VALUES (?, 'UATPROD-长期照护险', 'active', 'CNY', 300000)`, subject7)
+		VALUES (?, 'UATPROD-长期照护险', 'active', 'CNY', 300000)`, subject7B)
 	require.NoError(t, err)
 	finalResp, err := svc.Run(ctx, CategoryWellness, owner7)
 	require.NoError(t, err)

@@ -2,6 +2,7 @@ package asset
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math/big"
 	"strings"
@@ -15,6 +16,11 @@ const trashRetentionDays = 30
 
 // CreateJournal 创建复式记账凭证。
 func (s *Service) CreateJournal(ctx context.Context, req *CreateJournalReq, actor string) (*Journal, error) {
+	return s.CreateJournalScoped(ctx, req, actor, AccessScope{All: true})
+}
+
+// CreateJournalScoped 创建复式记账凭证，并按账户主体校验分录账户写权限。
+func (s *Service) CreateJournalScoped(ctx context.Context, req *CreateJournalReq, actor string, scope AccessScope) (*Journal, error) {
 	if len(req.Postings) < 2 {
 		return nil, newErrDetail(ErrJournalUnbalanced, "凭证至少需要两条分录")
 	}
@@ -48,6 +54,9 @@ func (s *Service) CreateJournal(ctx context.Context, req *CreateJournalReq, acto
 	externalID := strings.TrimSpace(req.ExternalID)
 	if externalID != "" {
 		if existing, err := s.repo.GetJournalByExternal(ctx, source, externalID); err == nil {
+			if err := s.ensureJournalAccess(ctx, existing, scope, true); err != nil {
+				return nil, err
+			}
 			return existing, nil
 		} else if !isNotFound(err) {
 			return nil, err
@@ -56,6 +65,16 @@ func (s *Service) CreateJournal(ctx context.Context, req *CreateJournalReq, acto
 
 	postings, subjectID, err := s.preparePostings(ctx, req.SubjectID, req.Postings, occurred)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureSubjectAccess(ctx, req.SubjectID, scope); err != nil {
+		return nil, err
+	}
+	accountIDs := make([]int64, 0, len(postings))
+	for _, p := range postings {
+		accountIDs = append(accountIDs, p.AccountID)
+	}
+	if err := s.ensureAccountsAccess(ctx, accountIDs, scope, true); err != nil {
 		return nil, err
 	}
 	if err := s.applyAutoRulesToPostings(ctx, subjectID, entryType, source, req.Vendor, req.Note, postings); err != nil {
@@ -186,6 +205,11 @@ func validatePostings(postings []Posting) error {
 
 // CreateTransfer 账户互转，支持跨币种。
 func (s *Service) CreateTransfer(ctx context.Context, req *CreateTransferReq, actor string) (*Journal, error) {
+	return s.CreateTransferScoped(ctx, req, actor, AccessScope{All: true})
+}
+
+// CreateTransferScoped 账户互转，并校验转出/转入账户写权限及主体访问权限。
+func (s *Service) CreateTransferScoped(ctx context.Context, req *CreateTransferReq, actor string, scope AccessScope) (*Journal, error) {
 	if req.FromAccount <= 0 || req.ToAccount <= 0 || req.FromAccount == req.ToAccount {
 		return nil, newErrDetail(ErrParam, "转出与转入账户必须不同且有效")
 	}
@@ -216,6 +240,12 @@ func (s *Service) CreateTransfer(ctx context.Context, req *CreateTransferReq, ac
 		if isNotFound(err) {
 			return nil, newErr(ErrAccountNotFound)
 		}
+		return nil, err
+	}
+	if err := s.ensureSubjectAccess(ctx, req.SubjectID, scope); err != nil {
+		return nil, err
+	}
+	if err := s.ensureAccountsAccess(ctx, []int64{from.ID, to.ID}, scope, true); err != nil {
 		return nil, err
 	}
 	fromCurrency := strings.ToUpper(strings.TrimSpace(req.Currency))
@@ -298,6 +328,9 @@ func (s *Service) CreateTransfer(ctx context.Context, req *CreateTransferReq, ac
 	}
 	if journal.ExternalID != "" {
 		if existing, err := s.repo.GetJournalByExternal(ctx, source, journal.ExternalID); err == nil {
+			if err := s.ensureJournalAccess(ctx, existing, scope, true); err != nil {
+				return nil, err
+			}
 			return existing, nil
 		} else if !isNotFound(err) {
 			return nil, err
@@ -385,8 +418,16 @@ func absMoneyFloat(value string) float64 {
 
 // CreateRefund 按原凭证生成反向分录。
 func (s *Service) CreateRefund(ctx context.Context, journalID int64, req *RefundReq, actor string) (*Journal, error) {
+	return s.CreateRefundScoped(ctx, journalID, req, actor, AccessScope{All: true})
+}
+
+// CreateRefundScoped 按原凭证生成反向分录，并校验原凭证账户写权限。
+func (s *Service) CreateRefundScoped(ctx context.Context, journalID int64, req *RefundReq, actor string, scope AccessScope) (*Journal, error) {
 	original, err := s.GetJournal(ctx, journalID)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureJournalAccess(ctx, original, scope, true); err != nil {
 		return nil, err
 	}
 	if original.Status != JournalStatusPosted {
@@ -409,6 +450,9 @@ func (s *Service) CreateRefund(ctx context.Context, journalID int64, req *Refund
 		externalID = fmt.Sprintf("refund-%d", original.ID)
 	}
 	if existing, err := s.repo.GetJournalByExternal(ctx, source, externalID); err == nil {
+		if err := s.ensureJournalAccess(ctx, existing, scope, true); err != nil {
+			return nil, err
+		}
 		return existing, nil
 	} else if !isNotFound(err) {
 		return nil, err
@@ -443,14 +487,45 @@ func (s *Service) GetJournal(ctx context.Context, id int64) (*Journal, error) {
 	return journal, err
 }
 
+func (s *Service) GetJournalScoped(ctx context.Context, id int64, scope AccessScope) (*Journal, error) {
+	journal, err := s.GetJournal(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureJournalAccess(ctx, journal, scope, false); err != nil {
+		return nil, err
+	}
+	return journal, nil
+}
+
 func (s *Service) ListJournals(ctx context.Context, req *ListJournalsReq) ([]Journal, bool, int, error) {
+	return s.ListJournalsScoped(ctx, req, AccessScope{All: true})
+}
+
+// ListJournalsScoped 按账户主体可读范围过滤凭证列表。
+func (s *Service) ListJournalsScoped(ctx context.Context, req *ListJournalsReq, scope AccessScope) ([]Journal, bool, int, error) {
 	req.Normalize()
-	return s.repo.ListJournals(ctx, req)
+	if scope.All {
+		return s.repo.ListJournals(ctx, req)
+	}
+	ids, err := s.readableAccountIDs(ctx, scope)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	return s.repo.ListJournalsScoped(ctx, req, ids, true)
 }
 
 // TrashJournal 将凭证移入回收站，保留 30 天。
 func (s *Service) TrashJournal(ctx context.Context, id int64, actor, reason string) error {
-	if _, err := s.GetJournal(ctx, id); err != nil {
+	return s.TrashJournalScoped(ctx, id, actor, reason, AccessScope{All: true})
+}
+
+func (s *Service) TrashJournalScoped(ctx context.Context, id int64, actor, reason string, scope AccessScope) error {
+	journal, err := s.GetJournal(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.ensureJournalAccess(ctx, journal, scope, true); err != nil {
 		return err
 	}
 	purgeAfter := time.Now().AddDate(0, 0, trashRetentionDays)
@@ -464,10 +539,55 @@ func (s *Service) TrashJournal(ctx context.Context, id int64, actor, reason stri
 }
 
 func (s *Service) ListTrash(ctx context.Context) ([]TrashEntry, error) {
-	return s.repo.ListTrash(ctx)
+	return s.ListTrashScoped(ctx, AccessScope{All: true})
+}
+
+func (s *Service) ListTrashScoped(ctx context.Context, scope AccessScope) ([]TrashEntry, error) {
+	items, err := s.repo.ListTrash(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if scope.All {
+		return items, nil
+	}
+	out := make([]TrashEntry, 0, len(items))
+	for _, item := range items {
+		var j Journal
+		if err := json.Unmarshal(item.Payload, &j); err != nil {
+			continue
+		}
+		if err := s.ensureJournalAccess(ctx, &j, scope, false); err != nil {
+			if ae, ok := err.(*AssetError); ok && (ae.Code == ErrForbidden || ae.Code == ErrAccountNotFound) {
+				continue
+			}
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, nil
 }
 
 func (s *Service) RestoreJournal(ctx context.Context, trashID int64) (*Journal, error) {
+	return s.RestoreJournalScoped(ctx, trashID, AccessScope{All: true})
+}
+
+func (s *Service) RestoreJournalScoped(ctx context.Context, trashID int64, scope AccessScope) (*Journal, error) {
+	if !scope.All {
+		entry, err := s.repo.GetTrashEntry(ctx, trashID)
+		if isNotFound(err) {
+			return nil, newErr(ErrTrashNotFound)
+		}
+		if err != nil {
+			return nil, err
+		}
+		var j Journal
+		if err := json.Unmarshal(entry.Payload, &j); err != nil {
+			return nil, err
+		}
+		if err := s.ensureJournalAccess(ctx, &j, scope, true); err != nil {
+			return nil, err
+		}
+	}
 	journal, err := s.repo.RestoreJournal(ctx, trashID)
 	if isNotFound(err) {
 		return nil, newErr(ErrTrashNotFound)
@@ -490,9 +610,19 @@ type ReconciliationRow struct {
 
 // JournalReconciliation 对比账户 balance 与已过账分录合计。
 func (s *Service) JournalReconciliation(ctx context.Context) ([]ReconciliationRow, error) {
+	return s.JournalReconciliationScoped(ctx, AccessScope{All: true})
+}
+
+func (s *Service) JournalReconciliationScoped(ctx context.Context, scope AccessScope) ([]ReconciliationRow, error) {
 	accounts, err := s.repo.ListAccounts(ctx, &ListAccountsReq{})
 	if err != nil {
 		return nil, err
+	}
+	if !scope.All {
+		accounts, err = s.FilterReadableAccounts(ctx, accounts, scope.UserID, false)
+		if err != nil {
+			return nil, err
+		}
 	}
 	derived, err := s.repo.DerivedBalances(ctx)
 	if err != nil {
@@ -537,6 +667,10 @@ type MonthlyJournalBill struct {
 }
 
 func (s *Service) MonthlyJournalBill(ctx context.Context, year, month int) (*MonthlyJournalBill, error) {
+	return s.MonthlyJournalBillScoped(ctx, year, month, AccessScope{All: true})
+}
+
+func (s *Service) MonthlyJournalBillScoped(ctx context.Context, year, month int, scope AccessScope) (*MonthlyJournalBill, error) {
 	if year <= 0 {
 		year = time.Now().Year()
 	}
@@ -545,7 +679,19 @@ func (s *Service) MonthlyJournalBill(ctx context.Context, year, month int) (*Mon
 	}
 	from := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
 	to := from.AddDate(0, 1, 0)
-	rows, err := s.repo.JournalBillRows(ctx, from, to)
+	var (
+		rows []JournalBillRow
+		err  error
+	)
+	if scope.All {
+		rows, err = s.repo.JournalBillRows(ctx, from, to)
+	} else {
+		ids, ierr := s.readableAccountIDs(ctx, scope)
+		if ierr != nil {
+			return nil, ierr
+		}
+		rows, err = s.repo.JournalBillRowsScoped(ctx, from, to, ids, true)
+	}
 	if err != nil {
 		return nil, err
 	}

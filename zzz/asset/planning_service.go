@@ -437,8 +437,16 @@ func (s *Service) DryRunCategoryRules(ctx context.Context, input *RuleMatchInput
 
 // ApplyRulesToJournal 对凭证中未分类的分录应用 auto 规则。
 func (s *Service) ApplyRulesToJournal(ctx context.Context, journalID int64) (*Journal, error) {
+	return s.ApplyRulesToJournalScoped(ctx, journalID, AccessScope{All: true})
+}
+
+// ApplyRulesToJournalScoped 对凭证应用 auto 规则，并校验凭证账户写权限。
+func (s *Service) ApplyRulesToJournalScoped(ctx context.Context, journalID int64, scope AccessScope) (*Journal, error) {
 	journal, err := s.GetJournal(ctx, journalID)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureJournalAccess(ctx, journal, scope, true); err != nil {
 		return nil, err
 	}
 	if err := s.applyAutoRulesToPostings(ctx, journal.SubjectID, journal.EntryType, journal.Source,

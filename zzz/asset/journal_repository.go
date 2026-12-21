@@ -154,35 +154,52 @@ func (r *Repository) CreateJournalWithPostings(ctx context.Context, j *Journal, 
 }
 
 func (r *Repository) ListJournals(ctx context.Context, req *ListJournalsReq) ([]Journal, bool, int, error) {
+	return r.ListJournalsScoped(ctx, req, nil, false)
+}
+
+// ListJournalsScoped 按允许账户 ID 过滤凭证；仅返回全部分录账户均可读的凭证。
+func (r *Repository) ListJournalsScoped(ctx context.Context, req *ListJournalsReq, accountIDs []int64, restricted bool) ([]Journal, bool, int, error) {
 	conditions := []string{"1=1"}
 	args := []any{}
 	if req.SubjectID != nil {
-		conditions = append(conditions, "subject_id = ?")
+		conditions = append(conditions, "j.subject_id = ?")
 		args = append(args, *req.SubjectID)
 	}
 	if req.EntryType != "" {
-		conditions = append(conditions, "entry_type = ?")
+		conditions = append(conditions, "j.entry_type = ?")
 		args = append(args, req.EntryType)
 	}
 	if req.From != "" {
 		if t, err := parseDateTime(req.From); err == nil {
-			conditions = append(conditions, "occurred_at >= ?")
+			conditions = append(conditions, "j.occurred_at >= ?")
 			args = append(args, t)
 		}
 	}
 	if req.To != "" {
 		if t, err := parseDateTime(req.To); err == nil {
-			conditions = append(conditions, "occurred_at < ?")
+			conditions = append(conditions, "j.occurred_at < ?")
 			args = append(args, t)
+		}
+	}
+	if restricted {
+		if len(accountIDs) == 0 {
+			conditions = append(conditions, "FALSE")
+		} else {
+			placeholders := strings.TrimSuffix(strings.Repeat("?,", len(accountIDs)), ",")
+			conditions = append(conditions, "EXISTS (SELECT 1 FROM "+tablePosting+" p WHERE p.journal_id = j.id) AND NOT EXISTS ("+
+				"SELECT 1 FROM "+tablePosting+" p WHERE p.journal_id = j.id AND p.account_id NOT IN ("+placeholders+"))")
+			for _, id := range accountIDs {
+				args = append(args, id)
+			}
 		}
 	}
 	where := strings.Join(conditions, " AND ")
 	var total int
-	if err := r.queryRow(ctx, "SELECT COUNT(*) FROM "+tableJournal+" WHERE "+where, args...).Scan(&total); err != nil {
+	if err := r.queryRow(ctx, "SELECT COUNT(*) FROM "+tableJournal+" j WHERE "+where, args...).Scan(&total); err != nil {
 		return nil, false, 0, err
 	}
-	query := "SELECT " + journalColumns + " FROM " + tableJournal + " WHERE " + where +
-		" ORDER BY occurred_at DESC, id DESC LIMIT ? OFFSET ?"
+	query := "SELECT " + journalColumns + " FROM " + tableJournal + " j WHERE " + where +
+		" ORDER BY j.occurred_at DESC, j.id DESC LIMIT ? OFFSET ?"
 	queryArgs := append(append([]any{}, args...), req.PageSize+1, req.Offset())
 	rows, err := r.query(ctx, query, queryArgs...)
 	if err != nil {
@@ -201,16 +218,16 @@ func (r *Repository) ListJournals(ctx context.Context, req *ListJournalsReq) ([]
 		return nil, false, 0, err
 	}
 	rows.Close()
+	hasMore := len(items) > req.PageSize
+	if hasMore {
+		items = items[:req.PageSize]
+	}
 	for i := range items {
 		postings, err := r.ListPostings(ctx, items[i].ID)
 		if err != nil {
 			return nil, false, 0, err
 		}
 		items[i].Postings = postings
-	}
-	hasMore := len(items) > req.PageSize
-	if hasMore {
-		items = items[:req.PageSize]
 	}
 	return items, hasMore, total, nil
 }
@@ -253,18 +270,36 @@ func (r *Repository) LatestFxRate(ctx context.Context, currency string, asOf tim
 
 // JournalBillRows 复式账单：按 expense/revenue 科目侧取数。
 func (r *Repository) JournalBillRows(ctx context.Context, from, to time.Time) ([]JournalBillRow, error) {
-	rows, err := r.query(ctx, `SELECT j.entry_type, COALESCE(p.category_id, 0), COALESCE(c.name, '未分类'),
+	return r.JournalBillRowsScoped(ctx, from, to, nil, false)
+}
+
+// JournalBillRowsScoped 按允许账户 ID 过滤复式账单聚合。
+func (r *Repository) JournalBillRowsScoped(ctx context.Context, from, to time.Time, accountIDs []int64, restricted bool) ([]JournalBillRow, error) {
+	if restricted && len(accountIDs) == 0 {
+		return []JournalBillRow{}, nil
+	}
+	query := `SELECT j.entry_type, COALESCE(p.category_id, 0), COALESCE(c.name, '未分类'),
 		COALESCE(j.source, ''), SUM(p.amount)::text
-		FROM `+tableJournal+` j
-		JOIN `+tablePosting+` p ON p.journal_id = j.id
-		JOIN `+tableAccount+` a ON a.id = p.account_id
-		LEFT JOIN `+tableCategory+` c ON c.id = p.category_id
+		FROM ` + tableJournal + ` j
+		JOIN ` + tablePosting + ` p ON p.journal_id = j.id
+		JOIN ` + tableAccount + ` a ON a.id = p.account_id
+		LEFT JOIN ` + tableCategory + ` c ON c.id = p.category_id
 		WHERE j.status = 'posted'
 		  AND j.occurred_at >= ? AND j.occurred_at < ?
 		  AND ((j.entry_type = 'expense' AND a.account_type = 'expense')
-		    OR (j.entry_type = 'income' AND a.account_type = 'revenue'))
+		    OR (j.entry_type = 'income' AND a.account_type = 'revenue'))`
+	args := []any{from, to}
+	if restricted {
+		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(accountIDs)), ",")
+		query += " AND p.account_id IN (" + placeholders + ")"
+		for _, id := range accountIDs {
+			args = append(args, id)
+		}
+	}
+	query += `
 		GROUP BY j.entry_type, p.category_id, c.name, j.source
-		ORDER BY j.entry_type, SUM(p.amount) DESC`, from, to)
+		ORDER BY j.entry_type, SUM(p.amount) DESC`
+	rows, err := r.query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -321,17 +356,31 @@ func (r *Repository) ListTrash(ctx context.Context) ([]TrashEntry, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []TrashEntry
+	items := make([]TrashEntry, 0)
 	for rows.Next() {
-		var e TrashEntry
-		var payload string
-		if err := rows.Scan(&e.ID, &e.JournalID, &payload, &e.DeletedBy, &e.DeleteReason, &e.DeletedAt, &e.PurgeAfter); err != nil {
+		e, err := scanTrashEntry(rows)
+		if err != nil {
 			return nil, err
 		}
-		e.Payload = []byte(payload)
-		items = append(items, e)
+		items = append(items, *e)
 	}
 	return items, rows.Err()
+}
+
+func scanTrashEntry(row rowScanner) (*TrashEntry, error) {
+	var e TrashEntry
+	var payload string
+	if err := row.Scan(&e.ID, &e.JournalID, &payload, &e.DeletedBy, &e.DeleteReason, &e.DeletedAt, &e.PurgeAfter); err != nil {
+		return nil, err
+	}
+	e.Payload = []byte(payload)
+	return &e, nil
+}
+
+// GetTrashEntry 读取指定回收站条目（含原始凭证快照）。
+func (r *Repository) GetTrashEntry(ctx context.Context, id int64) (*TrashEntry, error) {
+	return scanTrashEntry(r.queryRow(ctx, `SELECT id, journal_id, payload::text, deleted_by, delete_reason, deleted_at, purge_after
+		FROM `+tableTrash+` WHERE id = ?`, id))
 }
 
 // RestoreJournal 从回收站恢复凭证与分录。

@@ -27,9 +27,16 @@ var (
 	ErrInvalidRequest     = errors.New("请求参数无效")
 	ErrManifestInvalid    = errors.New("备份清单无效")
 	ErrServiceUnavailable = errors.New("备份服务未初始化")
+
+	errObjectTooLarge = errors.New("备份对象超过大小上限")
 )
 
-const exportJobTimeout = 30 * time.Minute
+const (
+	exportJobTimeout = 30 * time.Minute
+
+	maxManifestDownloadBytes int64 = 4 << 20 // 4 MiB
+	maxArchiveDownloadBytes  int64 = 1 << 30 // 1 GiB
+)
 
 type Service struct {
 	adapter   svcMigrate.DBAdapter
@@ -230,10 +237,10 @@ func (s *Service) StartExportJob(ctx context.Context, req *ExportReq, actor stri
 
 // ExecuteJob 执行 pending 导出任务，更新 running/success/failed 状态。
 func (s *Service) ExecuteJob(ctx context.Context, jobID int64) error {
+	defer s.passwords.Delete(jobID)
 	if s.jobs == nil {
 		return ErrServiceUnavailable
 	}
-	defer s.passwords.Delete(jobID)
 	job, err := s.jobs.Get(ctx, jobID)
 	if err != nil {
 		return err
@@ -293,6 +300,108 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID int64) error {
 
 func manifestDataKeyBase(jobID int64) string {
 	return filepath.ToSlash(filepath.Join("backup", "exports", strconv.FormatInt(jobID, 10))) + "/"
+}
+
+// parseBackupObjectKey 校验固定形态的对象键 backup/exports/<job_id>/<filename>，
+// 避免 dry-run 接受任意对象键或路径穿越。
+func parseBackupObjectKey(key, filename string) (int64, bool) {
+	parts := strings.Split(key, "/")
+	if len(parts) != 4 || parts[0] != "backup" || parts[1] != "exports" || parts[3] != filename {
+		return 0, false
+	}
+	idText := parts[2]
+	id, err := strconv.ParseInt(idText, 10, 64)
+	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != idText {
+		return 0, false
+	}
+	return id, true
+}
+
+func validateManifestKey(key string) error {
+	if _, ok := parseBackupObjectKey(key, "manifest.json"); !ok {
+		return fmt.Errorf("manifest_key 必须匹配 backup/exports/<job_id>/manifest.json")
+	}
+	return nil
+}
+
+func validateDataKey(key string) error {
+	if _, ok := parseBackupObjectKey(key, "data.json"); !ok {
+		return fmt.Errorf("manifest data_key 必须匹配 backup/exports/<job_id>/data.json")
+	}
+	return nil
+}
+
+func stringSlicesEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// validateManifestModules 校验 modules、module_summaries 与 tables 的三方一致性。
+func validateManifestModules(manifest *ExportManifest) error {
+	if manifest == nil {
+		return fmt.Errorf("manifest 为空")
+	}
+	seenTables := make(map[string]bool, len(manifest.Tables))
+	moduleRows := make(map[string]int64)
+	moduleTables := make(map[string][]string)
+	moduleSeed := make(map[string]string)
+	for _, table := range manifest.Tables {
+		if strings.TrimSpace(table.Name) == "" {
+			return fmt.Errorf("manifest 包含空表名")
+		}
+		if seenTables[table.Name] {
+			return fmt.Errorf("manifest 包含重复表 %s", table.Name)
+		}
+		seenTables[table.Name] = true
+		if strings.TrimSpace(table.Module) == "" {
+			return fmt.Errorf("表 %s 缺少模块归属", table.Name)
+		}
+		moduleRows[table.Module] += table.RowCount
+		moduleTables[table.Module] = append(moduleTables[table.Module], table.Name)
+		moduleSeed[table.Module] += table.Name + ":" + table.SHA256 + "\n"
+	}
+	expectedModules := make([]string, 0, len(moduleTables))
+	for name, tables := range moduleTables {
+		sort.Strings(tables)
+		moduleTables[name] = tables
+		expectedModules = append(expectedModules, name)
+	}
+	sort.Strings(expectedModules)
+	if !stringSlicesEqual(manifest.Modules, expectedModules) {
+		return fmt.Errorf("manifest modules 与 tables 不一致")
+	}
+	if len(manifest.ModuleSummaries) != len(expectedModules) {
+		return fmt.Errorf("manifest module_summaries 数量与 tables 不一致")
+	}
+	seenSummaries := make(map[string]bool, len(manifest.ModuleSummaries))
+	for _, summary := range manifest.ModuleSummaries {
+		if seenSummaries[summary.Name] {
+			return fmt.Errorf("manifest module_summaries 包含重复模块 %s", summary.Name)
+		}
+		seenSummaries[summary.Name] = true
+		tables, ok := moduleTables[summary.Name]
+		if !ok {
+			return fmt.Errorf("manifest module_summaries 包含未声明模块 %s", summary.Name)
+		}
+		if !stringSlicesEqual(summary.Tables, tables) {
+			return fmt.Errorf("manifest 模块 %s 的表清单与 tables 不一致", summary.Name)
+		}
+		if summary.RowCount != moduleRows[summary.Name] {
+			return fmt.Errorf("manifest 模块 %s 行数不一致", summary.Name)
+		}
+		wantSHA := sha256Hex([]byte(moduleSeed[summary.Name]))
+		if summary.SHA256 != wantSHA {
+			return fmt.Errorf("manifest 模块 %s 校验和不一致", summary.Name)
+		}
+	}
+	return nil
 }
 
 func sha256Hex(data []byte) string {
@@ -500,14 +609,31 @@ func (s *Service) exportArchive(ctx context.Context, job *Job, password string) 
 }
 
 func (s *Service) downloadObject(ctx context.Context, key string) ([]byte, error) {
+	limit := maxArchiveDownloadBytes
+	if _, ok := parseBackupObjectKey(key, "manifest.json"); ok {
+		limit = maxManifestDownloadBytes
+	}
+	return s.downloadObjectLimited(ctx, key, limit)
+}
+
+func (s *Service) downloadObjectLimited(ctx context.Context, key string, limit int64) ([]byte, error) {
+	if s.store == nil {
+		return nil, ErrServiceUnavailable
+	}
 	reader, err := s.store.Download(ctx, key)
 	if err != nil {
 		return nil, err
 	}
 	defer reader.Close()
-	data, err := io.ReadAll(reader)
+	if limit <= 0 {
+		limit = maxArchiveDownloadBytes
+	}
+	data, err := io.ReadAll(io.LimitReader(reader, limit+1))
 	if err != nil {
 		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%w: 超过 %d 字节上限", errObjectTooLarge, limit)
 	}
 	return data, nil
 }
@@ -523,6 +649,9 @@ func (s *Service) DryRunRestore(ctx context.Context, req *RestoreDryRunReq, acto
 	}
 	if manifestKey == "" {
 		return nil, fmt.Errorf("%w: manifest_key 不能为空", ErrInvalidRequest)
+	}
+	if err := validateManifestKey(manifestKey); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidRequest, err)
 	}
 	now := time.Now()
 	job := &Job{
@@ -568,6 +697,9 @@ func (s *Service) DryRunRestore(ctx context.Context, req *RestoreDryRunReq, acto
 }
 
 func (s *Service) dryRun(ctx context.Context, manifestKey, password string) (*RestoreDryRunReport, *ExportManifest, error) {
+	if err := validateManifestKey(manifestKey); err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", ErrInvalidRequest, err)
+	}
 	manifestBytes, err := s.downloadObject(ctx, manifestKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: 读取 manifest 失败: %v", ErrManifestInvalid, err)
@@ -581,6 +713,12 @@ func (s *Service) dryRun(ctx context.Context, manifestKey, password string) (*Re
 	}
 	if strings.TrimSpace(manifest.DataKey) == "" {
 		return nil, nil, fmt.Errorf("%w: manifest 缺少 data_key", ErrManifestInvalid)
+	}
+	if err := validateDataKey(manifest.DataKey); err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", ErrManifestInvalid, err)
+	}
+	if err := validateManifestModules(&manifest); err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", ErrManifestInvalid, err)
 	}
 	if manifest.Encrypted && strings.TrimSpace(password) == "" {
 		return nil, nil, fmt.Errorf("%w: 加密备份需要提供 password", ErrInvalidRequest)

@@ -168,6 +168,21 @@ func (s *Service) ensureGoalAccess(ctx context.Context, g *Goal, scope AccessSco
 	return newErr(ErrGoalForbidden, "无权访问该理财目标")
 }
 
+// validateGoalAccountSubject 校验绑定账户所属财务主体对当前调用者可见；无主体历史账户保持兼容。
+func (s *Service) validateGoalAccountSubject(ctx context.Context, info *GoalAccountInfo, scope AccessScope) error {
+	if scope.All || info == nil || info.SubjectID == nil || *info.SubjectID <= 0 {
+		return nil
+	}
+	exists, allowed, err := s.repo.SubjectAccessible(ctx, *info.SubjectID, scope.UserID, false)
+	if err != nil {
+		return err
+	}
+	if !exists || !allowed {
+		return newErr(ErrGoalForbidden, "无权绑定该账户所属财务主体")
+	}
+	return nil
+}
+
 func (s *Service) loadAccessibleGoal(ctx context.Context, id int64, scope AccessScope) (*Goal, error) {
 	g, err := s.repo.GetGoal(ctx, id)
 	if err == sql.ErrNoRows {
@@ -312,14 +327,17 @@ func (s *Service) ListGoals(ctx context.Context, req *ListGoalsReq, scope Access
 	if err != nil {
 		return nil, err
 	}
-	views := make([]GoalView, 0, len(rows))
-	summary := GoalSummary{}
+	goalPtrs := make([]*Goal, len(rows))
 	for i := range rows {
-		view, err := s.buildView(ctx, &rows[i])
-		if err != nil {
-			return nil, err
-		}
-		views = append(views, *view)
+		goalPtrs[i] = &rows[i]
+	}
+	views, err := s.buildViews(ctx, goalPtrs)
+	if err != nil {
+		return nil, err
+	}
+	summary := GoalSummary{}
+	for i := range views {
+		view := &views[i]
 		summary.Goals++
 		if view.Status == GoalStatusActive {
 			summary.Active++
@@ -408,36 +426,34 @@ func (s *Service) ReplaceGoalShares(ctx context.Context, id int64, req *ReplaceS
 		}
 		seen[key] = true
 
+		var info *GoalAccountInfo
+		var err error
 		if kind == AccountKindAsset {
 			numericID, perr := strconv.ParseInt(accountID, 10, 64)
 			if perr != nil || numericID <= 0 {
 				return nil, newErr(ErrAccountNotFound, "资产账户不存在")
 			}
-			if _, err := s.repo.GetAssetAccountForGoal(ctx, numericID); err == sql.ErrNoRows {
+			info, err = s.repo.GetAssetAccountForGoal(ctx, numericID)
+			if err == sql.ErrNoRows {
 				return nil, newErr(ErrAccountNotFound, "资产账户不存在")
-			} else if err != nil {
-				return nil, err
 			}
 		} else {
-			if _, err := s.repo.GetIAAccountForGoal(ctx, accountID); err == sql.ErrNoRows {
+			info, err = s.repo.GetIAAccountForGoal(ctx, accountID)
+			if err == sql.ErrNoRows {
 				return nil, newErr(ErrAccountNotFound, "投资分析账户不存在")
-			} else if err != nil {
-				return nil, err
 			}
 		}
-		otherTotal, err := s.repo.ShareTotalExcludingGoal(ctx, id, kind, accountID)
 		if err != nil {
 			return nil, err
 		}
-		if otherTotal+share > 100.0001 {
-			return nil, newErrDetail(ErrShareExceeded,
-				"账户 %s 已分配到其他目标的份额合计 %.2f%%，再加 %.2f%% 将超过 100%%",
-				accountID, otherTotal, share)
+		if err := s.validateGoalAccountSubject(ctx, info, scope); err != nil {
+			return nil, err
 		}
 		normalized = append(normalized, GoalShareItem{
 			AccountKind: kind, AccountID: accountID, SharePercent: share,
 		})
 	}
+	// 跨目标份额上限在 ReplaceShares 事务内加锁复核，避免并发写入突破 100%。
 	if err := s.repo.ReplaceShares(ctx, id, normalized); err != nil {
 		return nil, err
 	}
@@ -484,39 +500,109 @@ func iaRateToCNY(rates map[string]float64, currency string) (float64, bool) {
 	return 0, false
 }
 
-// buildView 计算目标当前价值、进度与账户份额明细。
+// buildView 计算单个目标当前价值、进度与账户份额明细。
 func (s *Service) buildView(ctx context.Context, g *Goal) (*GoalView, error) {
-	shares, err := s.repo.ListShares(ctx, g.ID)
+	views, err := s.buildViews(ctx, []*Goal{g})
 	if err != nil {
 		return nil, err
 	}
-	view := &GoalView{
-		Goal: *g, Shares: shares, ShareBreakdown: make([]GoalShareValue, 0, len(shares)),
+	if len(views) == 0 {
+		return nil, sql.ErrNoRows
 	}
-	if len(shares) > 0 {
-		assetFx, err := s.repo.AssetFxRatesToCNY(ctx)
+	return &views[0], nil
+}
+
+// buildViews 批量计算多个目标的当前价值、进度与账户份额明细，合并份额/汇率/账户读取避免 N+1。
+func (s *Service) buildViews(ctx context.Context, goals []*Goal) ([]GoalView, error) {
+	views := make([]GoalView, 0, len(goals))
+	if len(goals) == 0 {
+		return views, nil
+	}
+	goalIDs := make([]int64, len(goals))
+	for i, g := range goals {
+		goalIDs[i] = g.ID
+	}
+	sharesByGoal, err := s.repo.ListSharesByGoals(ctx, goalIDs)
+	if err != nil {
+		return nil, err
+	}
+	assetIDs := make([]int64, 0)
+	iaIDs := make([]string, 0)
+	seenAsset := make(map[int64]bool)
+	seenIA := make(map[string]bool)
+	for _, g := range goals {
+		for _, sh := range sharesByGoal[g.ID] {
+			switch sh.AccountKind {
+			case AccountKindAsset:
+				id, perr := strconv.ParseInt(sh.AccountID, 10, 64)
+				if perr == nil && id > 0 && !seenAsset[id] {
+					seenAsset[id] = true
+					assetIDs = append(assetIDs, id)
+				}
+			case AccountKindIA:
+				if !seenIA[sh.AccountID] {
+					seenIA[sh.AccountID] = true
+					iaIDs = append(iaIDs, sh.AccountID)
+				}
+			}
+		}
+	}
+	var assetFx, iaFx map[string]float64
+	assetAccounts := make(map[int64]*GoalAccountInfo)
+	iaAccounts := make(map[string]*GoalAccountInfo)
+	iaValues := make(map[string]map[string]float64)
+	if len(assetIDs) > 0 {
+		assetFx, err = s.repo.AssetFxRatesToCNY(ctx)
 		if err != nil {
 			return nil, err
 		}
-		iaFx, err := s.repo.IAFxRates(ctx)
+		assetAccounts, err = s.repo.GetAssetAccountsByIDs(ctx, assetIDs)
 		if err != nil {
 			return nil, err
+		}
+	}
+	if len(iaIDs) > 0 {
+		iaFx, err = s.repo.IAFxRates(ctx)
+		if err != nil {
+			return nil, err
+		}
+		iaAccounts, err = s.repo.GetIAAccountsByIDs(ctx, iaIDs)
+		if err != nil {
+			return nil, err
+		}
+		iaValues, err = s.repo.IAAccountValuesByCurrencyBatch(ctx, iaIDs)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, g := range goals {
+		shares := sharesByGoal[g.ID]
+		if shares == nil {
+			shares = make([]GoalAccountShare, 0)
+		}
+		view := GoalView{
+			Goal: *g, Shares: shares, ShareBreakdown: make([]GoalShareValue, 0, len(shares)),
 		}
 		for i := range shares {
 			sh := &shares[i]
 			breakdown := GoalShareValue{
 				AccountKind: sh.AccountKind, AccountID: sh.AccountID, SharePercent: sh.SharePercent,
 			}
-			info, err := s.lookupGoalAccount(ctx, sh.AccountKind, sh.AccountID)
-			if err == sql.ErrNoRows {
+			var info *GoalAccountInfo
+			switch sh.AccountKind {
+			case AccountKindAsset:
+				if id, perr := strconv.ParseInt(sh.AccountID, 10, 64); perr == nil && id > 0 {
+					info = assetAccounts[id]
+				}
+			case AccountKindIA:
+				info = iaAccounts[sh.AccountID]
+			}
+			if info == nil {
 				warn := fmt.Sprintf("关联账户不存在或已删除（%s:%s）", sh.AccountKind, sh.AccountID)
 				breakdown.Warning = warn
 				view.Warnings = appendWarning(view.Warnings, warn)
 				view.ShareBreakdown = append(view.ShareBreakdown, breakdown)
 				continue
-			}
-			if err != nil {
-				return nil, err
 			}
 			sh.AccountName = info.Name
 			sh.AccountCurrency = info.Currency
@@ -533,11 +619,7 @@ func (s *Service) buildView(ctx context.Context, g *Goal) (*GoalView, error) {
 					warnings = append(warnings, fmt.Sprintf("资产账户「%s」缺少 %s->CNY 汇率，未计入目标估值", info.Name, strings.ToUpper(info.Currency)))
 				}
 			} else {
-				values, err := s.repo.IAAccountValuesByCurrency(ctx, sh.AccountID)
-				if err != nil {
-					return nil, err
-				}
-				for ccy, amount := range values {
+				for ccy, amount := range iaValues[sh.AccountID] {
 					rate, ok := iaRateToCNY(iaFx, ccy)
 					if !ok {
 						missingRate = true
@@ -561,19 +643,20 @@ func (s *Service) buildView(ctx context.Context, g *Goal) (*GoalView, error) {
 			view.CurrentValue += allocated
 			view.ShareBreakdown = append(view.ShareBreakdown, breakdown)
 		}
+		view.Shares = shares
+		view.CurrentValue = round4(view.CurrentValue)
+		if view.TargetAmount > 0 {
+			view.ProgressPercent = round2(view.CurrentValue / view.TargetAmount * 100)
+			view.RemainingAmount = round4(math.Max(0, view.TargetAmount-view.CurrentValue))
+		}
+		now := time.Now()
+		asOf := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+		if target, err := parseGoalDate(view.TargetDate); err == nil {
+			view.MonthsRemaining = monthsBetween(asOf, target)
+		}
+		views = append(views, view)
 	}
-	view.Shares = shares
-	view.CurrentValue = round4(view.CurrentValue)
-	if view.TargetAmount > 0 {
-		view.ProgressPercent = round2(view.CurrentValue / view.TargetAmount * 100)
-		view.RemainingAmount = round4(math.Max(0, view.TargetAmount-view.CurrentValue))
-	}
-	now := time.Now()
-	asOf := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	if target, err := parseGoalDate(view.TargetDate); err == nil {
-		view.MonthsRemaining = monthsBetween(asOf, target)
-	}
-	return view, nil
+	return views, nil
 }
 
 // GetGoalProjection 计算目标储蓄投影（三情景、里程碑与基准曲线）。

@@ -48,9 +48,9 @@
 ### 3.1 模块
 
 - `money.go`：固定精度金额、`MulFactor`/`MulDiv`/`RealValue`；half-up 舍入（已修复整数除法余数为 0 时因 `d/2=0` 误进位的问题）。
-- `model.go`：完整 Input/Stage/Benefit/CashflowEvent/AssetLink/Liability/Scenario/结果 DTO；`InputHash` 排除 MC paths/seed 等模拟选项，故可复现键为 `input_hash + engine_version + seed`；同一输入下不同 paths/seed 的 run 复用输入 hash。
+- `model.go`：完整 Input/Stage/Benefit/CashflowEvent/AssetLink/Liability/Scenario/结果 DTO；`InputHash` 仅哈希归一化后的稳定业务输入：排除 `DataSources`/`DataGaps`（含 AsOf/告警等易变元数据）、MC paths/seed 等模拟选项与派生标记 `SimplifiedReturnModel`，日期统一为年月口径；故可复现键为 `input_hash + engine_version + seed`，同一业务输入下不同 paths/seed、数据源 AsOf 变化都不会导致 run 误判 stale。
 - `defaults.go`：集中默认值（SWR 0.03、通胀 0.03、现金缓冲 18 月、MC 10000 paths、默认资产类别收益/波动/相关矩阵、内置保守/基准/乐观/压力情景）。
-- `schedule.go`：按月预计算现金流；阶段日期精确到月；福利可按日期或年龄领取、归属比例；月/季/年/一次性；利息/负债月供；事件 once/monthly/yearly；`separate_goal` 不扣退休本金；压力冲击按整个资产类别（默认 `equity`，可 `all`）并支持恢复期。
+- `schedule.go`：按月预计算现金流；阶段日期精确到月；福利可按日期或年龄领取、归属比例；月/季/年/一次性；利息/负债月供；事件 once/monthly/yearly；`separate_goal` 不扣退休本金；压力冲击按整个资产类别（默认 `equity`，可 `all`）并支持恢复期。`living`/`medical`/`long_term_care` 事件的 `growth_rate` 显式给出（0 表示固定不增长），其他事件 `growth_rate=0` 保持默认随基准通胀增长。
 - `engine.go`：确定性月度引擎与多情景；FI 门槛拆分 `swr_target` / `bridge_target` / `cash_buffer_target` / `one_off_reserve` / `total_fi_target` / `gap` / `funded_ratio` / `locked` 单列；名义与不变价；风险门禁；敏感性；里程碑。
 - `montecarlo.go`：资产类别期望收益/波动/相关矩阵；Cholesky 校验（非方阵/不对称/对角线非 1/非半正定返回明确错误）；固定 seed；有界 worker（≤8）；context cancel；成功率、耗尽年龄分布、退休资产/期末资产 P10/P50/P90、最大回撤分位；固定“成功率不构成保证”提示。
 
@@ -95,7 +95,7 @@
 | GET | `/plans/:id/export.csv` | read | 月度曲线 CSV（含 engine/assumption 版本） |
 | GET | `/plans/:id/export.json` | read | 方案 + 模拟结果 JSON（含 engine/assumption 版本） |
 
-导出与响应均包含 `engine_version` / `assumption_version` 以及可解释的 `warnings`、`data_gaps`、`data_sources`、`assumptions`、`methods`、`risk_gate`、`sensitivity`、`scenario_comparison`。
+导出与响应均包含 `engine_version` / `assumption_version` 以及可解释的 `warnings`、`data_gaps`、`data_sources`、`assumptions`、`methods`、`risk_gate`、`sensitivity`、`scenario_comparison`。导出复用默认 simulate 的模拟选项（含默认蒙特卡洛与来源 warnings），不会因跳过 MC 导致 `risk_gate.monte_carlo_success` 恒为「未执行」失败，并与 simulate 使用同一风险门禁语义。
 
 MCP/Integration 动作（在 `zzz/asset/integration_actions.go` 注册，名称 `asset.retirement.*`）：
 

@@ -3,7 +3,9 @@ package geo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -51,6 +53,11 @@ func (h *Handler) Provider(c *gin.Context) {
 }
 
 var tileHTTPClient = &http.Client{Timeout: 12 * time.Second}
+
+const (
+	maxDistanceOrigins         = 100
+	maxTileResponseBytes int64 = 2 << 20 // 2 MiB
+)
 
 // TileStatus 探测瓦片上游是否已就绪（z0/x0/y0）。
 // @Summary      瓦片状态
@@ -125,13 +132,24 @@ func (h *Handler) Tile(c *gin.Context) {
 		c.Status(http.StatusNotFound)
 		return
 	}
-	contentType := resp.Header.Get("Content-Type")
-	if contentType == "" {
-		contentType = "image/png"
+	contentType := strings.TrimSpace(resp.Header.Get("Content-Type"))
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil || !strings.HasPrefix(strings.ToLower(mediaType), "image/") {
+		c.Status(http.StatusBadGateway)
+		return
 	}
-	c.Header("Content-Type", contentType)
+	if resp.ContentLength > maxTileResponseBytes {
+		c.Status(http.StatusBadGateway)
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxTileResponseBytes+1))
+	if err != nil || int64(len(body)) > maxTileResponseBytes {
+		c.Status(http.StatusBadGateway)
+		return
+	}
 	c.Header("Cache-Control", "public, max-age=86400")
-	_, _ = io.Copy(c.Writer, resp.Body)
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Data(http.StatusOK, mediaType, body)
 }
 
 // Metrics 地图服务运行指标。
@@ -263,6 +281,16 @@ func (h *Handler) Distance(c *gin.Context) {
 	if len(req.Origins) == 0 || !req.Destination.Valid() {
 		response.ParamErr(c, "origins 不能为空且 destination 坐标必须合法")
 		return
+	}
+	if len(req.Origins) > maxDistanceOrigins {
+		response.ParamErr(c, fmt.Sprintf("origins 数量不能超过 %d", maxDistanceOrigins))
+		return
+	}
+	for _, origin := range req.Origins {
+		if !origin.Valid() {
+			response.ParamErr(c, "origins 坐标必须合法")
+			return
+		}
 	}
 	items, err := h.svc.Distance(c.Request.Context(), req.Origins, req.Destination, req.Mode)
 	if err != nil {

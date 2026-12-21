@@ -231,6 +231,16 @@ func TestRetirementPlanCRUDIsolationSimulateAndRunsPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, runs, 1)
 	require.False(t, runs[0].Stale)
+	// 数据源 AsOf 等易变元数据变化不应导致快照 stale
+	if fpInv, ok := svc.investment.(*fakeProviders); ok {
+		fpInv.investment = &InvestmentSnapshot{
+			AsOf: "2026-02-01", DataQuality: engine.DataQualityGood,
+			Allocation: map[string]float64{"cash": 0.2, "equity": 0.6, "fixed_income": 0.2}, Concentration: 0.2,
+		}
+		runs, err = svc.ListRuns(ctx, plan.ID, 10, scope)
+		require.NoError(t, err)
+		require.False(t, runs[0].Stale)
+	}
 	// 修改方案后旧 run 标记 stale
 	_, err = svc.UpdatePlan(ctx, plan.ID, &UpdatePlanReq{SafeWithdrawalRate: float64Ptr(0.035)}, "tester7", scope)
 	require.NoError(t, err)
@@ -243,6 +253,14 @@ func TestRetirementPlanCRUDIsolationSimulateAndRunsPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, engine.EngineVersion, jsonExp.EngineVersion)
 	require.NotNil(t, jsonExp.Simulation)
+	require.NotNil(t, jsonExp.Simulation.MonteCarlo)
+	mcCheckRan := false
+	for _, chk := range jsonExp.Simulation.Summary.RiskGate.Checks {
+		if chk.Code == "monte_carlo_success" && chk.Actual != "未执行" {
+			mcCheckRan = true
+		}
+	}
+	require.True(t, mcCheckRan, "导出模拟应执行蒙特卡洛而非让 risk_gate 恒失败")
 	csvBytes, filename, err := svc.ExportCSV(ctx, plan.ID, scope)
 	require.NoError(t, err)
 	require.Contains(t, filename, "retirement-")

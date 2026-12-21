@@ -2460,32 +2460,146 @@ func scanAlert(row *sql.Row) (*PriceAlert, error) {
 	return &a, nil
 }
 
-// TxTupleExists 按元组查重（导入防重复）：账户+标的+类型+成交日+份额+价格
-func (r *Repository) TxTupleExists(ctx context.Context, accountID, assetID, tradeType string, tradeAt time.Time, shares, price float64) (bool, error) {
+func (r *Repository) getAssetByCodeMarketTx(ctx context.Context, tx *sql.Tx, code, market string) (*Asset, error) {
+	q := fmt.Sprintf(`SELECT %s FROM %s WHERE code = ? AND market = ?`, assetCols, tableAssets)
+	return scanAssetFields(tx.QueryRowContext(ctx, rebind(q), code, market))
+}
+
+func (r *Repository) createAssetTx(ctx context.Context, tx *sql.Tx, req *CreateAssetReq) (*Asset, bool, error) {
+	id := uuid.NewString()
+	currency := req.Currency
+	if currency == "" {
+		currency = "CNY"
+	}
+	q := fmt.Sprintf(`INSERT INTO %s (id, code, name, asset_type, sub_type, market, currency, tracking_index,
+		annual_rate, start_date, maturity_date, lock_days, risk_level, issuer, status, remark,
+		canonical_ticker, mic, asset_class, region, provider_symbols)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?,?,?,?,?,CAST(? AS jsonb))
+		ON CONFLICT (code, market) DO NOTHING`, tableAssets)
+	res, err := tx.ExecContext(ctx, rebind(q), id, req.Code, req.Name, req.AssetType, req.SubType, req.Market,
+		currency, req.TrackingIndex, req.AnnualRate, nullStr(req.StartDate), nullStr(req.MaturityDate),
+		req.LockDays, req.RiskLevel, req.Issuer, req.Remark, req.CanonicalTicker, req.MIC, req.AssetClass,
+		req.Region, providerSymbolsJSON(req.ProviderSymbols))
+	if err != nil {
+		if isDuplicateErr(err) {
+			return nil, false, NewIAError(ErrDuplicateAsset)
+		}
+		return nil, false, err
+	}
+	created := true
+	if n, aerr := res.RowsAffected(); aerr == nil && n == 0 {
+		created = false
+	}
+	a, err := r.getAssetByCodeMarketTx(ctx, tx, req.Code, req.Market)
+	if err != nil {
+		return nil, false, err
+	}
+	return a, created, nil
+}
+
+func (r *Repository) createTransactionTx(ctx context.Context, tx *sql.Tx, t *Transaction) (*Transaction, error) {
+	var id int64
+	q := fmt.Sprintf(`INSERT INTO %s (account_id, asset_id, trade_type, shares, price, amount, fee, fee_detail, tax,
+		trade_at, settle_date, status, counter_account_id, transfer_group_id, remark)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, tableTxs)
+	if err := tx.QueryRowContext(ctx, rebind(q), t.AccountID, t.AssetID, t.TradeType, t.Shares, t.Price,
+		t.Amount, t.Fee, nullStr(t.FeeDetail), t.Tax, t.TradeAt, nullStr(t.SettleDate), t.Status,
+		t.CounterAccountID, t.TransferGroupID, t.Remark).Scan(&id); err != nil {
+		return nil, err
+	}
+	row := tx.QueryRowContext(ctx, rebind(fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, txCols, tableTxs)), id)
+	return scanTx(row)
+}
+
+type duplicateTxKey struct {
+	AccountID string
+	AssetID   string
+	TradeType string
+	TradeAt   time.Time
+	Shares    float64
+	Price     float64
+	Amount    float64
+}
+
+// duplicateTxWhere 构造交易查重条件：常规交易比较份额+价格；零份额且零价格（如现金分红/利息）改按金额区分。
+func duplicateTxWhere(k duplicateTxKey) (string, []any) {
+	where := `account_id = ? AND asset_id = ? AND trade_type = ? AND shares = ? AND price = ?`
+	args := []any{k.AccountID, k.AssetID, k.TradeType, k.Shares, k.Price}
+	if k.Shares == 0 && k.Price == 0 {
+		where += ` AND amount = ?`
+		args = append(args, round4(k.Amount))
+	}
+	where += ` AND trade_at >= date_trunc('day', ?::timestamptz)
+		AND trade_at < date_trunc('day', ?::timestamptz) + INTERVAL '1 day'`
+	args = append(args, k.TradeAt, k.TradeAt)
+	return where, args
+}
+
+func duplicateTxLockKey(k duplicateTxKey) string {
+	if k.Shares == 0 && k.Price == 0 {
+		return fmt.Sprintf("%s|%s|%.6f|%.6f|%.4f", k.TradeType, k.TradeAt.Format(dateLayout), k.Shares, k.Price, round4(k.Amount))
+	}
+	return fmt.Sprintf("%s|%s|%.6f|%.6f", k.TradeType, k.TradeAt.Format(dateLayout), k.Shares, k.Price)
+}
+
+// TxTupleExists 按元组查重（导入防重复）：账户+标的+类型+成交日+份额+价格（零份额/价格按金额）。
+func (r *Repository) TxTupleExists(ctx context.Context, accountID, assetID, tradeType string, tradeAt time.Time, shares, price, amount float64) (bool, error) {
+	where, args := duplicateTxWhere(duplicateTxKey{
+		AccountID: accountID, AssetID: assetID, TradeType: tradeType, TradeAt: tradeAt,
+		Shares: shares, Price: price, Amount: amount,
+	})
 	var n int
-	err := r.queryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s
-		WHERE account_id = ? AND asset_id = ? AND trade_type = ? AND shares = ? AND price = ?
-		AND trade_at >= date_trunc('day', ?::timestamptz)
-		AND trade_at < date_trunc('day', ?::timestamptz) + INTERVAL '1 day'`,
-		tableTxs), accountID, assetID, tradeType, shares, price, tradeAt, tradeAt).Scan(&n)
+	err := r.queryRow(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableTxs, where), args...).Scan(&n)
 	return n > 0, err
 }
 
 // FindDuplicateTxSummary 返回命中的已有交易摘要，用于重复导入行给出可追溯提示。
-func (r *Repository) FindDuplicateTxSummary(ctx context.Context, accountID, assetID, tradeType string, tradeAt time.Time, shares, price float64) (int64, time.Time, string, error) {
+func (r *Repository) FindDuplicateTxSummary(ctx context.Context, accountID, assetID, tradeType string, tradeAt time.Time, shares, price, amount float64) (int64, time.Time, string, error) {
+	where, args := duplicateTxWhere(duplicateTxKey{
+		AccountID: accountID, AssetID: assetID, TradeType: tradeType, TradeAt: tradeAt,
+		Shares: shares, Price: price, Amount: amount,
+	})
 	var id int64
 	var at time.Time
 	var remark string
 	err := r.queryRow(ctx, fmt.Sprintf(`SELECT id, trade_at, COALESCE(remark, '') FROM %s
-		WHERE account_id = ? AND asset_id = ? AND trade_type = ? AND shares = ? AND price = ?
-		AND trade_at >= date_trunc('day', ?::timestamptz)
-		AND trade_at < date_trunc('day', ?::timestamptz) + INTERVAL '1 day'
-		ORDER BY id LIMIT 1`,
-		tableTxs), accountID, assetID, tradeType, shares, price, tradeAt, tradeAt).Scan(&id, &at, &remark)
+		WHERE %s ORDER BY id LIMIT 1`, tableTxs, where), args...).Scan(&id, &at, &remark)
 	if err != nil {
 		return 0, time.Time{}, "", err
 	}
 	return id, at, remark, nil
+}
+
+func (r *Repository) txTupleExistsTx(ctx context.Context, tx *sql.Tx, k duplicateTxKey) (bool, error) {
+	where, args := duplicateTxWhere(k)
+	var n int
+	if err := tx.QueryRowContext(ctx, rebind(fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, tableTxs, where)), args...).Scan(&n); err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+func (r *Repository) findDuplicateTxSummaryTx(ctx context.Context, tx *sql.Tx, k duplicateTxKey) (int64, time.Time, string, error) {
+	where, args := duplicateTxWhere(k)
+	var id int64
+	var at time.Time
+	var remark string
+	err := tx.QueryRowContext(ctx, rebind(fmt.Sprintf(`SELECT id, trade_at, COALESCE(remark, '') FROM %s
+		WHERE %s ORDER BY id LIMIT 1`, tableTxs, where)), args...).Scan(&id, &at, &remark)
+	if err != nil {
+		return 0, time.Time{}, "", err
+	}
+	return id, at, remark, nil
+}
+
+// lockDuplicateTxKeyTx 在事务内按查重键串行化，避免不同待复核行并发确认同一交易时重复入账。
+func (r *Repository) lockDuplicateTxKeyTx(ctx context.Context, tx *sql.Tx, k duplicateTxKey) error {
+	var one int
+	q := `SELECT 1 FROM pg_advisory_xact_lock(hashtext(?), hashtext(?))`
+	if err := tx.QueryRowContext(ctx, rebind(q), k.AccountID, duplicateTxLockKey(k)).Scan(&one); err != nil {
+		return err
+	}
+	return nil
 }
 
 // ============================================================================

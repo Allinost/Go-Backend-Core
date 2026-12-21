@@ -120,6 +120,8 @@ POST /api/v1/geo/distance
 }
 ```
 
+`origins` 最多 100 个，超出返回 400 参数错误；坐标必须合法。
+
 无 provider 时返回：
 
 ```json
@@ -184,7 +186,8 @@ POST /api/v1/geo/distance
 - `/geo/provider` 返回代理地址 `/api/v1/geo/tiles/{z}/{x}/{y}`
 - `GET /api/v1/geo/tiles/:z/:x/:y.png` 由后端转发到 `OSM_TILE_URL`
 - 该路由免 JWT（`<img>` 无法带请求头），仅允许数字 `z/x/y`，并校验瓦片范围
-- 响应带 `Cache-Control: public, max-age=86400`
+- 仅透传上游 `image/*` Content-Type，响应体上限 2 MiB，否则返回 502
+- 响应带 `Cache-Control: public, max-age=86400` 与 `X-Content-Type-Options: nosniff`
 - Tile Server 未启动/未渲染时返回 404，前端显示「瓦片暂不可用」
 
 ### 7.3 前端

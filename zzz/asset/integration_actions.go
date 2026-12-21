@@ -70,7 +70,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeAssetParams(req, &params); err != nil {
 					return nil, err
 				}
-				items, hasMore, total, err := svc.ListLedger(ctx, &params)
+				items, hasMore, total, err := svc.ListLedgerScoped(ctx, &params, assetActionScope(req))
 				if err != nil {
 					return nil, err
 				}
@@ -90,7 +90,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if params.Source == "" {
 					params.Source = "openclaw"
 				}
-				return svc.CreateLedger(ctx, &params)
+				return svc.CreateLedgerScoped(ctx, &params, assetActionScope(req))
 			},
 		},
 		{
@@ -106,7 +106,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if params.Source == "" {
 					params.Source = "openclaw"
 				}
-				return svc.CreateLedgerBatch(ctx, &params)
+				return svc.CreateLedgerBatchScoped(ctx, &params, assetActionScope(req))
 			},
 		},
 		{
@@ -127,7 +127,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if id == 0 {
 					id = params.LedgerID
 				}
-				return svc.UpdateLedger(ctx, id, &params.UpdateLedgerReq)
+				return svc.UpdateLedgerScoped(ctx, id, &params.UpdateLedgerReq, assetActionScope(req))
 			},
 		},
 		{
@@ -147,7 +147,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if id == 0 {
 					id = params.LedgerID
 				}
-				if err := svc.DeleteLedger(ctx, id); err != nil {
+				if err := svc.DeleteLedgerScoped(ctx, id, assetActionScope(req)); err != nil {
 					return nil, err
 				}
 				return map[string]any{"ok": true, "id": id}, nil
@@ -484,7 +484,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeAssetParams(req, &params); err != nil {
 					return nil, err
 				}
-				items, hasMore, total, err := svc.ListJournals(ctx, &params)
+				items, hasMore, total, err := svc.ListJournalsScoped(ctx, &params, assetActionScope(req))
 				if err != nil {
 					return nil, err
 				}
@@ -504,7 +504,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if params.Source == "" {
 					params.Source = "openclaw"
 				}
-				return svc.CreateJournal(ctx, &params, "openclaw")
+				return svc.CreateJournalScoped(ctx, &params, "openclaw", assetActionScope(req))
 			},
 		},
 		{
@@ -520,7 +520,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if params.Source == "" {
 					params.Source = "openclaw"
 				}
-				return svc.CreateTransfer(ctx, &params, "openclaw")
+				return svc.CreateTransferScoped(ctx, &params, "openclaw", assetActionScope(req))
 			},
 		},
 		{
@@ -538,9 +538,9 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeAssetParams(req, &params); err != nil {
 					return nil, err
 				}
-				return svc.CreateRefund(ctx, params.JournalID, &RefundReq{
+				return svc.CreateRefundScoped(ctx, params.JournalID, &RefundReq{
 					OccurredAt: params.OccurredAt, Note: params.Note, Source: "openclaw", ExternalID: params.ExternalID,
-				}, "openclaw")
+				}, "openclaw", assetActionScope(req))
 			},
 		},
 		{
@@ -556,7 +556,7 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 				if err := decodeAssetParams(req, &params); err != nil {
 					return nil, err
 				}
-				if err := svc.TrashJournal(ctx, params.JournalID, "openclaw", params.Reason); err != nil {
+				if err := svc.TrashJournalScoped(ctx, params.JournalID, "openclaw", params.Reason, assetActionScope(req)); err != nil {
 					return nil, err
 				}
 				return map[string]any{"ok": true}, nil
@@ -760,6 +760,11 @@ func RegisterActions(registry *action.Registry, svc *Service) error {
 		}
 	}
 	return nil
+}
+
+// assetActionScope MCP 管理员保持 All 范围；普通调用者按归属用户隔离。
+func assetActionScope(req action.Request) AccessScope {
+	return AccessScope{UserID: req.UserID, All: req.Admin}
 }
 
 func decodeAssetParams(req action.Request, target any) error {

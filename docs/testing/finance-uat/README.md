@@ -637,7 +637,10 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-123 | 模块复核：Webhook/servicenav/ops 鉴权与加固 | 通过（本地单测/构建） | webhook/servicenav 路由补管理员鉴权，ops status/rustfs/references/scan-targets 补管理员鉴权；Webhook 列表/创建脱敏、URL 校验、Sender 错误处理防 panic、去重失败释放、飞书/钉钉签名与本地日统计；servicenav 名称 trim/非空与类型重命名事务联动。 |
 | WFO-BE-124 | 模块复核：业务错误码映射/搜索 SQL/Goodser 预留取消 | 通过（本地单测/构建） | goodser/shopchecker/developmentManager V3 PM 业务码补 HTTP 状态映射；developmentManager IILIKE 改 ILIKE；goodser.order.cancel 分派取消预留单/出库单；ShopChecker 输入校验与空检查错误；补状态映射单测。 |
 | WFO-BE-125 | 模块复核：退休引擎/备份任务/Wellness 写权限 | 通过（本地单测/构建） | 退休 etireYM 取最后非工作阶段并兼容阶段类型；自有福利锁定余额随领取递减；备份任务终态超时更新/口令清理/panic recover/表分类补齐；Wellness 档案/预算/情景写操作 owner/admin 限制。 |
-## 6. 缺陷记录
+| WFO-BE-126 | 本地 PostgreSQL 18 + pgvector 开发环境 | 通过（本地） | 安装 PG 18.7 + pgvector 1.0.0，配置 GoBackendCoreDev 库与 TEST_DATABASE_URL；修复 DevelopmentManager 级联删除 SQL 未 Rebind 问题；internal/testutil 迁移用例与 DevelopmentManager PG 用例通过。详见 docs/plans/local-pg-env-and-server-todo-2026-12-21.md。 |
+| WFO-BE-127 | 资产/目标权限隔离与 N+1 优化 | 通过（本地单测/PG） | zzz/asset 凭证/转账/流水/批量/导出/回收站/对账按账户主体读写隔离（MCP 透传调用者）；zzz/goals 份额绑定鉴权、事务锁修复并发超配、列表批量读取消除 N+1；新增 PG 用例通过。 |
+| WFO-BE-128 | IA 导入原子化/美食储值同步/退休哈希与导出 | 通过（本地单测/定向 PG） | IA 复核确认/忽略/重导事务锁 + 零份额金额查重；美食储值卡状态枚举、差额 djust 流水与资产条目同步；退休 InputHash 稳定化、导出复用 MC 选项、医疗/长护显式 0 增长率；Wellness 长护起始月提示；相关测试通过。 |
+| WFO-BE-129 | 备份 dry-run/Geo/Settings/Health 边界加固 | 通过（本地单测/构建） | Backup manifest/data key 规范校验、下载上限、模块汇总一致性校验；Geo origins ≤100、瓦片 image/* 与 2MiB 上限；Settings API base/URL 校验；Health echo 敏感头过滤与 degraded 503；ShopChecker 写库错误日志；相关测试通过。 |## 6. 缺陷记录
 
 | # | 问题 | 修复/提交 |
 |---|---|---|

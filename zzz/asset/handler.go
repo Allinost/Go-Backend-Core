@@ -19,6 +19,12 @@ type Handler struct {
 
 func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
+func (h *Handler) scope(c *gin.Context) AccessScope {
+	uid := reqctx.UserID(c)
+	all := h.rbac != nil && h.rbac.IsAdmin(reqctx.UintFromInt64(uid))
+	return AccessScope{UserID: uid, All: all}
+}
+
 func actorName(c *gin.Context) string {
 	if v, ok := c.Get("username"); ok {
 		if s, ok := v.(string); ok {
@@ -306,7 +312,7 @@ func (h *Handler) ListLedger(c *gin.Context) {
 		response.ParamErr(c, err.Error())
 		return
 	}
-	items, hasMore, total, err := h.svc.ListLedger(c.Request.Context(), &req)
+	items, hasMore, total, err := h.svc.ListLedgerScoped(c.Request.Context(), &req, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -320,7 +326,7 @@ func (h *Handler) ExportLedger(c *gin.Context) {
 		response.ParamErr(c, err.Error())
 		return
 	}
-	items, err := h.svc.ExportLedger(c.Request.Context(), &req)
+	items, err := h.svc.ExportLedgerScoped(c.Request.Context(), &req, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -360,7 +366,7 @@ func (h *Handler) CreateLedger(c *gin.Context) {
 		response.ParamErr(c, "参数错误: "+err.Error())
 		return
 	}
-	item, err := h.svc.CreateLedger(c.Request.Context(), &req)
+	item, err := h.svc.CreateLedgerScoped(c.Request.Context(), &req, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -375,7 +381,7 @@ func (h *Handler) BatchCreateLedger(c *gin.Context) {
 		response.ParamErr(c, "参数错误: "+err.Error())
 		return
 	}
-	res, err := h.svc.CreateLedgerBatch(c.Request.Context(), &req)
+	res, err := h.svc.CreateLedgerBatchScoped(c.Request.Context(), &req, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -388,7 +394,7 @@ func (h *Handler) GetLedger(c *gin.Context) {
 	if !ok {
 		return
 	}
-	item, err := h.svc.GetLedger(c.Request.Context(), id)
+	item, err := h.svc.GetLedgerScoped(c.Request.Context(), id, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -406,7 +412,7 @@ func (h *Handler) UpdateLedger(c *gin.Context) {
 		response.ParamErr(c, "参数错误: "+err.Error())
 		return
 	}
-	item, err := h.svc.UpdateLedger(c.Request.Context(), id, &req)
+	item, err := h.svc.UpdateLedgerScoped(c.Request.Context(), id, &req, h.scope(c))
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -419,7 +425,7 @@ func (h *Handler) DeleteLedger(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.svc.DeleteLedger(c.Request.Context(), id); err != nil {
+	if err := h.svc.DeleteLedgerScoped(c.Request.Context(), id, h.scope(c)); err != nil {
 		h.fail(c, err)
 		return
 	}
@@ -578,6 +584,8 @@ func (h *Handler) fail(c *gin.Context, err error) {
 			ErrJournalUnbalanced, ErrMissingFxRate, ErrJournalVoided,
 			ErrAccountHasPostings, ErrAccountLinked, ErrSystemAccount:
 			code = appErr.CodeParamErr
+		case ErrForbidden:
+			code = appErr.CodeForbidden
 		}
 		response.Fail(c, appErr.New(code, ae.Message()).WithDetail(ae.Detail))
 		return

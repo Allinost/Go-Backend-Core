@@ -50,6 +50,7 @@ POST           /api/v1/zzz-asset/journals/trash/purge
 - `source+external_id` 幂等
 - 账户 `balance` 始终等于已过账分录合计
 - 期初：`2027-01-01`，USD 按汇率折算，缺汇率迁移失败
+- 账户主体隔离（2026-12-21）：凭证创建/转账/退款/删除/回收站恢复/规则应用与流水创建/批量导入/修改/删除按分录或流水所属账户执行 `CanWriteAccount` 鉴权；凭证/流水详情、列表、导出、回收站、复式对账与复式账单按 `CanReadAccount` 过滤或拒绝；无主体历史账户与主体暂无成员保持原有兼容；管理员与 MCP 管理员（Action `Admin=true`、All 范围）保持全量能力，普通 MCP 调用按归属用户隔离。无权访问返回 `ErrForbidden`（HTTP 403）。
 
 ### 1.0.2 账户增强与汇率（M0-03）
 
@@ -138,6 +139,7 @@ GET/PUT/DELETE /api/v1/zzz-asset/ledger/:id
 - 导出：`GET /api/v1/zzz-asset/ledger/export` 返回 CSV（同筛选条件，前端「导出 CSV」按钮）
 - 余额回写：创建/修改/删除流水时在事务内同步 `zzz_asset_account.balance`（income/interest/revalue 增加，expense/fee/transfer 扣减），并支持 `source+external_id` 幂等
 - 批量导入：`POST /api/v1/zzz-asset/ledger/batch`，请求体 `{ "source": "import", "entries": [...] }`，单次最多 10000 条，返回逐行 created/duplicate/failed 结果
+- 主体隔离：流水创建/修改/删除/批量导入逐账户校验 `CanWriteAccount`，详情/列表/导出按 `CanReadAccount` 过滤（含已删除账户的历史流水）；幂等命中的已有流水与外部幂等键同样校验，防止越权读写他人主体账户；`account_id` 为空的历史流水保持兼容。
 
 ### 1.6 报表
 

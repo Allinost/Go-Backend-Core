@@ -783,22 +783,62 @@ func (s *Service) CreateValuation(ctx context.Context, req *CreateValuationReq) 
 // ---------- 流水 ----------
 
 func (s *Service) ListLedger(ctx context.Context, req *ListLedgerReq) ([]Ledger, bool, int, error) {
-	return s.repo.ListLedger(ctx, req)
+	return s.ListLedgerScoped(ctx, req, AccessScope{All: true})
+}
+
+// ListLedgerScoped 按账户主体可读范围过滤流水。
+func (s *Service) ListLedgerScoped(ctx context.Context, req *ListLedgerReq, scope AccessScope) ([]Ledger, bool, int, error) {
+	if scope.All {
+		return s.repo.ListLedger(ctx, req)
+	}
+	ids, err := s.readableAccountIDs(ctx, scope)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	return s.repo.ListLedgerScoped(ctx, req, ids, true)
 }
 
 func (s *Service) ExportLedger(ctx context.Context, req *ListLedgerReq) ([]Ledger, error) {
-	return s.repo.ExportLedger(ctx, req)
+	return s.ExportLedgerScoped(ctx, req, AccessScope{All: true})
+}
+
+// ExportLedgerScoped 按账户主体可读范围过滤导出流水。
+func (s *Service) ExportLedgerScoped(ctx context.Context, req *ListLedgerReq, scope AccessScope) ([]Ledger, error) {
+	if scope.All {
+		return s.repo.ExportLedger(ctx, req)
+	}
+	ids, err := s.readableAccountIDs(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.ExportLedgerScoped(ctx, req, ids, true)
 }
 
 func (s *Service) GetLedger(ctx context.Context, id int64) (*Ledger, error) {
+	return s.GetLedgerScoped(ctx, id, AccessScope{All: true})
+}
+
+// GetLedgerScoped 查询单条流水并按账户主体校验读权限。
+func (s *Service) GetLedgerScoped(ctx context.Context, id int64, scope AccessScope) (*Ledger, error) {
 	l, err := s.repo.GetLedger(ctx, id)
 	if isNotFound(err) {
 		return nil, newErr(ErrLedgerNotFound)
 	}
-	return l, err
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureLedgerAccess(ctx, l, scope, false); err != nil {
+		return nil, err
+	}
+	return l, nil
 }
 
 func (s *Service) CreateLedger(ctx context.Context, req *CreateLedgerReq) (*Ledger, error) {
+	return s.CreateLedgerScoped(ctx, req, AccessScope{All: true})
+}
+
+// CreateLedgerScoped 创建流水并对关联账户校验写权限。
+func (s *Service) CreateLedgerScoped(ctx context.Context, req *CreateLedgerReq, scope AccessScope) (*Ledger, error) {
 	entryType := req.EntryType
 	if entryType == "" {
 		entryType = EntryExpense
@@ -832,17 +872,36 @@ func (s *Service) CreateLedger(ctx context.Context, req *CreateLedgerReq) (*Ledg
 			}
 			return nil, err
 		}
+		if err := s.ensureAccountAccess(ctx, *req.AccountID, scope, true); err != nil {
+			return nil, err
+		}
 	}
-	return s.repo.CreateLedger(ctx, &Ledger{
+	created, err := s.repo.CreateLedger(ctx, &Ledger{
 		AccountID: req.AccountID, ItemID: req.ItemID, EntryType: entryType, CategoryID: req.CategoryID,
 		Amount: round4(req.Amount), Currency: currency, OccurredAt: occurred, Source: source,
 		ExternalID: req.ExternalID, Note: req.Note,
 	})
+	if err != nil {
+		return nil, err
+	}
+	// 幂等命中已有流水时也需确认该流水不在他人主体账户下。
+	if err := s.ensureLedgerAccess(ctx, created, scope, true); err != nil {
+		return nil, err
+	}
+	return created, nil
 }
 
 func (s *Service) UpdateLedger(ctx context.Context, id int64, req *UpdateLedgerReq) (*Ledger, error) {
+	return s.UpdateLedgerScoped(ctx, id, req, AccessScope{All: true})
+}
+
+// UpdateLedgerScoped 修改流水，校验原账户与新账户写权限。
+func (s *Service) UpdateLedgerScoped(ctx context.Context, id int64, req *UpdateLedgerReq, scope AccessScope) (*Ledger, error) {
 	l, err := s.GetLedger(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureLedgerAccess(ctx, l, scope, true); err != nil {
 		return nil, err
 	}
 	if req.AccountID != nil {
@@ -892,6 +951,9 @@ func (s *Service) UpdateLedger(ctx context.Context, id int64, req *UpdateLedgerR
 			}
 			return nil, err
 		}
+		if err := s.ensureAccountAccess(ctx, *l.AccountID, scope, true); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.repo.UpdateLedger(ctx, l); err != nil {
 		return nil, err
@@ -900,6 +962,18 @@ func (s *Service) UpdateLedger(ctx context.Context, id int64, req *UpdateLedgerR
 }
 
 func (s *Service) DeleteLedger(ctx context.Context, id int64) error {
+	return s.DeleteLedgerScoped(ctx, id, AccessScope{All: true})
+}
+
+// DeleteLedgerScoped 删除流水并对关联账户校验写权限。
+func (s *Service) DeleteLedgerScoped(ctx context.Context, id int64, scope AccessScope) error {
+	l, err := s.GetLedger(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.ensureLedgerAccess(ctx, l, scope, true); err != nil {
+		return err
+	}
 	if err := s.repo.DeleteLedger(ctx, id); err != nil {
 		if isNotFound(err) {
 			return newErr(ErrLedgerNotFound)
@@ -911,6 +985,11 @@ func (s *Service) DeleteLedger(ctx context.Context, id int64) error {
 
 // CreateLedgerBatch 批量导入旧版流水；每行独立校验，按 source+external_id 幂等去重。
 func (s *Service) CreateLedgerBatch(ctx context.Context, req *BatchCreateLedgerReq) (*BatchCreateLedgerResult, error) {
+	return s.CreateLedgerBatchScoped(ctx, req, AccessScope{All: true})
+}
+
+// CreateLedgerBatchScoped 批量导入流水，逐行按账户主体校验写权限。
+func (s *Service) CreateLedgerBatchScoped(ctx context.Context, req *BatchCreateLedgerReq, scope AccessScope) (*BatchCreateLedgerResult, error) {
 	if req == nil || len(req.Entries) == 0 {
 		return nil, newErrDetail(ErrParam, "entries 不能为空")
 	}
@@ -931,6 +1010,14 @@ func (s *Service) CreateLedgerBatch(ctx context.Context, req *BatchCreateLedgerR
 		out := BatchLedgerItem{Index: i}
 		if strings.TrimSpace(entry.ExternalID) != "" {
 			if existing, err := s.repo.GetLedgerBySourceExternal(ctx, entry.Source, entry.ExternalID); err == nil {
+				if aerr := s.ensureLedgerAccess(ctx, existing, scope, true); aerr != nil {
+					out.Status = "failed"
+					out.Error = aerr.Error()
+					res.Failed++
+					res.Errors = append(res.Errors, fmt.Sprintf("第 %d 行: %s", i+1, out.Error))
+					res.Items = append(res.Items, out)
+					continue
+				}
 				out.Status = "duplicate"
 				out.ID = existing.ID
 				res.Duplicates++
@@ -945,7 +1032,7 @@ func (s *Service) CreateLedgerBatch(ctx context.Context, req *BatchCreateLedgerR
 				continue
 			}
 		}
-		ledger, err := s.CreateLedger(ctx, &entry)
+		ledger, err := s.CreateLedgerScoped(ctx, &entry, scope)
 		if err != nil {
 			out.Status = "failed"
 			out.Error = err.Error()

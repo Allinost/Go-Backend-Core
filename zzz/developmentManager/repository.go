@@ -342,7 +342,7 @@ func (r *Repository) RestoreProjectTx(ctx context.Context, projectID int64, dele
 // CascadeDeleteRelations 删除项目时级联标记其发出与收到的关联为已删除
 func (r *Repository) CascadeDeleteRelations(ctx context.Context, exec execer, projectID int64, now time.Time) error {
 	_, err := exec.ExecContext(ctx,
-		"UPDATE "+tableRelation+" SET deleted=true, deleted_at=? WHERE deleted=false AND (from_project_id=? OR to_project_id=?)",
+		dbutil.Rebind("UPDATE "+tableRelation+" SET deleted=true, deleted_at=? WHERE deleted=false AND (from_project_id=? OR to_project_id=?)"),
 		now, projectID, projectID)
 	return err
 }
@@ -350,7 +350,7 @@ func (r *Repository) CascadeDeleteRelations(ctx context.Context, exec execer, pr
 // CascadeDeleteAssets 删除项目时级联标记其资产索引为已删除
 func (r *Repository) CascadeDeleteAssets(ctx context.Context, exec execer, projectID int64, now time.Time) error {
 	_, err := exec.ExecContext(ctx,
-		"UPDATE "+tableAsset+" SET deleted=true, deleted_at=? WHERE deleted=false AND project_id=?",
+		dbutil.Rebind("UPDATE "+tableAsset+" SET deleted=true, deleted_at=? WHERE deleted=false AND project_id=?"),
 		now, projectID)
 	return err
 }

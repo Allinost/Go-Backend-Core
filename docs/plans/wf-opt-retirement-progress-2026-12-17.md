@@ -209,3 +209,22 @@
 - **备份任务**：ExecuteJob 结束/异常统一清理内存口令，失败/异常使用独立超时上下文更新终态并补 panic recover；classifyTable 补齐退休/再平衡/目标/预算/健康/wellness/webhook/ops/integration 归类。
 - **Goodser / Wellness / ShopChecker**：goodser.order.cancel 按单据类型分派释放预留单或出库单；Wellness 档案/预算/情景写操作限制为 owner/admin（共享成员只读）；ShopChecker 商品名称/URL/价格阈值校验、手动检查空记录返回明确错误、关键写库错误记录日志。
 - **验证**：本地 go build ./...、go vet ./...、go test -short -count=1 -p 1 -timeout 600s ./... 通过；安全扫描本地按可用工具执行；PG/真实页面/生产部署仍待网络恢复。
+---
+
+## 9. 2026-12-21 本地 PostgreSQL 18 + pgvector 与子智能体批量优化
+
+- **本地开发环境**：安装 PostgreSQL 18.7 便携版 + pgvector 1.0.0（C:\Users\Tom\pgsql，5432，GoBackendCoreDev/GoBackendCoreDev，TEST_DATABASE_URL 已写入用户环境变量，启动脚本已放用户启动目录）；详见 docs/plans/local-pg-env-and-server-todo-2026-12-21.md。
+- **本地 PG 首轮发现修复**：zzz/developmentManager 删除项目时级联软删关联/资产 SQL 未走 dbutil.Rebind，PG 报 syntax error at or near "=?"；已修复，TestRestoreProjectRestoresSameBatchChildrenPostgres 与 ./zzz/developmentManager PG 用例通过。
+- **资产/目标/健康**：
+  - zzz/asset 新增账户主体 AccessScope：凭证/转账/退款/规则应用/流水/批量导入/导出/回收站/对账/复式账单按 CanReadAccount/CanWriteAccount 隔离；MCP 资产动作透传 eq.UserID/Admin。
+  - zzz/goals 份额绑定校验资产/IA 账户所属主体可访问，ReplaceShares 事务内锁目标与账户行并复核跨目标 100% 上限（无 TOCTOU/不泄露其他目标合计），ListGoals 批量读取消除 N+1。
+  - 修复 TestFinanceHealthWellnessCheckersPostgres 夹具：档案 B 使用独立主体（避免被档案 C 的主体保单覆盖）。
+- **IA/美食/退休/Wellness**：
+  - IA 导入复核确认/忽略/重导事务化并锁导入行/批次；零份额股息/利息查重纳入金额，避免不同金额被误判重复；新增并发原子性 PG 用例。
+  - 美食储值卡更新事务化：校验 status 枚举、按余额差额写 djust 流水并同步 zzz_asset_item.balance，资金字段变更与台账一致。
+  - 退休 InputHash 排除数据源衍生日志并统一日期口径；导出复用默认 simulate 选项（含默认 MC，风险门禁不再恒失败）；medical/long_term_care 显式 0 增长率保留为 0；Wellness 长期照护保守 1 月起始提示人工确认。
+- **备份/平台边界**：
+  - Backup dry-run 限制 manifest_key/data_key 为导出目录规范键，manifest 4MiB/归档 1GiB 下载上限，校验 modules/module_summaries/tables 一致性与模块级 SHA256；新增相关单测。
+  - Geo distance origins ≤100 校验；瓦片代理仅透传 image/* 且响应 ≤2MiB、加 
+osniff；Settings rontend_api_base_url 拒绝 ///反斜杠，URL 拒绝 userinfo；Health /echo 过滤敏感头，/health degraded 返回 503；ShopChecker 写库错误记录日志。
+- **验证（本地）**：go build ./...、go vet ./...、go test -short -count=1 -p 1 -timeout 600s ./... 通过；本地 PG 下 zzz/developmentManager、zzz/asset、zzz/goals、zzz/rebalance、zzz/financehealth、zzz/food、zzz/retirement/...、zzz/wellness 等包全量用例通过；子智能体已运行 IA 新增原子性/美食储值/退休/Wellness PG 定向用例。全量 IA PG/生产验收/真实页面/Semgrep/race 仍待服务器/CI/后续时间。

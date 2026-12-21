@@ -76,16 +76,16 @@
 | balance / principal / bonus | numeric | 余额/本金/赠送 |
 | currency | varchar | 币种 |
 | expire_at | date | 有效期 |
-| status | varchar | active/inactive |
+| status | varchar | active/inactive（API 创建/更新校验枚举） |
 
 ### zzz_food_stored_value_txn 储值流水
 
 | 列 | 类型 | 说明 |
 |---|---|---|
 | card_id | bigint | 储值卡 |
-| txn_type | varchar | recharge/consume/refund/withdraw/adjust |
-| amount | numeric | 金额 |
-| balance_after | numeric | 交易后余额 |
+| txn_type | varchar | recharge/bonus/consume/refund/withdraw/adjust |
+| amount | numeric | 金额（编辑储值卡余额时写 adjust 差额） |
+| balance_after | numeric | 交易后余额（编辑后同步 `zzz_asset_item.balance`） |
 | occurred_at | timestamptz | 发生时间 |
 | note | text | 备注 |
 

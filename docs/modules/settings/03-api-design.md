@@ -63,9 +63,9 @@ Content-Type: application/json
 
 校验：
 
-- `public_base_url`：空或 `http/https`，自动去尾斜杠
-- `frontend_api_base_url`：`/` 开头或 `http/https`
-- 外部工具地址：空或 `http/https/ws/wss`
+- `public_base_url`：空或 `http/https`，自动去尾斜杠，拒绝包含 userinfo 的 URL
+- `frontend_api_base_url`：`/` 开头或 `http/https`；相对路径拒绝以 `//` 开头或包含反斜杠
+- 外部工具地址：空或 `http/https/ws/wss`，拒绝包含 userinfo 的 URL
 - 非法值返回 400（参数错误）
 
 保存后立即应用 `public_base_url`（config + login3rd），并写审计日志。

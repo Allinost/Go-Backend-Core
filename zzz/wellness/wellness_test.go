@@ -145,6 +145,7 @@ func TestBuildRetirementSuggestions(t *testing.T) {
 	require.Equal(t, "2000.0000", care.Amount.String())
 	require.Equal(t, 0.04, care.GrowthRate)
 	require.NotEmpty(t, resp.Warnings)
+	require.Contains(t, strings.Join(resp.Warnings, "；"), "1 月保守估算")
 	require.Contains(t, resp.Note, "不自动写入退休方案")
 
 	noBirth := &Profile{ID: 12, Name: "缺出生年"}
@@ -158,6 +159,18 @@ func TestBuildRetirementSuggestions(t *testing.T) {
 	require.NotNil(t, empty.SuggestedEvents)
 	require.Empty(t, empty.SuggestedEvents)
 	require.Contains(t, strings.Join(empty.Warnings, "；"), "尚未配置医疗/长期照护预算")
+
+	// 显式 0 增长率保留为 0（不因默认值覆盖）
+	zeroBudget := &Budget{
+		ID: 22, ProfileID: 11, AsOf: "2026-12-01",
+		MedicalExpenseMonthly: engine.MustMoney("500"), LongTermCareMonthly: engine.MustMoney("2000"),
+		LongTermCareStartAge: 80, MedicalInflationRate: 0, LongTermCareInflationRate: 0,
+		DataQuality: DataQualityUserConfirmed, Source: "manual",
+	}
+	zeroResp := buildRetirementSuggestions(profile, zeroBudget, scenario, "2026-12")
+	require.Len(t, zeroResp.SuggestedEvents, 2)
+	require.Zero(t, zeroResp.SuggestedEvents[0].GrowthRate)
+	require.Zero(t, zeroResp.SuggestedEvents[1].GrowthRate)
 }
 
 func TestNormalizeStartMonth(t *testing.T) {

@@ -34,6 +34,7 @@ const (
 	ErrAccountLinked         = 44029
 	ErrSystemAccount         = 44030
 	ErrBudgetGroupNotFound   = 44031
+	ErrForbidden             = 44032
 )
 
 var errMessages = map[int]string{
@@ -68,6 +69,7 @@ var errMessages = map[int]string{
 	ErrAccountLinked:         "账户被资金链引用，不能删除",
 	ErrSystemAccount:         "系统科目不能删除",
 	ErrBudgetGroupNotFound:   "预算组不存在",
+	ErrForbidden:             "无权访问该账户、凭证或流水",
 }
 
 type AssetError struct {

@@ -919,8 +919,14 @@ func buildSchedule(in SimulationInput, sc Scenario, opts Options) (*schedule, er
 				continue
 			}
 			rate := ev.GrowthRate
-			if rate == 0 && ev.EventType != "living" {
-				rate = inflation
+			// living/医疗/长期照护事件的增长率由来源显式给出（可为 0=固定不增长）；
+			// 其余事件保持历史语义：growth_rate=0 视为未配置，默认随基准通胀增长。
+			switch strings.ToLower(strings.TrimSpace(ev.EventType)) {
+			case "living", "medical", "long_term_care":
+			default:
+				if rate == 0 {
+					rate = inflation
+				}
 			}
 			// 事件金额视为基准日不变价（与阶段金额同一口径），从基准日起按增长率名义化
 			factor := RateFactor(math.Pow(1+rate, float64(m)/12.0))

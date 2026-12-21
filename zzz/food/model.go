@@ -1,6 +1,9 @@
 package food
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // 优惠渠道
 const (
@@ -135,6 +138,24 @@ const (
 var validStoredTxnTypes = map[string]bool{
 	StoredTxnRecharge: true, StoredTxnBonus: true, StoredTxnConsume: true, StoredTxnRefund: true,
 	StoredTxnWithdraw: true, StoredTxnAdjust: true,
+}
+
+// 储值卡状态。
+const (
+	StoredValueStatusActive   = "active"
+	StoredValueStatusInactive = "inactive"
+)
+
+var validStoredValueStatuses = map[string]bool{
+	StoredValueStatusActive: true, StoredValueStatusInactive: true,
+}
+
+func normalizeStoredValueStatus(raw string) (string, error) {
+	status := strings.ToLower(strings.TrimSpace(raw))
+	if !validStoredValueStatuses[status] {
+		return "", newFoodErrorDetail(ErrParam, "status 仅支持 active/inactive")
+	}
+	return status, nil
 }
 
 // StoredValue 储值卡。

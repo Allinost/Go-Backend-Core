@@ -59,8 +59,8 @@
 ## 4.1 退休事件建议与跨模块洞察（M3）
 
 - `GET /profiles/:id/retirement-suggestions?start_month=YYYY-MM`（`wellness.read`，仅 owner/主体成员/管理员）读取该档案最新预算与默认启用情景，只读返回 `suggested_events`：
-  - 医疗月预算 >0 → `event_type=medical`、`frequency=monthly`、起始月 `start_month`、增长率为医疗通胀率；
-  - 长期照护月预算 >0 → `event_type=long_term_care`、起始月优先按 `出生年 + 长护起始年龄` 的 1 月，缺出生年回退 `start_month` 并给出 warning；
+  - 医疗月预算 >0 → `event_type=medical`、`frequency=monthly`、起始月 `start_month`、增长率为医疗通胀率（可显式设为 0，退休引擎对 medical/long_term_care 事件按固定不增长处理）；
+  - 长期照护月预算 >0 → `event_type=long_term_care`、起始月优先按 `出生年 + 长护起始年龄` 的 1 月保守估算（因档案仅有出生年，会附带 warning 提示人工确认具体月份），缺出生年回退 `start_month` 并给出 warning；
   - 返回来源/数据质量/健康寿命年限/照护持续年数/警告与免责声明；不写任何退休方案/事件/寿命假设，不修改档案/预算。
   - 手工采用仍须用户显式确认后调用退休 API `PUT /zzz-asset/retirement/plans/:id/events`（需 `asset.retirement.update`）并接受退休模块校验；退休页 `RetirementTab.vue` 提供「采用健康建议」弹窗：选择档案→读取只读建议→逐条勾选/全选未重复→「加入事件草稿」，仅修改本地草稿，仍需点击「保存事件」才落库；重复事件按类型/名称/起始月/金额去重并标记「已存在」，弹窗展示来源/质量/警告/免责声明。
 - `zzz/financehealth` 新增只读分类 `wellness`（见 [财务健康中心](../financehealth/index.md)）：
@@ -86,4 +86,5 @@
 - PG：`TestWellnessCRUDIsolationAuditAndHealthRiskPostgres`（72s 级全量迁移临时 schema：CRUD、owner/主体成员/外部用户隔离、默认情景互斥、级联删除、审计记录、健康风险摘要与质量映射）通过。
 - PG：`TestWellnessAdapterFeedsRetirementBaselineWithoutAutoModifyPostgres`（真实 PG 迁移；adapter 无数据返回 nil、有数据注入退休 derive-baseline、不自动修改方案/事件/寿命；provider 报错不阻塞并产生 warning）通过。
 - 回归：`go build ./...`、`go vet ./...`、`go test -short ./...`、前端 `npm run typecheck`、`npm run build`。
+- 2026-12-21 小修：长期照护建议保留 1 月保守估算并补充 warning；显式 0 通胀率保留在建议事件 `growth_rate=0`，退休引擎对 `medical`/`long_term_care` 事件将 0 视为固定不增长（其他事件仍默认随基准通胀）。新增单测断言。
 - 生产/验收写入仅使用 `UATPROD-` 前缀测试数据并经 API 清理。

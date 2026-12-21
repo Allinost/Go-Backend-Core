@@ -96,6 +96,38 @@ func TestBenefitStartsAtAvailableMonthAndSideIncomeZeroForFullFI(t *testing.T) {
 	require.Equal(t, MustMoney("500"), res2.MonthlyCurve[0].Income.Sub(res2.MonthlyCurve[0].BenefitPayout))
 }
 
+func TestMedicalAndLongTermCareZeroGrowthStaysFixed(t *testing.T) {
+	in := baseInput()
+	in.BaseInflationRate = 0.03
+	in.Scenarios[0].InflationRate = floatPtr(0.03)
+	in.Stages[0].MonthlyLivingExpense = 0
+	in.AssetBuckets[0].Amount = MustMoney("1000000")
+	in.Events = []CashflowEvent{
+		{EventType: "medical", Name: "医疗", Direction: DirectionExpense, Frequency: FreqMonthly,
+			StartDate: "2026-01", Amount: MustMoney("1000"), GrowthRate: 0, Essential: true, FundingSource: FundingCashflow},
+		{EventType: "long_term_care", Name: "长期照护", Direction: DirectionExpense, Frequency: FreqMonthly,
+			StartDate: "2026-01", Amount: MustMoney("500"), GrowthRate: 0, Essential: true, FundingSource: FundingCashflow},
+	}
+	res, err := SimulatePlan(context.Background(), in, Options{IncludeCurve: true, IncludeMC: false, SkipSensitivity: true})
+	require.NoError(t, err)
+	require.Equal(t, MustMoney("1500"), res.MonthlyCurve[0].Expense)
+	require.Equal(t, MustMoney("1500"), res.MonthlyCurve[12].Expense)
+
+	// 其他事件 growth_rate=0 仍保持历史默认：随基准通胀增长
+	other := baseInput()
+	other.BaseInflationRate = 0.03
+	other.Scenarios[0].InflationRate = floatPtr(0.03)
+	other.Stages[0].MonthlyLivingExpense = 0
+	other.AssetBuckets[0].Amount = MustMoney("1000000")
+	other.Events = []CashflowEvent{{
+		EventType: "other", Name: "其他支出", Direction: DirectionExpense, Frequency: FreqMonthly,
+		StartDate: "2026-01", Amount: MustMoney("1000"), GrowthRate: 0, Essential: true, FundingSource: FundingCashflow,
+	}}
+	otherRes, err := SimulatePlan(context.Background(), other, Options{IncludeCurve: true, IncludeMC: false, SkipSensitivity: true})
+	require.NoError(t, err)
+	require.InDelta(t, 1030.0, otherRes.MonthlyCurve[12].Expense.Float64(), 1.0)
+}
+
 func TestOneOffEventOnlyOnce(t *testing.T) {
 	in := baseInput()
 	in.Events = []CashflowEvent{{
@@ -173,6 +205,49 @@ func TestInputHashDeterministicAndChanges(t *testing.T) {
 	require.Equal(t, h1, h2)
 	in.SafeWithdrawalRate = 0.035
 	require.NotEqual(t, h1, InputHash(in))
+}
+
+func TestInputHashExcludesVolatileFieldsAndNormalizes(t *testing.T) {
+	in := baseInput()
+	h := InputHash(in)
+
+	// 数据源/缺口/AsOf、MC 选项、派生标记不属于稳定业务输入
+	volatile := baseInput()
+	volatile.DataSources = []DataSourceStatus{{
+		Source: "wealth", AsOf: "2026-12-21", DataQuality: DataQualityGood,
+		Warnings: []string{"today warning"}, Details: map[string]string{"method": "fake"},
+	}, {
+		Source: "ia", AsOf: "2026-12-22", DataQuality: DataQualityPartial, ItemCount: 3,
+	}}
+	volatile.DataGaps = []DataGap{{Code: "missing_fx", Severity: SeverityCritical, Message: "missing"}}
+	volatile.SimplifiedReturnModel = true
+	volatile.MonteCarlo = DefaultMonteCarloConfig()
+	volatile.MonteCarlo.Paths = 42
+	volatile.MonteCarlo.Seed = 7
+	require.Equal(t, h, InputHash(volatile))
+
+	// 等价日期/子资源写法在归一化后哈希一致
+	normalized := baseInput()
+	normalized.BaseDate = "2026-01"
+	normalized.Stages[0].StartDate = "2026-01-01"
+	normalized.Events = []CashflowEvent{{
+		EventType: "medical", Name: "医疗", Direction: "Expense", Frequency: "Monthly",
+		StartDate: "2026-02-01", Amount: MustMoney("100"), FundingSource: "",
+	}}
+	normalized2 := baseInput()
+	normalized2.Events = []CashflowEvent{{
+		EventType: "medical", Name: "医疗", Direction: "expense", Frequency: "monthly",
+		StartDate: "2026-02", Amount: MustMoney("100"), FundingSource: FundingCashflow,
+	}}
+	require.Equal(t, InputHash(normalized), InputHash(normalized2))
+
+	// 业务输入变化仍应改变 hash
+	changed := baseInput()
+	changed.Stages[0].MonthlyLivingExpense = MustMoney("1001")
+	require.NotEqual(t, h, InputHash(changed))
+	inflation := baseInput()
+	inflation.BaseInflationRate = 0.04
+	require.NotEqual(t, h, InputHash(inflation))
 }
 
 func TestMonteCarloDeterministicAndCorrelationError(t *testing.T) {

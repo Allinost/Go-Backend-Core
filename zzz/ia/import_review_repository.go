@@ -123,7 +123,62 @@ func (r *Repository) GetImportBatch(ctx context.Context, id int64) (*ImportBatch
 	return b, err
 }
 
-func (r *Repository) RefreshImportBatchCounts(ctx context.Context, batchID int64) (*ImportBatch, error) {
+func (r *Repository) beginTx(ctx context.Context) (*sql.Tx, error) {
+	return r.db.BeginTx(ctx, nil)
+}
+
+func (r *Repository) getImportBatchTx(ctx context.Context, tx *sql.Tx, id int64, forUpdate bool) (*ImportBatch, error) {
+	q := fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, importBatchColumns, tableImportBatch)
+	if forUpdate {
+		q += ` FOR UPDATE`
+	}
+	b, err := scanImportBatch(tx.QueryRowContext(ctx, rebind(q), id))
+	if err == sql.ErrNoRows {
+		return nil, NewIAError(ErrImportBatchNotFound)
+	}
+	return b, err
+}
+
+func (r *Repository) lockImportBatchTx(ctx context.Context, tx *sql.Tx, id int64) (*ImportBatch, error) {
+	return r.getImportBatchTx(ctx, tx, id, true)
+}
+
+func (r *Repository) getImportRowTx(ctx context.Context, tx *sql.Tx, id int64, forUpdate bool) (*ImportReviewRow, error) {
+	q := fmt.Sprintf(`SELECT %s FROM %s WHERE id = ?`, importRowColumns, tableImportRow)
+	if forUpdate {
+		q += ` FOR UPDATE`
+	}
+	row, err := scanImportRow(tx.QueryRowContext(ctx, rebind(q), id))
+	if err == sql.ErrNoRows {
+		return nil, NewIAError(ErrImportRowNotFound)
+	}
+	return row, err
+}
+
+func (r *Repository) updateImportRowTx(ctx context.Context, tx *sql.Tx, row *ImportReviewRow) (*ImportReviewRow, error) {
+	var txID sql.NullInt64
+	if row.TransactionID > 0 {
+		txID = sql.NullInt64{Int64: row.TransactionID, Valid: true}
+	}
+	q := fmt.Sprintf(`UPDATE %s SET status = ?, raw_row = CAST(? AS jsonb), raw_line = ?, parsed = CAST(? AS jsonb),
+		warnings = CAST(? AS jsonb), errors = CAST(? AS jsonb), transaction_id = ?, asset_id = ?,
+		reviewed_by = ?, reviewed_at = ?, review_note = ?, updated_at = now() WHERE id = ?`, tableImportRow)
+	res, err := tx.ExecContext(ctx, rebind(q), row.Status, jsonString(row.RawRow, "{}"), row.RawLine,
+		jsonString(row.Parsed, "{}"), jsonStringSlice(row.Warnings), jsonStringSlice(row.Errors),
+		txID, row.AssetID, row.ReviewedBy, row.ReviewedAt, row.ReviewNote, row.ID)
+	if err != nil {
+		return nil, err
+	}
+	if affected, aerr := res.RowsAffected(); aerr == nil && affected == 0 {
+		return nil, NewIAError(ErrImportRowNotFound)
+	}
+	return r.getImportRowTx(ctx, tx, row.ID, false)
+}
+
+func (r *Repository) refreshImportBatchCountsTx(ctx context.Context, tx *sql.Tx, batchID int64) (*ImportBatch, error) {
+	if _, err := r.lockImportBatchTx(ctx, tx, batchID); err != nil {
+		return nil, err
+	}
 	q := fmt.Sprintf(`UPDATE %s b SET
 		total_rows = (SELECT COUNT(*) FROM %s r WHERE r.batch_id = b.id),
 		imported_rows = (SELECT COUNT(*) FROM %s r WHERE r.batch_id = b.id AND r.status = 'imported'),
@@ -136,10 +191,26 @@ func (r *Repository) RefreshImportBatchCounts(ctx context.Context, batchID int64
 		updated_at = now()
 		WHERE b.id = ?`, tableImportBatch, tableImportRow, tableImportRow, tableImportRow,
 		tableImportRow, tableImportRow, tableImportRow, tableImportRow)
-	if _, err := r.exec(ctx, q, batchID); err != nil {
+	if _, err := tx.ExecContext(ctx, rebind(q), batchID); err != nil {
 		return nil, err
 	}
-	return r.GetImportBatch(ctx, batchID)
+	return r.getImportBatchTx(ctx, tx, batchID, false)
+}
+
+func (r *Repository) RefreshImportBatchCounts(ctx context.Context, batchID int64) (*ImportBatch, error) {
+	tx, err := r.beginTx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	batch, err := r.refreshImportBatchCountsTx(ctx, tx, batchID)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return batch, nil
 }
 
 func (r *Repository) ListImportBatches(ctx context.Context, req *ListImportBatchesReq) ([]ImportBatch, bool, int, error) {

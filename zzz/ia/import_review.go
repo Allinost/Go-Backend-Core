@@ -279,7 +279,8 @@ func (s *Service) importRowsWithReview(ctx context.Context, req *ImportTxReq, en
 			assetCache[key] = asset
 		}
 		tradeAt := entry.Row.Date.Add(15 * time.Hour)
-		exists, derr := s.repo.TxTupleExists(ctx, req.AccountID, asset.ID, entry.Row.Type, tradeAt, round6(entry.Row.Shares), round6(entry.Row.Price))
+		amount := importRowAmount(entry.Row)
+		exists, derr := s.repo.TxTupleExists(ctx, req.AccountID, asset.ID, entry.Row.Type, tradeAt, round6(entry.Row.Shares), round6(entry.Row.Price), amount)
 		if derr != nil {
 			row.Status = ImportRowNeedsReview
 			row.Errors = []string{fmt.Sprintf("查重失败: %v", derr)}
@@ -292,16 +293,12 @@ func (s *Service) importRowsWithReview(ctx context.Context, req *ImportTxReq, en
 		}
 		if exists {
 			row.Status = ImportRowDuplicate
-			row.Warnings = []string{"重复交易：已存在相同记录（账户+标的+类型+日期+份额+价格）"}
+			row.Warnings = []string{"重复交易：已存在相同记录（" + duplicateTxKeyLabel(entry.Row.Shares, entry.Row.Price) + "）"}
 			if _, err := s.repo.CreateImportRow(ctx, row); err != nil {
 				return nil, err
 			}
 			res.Duplicates++
 			continue
-		}
-		amount := entry.Row.Amount
-		if amount == 0 && entry.Row.Price > 0 {
-			amount = round4(entry.Row.Shares * entry.Row.Price)
 		}
 		tx, cerr := s.repo.CreateTransaction(ctx, &Transaction{
 			AccountID: req.AccountID, AssetID: asset.ID, TradeType: entry.Row.Type,
@@ -362,26 +359,41 @@ func appendUniqueString(items []string, value string) []string {
 	return append(items, value)
 }
 
-func duplicateTransactionWarning(existingID int64, tradeAt time.Time, remark string) string {
-	msg := fmt.Sprintf("重复交易：命中已有交易 #%d（成交日 %s，账户+标的+类型+日期+份额+价格一致）",
-		existingID, tradeAt.In(time.Local).Format("2006-01-02"))
+func duplicateTxKeyLabel(shares, price float64) string {
+	if round6(shares) == 0 && round6(price) == 0 {
+		return "账户+标的+类型+日期+金额"
+	}
+	return "账户+标的+类型+日期+份额+价格"
+}
+
+func duplicateTransactionWarning(existingID int64, tradeAt time.Time, remark string, shares, price float64) string {
+	msg := fmt.Sprintf("重复交易：命中已有交易 #%d（成交日 %s，%s一致）",
+		existingID, tradeAt.In(time.Local).Format("2006-01-02"), duplicateTxKeyLabel(shares, price))
 	if hint := strings.TrimSpace(remark); hint != "" {
 		msg += "；原备注：" + truncateStr(hint, 80)
 	}
 	return msg
 }
 
-// importReviewRowAttempt 尝试把一行解析数据落入交易表；重复则标记 duplicate，写入成功标记 confirmed。
-func (s *Service) importReviewRowAttempt(ctx context.Context, batch *ImportBatch, row *ImportReviewRow, r csvRow, actor, note string) error {
+// importReviewRowAttemptTx 在事务内把一行解析数据落入交易表；重复则标记 duplicate，写入成功标记 confirmed。
+func (s *Service) importReviewRowAttemptTx(ctx context.Context, tx *sql.Tx, batch *ImportBatch, row *ImportReviewRow, r csvRow, actor, note string) error {
 	req := &ImportTxReq{
 		AccountID: batch.AccountID, AutoCreate: batch.AutoCreate, DefaultType: batch.DefaultType,
 	}
-	asset, _, err := s.findOrCreateAsset(ctx, req, r)
+	asset, _, err := s.findOrCreateAssetTx(ctx, tx, req, r)
 	if err != nil {
 		return err
 	}
 	tradeAt := r.Date.Add(15 * time.Hour)
-	exists, err := s.repo.TxTupleExists(ctx, batch.AccountID, asset.ID, r.Type, tradeAt, round6(r.Shares), round6(r.Price))
+	shares, price, amount := round6(r.Shares), round6(r.Price), importRowAmount(r)
+	dedupKey := duplicateTxKey{
+		AccountID: batch.AccountID, AssetID: asset.ID, TradeType: r.Type, TradeAt: tradeAt,
+		Shares: shares, Price: price, Amount: amount,
+	}
+	if err := s.repo.lockDuplicateTxKeyTx(ctx, tx, dedupKey); err != nil {
+		return fmt.Errorf("查重失败: %w", err)
+	}
+	exists, err := s.repo.txTupleExistsTx(ctx, tx, dedupKey)
 	if err != nil {
 		return fmt.Errorf("查重失败: %w", err)
 	}
@@ -394,35 +406,53 @@ func (s *Service) importReviewRowAttempt(ctx context.Context, batch *ImportBatch
 	if exists {
 		row.Status = ImportRowDuplicate
 		row.Errors = []string{}
-		warning := "重复交易：已存在相同记录（账户+标的+类型+日期+份额+价格）"
-		if existingID, existingAt, existingRemark, findErr := s.repo.FindDuplicateTxSummary(
-			ctx, batch.AccountID, asset.ID, r.Type, tradeAt, round6(r.Shares), round6(r.Price)); findErr == nil {
-			warning = duplicateTransactionWarning(existingID, existingAt, existingRemark)
+		warning := "重复交易：已存在相同记录（" + duplicateTxKeyLabel(shares, price) + "）"
+		if existingID, existingAt, existingRemark, findErr := s.repo.findDuplicateTxSummaryTx(
+			ctx, tx, dedupKey); findErr == nil {
+			warning = duplicateTransactionWarning(existingID, existingAt, existingRemark, shares, price)
 		}
 		row.Warnings = appendUniqueString(row.Warnings, warning)
 		return nil
 	}
-	amount := r.Amount
-	if amount == 0 && r.Price > 0 {
-		amount = round4(r.Shares * r.Price)
-	}
-	tx, err := s.repo.CreateTransaction(ctx, &Transaction{
+	txRow, err := s.repo.createTransactionTx(ctx, tx, &Transaction{
 		AccountID: batch.AccountID, AssetID: asset.ID, TradeType: r.Type,
-		Shares: round6(r.Shares), Price: round6(r.Price), Amount: amount,
+		Shares: shares, Price: price, Amount: amount,
 		Fee: round4(r.Fee), Tax: round4(r.Tax), TradeAt: tradeAt, SettleDate: r.SettleDate,
 		Status: string(TxStatusConfirmed), Remark: orDefault(r.Remark, "import"),
 	})
 	if err != nil {
 		return fmt.Errorf("写入失败: %w", err)
 	}
-	if replayErr := s.replay(ctx, batch.AccountID, asset.ID); replayErr != nil {
-		row.Warnings = appendUniqueString(row.Warnings, "交易已写入，但持仓重放失败: "+replayErr.Error())
-	}
 	row.Status = ImportRowConfirmed
-	row.TransactionID = tx.ID
+	row.TransactionID = txRow.ID
 	row.AssetID = asset.ID
 	row.Errors = []string{}
 	return nil
+}
+
+// finishImportRowTx 在事务内持久化行与批次统计并提交；若已确认则提交后重放持仓，重放失败仅追加警告。
+func (s *Service) finishImportRowTx(ctx context.Context, tx *sql.Tx, batch *ImportBatch, row *ImportReviewRow) (*ImportReviewActionResp, error) {
+	updated, err := s.repo.updateImportRowTx(ctx, tx, row)
+	if err != nil {
+		return nil, err
+	}
+	refreshed, err := s.repo.refreshImportBatchCountsTx(ctx, tx, row.BatchID)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	if updated.Status == ImportRowConfirmed {
+		if replayErr := s.replay(ctx, batch.AccountID, updated.AssetID); replayErr != nil {
+			updated.Warnings = appendUniqueString(updated.Warnings, "交易已写入，但持仓重放失败: "+replayErr.Error())
+			updated, err = s.repo.UpdateImportRow(ctx, updated)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, nil
 }
 
 func (s *Service) ListImportBatches(ctx context.Context, req *ListImportBatchesReq) (*ImportBatchListResp, error) {
@@ -472,11 +502,16 @@ func (s *Service) GetImportReviewRow(ctx context.Context, id int64) (*ImportRevi
 }
 
 func (s *Service) ConfirmImportRow(ctx context.Context, id int64, note, actor string) (*ImportReviewActionResp, error) {
-	row, err := s.repo.GetImportRow(ctx, id)
+	tx, err := s.repo.beginTx(ctx)
 	if err != nil {
 		return nil, err
 	}
-	batch, err := s.repo.GetImportBatch(ctx, row.BatchID)
+	defer tx.Rollback()
+	row, err := s.repo.getImportRowTx(ctx, tx, id, true)
+	if err != nil {
+		return nil, err
+	}
+	batch, err := s.repo.lockImportBatchTx(ctx, tx, row.BatchID)
 	if err != nil {
 		return nil, err
 	}
@@ -496,18 +531,14 @@ func (s *Service) ConfirmImportRow(ctx context.Context, id int64, note, actor st
 		row.ReviewedBy = actor
 		row.ReviewedAt = &now
 		row.ReviewNote = note
-		updated, uerr := s.repo.UpdateImportRow(ctx, row)
-		if uerr != nil {
-			return nil, uerr
+		resp, cerr := s.finishImportRowTx(ctx, tx, batch, row)
+		if cerr != nil {
+			return nil, cerr
 		}
-		refreshed, rerr := s.repo.RefreshImportBatchCounts(ctx, row.BatchID)
-		if rerr != nil {
-			return nil, rerr
-		}
-		return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, NewIAError(ErrInvalidParams, "待复核数据无效: %s", importRowErrorMessage(perr))
+		return resp, NewIAError(ErrInvalidParams, "待复核数据无效: %s", importRowErrorMessage(perr))
 	}
 	row.Parsed = normalized
-	if err := s.importReviewRowAttempt(ctx, batch, row, csvRow, actor, note); err != nil {
+	if err := s.importReviewRowAttemptTx(ctx, tx, batch, row, csvRow, actor, note); err != nil {
 		now := time.Now()
 		row.Status = ImportRowNeedsReview
 		row.Errors = []string{importRowErrorMessage(err)}
@@ -516,31 +547,25 @@ func (s *Service) ConfirmImportRow(ctx context.Context, id int64, note, actor st
 		if note != "" {
 			row.ReviewNote = note
 		}
-		if _, uerr := s.repo.UpdateImportRow(ctx, row); uerr != nil {
-			return nil, uerr
-		}
-		if _, rerr := s.repo.RefreshImportBatchCounts(ctx, row.BatchID); rerr != nil {
-			return nil, rerr
+		if _, cerr := s.finishImportRowTx(ctx, tx, batch, row); cerr != nil {
+			return nil, cerr
 		}
 		return nil, err
 	}
-	updated, err := s.repo.UpdateImportRow(ctx, row)
-	if err != nil {
-		return nil, err
-	}
-	refreshed, err := s.repo.RefreshImportBatchCounts(ctx, row.BatchID)
-	if err != nil {
-		return nil, err
-	}
-	return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, nil
+	return s.finishImportRowTx(ctx, tx, batch, row)
 }
 
 func (s *Service) IgnoreImportRow(ctx context.Context, id int64, note, actor string) (*ImportReviewActionResp, error) {
-	row, err := s.repo.GetImportRow(ctx, id)
+	tx, err := s.repo.beginTx(ctx)
 	if err != nil {
 		return nil, err
 	}
-	batch, err := s.repo.GetImportBatch(ctx, row.BatchID)
+	defer tx.Rollback()
+	row, err := s.repo.getImportRowTx(ctx, tx, id, true)
+	if err != nil {
+		return nil, err
+	}
+	batch, err := s.repo.lockImportBatchTx(ctx, tx, row.BatchID)
 	if err != nil {
 		return nil, err
 	}
@@ -555,26 +580,23 @@ func (s *Service) IgnoreImportRow(ctx context.Context, id int64, note, actor str
 	row.ReviewedBy = actor
 	row.ReviewedAt = &now
 	row.ReviewNote = note
-	updated, err := s.repo.UpdateImportRow(ctx, row)
-	if err != nil {
-		return nil, err
-	}
-	refreshed, err := s.repo.RefreshImportBatchCounts(ctx, row.BatchID)
-	if err != nil {
-		return nil, err
-	}
-	return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, nil
+	return s.finishImportRowTx(ctx, tx, batch, row)
 }
 
 func (s *Service) ReimportImportRow(ctx context.Context, id int64, item *ImportTransactionItem, actor string) (*ImportReviewActionResp, error) {
 	if item == nil {
 		return nil, NewIAError(ErrInvalidParams, "缺少修正后的交易数据")
 	}
-	row, err := s.repo.GetImportRow(ctx, id)
+	tx, err := s.repo.beginTx(ctx)
 	if err != nil {
 		return nil, err
 	}
-	batch, err := s.repo.GetImportBatch(ctx, row.BatchID)
+	defer tx.Rollback()
+	row, err := s.repo.getImportRowTx(ctx, tx, id, true)
+	if err != nil {
+		return nil, err
+	}
+	batch, err := s.repo.lockImportBatchTx(ctx, tx, row.BatchID)
 	if err != nil {
 		return nil, err
 	}
@@ -594,35 +616,21 @@ func (s *Service) ReimportImportRow(ctx context.Context, id int64, item *ImportT
 		row.Parsed = *item
 		row.Errors = []string{importRowErrorMessage(perr)}
 		row.Warnings = []string{}
-		if _, uerr := s.repo.UpdateImportRow(ctx, row); uerr != nil {
-			return nil, uerr
-		}
-		if _, rerr := s.repo.RefreshImportBatchCounts(ctx, row.BatchID); rerr != nil {
-			return nil, rerr
+		if _, cerr := s.finishImportRowTx(ctx, tx, batch, row); cerr != nil {
+			return nil, cerr
 		}
 		return nil, NewIAError(ErrInvalidParams, "修正数据无效: %s", importRowErrorMessage(perr))
 	}
 	row.Parsed = normalized
-	if err := s.importReviewRowAttempt(ctx, batch, row, csvRow, actor, "修正重导"); err != nil {
+	if err := s.importReviewRowAttemptTx(ctx, tx, batch, row, csvRow, actor, "修正重导"); err != nil {
 		row.Status = ImportRowNeedsReview
 		row.Errors = []string{importRowErrorMessage(err)}
-		if _, uerr := s.repo.UpdateImportRow(ctx, row); uerr != nil {
-			return nil, uerr
-		}
-		if _, rerr := s.repo.RefreshImportBatchCounts(ctx, row.BatchID); rerr != nil {
-			return nil, rerr
+		if _, cerr := s.finishImportRowTx(ctx, tx, batch, row); cerr != nil {
+			return nil, cerr
 		}
 		return nil, err
 	}
-	updated, err := s.repo.UpdateImportRow(ctx, row)
-	if err != nil {
-		return nil, err
-	}
-	refreshed, err := s.repo.RefreshImportBatchCounts(ctx, row.BatchID)
-	if err != nil {
-		return nil, err
-	}
-	return &ImportReviewActionResp{Row: *updated, Batch: *refreshed}, nil
+	return s.finishImportRowTx(ctx, tx, batch, row)
 }
 
 func csvSafeText(value string) string {
