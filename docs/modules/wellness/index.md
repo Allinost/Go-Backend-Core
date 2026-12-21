@@ -31,6 +31,7 @@
 | GET | `/profiles?page=&page_size=&subject_id=&keyword=` | wellness.read | 档案列表（owner + 财务主体成员隔离；管理员全量） |
 | POST | `/profiles` | wellness.create | 创建档案 |
 | GET | `/profiles/:id` | wellness.read | 档案详情 |
+| GET | `/profiles/:id/retirement-suggestions?start_month=YYYY-MM` | wellness.read | 只读生成医疗/长期照护退休现金流事件建议（`start_month` 默认当前月）；不自动写入退休方案 |
 | PUT | `/profiles/:id` | wellness.update | 更新档案 |
 | DELETE | `/profiles/:id` | wellness.delete | 软删除档案并级联软删除预算/情景 |
 | GET | `/budgets?profile_id=&subject_id=&page=&page_size=` | wellness.read | 预算列表（按基准日/更新时间倒序） |
@@ -46,13 +47,26 @@
 - `zzz/asset/wellness_adapter.go` 的 `wellnessHealthProvider` 将摘要映射为 `retirement.HealthRiskProfile`：`data_quality` `user_confirmed → good`，`estimated/unverified → partial`，`source` 保留 `wellness:<来源>`；`asset.Module.Init` 通过 `SetProviders(..., healthProvider)` 注入。
 - `derive-baseline` 展示 `health_risk` 与 `health_management` 数据源，仅输出规划建议/warning，不修改退休方案参数、预期寿命、阶段或事件；provider 报错时仅记录 warning 不阻塞基线/模拟。
 
+## 4.1 退休事件建议与跨模块洞察（M3）
+
+- `GET /profiles/:id/retirement-suggestions?start_month=YYYY-MM`（`wellness.read`，仅 owner/主体成员/管理员）读取该档案最新预算与默认启用情景，只读返回 `suggested_events`：
+  - 医疗月预算 >0 → `event_type=medical`、`frequency=monthly`、起始月 `start_month`、增长率为医疗通胀率；
+  - 长期照护月预算 >0 → `event_type=long_term_care`、起始月优先按 `出生年 + 长护起始年龄` 的 1 月，缺出生年回退 `start_month` 并给出 warning；
+  - 返回来源/数据质量/健康寿命年限/照护持续年数/警告与免责声明；不写任何退休方案/事件/寿命假设，不修改档案/预算。
+  - 手工采用仍须用户显式确认后调用退休 API `PUT /zzz-asset/retirement/plans/:id/events`（需 `asset.retirement.update`）并接受退休模块校验。
+- `zzz/financehealth` 新增只读分类 `wellness`（见 [财务健康中心](../financehealth/index.md)）：
+  - `wellness.profile_incomplete`：档案缺预算或缺启用情景；
+  - `wellness.budget_unconfirmed`：最新预算未由用户确认或医疗/长期照护月预算均为 0；
+  - `wellness.insurance_coverage_gap`：有正预算且绑定主体的档案缺少有效 CNY 保险保障记录（仅规划参考，不代表实际理赔/临床结论，不自动修改保单）。
+- 上述检查按 owner + 主体成员隔离，不自动诊断、不自动写入任何业务数据；PG 用例 `TestFinanceHealthWellnessCheckersPostgres`、`TestWellnessRetirementSuggestionsPostgres` 已编写，待生产/家庭服务器网络恢复后执行。
+
 ## 5. 前端
 
 `Go-Frontend-Core/src/views/modules/zzz/asset/components/WellnessTab.vue` 在资产页「个人健康」Tab 提供只读视图：健康档案列表、选中档案的预算与健康寿命情景明细、来源/质量展示与免责声明；路由 `/wellness`、`/modules/zzz/wellness` 重定向到资产页 `tab=wellness`。不修改 NKUI。
 
 ## 6. 验证
 
-- 单测：`zzz/wellness/wellness_test.go`（档案/预算/情景校验、默认值、权限种子）。
+- 单测：`zzz/wellness/wellness_test.go`（档案/预算/情景校验、默认值、权限种子、退休事件建议构造/起始月校验）。
 - PG：`TestWellnessCRUDIsolationAuditAndHealthRiskPostgres`（72s 级全量迁移临时 schema：CRUD、owner/主体成员/外部用户隔离、默认情景互斥、级联删除、审计记录、健康风险摘要与质量映射）通过。
 - PG：`TestWellnessAdapterFeedsRetirementBaselineWithoutAutoModifyPostgres`（真实 PG 迁移；adapter 无数据返回 nil、有数据注入退休 derive-baseline、不自动修改方案/事件/寿命；provider 报错不阻塞并产生 warning）通过。
 - 回归：`go build ./...`、`go vet ./...`、`go test -short ./...`、前端 `npm run typecheck`、`npm run build`。

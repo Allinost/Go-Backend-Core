@@ -139,6 +139,28 @@ func (h *Handler) GetProfile(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// RetirementSuggestions 返回健康预算/情景转退休现金流事件的只读建议。
+// @Summary      健康预算转退休事件建议（只读）
+// @Tags         zzz-wellness
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id           path   int     true   "健康档案 ID"
+// @Param        start_month  query  string  false  "建议事件起始月 YYYY-MM，默认当前月"
+// @Success      200  {object}  response.Response{data=RetirementSuggestionResp}
+// @Router       /zzz-wellness/profiles/{id}/retirement-suggestions [get]
+func (h *Handler) RetirementSuggestions(c *gin.Context) {
+	id, ok := parseID(c, "id")
+	if !ok {
+		return
+	}
+	item, err := h.svc.RetirementSuggestions(c.Request.Context(), id, c.Query("start_month"), h.scope(c))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+
 // UpdateProfile 更新个人健康档案。
 // @Summary      更新个人健康档案
 // @Tags         zzz-wellness

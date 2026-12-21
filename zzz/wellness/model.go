@@ -83,6 +83,22 @@ type Scenario struct {
 	UpdatedAt         time.Time  `json:"updated_at"`
 }
 
+// RetirementSuggestionResp 健康预算转退休现金流事件的只读建议（不自动写入退休方案）。
+type RetirementSuggestionResp struct {
+	ProfileID         int64                  `json:"profile_id"`
+	BudgetID          int64                  `json:"budget_id,omitempty"`
+	ScenarioID        int64                  `json:"scenario_id,omitempty"`
+	AsOf              string                 `json:"as_of"`
+	Source            string                 `json:"source"`
+	DataQuality       string                 `json:"data_quality"`
+	StartMonth        string                 `json:"start_month"`
+	HealthSpanYears   int                    `json:"health_span_years,omitempty"`
+	CareDurationYears int                    `json:"care_duration_years,omitempty"`
+	SuggestedEvents   []engine.CashflowEvent `json:"suggested_events"`
+	Warnings          []string               `json:"warnings,omitempty"`
+	Note              string                 `json:"note"`
+}
+
 // HealthRiskSummary 供资产/退休适配器消费的健康风险摘要（仅预算/规划建议，不自动写入退休方案）。
 type HealthRiskSummary struct {
 	ProfileID             int64        `json:"profile_id"`

@@ -430,6 +430,28 @@ func (r *Repository) ClearDefaultScenarios(ctx context.Context, profileID, exclu
 	return err
 }
 
+// LatestBudgetByProfile 查询指定档案最新的非删除预算（调用方需先校验档案访问权限）。
+func (r *Repository) LatestBudgetByProfile(ctx context.Context, profileID int64) (*Budget, error) {
+	b, err := scanBudget(r.queryRow(ctx, `SELECT `+budgetColumns+` FROM `+tableBudget+` b JOIN `+tableProfile+` p ON p.id = b.profile_id
+		WHERE b.profile_id = ? AND b.deleted = false AND p.deleted = false
+		ORDER BY b.as_of DESC, b.updated_at DESC, b.id DESC LIMIT 1`, profileID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return b, err
+}
+
+// LatestScenarioByProfile 查询指定档案最新启用且默认优先的健康寿命情景（调用方需先校验档案访问权限）。
+func (r *Repository) LatestScenarioByProfile(ctx context.Context, profileID int64) (*Scenario, error) {
+	s, err := scanScenario(r.queryRow(ctx, `SELECT `+scenarioColumns+` FROM `+tableScenario+` s JOIN `+tableProfile+` p ON p.id = s.profile_id
+		WHERE s.profile_id = ? AND s.deleted = false AND s.enabled = true AND p.deleted = false
+		ORDER BY s.is_default DESC, s.updated_at DESC, s.id DESC LIMIT 1`, profileID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return s, err
+}
+
 // LatestAccessibleBudget 查询当前用户可访问档案中最新的预算（按 as_of/updated_at 倒序）。
 func (r *Repository) LatestAccessibleBudget(ctx context.Context, subjectID *int64, scope AccessScope) (*Budget, error) {
 	conds := []string{"b.deleted = false", "p.deleted = false"}

@@ -9437,6 +9437,37 @@ definitions:
       total:
         type: integer
     type: object
+  zzz_wellness.RetirementSuggestionResp:
+    properties:
+      as_of:
+        type: string
+      budget_id:
+        type: integer
+      care_duration_years:
+        type: integer
+      data_quality:
+        type: string
+      health_span_years:
+        type: integer
+      note:
+        type: string
+      profile_id:
+        type: integer
+      scenario_id:
+        type: integer
+      source:
+        type: string
+      start_month:
+        type: string
+      suggested_events:
+        items:
+          $ref: '#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent'
+        type: array
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
   zzz_wellness.Scenario:
     properties:
       care_duration_years:
@@ -23043,6 +23074,35 @@ paths:
       security:
       - BearerAuth: []
       summary: 更新个人健康档案
+      tags:
+      - zzz-wellness
+  /zzz-wellness/profiles/{id}/retirement-suggestions:
+    get:
+      parameters:
+      - description: 健康档案 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 建议事件起始月 YYYY-MM，默认当前月
+        in: query
+        name: start_month
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_wellness.RetirementSuggestionResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 健康预算转退休事件建议（只读）
       tags:
       - zzz-wellness
   /zzz-wellness/scenarios:

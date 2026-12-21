@@ -37,7 +37,7 @@
 {
   "checked_at": "2026-12-16T08:30:00Z",
   "duration_ms": 18,
-  "categories": ["ledger", "accounts", "fx", "investments", "food", "insurance", "retirement", "scheduler", "auth"],
+  "categories": ["ledger", "accounts", "fx", "investments", "food", "insurance", "retirement", "wellness", "scheduler", "auth"],
   "findings": [
     {
       "id": "0f2c...",
@@ -101,6 +101,9 @@
 | `retirement.high_swr` | `retirement` | `warning` | SWR>4% 且预计退休期超过 40 年 |
 | `retirement.spending_baseline_stale` | `retirement` | `warning` | 绑定主体的账本近 12 个月已过账支出覆盖 <6 个月或最新支出月份早于上月 |
 | `retirement.latest_run` | `retirement` | `error`/`warning`/`info` | 最新模拟快照压力情景耗尽、风险门禁未通过、快照落后于方案更新或落后于关联财富/保险/账本/IA 源数据更新（`retirement.simulation_source_stale`） |
+| `wellness.profile_incomplete` | `wellness` | `warning` | 健康档案缺医疗/长期照护预算或缺启用的健康寿命情景（只读建议，跳转 `/asset?tab=wellness`） |
+| `wellness.budget_unconfirmed` | `wellness` | `warning` | 最新健康预算 `data_quality` 非 `user_confirmed`，或医疗/长期照护月预算均为 0 |
+| `wellness.insurance_coverage_gap` | `wellness` | `warning` | 有正健康预算且绑定主体的档案缺少有效 CNY 保险保障记录（仅规划参考，不代表理赔/临床结论，不自动改保单） |
 | `scheduler.last_run_failed` | `scheduler` | `error` | 活跃调度任务最近一次日志为 failed 且发生在 24 小时内（仅管理员） |
 | `auth.api_key_expired` | `auth` | `error` | 活跃 API Key 已过期（仅管理员） |
 | `auth.api_key_expiring` | `auth` | `warning` | 活跃 API Key 将在 7 天内过期（仅管理员） |
@@ -151,4 +154,5 @@
 - 已通过（2026-12-16 网络恢复后复测）：`go test -count=1 -p 1 -timeout 900s ./zzz/financehealth`（59.5s），`TestFinanceHealthCheckersPostgres` 覆盖全部内置检查项、分类过滤、主体隔离、忽略失效、修复动作校验与日志。
 - 生产验收（2026-12-17）：生产已部署最新版，`GET /financehealth/findings` 返回 200（8 分类、当前 findings=0）；完整 PG 包 62.2s 通过；管理员生产页面（财务健康/立即检查入口）与 viewer 页面（无立即检查/忽略/修复按钮）回归通过，390/1366/3840 无错误；因生产无 open finding，未执行生产 dismiss/fix 写操作（PG 已覆盖）。
 - 退休分类补充（2026-12-18）：新增 `CategoryRetirement = "retirement"` 与 `zzz/financehealth/retirement_checks.go`；`TestFinanceHealthRetirementCheckersPostgres`（开发库临时 schema 全量迁移，62.7s；后续补充检查后 58.8s 复测通过）覆盖 plan_incomplete / premium_duplicate_risk / high_swr / benefit_unconfirmed / account_missing / share_exceeded / stress_depleted / risk_gate_failed / simulation_stale / **spending_baseline_stale** / **simulation_source_stale** 及非管理员 owner/主体过滤；`go test -short ./...`、`go vet ./...` 通过。退休检查器只读给出 finding，不自动修改财务假设。
+- wellness 跨模块检查（M3，2026-12-21 本机实现）：新增 `CategoryWellness = "wellness"` 与 `zzz/financehealth/wellness_checks.go`（`wellness.profile_incomplete` / `wellness.budget_unconfirmed` / `wellness.insurance_coverage_gap`，按 owner+主体成员隔离、只读不自动修改保单/方案）；单测 `wellness_checks_test.go` 与 `go build`/`go vet`/`go test -short ./zzz/financehealth ./zzz/wellness` 通过；PG 用例 `TestFinanceHealthWellnessCheckersPostgres` 已编写，待家庭服务器网络/DB 恢复后执行。
 - 前端页面（WFO-05，本地实现）：`Go-Frontend-Core` `971c02e` 新增「财务健康」页面（路由 `/modules/zzz/financehealth`，侧边栏配置迁移至 v7）与仪表盘健康摘要卡片：汇总/严重级别计数、分类与级别筛选、显示已忽略、findings 列表（问题/实体/详情/忽略信息/跳转）、立即检查、忽略备注弹窗、自动修复按钮（按 `finance.health.update` 显隐）、忽略记录列表；仪表盘卡片按 `finance.health.read` 显隐；后续修复后端旧短路径 `navigate_to`（`/asset`、`/ia` 等）到前端模块路由的映射，并在路由层添加 `/asset`、`/ia`、`/financehealth`、`/goals`、`/wealth`、`/rebalance` 兼容重定向；本地 typecheck/build 通过；生产真实页面回归通过。

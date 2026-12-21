@@ -2,6 +2,7 @@ package wellness
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,6 +111,64 @@ func TestValidateScenario(t *testing.T) {
 	require.Error(t, validateScenario(&Scenario{Name: "", HealthSpanYears: 82}))
 	require.Error(t, validateScenario(&Scenario{Name: "情景", HealthSpanYears: 19}))
 	require.Error(t, validateScenario(&Scenario{Name: "情景", HealthSpanYears: 82, CareDurationYears: 51}))
+}
+
+func TestBuildRetirementSuggestions(t *testing.T) {
+	profile := &Profile{ID: 11, BirthYear: 1982, Name: "健康档案"}
+	budget := &Budget{
+		ID: 21, ProfileID: 11, Name: "预算", AsOf: "2026-12-01",
+		MedicalExpenseMonthly: engine.MustMoney("500"), LongTermCareMonthly: engine.MustMoney("2000"),
+		LongTermCareStartAge: 80, MedicalInflationRate: 0.05, LongTermCareInflationRate: 0.04,
+		DataQuality: DataQualityEstimated, Source: "manual",
+	}
+	scenario := &Scenario{ID: 31, Name: "稳健健康寿命", HealthSpanYears: 82, CareDurationYears: 3}
+	resp := buildRetirementSuggestions(profile, budget, scenario, "2026-12")
+	require.Equal(t, int64(11), resp.ProfileID)
+	require.Equal(t, int64(21), resp.BudgetID)
+	require.Equal(t, int64(31), resp.ScenarioID)
+	require.Equal(t, "wellness:manual", resp.Source)
+	require.Equal(t, DataQualityEstimated, resp.DataQuality)
+	require.Equal(t, 82, resp.HealthSpanYears)
+	require.Equal(t, 3, resp.CareDurationYears)
+	require.Len(t, resp.SuggestedEvents, 2)
+
+	medical := resp.SuggestedEvents[0]
+	require.Equal(t, "medical", medical.EventType)
+	require.Equal(t, "2026-12", medical.StartDate)
+	require.Equal(t, "500.0000", medical.Amount.String())
+	require.Equal(t, 0.05, medical.GrowthRate)
+	require.True(t, medical.Essential)
+
+	care := resp.SuggestedEvents[1]
+	require.Equal(t, "long_term_care", care.EventType)
+	require.Equal(t, "2062-01", care.StartDate)
+	require.Equal(t, "2000.0000", care.Amount.String())
+	require.Equal(t, 0.04, care.GrowthRate)
+	require.NotEmpty(t, resp.Warnings)
+	require.Contains(t, resp.Note, "不自动写入退休方案")
+
+	noBirth := &Profile{ID: 12, Name: "缺出生年"}
+	fallback := buildRetirementSuggestions(noBirth, budget, nil, "2027-03")
+	require.Len(t, fallback.SuggestedEvents, 2)
+	require.Equal(t, "2027-03", fallback.SuggestedEvents[1].StartDate)
+	require.Contains(t, strings.Join(fallback.Warnings, "；"), "回退为 start_month")
+	require.Contains(t, strings.Join(fallback.Warnings, "；"), "尚未配置启用的健康寿命情景")
+
+	empty := buildRetirementSuggestions(&Profile{ID: 13}, nil, nil, "2026-12")
+	require.NotNil(t, empty.SuggestedEvents)
+	require.Empty(t, empty.SuggestedEvents)
+	require.Contains(t, strings.Join(empty.Warnings, "；"), "尚未配置医疗/长期照护预算")
+}
+
+func TestNormalizeStartMonth(t *testing.T) {
+	got, ok := normalizeStartMonth("2026-12")
+	require.True(t, ok)
+	require.Equal(t, "2026-12", got)
+	got, ok = normalizeStartMonth("2026-12-18")
+	require.True(t, ok)
+	require.Equal(t, "2026-12", got)
+	_, ok = normalizeStartMonth("2026/12")
+	require.False(t, ok)
 }
 
 func TestNormalizeDate(t *testing.T) {

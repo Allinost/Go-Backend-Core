@@ -22556,6 +22556,57 @@
                 }
             }
         },
+        "/zzz-wellness/profiles/{id}/retirement-suggestions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "zzz-wellness"
+                ],
+                "summary": "健康预算转退休事件建议（只读）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "健康档案 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "建议事件起始月 YYYY-MM，默认当前月",
+                        "name": "start_month",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/zzz_wellness.RetirementSuggestionResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/zzz-wellness/scenarios": {
             "get": {
                 "security": [
@@ -37002,6 +37053,53 @@
                 },
                 "total": {
                     "type": "integer"
+                }
+            }
+        },
+        "zzz_wellness.RetirementSuggestionResp": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "budget_id": {
+                    "type": "integer"
+                },
+                "care_duration_years": {
+                    "type": "integer"
+                },
+                "data_quality": {
+                    "type": "string"
+                },
+                "health_span_years": {
+                    "type": "integer"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "profile_id": {
+                    "type": "integer"
+                },
+                "scenario_id": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "start_month": {
+                    "type": "string"
+                },
+                "suggested_events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Allinost_go-backend-core_zzz_retirement_engine.CashflowEvent"
+                    }
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

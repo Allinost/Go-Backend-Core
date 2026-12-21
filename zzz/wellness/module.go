@@ -63,6 +63,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/profiles", need("wellness", "read"), m.h.ListProfiles)
 	r.POST("/profiles", need("wellness", "create"), m.h.CreateProfile)
 	r.GET("/profiles/:id", need("wellness", "read"), m.h.GetProfile)
+	r.GET("/profiles/:id/retirement-suggestions", need("wellness", "read"), m.h.RetirementSuggestions)
 	r.PUT("/profiles/:id", need("wellness", "update"), m.h.UpdateProfile)
 	r.DELETE("/profiles/:id", need("wellness", "delete"), m.h.DeleteProfile)
 

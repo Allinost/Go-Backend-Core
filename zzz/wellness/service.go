@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -582,6 +583,106 @@ func (s *Service) DeleteScenario(ctx context.Context, id int64, actor string, sc
 	_ = audit.RecordDelete(ctx, strconv.FormatInt(scope.UserID, 10), actor, "wellness_scenario",
 		"id="+strconv.FormatInt(id, 10)+" profile_id="+strconv.FormatInt(sc.ProfileID, 10))
 	return nil
+}
+
+func normalizeStartMonth(raw string) (string, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Now().Format("2006-01"), true
+	}
+	for _, layout := range []string{"2006-01", "2006-01-02"} {
+		if t, err := time.ParseInLocation(layout, raw, time.Local); err == nil {
+			return t.Format("2006-01"), true
+		}
+	}
+	return "", false
+}
+
+func buildRetirementSuggestions(p *Profile, b *Budget, sc *Scenario, startMonth string) *RetirementSuggestionResp {
+	resp := &RetirementSuggestionResp{
+		ProfileID: p.ID, AsOf: todayStr(), Source: "wellness:manual", DataQuality: "missing",
+		StartMonth: startMonth, SuggestedEvents: make([]engine.CashflowEvent, 0),
+		Note: "仅作为退休规划建议，不自动写入退休方案、预期寿命或事件；需用户显式确认后通过退休方案 API 手工采用；不构成临床诊断或治疗建议。",
+	}
+	warnings := make([]string, 0, 6)
+	if b != nil {
+		resp.BudgetID = b.ID
+		resp.AsOf = b.AsOf
+		resp.DataQuality = b.DataQuality
+		source := strings.TrimSpace(b.Source)
+		if source == "" {
+			source = "manual"
+		}
+		resp.Source = "wellness:" + source
+		if b.MedicalExpenseMonthly > 0 {
+			resp.SuggestedEvents = append(resp.SuggestedEvents, engine.CashflowEvent{
+				EventType: "medical", Name: "医疗支出（健康预算建议）",
+				Direction: engine.DirectionExpense, Frequency: engine.FreqMonthly,
+				StartDate: startMonth, Amount: b.MedicalExpenseMonthly, GrowthRate: b.MedicalInflationRate,
+				Essential: true, FundingSource: engine.FundingCashflow,
+				Note: fmt.Sprintf("来源 wellness 预算 #%d（医疗月预算）；仅建议，需用户显式确认后写入退休方案", b.ID),
+			})
+		} else {
+			warnings = append(warnings, "医疗月预算为 0，未生成医疗支出建议事件")
+		}
+		if b.LongTermCareMonthly > 0 {
+			careStart := startMonth
+			if b.LongTermCareStartAge > 0 && p.BirthYear > 0 {
+				careStart = fmt.Sprintf("%04d-01", p.BirthYear+b.LongTermCareStartAge)
+			} else if b.LongTermCareStartAge > 0 {
+				warnings = append(warnings, "档案缺少出生年份，长期照护事件起始月回退为 start_month；请人工确认起始年龄")
+			}
+			resp.SuggestedEvents = append(resp.SuggestedEvents, engine.CashflowEvent{
+				EventType: "long_term_care", Name: "长期照护支出（健康预算建议）",
+				Direction: engine.DirectionExpense, Frequency: engine.FreqMonthly,
+				StartDate: careStart, Amount: b.LongTermCareMonthly, GrowthRate: b.LongTermCareInflationRate,
+				Essential: true, FundingSource: engine.FundingCashflow,
+				Note: fmt.Sprintf("来源 wellness 预算 #%d（长期照护月预算/起始年龄）；仅建议，需用户显式确认后写入退休方案", b.ID),
+			})
+		} else {
+			warnings = append(warnings, "长期照护月预算为 0，未生成长期照护建议事件")
+		}
+		if b.DataQuality != DataQualityUserConfirmed {
+			warnings = append(warnings, "预算数据质量为 "+b.DataQuality+"，建议先在健康档案中确认后再采用")
+		}
+		if b.MedicalExpenseMonthly == 0 && b.LongTermCareMonthly == 0 {
+			warnings = append(warnings, "医疗与长期照护月预算均为 0，无建议事件")
+		}
+	} else {
+		warnings = append(warnings, "健康档案尚未配置医疗/长期照护预算，无法生成建议事件")
+	}
+	if sc != nil {
+		resp.ScenarioID = sc.ID
+		resp.HealthSpanYears = sc.HealthSpanYears
+		resp.CareDurationYears = sc.CareDurationYears
+		warnings = append(warnings, fmt.Sprintf("健康寿命情景「%s」：健康寿命 %d 年、照护持续 %d 年（仅规划参考，不自动修改退休方案预期寿命）",
+			sc.Name, sc.HealthSpanYears, sc.CareDurationYears))
+	} else {
+		warnings = append(warnings, "健康档案尚未配置启用的健康寿命情景")
+	}
+	warnings = append(warnings, "以上事件仅作建议，退休模块不会自动采用或修改方案；请通过退休方案 API 显式确认写入")
+	resp.Warnings = warnings
+	return resp
+}
+
+func (s *Service) RetirementSuggestions(ctx context.Context, profileID int64, startMonth string, scope AccessScope) (*RetirementSuggestionResp, error) {
+	p, err := s.loadAccessibleProfile(ctx, profileID, scope)
+	if err != nil {
+		return nil, err
+	}
+	month, ok := normalizeStartMonth(startMonth)
+	if !ok {
+		return nil, newErr(ErrInvalidDate, "start_month 应为 YYYY-MM 或 YYYY-MM-DD")
+	}
+	budget, err := s.repo.LatestBudgetByProfile(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	scenario, err := s.repo.LatestScenarioByProfile(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	return buildRetirementSuggestions(p, budget, scenario, month), nil
 }
 
 // RetirementHealthRisk 返回当前用户可访问健康档案的最新预算与健康寿命情景摘要。
