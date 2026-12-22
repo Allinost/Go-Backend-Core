@@ -100,3 +100,16 @@ pm run build 通过（前端本轮无改动）。
 - RustFS 真实链路：新增可选 TEST_RUSTFS_* / TEST_S3_* 集成测试（internal/database/rustfs、internal/services/storage），真实上传唯一 UATPROD-local-rustfs-<timestamp>- 对象并验证下载/Stat/Exists/前缀 List/SignedURL 后删除确认不存在；同时修复 S3Store.Download 惰性读取导致对象缺失/不可用无法降级 Redis 暂存的问题。
 - Backup manifest 完整性：新增 HMAC-SHA256 签名（由 crypto.master_key_hex 做域分离派生签名密钥），导出自动签名、dry-run 验签（配置密钥后缺失/篡改/算法错误拒绝，旧无签名 manifest 未配置密钥时兼容并告警），报告增加 signature_verified；补单测与文档。
 - 验证：go build ./...、go vet ./...、全量短测（带本地 PG+Redis）通过；新增 Redis/RustFS/S3/Backup 定向非短测通过；gosec/govulncheck 通过；真实 RustFS 集成测试通过并确认临时对象已清理。
+## 6. 本地全栈启动、管理员账号与端到端验证（2026-12-22）
+
+- 本地数据库 GoBackendCoreDev 已执行 001–050 全量迁移（public schema）；本地 Redis 8.12.2（127.0.0.1:6379/DB 9）与 RustFS 端点已接入。
+- 本地管理员账号：
+  - goodser-integration：写入与生产导出相同 bcrypt 密码哈希（与生产用户名密码一致，oles=admin，本地不保存明文密码）。
+  - uat_admin / Test123456：本地自动化测试管理员（与 UAT 文档默认一致）。
+- 本地后端启动：.local/start-server-local.cmd（基于 .env 并覆盖 APP_PROFILE=local、APP_DATABASE_POSTGRES_MAIN_* 指向 127.0.0.1:5432/public、APP_DATABASE_MYSQL_MAIN_ENABLED=false、APP_REDIS_MAIN_* 指向 127.0.0.1:6379/Redis4177/DB9，端口 29090，日志 .tmp/server-local.log）。
+- 端到端验证（本地真实 PG + Redis + RustFS + 后端进程）：
+  - health/ping/health 返回正常；登录 uat_admin 成功，/auth/me 为 dmin 通配权限。
+  - docs/testing/finance-uat/scripts/api_check：**pass=114 fail=0 skip=1**（仅 DB 一致性检查因未传 -db 跳过）；覆盖资产/凭证/IA/导入复核/MCP/鉴权/调度；脚本断言已适配导入复核分批错误行响应格式。
+  - docs/testing/finance-uat/scripts/scheduler_check：PASS（4 个资产任务注册、日志、暂停/恢复）。
+  - 冒烟：/integration/actions 145 动作；/ops/observability/status、/zzz-asset/financehealth/findings（含 budget 分类）、/login3rd/platforms、/webhook/configs（非法 URL 400）、/servicenav/types、/zzz-food/merchants、/backup/modules、/developmentmanager/projects 均正常；/settings/config 不含 goodser.jd.*；/health/echo 不回显 Authorization/Cookie/X-API-Key；/ops/observability/alerts?limit=201 返回 400。
+- 注意：主服务进程为本地后台进程；重启/停止可在任务管理器结束 server.exe 或对应 .local/start-server-local.cmd 进程，再重新启动。本地测试数据已用 cleanup -prefix UATPROD-LOCAL 清理。

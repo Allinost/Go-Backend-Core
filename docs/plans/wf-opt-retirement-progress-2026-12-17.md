@@ -245,3 +245,19 @@ osniff；Settings rontend_api_base_url 拒绝 ///反斜杠，URL 拒绝 userinf
 - RustFS 端点可用：新增真实 RustFS 可选集成测试并运行通过（UATPROD-local-rustfs- 前缀上传/下载/Stat/Exists/List/SignedURL 后清理），修复 S3Store.Download 惰性读取无法降级 Redis 暂存的问题。
 - Backup manifest 增加 HMAC-SHA256 签名与 dry-run 验签（主密钥域分离派生，兼容旧无签名 manifest，报告 signature_verified），补测试与文档。
 - 验证：本地 PG+Redis 下全量短测、build/vet、定向非短测、真实 RustFS 集成测试与 gosec/govulncheck 通过。需服务器：生产注入主密钥并接受旧备份重新导出策略、部署最新提交、真实页面/Semgrep/race 等仍见本地环境文档。
+---
+
+## 12. 2026-12-22 前后端细节巡检与京东账号配置修正
+
+- **京东账号配置修正**：从配置中心默认项移除 goodser.jd.username/goodser.jd.password（京东/京东移动/京喜账号统一由 login3rd /accounts 管理并远程登录抓 Cookie）；新增  50_remove_legacy_goodser_jd_config.sql 清理遗留 system_config/历史键；补 TestDefaultSpecsDoNotExposeThirdPartyLoginCredentials。
+- **前端细节修复**：login3rd 账号字段/状态/平台名/调度任务状态补全、远程登录 WS 新协议兼容、分页上限修复；Webhook 日志字段（response_code/error_msg/retry_count）、批量删除 int64、脱敏空数组崩溃与提交清空问题修复；ShopChecker 价格历史时间筛选、空状态 colspan、周期 24h/168h、meituan_groupbuy；Backup 展示 signature_verified；Rebalance 草案 warnings/估值标签日说明；IA/资产选择器 page_size 统一 100。
+- **后端细节修复**：Login3rd RemoteManager.MarkDone 幂等防重复 close/Result 并发安全，远程会话平台/保存失败处理；Goodser REST 路径 inventory_id 覆盖、事务内查询改 Tx 方法、统计自定义区间上界；ServiceNav 错误码 HTTP 状态映射与格式化修复；Ops 可选 JSON 非法请求 400、分页归一化；Retirement/Goodser 可选 JSON 兼容 chunked 绑定与 ListPlans status 校验；Observability alerts limit 1-200 校验。
+- **Swagger 覆盖补齐**：美食全部缺失路由（36 路径/68 操作）、Geo 瓦片、Ops 维护/主机接口补注；重建后全库 paths 472、operations 665。
+- **验证**：带本地 PG+Redis 全量短测、build/vet、定向非短测（goodser/login3rd/retirement/observability/ops/servicenav/configcenter/settings）通过；前端 typecheck/build 通过；gosec/govulncheck 通过。需部署最新提交与应用 050 迁移。
+---
+
+## 13. 2026-12-22 本地全栈与管理员账号验收
+
+- 本地 PostgreSQL 初始化 001–050 迁移与 public schema；创建与生产同用户名同密码哈希的管理员 goodser-integration（bcrypt 哈希与生产导出一致），另建测试管理员 uat_admin/Test123456。
+- 本地后端已连接本地 PG + Redis + RustFS 启动于 29090，完成真实 API 全链路验证：pi_check pass=114/fail=0/skip=1，scheduler_check 通过；修正 pi_check 对导入复核“错误行行号进入 pending_review errors”的过期断言。
+- 冒烟验证集成动作 145、FinanceHealth budget 分类、Login3rd 平台/账号、Webhook URL 校验、Observability limit 校验、Echo 敏感头过滤、Settings 无 legacy JD 配置、Backup modules、DevelopmentManager 项目均正常；UATPROD-LOCAL 数据清理为 0。

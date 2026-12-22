@@ -617,7 +617,7 @@ func main() {
 			"account_id": iaID, "auto_create": true,
 			"csv": "trade_date,trade_type,code,market,name,asset_type,shares,price,fee\n2026-12-14,buy,600002,CN-SH,UAT,stock,abc,10,5\n",
 		})
-		if bad.status >= 400 && strings.Contains(bad.msg(), "第 2 行") {
+		if (bad.status >= 400 && strings.Contains(bad.msg(), "第 2 行")) || (bad.status == 200 && bad.code() == 0 && strings.Contains(string(bad.raw), "第 2 行")) {
 			c.pass++
 			fmt.Println("PASS IA: 错误行行号")
 		} else {

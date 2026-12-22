@@ -648,8 +648,11 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-134 | 本地 Redis 8 集成测试与限流/认证修复 | 通过（本地真实 Redis） | 新增 testutil.OpenRedis 与真实 Redis 集成测试；修复 LoginGuard 子秒锁定 PTTL/PExpire、RedisBlacklist 过期/内存并发、webhook 与 middleware 限流 Lua 原子 TTL；文档对齐固定窗口。 |
 | WFO-BE-135 | RustFS 真实链路测试与 S3 降级修复 | 通过（真实 RustFS） | 新增可选 RustFS/S3 集成测试并验证上传/下载/Stat/Exists/List/SignedURL 后清理；修复 S3Store.Download 惰性读取导致无法降级 Redis 暂存的问题。 |
 | WFO-BE-136 | Backup manifest HMAC 签名与 dry-run 验签 | 通过（本地单测/PG） | manifest 增加 HMAC-SHA256 签名（主密钥域分离派生），导出签名、dry-run 验签与旧无签名兼容策略、报告 signature_verified；补篡改/缺失/算法错误单测与文档。 ||---|---|---|
-| 1 | 凭证列表不返回 postings | `02043ec` |
-| 2 | 账户删除无保护 | `25102fa` |
+| WFO-BE-137 | 京东账号配置纠偏（login3rd 管理） | 通过（本地单测/PG） | 移除 goodser.jd.username/password 配置中心默认项，新增 050 迁移清理 system_config/历史记录；前端确认无硬编码并在 login3rd 页面提示京东/京东移动/京喜账号入口；新增防回归单测。 |
+| WFO-BE-138 | 前端全项目细节巡检修复 | 通过（本地 typecheck/build） | Login3rd 账号/状态/WS 兼容与分页上限；Webhook 日志字段/int64 批量删除/脱敏空值/Headers 清理；ShopChecker 时间筛选/周期/平台/colspan；Backup 验签展示；Rebalance warning/草案说明；选择器 page_size=100。 |
+| WFO-BE-139 | 后端模块细节巡检修复 | 通过（本地单测/PG） | Login3rd MarkDone 幂等与保存失败处理；Goodser 路径 inventory_id/事务内 Tx 查询/统计区间上界；ServiceNav 错误码 HTTP 映射；Ops 可选 JSON 400/分页归一化；Retirement 可选 JSON/status 校验；Observability alerts limit 校验。 |
+| WFO-BE-140 | 美食/Geo/Ops Swagger 注解补齐 | 通过（本地构建/测试） | 补齐 zzz/food 36 条缺失路径/68 操作、Geo 瓦片、Ops 维护/主机 11 操作；重建 swagger（paths 472/operations 665）。 || 1 | 凭证列表不返回 postings | `02043ec` |
+| WFO-BE-141 | 本地管理员账号与真实全栈端到端验证 | 通过（本地全栈） | 本地 PG 001–050 迁移 + Redis + RustFS + 后端 29090；创建生产同哈希管理员 goodser-integration 与 uat_admin/Test123456；api_check 114 pass/0 fail/1 skip，scheduler_check 通过；修复 api_check 导入复核错误行断言；UATPROD-LOCAL 清理为 0。 || 2 | 账户删除无保护 | `25102fa` |
 | 3 | 账单只读旧 ledger、缺父分类汇总 | `25102fa`、`0ae7e51` |
 | 4 | 分类被引用仍可删除 | `f269608` |
 | 5 | viewer 角色缺资产权限 | `f269608` |
