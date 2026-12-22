@@ -36,8 +36,8 @@ func (b *InMemoryBlacklist) Revoke(_ context.Context, jti string, exp time.Time)
 
 // IsRevoked 检查指定 JTI 是否已被吊销，过期记录自动清理
 func (b *InMemoryBlacklist) IsRevoked(_ context.Context, jti string) (bool, error) {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	exp, ok := b.entries[jti]
 	if !ok {
 		return false, nil
@@ -60,11 +60,12 @@ func NewRedisBlacklist(client *redis.Client) *RedisBlacklist {
 	return &RedisBlacklist{client: client, prefix: "blacklist:"}
 }
 
-// Revoke 将 JTI 写入 Redis，并设置与 token 过期时间一致的 TTL
+// Revoke 将 JTI 写入 Redis，并设置与 token 过期时间一致的 TTL。
+// 已过期 token 无需拉黑，并与 InMemoryBlacklist 保持一致（清理同名旧记录）。
 func (b *RedisBlacklist) Revoke(ctx context.Context, jti string, exp time.Time) error {
 	ttl := time.Until(exp)
 	if ttl <= 0 {
-		ttl = time.Hour
+		return b.client.Del(ctx, b.prefix+jti).Err()
 	}
 	return b.client.Set(ctx, b.prefix+jti, "1", ttl).Err()
 }

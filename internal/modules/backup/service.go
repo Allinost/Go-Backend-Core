@@ -39,14 +39,26 @@ const (
 )
 
 type Service struct {
-	adapter   svcMigrate.DBAdapter
-	store     storage.Storage
-	jobs      JobStore
-	passwords sync.Map // jobID(int64) -> 本次异步导出的加密密码（仅内存，不落库）
+	adapter    svcMigrate.DBAdapter
+	store      storage.Storage
+	jobs       JobStore
+	signingKey []byte   // manifest HMAC-SHA256 签名密钥（由服务端主密钥派生，仅内存）
+	passwords  sync.Map // jobID(int64) -> 本次异步导出的加密密码（仅内存，不落库）
 }
 
 func NewService(adapter svcMigrate.DBAdapter, store storage.Storage, jobs JobStore) *Service {
 	return &Service{adapter: adapter, store: store, jobs: jobs}
+}
+
+// SetManifestSigningKeyHex 配置 manifest 完整性签名密钥（源自 crypto.master_key_hex）。
+// 空字符串表示不签名（兼容旧备份）；仅保存派生后的密钥，不记录密钥内容。
+func (s *Service) SetManifestSigningKeyHex(masterKeyHex string) error {
+	key, err := deriveManifestSigningKey(masterKeyHex)
+	if err != nil {
+		return err
+	}
+	s.signingKey = key
+	return nil
 }
 
 // classifyTable 将表归入逻辑导出模块，未识别表归入 system。
@@ -578,6 +590,11 @@ func (s *Service) exportArchive(ctx context.Context, job *Job, password string) 
 		ArchiveSize: int64(len(uploadData)), ArchiveSHA256: archiveChecksum,
 		DataKey: dataKey, Encrypted: encrypted, EncryptionSalt: salt,
 	}
+	if len(s.signingKey) > 0 {
+		if err := signManifest(s.signingKey, manifest); err != nil {
+			return nil, fmt.Errorf("backup: 签名 manifest 失败: %w", err)
+		}
+	}
 	dataMeta := map[string]string{
 		"backup-job-id": strconv.FormatInt(job.ID, 10), "kind": "backup-data", "sha256": archiveChecksum,
 	}
@@ -710,6 +727,14 @@ func (s *Service) dryRun(ctx context.Context, manifestKey, password string) (*Re
 	}
 	if manifest.SchemaVersion != ManifestSchemaVersion {
 		return nil, nil, fmt.Errorf("%w: 不支持的 manifest 版本 %s", ErrManifestInvalid, manifest.SchemaVersion)
+	}
+	signatureVerified, err := verifyManifest(s.signingKey, &manifest)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", ErrManifestInvalid, err)
+	}
+	if !signatureVerified && len(s.signingKey) == 0 {
+		logger.Warn().Str("manifest_key", manifestKey).
+			Msg("backup: 服务端未配置 manifest 签名密钥，跳过签名校验（旧无签名 manifest 兼容）")
 	}
 	if strings.TrimSpace(manifest.DataKey) == "" {
 		return nil, nil, fmt.Errorf("%w: manifest 缺少 data_key", ErrManifestInvalid)
@@ -849,7 +874,8 @@ func (s *Service) dryRun(ctx context.Context, manifestKey, password string) (*Re
 		BackupCreatedAt:        manifest.CreatedAt,
 		BackupMigrationVersion: manifest.MigrationVersion, TargetMigrationVersion: targetVersion,
 		MigrationCompatible: migrationCompatible, ChecksumVerified: true,
-		ArchiveSize: manifest.ArchiveSize, ArchiveSHA256: actualChecksum,
+		SignatureVerified: signatureVerified,
+		ArchiveSize:       manifest.ArchiveSize, ArchiveSHA256: actualChecksum,
 		TotalTables: manifest.TotalTables, TotalRows: manifest.TotalRows,
 		Modules: append([]string(nil), manifest.Modules...),
 		OK:      len(issues) == 0, MissingTables: missingTables, ColumnDiffs: columnDiffs,

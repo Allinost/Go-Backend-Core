@@ -20,11 +20,10 @@ zzz/webhook/
 │   └── generic.go         # 通用 HTTP Webhook
 │
 ├── limiter/               # 频率限制
-│   ├── limiter.go         # Limiter 接口
-│   └── redis_limiter.go   # Redis 滑动窗口实现
+│   └── limiter.go         # Limiter 接口 + Redis 固定窗口实现
 │
 └── dedup/                 # 去重
-    └── dedup.go           # 内容哈希去重
+    └── dedup.go           # 内容哈希去重（含失败释放）
 ```
 
 ---
@@ -61,7 +60,7 @@ func (m *Module) Init(cfg *config.Config) error {
     senderFactory := sender.NewFactory()
 
     // 初始化限流器
-    rateLimiter := limiter.NewRedisLimiter(database.DB.Redis["main"])
+    rateLimiter := limiter.New(database.DB.Redis["main"])
 
     // 初始化去重器
     deduper := dedup.New(database.DB.Redis["main"])
@@ -399,25 +398,21 @@ type RedisLimiter struct {
     client *redis.Client
 }
 
+// RedisLimiter 按自然分钟与自然小时做固定窗口计数（Lua 脚本保证 INCR+EXPIRE 原子性）
 func (l *RedisLimiter) Allow(ctx context.Context, key string, maxPerMinute, maxPerHour int) (bool, error) {
     now := time.Now()
-    minuteKey := fmt.Sprintf("zzz:webhook:ratelimit:%s:minute:%d", key, now.Unix()/60)
-    hourKey   := fmt.Sprintf("zzz:webhook:ratelimit:%s:hour:%d",   key, now.Unix()/3600)
+    minuteKey := fmt.Sprintf("webhook:ratelimit:%s:minute:%d", key, now.Unix()/60)
+    hourKey   := fmt.Sprintf("webhook:ratelimit:%s:hour:%d",   key, now.Unix()/3600)
 
-    pipe := l.client.Pipeline()
-    minuteCount := pipe.Incr(ctx, minuteKey)
-    pipe.Expire(ctx, minuteKey, 70*time.Second)
-    hourCount := pipe.Incr(ctx, hourKey)
-    pipe.Expire(ctx, hourKey, 3700*time.Second)
-    _, err := pipe.Exec(ctx)
-
-    if err != nil {
-        return true, err // 限流出错时放行，避免业务阻塞
+    counts, err := allowScript.Run(ctx, l.client, []string{minuteKey, hourKey}, 70, 3700).Int64Slice()
+    if err != nil || len(counts) != 2 {
+        return true, nil // 限流出错时放行，避免业务阻塞
     }
-    if minuteCount.Val() > int64(maxPerMinute) {
+    // maxPerMinute / maxPerHour <= 0 表示该粒度不限制
+    if maxPerMinute > 0 && counts[0] > int64(maxPerMinute) {
         return false, nil
     }
-    if hourCount.Val() > int64(maxPerHour) {
+    if maxPerHour > 0 && counts[1] > int64(maxPerHour) {
         return false, nil
     }
     return true, nil
@@ -434,12 +429,18 @@ type Deduper struct {
 }
 
 func (d *Deduper) IsDuplicate(ctx context.Context, webhookID, contentHash string, windowSec int) (bool, error) {
-    key := fmt.Sprintf("zzz:webhook:dedup:%s:%s", webhookID, contentHash)
+    key := fmt.Sprintf("webhook:dedup:%s:%s", webhookID, contentHash)
     existed, err := d.client.SetNX(ctx, key, 1, time.Duration(windowSec)*time.Second).Result()
     if err != nil {
         return false, err
     }
     return !existed, nil // 如果 key 已存在，说明是重复内容
+}
+
+// 发送失败时释放占位，允许同一内容重试
+func (d *Deduper) Release(ctx context.Context, webhookID, contentHash string) error {
+    key := fmt.Sprintf("webhook:dedup:%s:%s", webhookID, contentHash)
+    return d.client.Del(ctx, key).Err()
 }
 ```
 

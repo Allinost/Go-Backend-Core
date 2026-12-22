@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"path"
 	"time"
 
@@ -64,6 +65,14 @@ func (s *S3Store) Upload(ctx context.Context, filePath string, reader io.Reader,
 
 // Download 从 S3 下载文件
 func (s *S3Store) Download(ctx context.Context, filePath string) (io.ReadCloser, error) {
+	// minio.GetObject 是惰性的，真正请求发生在读取时；先 Stat 确认对象存在且存储可达，
+	// 这样 FallbackStore 才能在对象不存在或对象存储故障时降级读取 Redis 暂存。
+	if _, err := s.client.StatObject(ctx, s.bucket, filePath, minio.StatObjectOptions{}); err != nil {
+		if isS3NotFound(err) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("storage: s3 download %s failed: %w", filePath, err)
+	}
 	obj, err := s.client.GetObject(ctx, s.bucket, filePath, minio.GetObjectOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("storage: s3 download %s failed: %w", filePath, err)
@@ -84,7 +93,7 @@ func (s *S3Store) Delete(ctx context.Context, filePath string) error {
 func (s *S3Store) Stat(ctx context.Context, filePath string) (*FileInfo, error) {
 	obj, err := s.client.StatObject(ctx, s.bucket, filePath, minio.StatObjectOptions{})
 	if err != nil {
-		if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+		if isS3NotFound(err) {
 			return nil, ErrNotFound
 		}
 		return nil, fmt.Errorf("storage: s3 stat %s failed: %w", filePath, err)
@@ -146,13 +155,20 @@ func (s *S3Store) List(ctx context.Context, prefix string, opts ...ListOption) (
 func (s *S3Store) Exists(ctx context.Context, filePath string) (bool, error) {
 	_, err := s.client.StatObject(ctx, s.bucket, filePath, minio.StatObjectOptions{})
 	if err != nil {
-		errResponse := minio.ToErrorResponse(err)
-		if errResponse.Code == "NoSuchKey" {
+		if isS3NotFound(err) {
 			return false, nil
 		}
 		return false, fmt.Errorf("storage: s3 stat %s failed: %w", filePath, err)
 	}
 	return true, nil
+}
+
+func isS3NotFound(err error) bool {
+	if err == nil {
+		return false
+	}
+	response := minio.ToErrorResponse(err)
+	return response.Code == "NoSuchKey" || response.Code == "NoSuchObject" || response.StatusCode == http.StatusNotFound
 }
 
 // SignedURL 生成 S3 预签名下载 URL

@@ -237,3 +237,11 @@ osniff；Settings rontend_api_base_url 拒绝 ///反斜杠，URL 拒绝 userinf
 - **Login3rd / ShopChecker / Rebalance**：远程登录 WebSocket 读/写分离，2s 定时推流、结束通知、读写 deadline/心跳与安全退出，新增 WS 单测；ShopChecker 价格历史支持 start/end 过滤并修正平台/响应/数据模型文档；Rebalance 非当日 s_of 增加“估值标签日” warning 与 data_quality=partial 并同步文档。
 - **验证**：本地 PG 全量（此前一晚）+ 本轮变更包 -count=1 -p 1 通过（financehealth/rebalance/login3rd/shopchecker/backup）；全量短测、go build、go vet、gosec/govulncheck 通过；前端 typecheck/build 通过（FinanceHealth 分类映射）。
 - **需服务器/生产**：部署最新提交、应用 049 迁移、真实 WebSocket/Chrome 代理链路验证、前端真实页面回归、生产 PM 同步与 UATPROD 清理、真实脱敏样本/Semgrep/race 等，仍以 docs/plans/local-pg-env-and-server-todo-2026-12-21.md 为准。
+---
+
+## 11. 2026-12-22 本地 Redis/RustFS 接入与备份签名
+
+- 安装本地 Redis 8.12.2（便携版，127.0.0.1:6379，密码 Redis4177，TEST_REDIS_URL），接入 internal/testutil.OpenRedis 并补齐真实 Redis 集成测试（webhook dedup/limiter、动作幂等、auth 黑名单/LoginGuard、middleware 限流、redis 客户端）。修复 LoginGuard 子秒锁定、RedisBlacklist 过期语义与内存并发、限流 TTL 原子化等真实 Redis 暴露问题。
+- RustFS 端点可用：新增真实 RustFS 可选集成测试并运行通过（UATPROD-local-rustfs- 前缀上传/下载/Stat/Exists/List/SignedURL 后清理），修复 S3Store.Download 惰性读取无法降级 Redis 暂存的问题。
+- Backup manifest 增加 HMAC-SHA256 签名与 dry-run 验签（主密钥域分离派生，兼容旧无签名 manifest，报告 signature_verified），补测试与文档。
+- 验证：本地 PG+Redis 下全量短测、build/vet、定向非短测、真实 RustFS 集成测试与 gosec/govulncheck 通过。需服务器：生产注入主密钥并接受旧备份重新导出策略、部署最新提交、真实页面/Semgrep/race 等仍见本地环境文档。

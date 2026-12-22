@@ -31,3 +31,10 @@
 - Webhook 模块路由统一挂管理员鉴权（uthMW + 全局 RBAC 权限）。
 - URL 创建/更新仅允许 http/https、需含 host 且不允许 userinfo；所有 Sender 正确返回 NewRequestWithContext 错误，避免非法 URL 触发子协程 panic。
 - 去重占位在发送失败时释放；飞书签名改为官方 body 内 	imestamp+sign（Base64），钉钉支持加签 query；今日统计按本地零点截断。
+
+## 2026-12-22 真实 Redis 集成测试与修复
+
+- 测试工具新增 `internal/testutil.OpenRedis(t)`：读取 `TEST_REDIS_URL`（未设置自动 skip），每次测试生成唯一 key 前缀，cleanup 通过 SCAN+DEL 仅清理本测试前缀 key，不使用 FLUSH。
+- 限流器改为 Lua 脚本原子执行 INCR+EXPIRE，修复 `INCR` 与 `EXPIRE` 分离可能留下无 TTL 计数器的问题，并补充真实 Redis 计数/超限/TTL/窗口重置测试。
+- 去重器补充首次出现、窗口内判重、`Release` 后重试、短 TTL 过期测试。
+- 鉴权模块真实 Redis 测试修复：`RedisBlacklist.Revoke` 对已过期 token 不再写入 1 小时黑名单（与内存实现一致），并修复 `InMemoryBlacklist` 读锁下删除条目的并发问题；`LoginGuard` 改用 `PTTL`/`PExpire` 支持亚秒级锁定。

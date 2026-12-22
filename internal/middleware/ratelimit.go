@@ -92,6 +92,14 @@ func (rl *RateLimit) Allow(ip string) bool {
 	return true
 }
 
+var redisRateLimitScript = redis.NewScript(`
+local count = redis.call('INCR', KEYS[1])
+if redis.call('PTTL', KEYS[1]) < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+return count
+`)
+
 // RedisRateLimit 分布式限流器（基于 Redis 固定窗口）
 type RedisRateLimit struct {
 	client      redis.UniversalClient
@@ -122,13 +130,9 @@ func (rl *RedisRateLimit) Allow(ip string) bool {
 	key := rl.prefix + ":" + ip
 	ctx := context.Background()
 
-	count, err := rl.client.Incr(ctx, key).Result()
+	count, err := redisRateLimitScript.Run(ctx, rl.client, []string{key}, rl.window.Milliseconds()).Int64()
 	if err != nil {
 		return true
-	}
-
-	if count == 1 {
-		rl.client.Expire(ctx, key, rl.window)
 	}
 
 	return count <= rl.maxRequests.Load()

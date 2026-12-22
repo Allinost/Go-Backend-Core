@@ -69,7 +69,8 @@ func (g *LoginGuard) SetPolicy(maxFailures int, lockFor time.Duration) {
 // Check 返回是否锁定以及剩余锁定时间。
 func (g *LoginGuard) Check(ctx context.Context, key string) (bool, time.Duration) {
 	if g.useRedis() {
-		ttl, err := g.redis.TTL(ctx, lockKey(key)).Result()
+		// 使用 PTTL：Redis TTL 只有秒级精度，短于 1 秒的锁会返回 0。
+		ttl, err := g.redis.PTTL(ctx, lockKey(key)).Result()
 		if err == nil && ttl > 0 {
 			return true, ttl
 		}
@@ -82,7 +83,7 @@ func (g *LoginGuard) Fail(ctx context.Context, key string) {
 		failKey := failKey(key)
 		n, err := g.redis.Incr(ctx, failKey).Result()
 		if err == nil {
-			g.redis.Expire(ctx, failKey, g.lockDuration())
+			g.redis.PExpire(ctx, failKey, g.lockDuration())
 			if n >= int64(g.maxFailuresValue()) {
 				g.redis.Set(ctx, lockKey(key), "1", g.lockDuration())
 				g.redis.Del(ctx, failKey)

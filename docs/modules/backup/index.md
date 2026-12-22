@@ -73,14 +73,26 @@
   "archive_sha256": "…",
   "data_key": "backup/exports/1/data.json",
   "encrypted": false,
-  "encryption_salt": ""
+  "encryption_salt": "",
+  "signature_alg": "hmac-sha256",
+  "signature": "…64 位十六进制 HMAC-SHA256…"
 }
 ```
+
+#### manifest 完整性与签名
+
+- 导出时若服务端配置了 `crypto.master_key_hex`（32 字节、64 个十六进制字符，与字段加密主密钥同源），自动为 manifest 写入 `signature_alg`（当前固定 `hmac-sha256`）与 `signature`（64 位十六进制）。
+- 签名密钥派生：`HMAC-SHA256(masterKey, "backup-export/manifest-signing/v1")` 做域分离，避免与 AES-GCM 字段加密直接复用密钥；密钥仅驻留服务内存，不写入 manifest、日志或任务报告。
+- 规范化负载：将 manifest 副本的 `signature`、`signature_alg` 清空后按结构体字段稳定顺序 `json.Marshal`，覆盖 `schema_version/format/created_at/created_by/db_type/migration_version/modules/module_summaries/tables/total_tables/total_rows/archive_size/archive_sha256/data_key/encrypted/encryption_salt` 等全部字段；HMAC 结果以十六进制写入 `signature`。
+- 未配置 `crypto.master_key_hex` 时不签名（`signature`/`signature_alg` 省略），模块初始化记录告警；dry-run 跳过签名校验并记录日志，报告 `signature_verified=false`，旧无签名 manifest 可继续演练。
+- 配置密钥后的 dry-run 强制验签：签名缺失、算法不支持（`signature_alg` 为空视为默认 `hmac-sha256`）、签名格式非法或 HMAC 不匹配（任一关键字段被篡改）均返回 `ErrManifestInvalid` 并记录 failed 任务；已签名 manifest 在未配置密钥的服务端同样拒绝（无法验签）。
+- 兼容性策略：升级后若立即配置 `crypto.master_key_hex`，历史无签名 manifest 将无法通过 dry-run；需重新导出生成签名 manifest，或由持有密钥的离线流程补签后再演练。未配置密钥期间新旧 manifest 均可校验（旧备份不签名）。
 
 ### 2.3 恢复 dry-run 校验项
 
 - `manifest_key` 必须严格匹配 `backup/exports/<job_id>/manifest.json`（正整数 job_id，拒绝路径穿越、反斜杠、查询串等），`data_key` 同样限制为 `backup/exports/<job_id>/data.json`。
-- manifest `schema_version` 必须为 `backup-export/v1`；`data_key` 必填；`modules`、`module_summaries` 与 `tables` 的模块清单/表清单/行数/校验和必须一致。
+- manifest `schema_version` 必须为 `backup-export/v1`；随后按 2.2 签名规则校验 manifest 完整性签名（配置密钥时强制签名，未配置密钥时仅接受无签名旧 manifest）；报告包含 `signature_verified`。
+- `data_key` 必填；`modules`、`module_summaries` 与 `tables` 的模块清单/表清单/行数/校验和必须一致。
 - 对象下载设置大小上限：manifest 4 MiB、归档 1 GiB，超限直接失败，避免无界读取。
 - 下载归档后校验大小与 `archive_sha256`（加密备份先对密文校验）；失败直接报错并记录 failed 任务。
 - 加密备份（`encrypted=true`）必须提供 `password`：缺少密码返回参数错误；密码错误/密文篡改/盐非法返回 manifest 无效并记录 failed 任务；解密后按明文校验表数据。
@@ -92,6 +104,7 @@
 ### 2.4 当前限制
 
 - 加密备份采用口令派生密钥，密码丢失后无法恢复；最低 8 字符，推荐使用长随机口令并纳入密钥管理；尚未实现服务端托管密钥轮换。
+- manifest 签名密钥复用 `crypto.master_key_hex` 派生；未实现签名密钥独立配置或多密钥验签（`old_keys` 轮换期间旧密钥签名暂不支持），主密钥轮换后历史已签名 manifest 需重新导出。
 - 任务重启恢复（pending 任务在进程重启后继续执行）时内存密码不会保留，届时需重新创建加密导出任务；当前导出为全量 JSON 快照，增量备份/定时恢复演练仍待后续迭代。
 - dry-run 不与维护模式强制联动；生产恢复演练前仍需按运维手册进入维护/备份窗口，并使用 `scripts/pg-restore-drill.sh` 做目标临时库演练。
 
@@ -146,3 +159,10 @@
 - 备份/恢复 MCP 动作统一要求 integration:manage（管理员或全局集成 Key），普通 owner:write Key 不可导出/校验全库。
 - 导出任务执行结束/异常均清理内存口令；终态失败更新使用独立超时上下文，避免父上下文超时导致任务永久 running；异步 goroutine 增加 panic 兜底。
 - 动作日志对 password/secret/signing_key/auth_value/access_token 等字段递归脱敏后落库。
+
+## 2026-12-22 manifest 完整性签名（审计 P1-5 遗留）
+
+- 新增 `ExportManifest.signature_alg`/`signature`（`hmac-sha256`，HMAC-SHA256），导出时由服务端 `crypto.master_key_hex` 派生密钥自动签名；dry-run 在解析 manifest 后优先验签，再执行既有 `data_key`/模块汇总/归档校验和/表数据校验。
+- dry-run 报告新增 `signature_verified` 字段；旧无签名 manifest 在未配置密钥时兼容通过（模块初始化与 dry-run 记录告警日志），配置密钥后缺失/错误/篡改签名均返回 `ErrManifestInvalid`。
+- 新增单测（`manifest_signature_test.go`）：合法签名导出与 dry-run 通过；篡改 `total_rows`/`data_key`/表 `sha256`/表 `columns`/模块汇总 `sha256`/`created_by`/签名本身/算法均验签失败；缺失签名与旧无签名 manifest 兼容策略；主密钥格式校验。
+- 需服务器事项：生产 `.env` 确认已注入 `APP_CRYPTO_MASTER_KEY_HEX`（32 字节十六进制）；启用后历史无签名备份无法直接 dry-run，需重新导出；后续可选支持独立备份签名密钥与多密钥轮换验签。

@@ -645,7 +645,9 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-131 | FinanceHealth 忽略作用域/预算超支检查/36h 汇率口径 | 通过（本地单测/PG） | 迁移 049 增加 dismissal scope_key（global/user:<uid>，旧数据回填 global）；新增 udget.group_exceeded 只读检查；x.stale_fx 统一 36h；前端补 budget 分类标签与 /asset?tab=budget 映射。 |
 | WFO-BE-132 | Backup/预算/IA Swagger 覆盖补齐 | 通过（本地构建/测试） | Backup 6 路由、预算组/支出洞察 12 路由、IA 期初持仓/快照/lots/回填/行情源提供方路由补注；重建 swagger（路径 406→427，+26 操作）；修正 IA 文档错误码示例/行号。 |
 | WFO-BE-133 | Login3rd WS 推流、ShopChecker 时间过滤、Rebalance as_of 语义 | 通过（本地单测/PG） | Login3rd 远程登录 WebSocket 读/写分离+2s 推流+结束通知+心跳/退出单测；ShopChecker 价格历史 start/end 过滤与文档对齐；Rebalance 非当日 as_of warning/partial；文档同步。 || # | 问题 | 修复/提交 |
-|---|---|---|
+| WFO-BE-134 | 本地 Redis 8 集成测试与限流/认证修复 | 通过（本地真实 Redis） | 新增 testutil.OpenRedis 与真实 Redis 集成测试；修复 LoginGuard 子秒锁定 PTTL/PExpire、RedisBlacklist 过期/内存并发、webhook 与 middleware 限流 Lua 原子 TTL；文档对齐固定窗口。 |
+| WFO-BE-135 | RustFS 真实链路测试与 S3 降级修复 | 通过（真实 RustFS） | 新增可选 RustFS/S3 集成测试并验证上传/下载/Stat/Exists/List/SignedURL 后清理；修复 S3Store.Download 惰性读取导致无法降级 Redis 暂存的问题。 |
+| WFO-BE-136 | Backup manifest HMAC 签名与 dry-run 验签 | 通过（本地单测/PG） | manifest 增加 HMAC-SHA256 签名（主密钥域分离派生），导出签名、dry-run 验签与旧无签名兼容策略、报告 signature_verified；补篡改/缺失/算法错误单测与文档。 ||---|---|---|
 | 1 | 凭证列表不返回 postings | `02043ec` |
 | 2 | 账户删除无保护 | `25102fa` |
 | 3 | 账单只读旧 ledger、缺父分类汇总 | `25102fa`、`0ae7e51` |

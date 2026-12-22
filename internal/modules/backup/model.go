@@ -113,6 +113,10 @@ type ExportManifest struct {
 	DataKey          string           `json:"data_key"`
 	Encrypted        bool             `json:"encrypted"`
 	EncryptionSalt   string           `json:"encryption_salt,omitempty"`
+	// SignatureAlg 为 manifest 完整性签名算法（当前仅 hmac-sha256；旧未签名 manifest 为空）。
+	SignatureAlg string `json:"signature_alg,omitempty"`
+	// Signature 为对除 signature/signature_alg 外 manifest 规范 JSON 的 HMAC-SHA256 十六进制签名。
+	Signature string `json:"signature,omitempty"`
 }
 
 // ColumnDiff 目标库表字段与备份 manifest 的差异。
@@ -137,6 +141,7 @@ type RestoreDryRunReport struct {
 	TargetMigrationVersion int          `json:"target_migration_version"`
 	MigrationCompatible    bool         `json:"migration_compatible"`
 	ChecksumVerified       bool         `json:"checksum_verified"`
+	SignatureVerified      bool         `json:"signature_verified"`
 	ArchiveSize            int64        `json:"archive_size"`
 	ArchiveSHA256          string       `json:"archive_sha256"`
 	TotalTables            int          `json:"total_tables"`

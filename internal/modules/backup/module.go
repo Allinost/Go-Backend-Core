@@ -2,6 +2,7 @@ package backup
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/database"
@@ -49,6 +50,18 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.store = store
 	adapter := svcMigrate.NewPostgresAdapter(pg.Pool)
 	m.svc = NewService(adapter, store, NewPostgresJobStore(pg.SQLDB))
+	masterKeyHex := ""
+	if cfg != nil {
+		masterKeyHex = cfg.Crypto.MasterKeyHex
+	}
+	if err := m.svc.SetManifestSigningKeyHex(masterKeyHex); err != nil {
+		return fmt.Errorf("backup: 初始化 manifest 签名密钥失败: %w", err)
+	}
+	if strings.TrimSpace(masterKeyHex) == "" {
+		logger.Warn().Msg("backup: 未配置 crypto.master_key_hex，manifest 将不签名且无法校验已签名备份")
+	} else {
+		logger.Info().Msg("backup: 已启用 manifest HMAC-SHA256 完整性签名")
+	}
 	m.h = NewHandler(m.svc)
 
 	authMod := modules.Get("auth")

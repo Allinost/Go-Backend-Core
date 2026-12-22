@@ -43,7 +43,7 @@ Webhook 是一个**公共服务模块**，负责统一管理出站 Webhook 的�
 |------|------|------|
 | 代码目录 | `zzz/webhook/` | `zzz/webhook/service.go` |
 | 表名 | `zzz_{模块名}_{表名}` | `zzz_webhook_configs` |
-| Redis Key | `zzz:` 前缀 | `zzz:webhook:ratelimit:xxx` |
+| Redis Key | `webhook:` 前缀 | `webhook:ratelimit:<id>:minute:<bucket>` / `webhook:dedup:<id>:<hash>` |
 | 路由前缀 | `/api/v1/webhook` | `/api/v1/webhook/configs` |
 | 模块名 | `webhook` | `modules.Register(&webhook.Module{})` |
 
@@ -128,7 +128,7 @@ type SendResult struct {
 | 每 Webhook | 单个 Webhook 限制 | `max_per_minute`, `max_per_hour` |
 | 每内容 | 相同内容去重 | `dedup_window` (相同内容在窗口内不重复投递) |
 
-超出限制的消息进入死信队列或在当前窗口静默丢弃。
+超限请求返回 `rate_limited`；限流按自然分钟/自然小时固定窗口计数（Redis 不可用时降级放行）。相同内容去重占位在发送失败时释放，窗口到期自动失效。
 
 ### 3.6 重试策略
 
@@ -161,11 +161,12 @@ zzz/webhook/
 │   └── generic.go               # 通用 HTTP Webhook
 │
 ├── limiter/                     # 频率限制
-│   ├── limiter.go               # 限流接口 + 工厂
-│   └── redis_limiter.go         # 基于 Redis 的滑动窗口限流
+│   ├── limiter.go               # Limiter 接口 + Redis 固定窗口实现
+│   └── limiter_test.go          # 真实 Redis 集成测试（TEST_REDIS_URL）
 │
 └── dedup/                       # 去重
-    └── dedup.go                 # 基于内容哈希的去重
+    ├── dedup.go                 # 基于内容哈希的去重
+    └── dedup_test.go            # 真实 Redis 集成测试（TEST_REDIS_URL）
 ```
 
 ---

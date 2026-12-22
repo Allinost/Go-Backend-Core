@@ -1,4 +1,4 @@
-# 本地 PostgreSQL 18 + pgvector 开发环境与服务器待办（2026-12-21）
+# 本地 PostgreSQL 18 + pgvector / Redis 开发环境与服务器待办（2026-12-21）
 
 > 适用主机：当前 Windows 开发机（用户 `Tom`）
 > 服务器目标形态：PostgreSQL 18 + `vector` 扩展（pgvector）
@@ -33,7 +33,29 @@ go test ./internal/testutil -count=1 -v
 - 本地测试使用 `internal/testutil.OpenPG` 自动创建并清理临时 schema，不会污染开发库业务数据。
 - 多包并行跑 PG 迁移测试（未加 `-p 1`）可能触发 `out of shared memory`（max_locks 限制），建议统一加 `-p 1`；如需并行，可重启后在 `postgresql.conf` 调大 `max_locks_per_transaction`（如 256）。
 - 注意：当前 shell 为非提权进程，未能注册 Windows 服务/计划任务；改用用户启动目录脚本 + `pg_ctl` 用户态启动。若需服务化，可由管理员执行 `pg_ctl register -N PostgreSQL18-Local -D C:\Users\Tom\pgsql\data`。
-- 本地无 Redis / RustFS / 浏览器自动化环境；需要这些依赖的用例仍按需 mock 或留待服务器/CI。
+## 1.1 本地 Redis（2026-12-22 新增）
+
+已安装便携版 Redis 8.12.2（Windows x64 msys2 构建，不依赖管理员服务）：
+
+| 项 | 值 |
+|---|---|
+| 版本 | Redis 8.12.2 |
+| 安装目录 | `C:\Users\Tom\redis` |
+| 数据目录 | `C:\Users\Tom\redis\data` |
+| 端口/绑定 | `6379`（仅 127.0.0.1） |
+| 密码 | `Redis4177`（与服务器 `.env` 密码一致，用于本地开发验证认证路径） |
+| 配置 | `C:\Users\Tom\redis\redis-local.conf` |
+| 日志 | `C:\Users\Tom\redis\redis.log` |
+| 启动/停止脚本 | `C:\Users\Tom\redis\start-redis.cmd` / `stop-redis.cmd`（启动脚本已放入用户启动目录） |
+| 测试连接 | `TEST_REDIS_URL=redis://:Redis4177@127.0.0.1:6379/9`（已写入用户环境变量；`C:\Users\Tom\redis` 已加入用户 PATH） |
+
+```powershell
+& C:\Users\Tom\redis\redis-cli.exe -h 127.0.0.1 -p 6379 -a Redis4177 --no-auth-warning ping
+# PONG；SET/GET/DEL 已验证
+```
+
+- RustFS：`rfs.hailong.site:443` 可连通（HTTPS 返回 S3 XML；未挂），本地可按 `.env` 的 S3 配置做只读/带 `UATPROD-` 前缀且清理后的对象存储验证；禁止向生产 bucket 写入非验收临时数据。
+- 浏览器自动化/真实外部行情/通知投递链路仍无本地完整替代，相关用例保持 mock 或服务器/CI 验证。
 
 ## 2. 本地 PG 首轮发现并修复
 
@@ -70,3 +92,11 @@ go test ./internal/testutil -count=1 -v
 pm run typecheck、
 pm run build 通过（前端本轮无改动）。
 - 需服务器/CI 的事项仍见第 3 节（生产部署、真实页面、脱敏样本、Semgrep、race、Redis/RustFS 实链路等）。
+## 5. Redis / RustFS 本地验证接入（2026-12-22 第二轮）
+
+- 本地 Redis 8.12.2 已接入 internal/testutil.OpenRedis(t)：读取 TEST_REDIS_URL，未设置自动 skip，测试 key 使用唯一前缀并通过 SCAN+DEL 清理（不 FLUSH 库）。
+- 真实 Redis 集成测试覆盖：Webhook dedup（窗口/Release/TTL）、Webhook limiter（固定窗口/降级）、动作 Redis 幂等存储、Auth Redis 黑名单与 LoginGuard、Redis 速率限制、database/redis 客户端认证与跳 ping。
+- 真实 Redis 验证发现并修复：LoginGuard 子秒锁定改用 PTTL/PExpire；RedisBlacklist 对已过期 token 与内存实现一致且修复内存 map 并发删除；webhook limiter 与 middleware Redis 限流改用 Lua 原子设置 TTL 并补无 TTL key 修复；修正 Webhook 文档为固定窗口语义。
+- RustFS 真实链路：新增可选 TEST_RUSTFS_* / TEST_S3_* 集成测试（internal/database/rustfs、internal/services/storage），真实上传唯一 UATPROD-local-rustfs-<timestamp>- 对象并验证下载/Stat/Exists/前缀 List/SignedURL 后删除确认不存在；同时修复 S3Store.Download 惰性读取导致对象缺失/不可用无法降级 Redis 暂存的问题。
+- Backup manifest 完整性：新增 HMAC-SHA256 签名（由 crypto.master_key_hex 做域分离派生签名密钥），导出自动签名、dry-run 验签（配置密钥后缺失/篡改/算法错误拒绝，旧无签名 manifest 未配置密钥时兼容并告警），报告增加 signature_verified；补单测与文档。
+- 验证：go build ./...、go vet ./...、全量短测（带本地 PG+Redis）通过；新增 Redis/RustFS/S3/Backup 定向非短测通过；gosec/govulncheck 通过；真实 RustFS 集成测试通过并确认临时对象已清理。
