@@ -653,6 +653,7 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-139 | 后端模块细节巡检修复 | 通过（本地单测/PG） | Login3rd MarkDone 幂等与保存失败处理；Goodser 路径 inventory_id/事务内 Tx 查询/统计区间上界；ServiceNav 错误码 HTTP 映射；Ops 可选 JSON 400/分页归一化；Retirement 可选 JSON/status 校验；Observability alerts limit 校验。 |
 | WFO-BE-140 | 美食/Geo/Ops Swagger 注解补齐 | 通过（本地构建/测试） | 补齐 zzz/food 36 条缺失路径/68 操作、Geo 瓦片、Ops 维护/主机 11 操作；重建 swagger（paths 472/operations 665）。 || 1 | 凭证列表不返回 postings | `02043ec` |
 | WFO-BE-141 | 本地管理员账号与真实全栈端到端验证 | 通过（本地全栈） | 本地 PG 001–050 迁移 + Redis + RustFS + 后端 29090；创建生产同哈希管理员 goodser-integration 与 uat_admin/Test123456；api_check 114 pass/0 fail/1 skip，scheduler_check 通过；修复 api_check 导入复核错误行断言；UATPROD-LOCAL 清理为 0。 || 2 | 账户删除无保护 | `25102fa` |
+| WFO-BE-142 | IA / 资产前端子 Tab / 子子 Tab 结构整理 | 通过（本地 typecheck/build/页面）；生产待部署 | 新增 `ModuleSubTabs` 与 `ia/navigation.ts`、`asset/navigation.ts`；IA 5 组按资产→交易→分析→决策→数据工具重排，资产拆为 5 组（总览/规划与健康/账户与资产/账务与预算/保障与提醒）；复合页子页签统一经 `?tab=&sub=` 双向同步（收益风险、交易费用报告、资金费用、选股指数、数据任务、再平衡、退休、个人健康、预算规则），旧 IA 15 个 `?tab=` 映射与旧路由重定向保留；资产统计卡片迁入总览；个人健康改 4 子页签；本地 typecheck/build 通过、页面交互无控制台错误；详见 `docs/plans/ia-asset-subtab-ia-2026-12-22.md`。 |
 | 3 | 账单只读旧 ledger、缺父分类汇总 | `25102fa`、`0ae7e51` |
 | 4 | 分类被引用仍可删除 | `f269608` |
 | 5 | viewer 角色缺资产权限 | `f269608` |

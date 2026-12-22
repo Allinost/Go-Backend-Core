@@ -15,7 +15,7 @@
 2. **双法已实现收益**：`zzz_ia_realized_pnl` 记录每笔卖出的已实现收益，FIFO 记录批次来源（`lot_transaction_id`）。
 3. **统一迁移**：13 张 `zzz_ia_*` 表已收敛到 `migrations/postgres/014_ia.sql`，模块启动不再自建表；运行时只依赖 PostgreSQL `main`。
 4. **原生 SQL 而非 GORM**：repository 层使用 `database/sql` + 手写 SQL，model 用 `db:`/`json:` tag（无 gorm tag）；`?` 占位符在仓库内统一 rebind 为 `$N`。
-5. **前端工作台**：`Go-Frontend-Core/src/views/modules/zzz/ia` 按「资产与持仓 / 决策与洞察 / 交易与成本 / 分析报告 / 数据与工具」分组导航，支持 `?tab=`/`?sub=` 深链；原独立市场数据源页面已融入「数据与工具 → 市场数据源」子页签（旧路径重定向）。
+5. **前端工作台**：`Go-Frontend-Core/src/views/modules/zzz/ia` 按「资产与持仓 / 交易与成本 / 分析报告 / 决策与洞察 / 数据与工具」主流程分组导航；复合页「资金与费用 / 收益与风险 / 交易与费用报告 / 选股与指数 / 数据与任务」的内部子页签由 `src/views/modules/zzz/ia/navigation.ts` 统一声明，使用 `ModuleSubTabs` 并经 `?tab=&sub=` 双向同步（刷新/深链保持定位，旧 `?tab=risk` 等 15 个映射继续兼容）；原独立市场数据源页面已融入「数据与工具 → 市场数据源」子页签（旧路径重定向）。
 6. **行情源可插拔**：`quote.Provider` 接口 + `Registry` 注册表，东方财富/天天基金/免费汇率三类上游，全部经 `pkg/net` 带**重试与断路器**的 HTTP 客户端；主行情与全市场筛选使用**独立断路器**（互不拖累）。
 7. **内部调度器 + 集中调度注册**：实际任务由模块内 ticker 驱动（工作日行情 30min、每日计息/快照/到期/风险巡检），同时向 centralized scheduler 注册占位任务；选股/指数/买卖建议由中心调度任务 `zzz_ia_insight_refresh`（cron `0 50 16 * * *`）生成快照，管理面可见并可手动刷新。
 8. **可选依赖降级**：webhook、WebSocket Hub 未注册时不致命（仅告警日志），模块可独立运行。
