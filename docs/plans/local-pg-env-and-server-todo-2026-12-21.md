@@ -67,7 +67,7 @@ go test ./internal/testutil -count=1 -v
 - [ ] 部署后端最新 `feature-V3`（截至记录为 `785da99`，含 `2405af5`/`2f52ea7`/`9111feb`/`fb8e099`/`d456ca9` 等提交）与前端最新 `feature-V3`（`01edbe4`）。
 - [ ] 生产/开发服务器应用迁移 `048_wellness.sql`、`049_finance_health_dismissal_scope.sql`、`050_remove_legacy_goodser_jd_config.sql`，核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本。
 - [ ] 确认生产 `APP_CRYPTO_MASTER_KEY_HEX` 已注入（Backup manifest 签名/加密依赖）；启用后历史无签名 manifest 需重新导出或离线补签。
-- [ ] 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 与本轮本地进度/缺陷修复记录（WFO-BE-116..147），补写状态与日志。
+- [ ] 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 与本轮本地进度/缺陷修复记录（WFO-BE-116..148），补写状态与日志。
 
 ### 3.2 生产真实依赖与验收
 - [ ] 生产真实页面回归（390/844/1366/1920/3840，管理员 + viewer 权限/写接口 403/路由重定向），覆盖 Login3rd 第三方账号提示、Webhook 脱敏/日志、ShopChecker 时间筛选/周期、Backup manifest 验签展示、Rebalance warnings、FinanceHealth budget 分类、新增管理员鉴权的 webhook/servicenav/ops/ops 页面、IA/资产新二级导航与复合页 `?tab=&sub=` 深链/刷新保持（WFO-BE-142）、个人健康独立模块入口/4 页签/财务健康与退休规划联动（WFO-BE-143）、IA/资产分类再优化导航（WFO-BE-144）、IA/资产页面功能整合与旧深链兼容（WFO-BE-145）。
@@ -93,6 +93,7 @@ go test ./internal/testutil -count=1 -v
 pm run typecheck、
 pm run build 通过（前端本轮无改动）。
 - 前端 IA/资产二级导航与子页签整理（WFO-BE-142）：`npm run typecheck`、`npm run build` 通过（1646 modules）；本地页面验证 IA/资产新分组、`?tab=&sub=` 同步、旧 `?tab=risk` 映射、资产统计卡片迁移、健康/再平衡/预算子页签交互均无控制台错误；详见 `docs/plans/ia-asset-subtab-ia-2026-12-22.md`。
+- IA/资产本地批量优化（WFO-BE-148）：市场数据源嵌入重复标题、合并页加载骨架、旧链接规范化新 `?tab=&sub=`、财富总览统一统计区、资产头部操作按页面显示、分组更名「账户与资产」；前端 `npm run typecheck`/`build` 通过（1656 modules，12.81s），本地页面验证通过、控制台错误 0；详见 `docs/plans/ia-asset-local-batch-optimization-2026-12-22.md`。
 - 预算页更名（WFO-BE-147）：资产「预算与报表」更名为「预算报表」；前端 `npm run typecheck`/`build` 通过（1656 modules，12.71s）。
 - 页面命名与账户主体子页签调整（WFO-BE-146）：IA「交易情况 / 风险收益 / 报告汇总」，资产「账户主体」且子页签「账户 / 主体」默认账户在左；前端 `npm run typecheck`/`build` 通过（1656 modules，18.91s），本地页面验证无控制台错误。
 - IA/资产页面功能整合（WFO-BE-145）：IA 16 入口整合为 11 项、资产 19 入口整合为 11 项，统一子页签与 `?tab=&sub=` 深链兼容，移除重复 IA 对账；前端 `npm run typecheck`/`build` 通过（1656 modules，17.33s），本地页面验证通过、控制台错误 0；详见 `docs/plans/ia-asset-page-integration-2026-12-22.md`。
