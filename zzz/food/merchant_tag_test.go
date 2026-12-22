@@ -21,9 +21,9 @@ func TestValidateMerchantTag(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		name    string
-		typ     string
-		tag     string
+		name string
+		typ  string
+		tag  string
 	}{
 		{"bad type", "neutral", "好吃"},
 		{"empty tag", "pro", "  "},
