@@ -74,7 +74,7 @@ func checkWellnessProfileIncomplete(ctx context.Context, repo *Repository, scope
 			EntityType: "wellness_profile", EntityID: strconv.FormatInt(id, 10), EntityName: name,
 			Message:    "健康档案缺少预算或健康寿命情景",
 			Detail:     fmt.Sprintf("档案 #%d「%s」：%s（仅作规划建议，不自动写入退休方案）", id, name, strings.Join(issues, "；")),
-			NavigateTo: "/asset?tab=wellness",
+			NavigateTo: "/wellness",
 		})
 	}
 	return findings, rows.Err()
@@ -116,7 +116,7 @@ func checkWellnessBudgetUnconfirmed(ctx context.Context, repo *Repository, scope
 			Message: "健康预算数据质量或金额需要用户确认",
 			Detail: fmt.Sprintf("档案 #%d「%s」预算 #%d「%s」（来源 %s，基准日 %s，医疗 %s/月，长期照护 %s/月）：%s；仅作规划建议，不自动修改退休方案",
 				profileID, profileName, budgetID, budgetName, source, asOf, medical, care, strings.Join(issues, "；")),
-			NavigateTo: "/asset?tab=wellness",
+			NavigateTo: "/wellness",
 		})
 	}
 	return findings, rows.Err()
@@ -163,7 +163,7 @@ func checkWellnessInsuranceGap(ctx context.Context, repo *Repository, scope Acce
 			Message: "健康规划预算缺少有效 CNY 保险保障记录（仅参考）",
 			Detail: fmt.Sprintf("档案 #%d「%s」（主体 #%d）关联预算 #%d「%s」：医疗 %s/月、长期照护 %s/月；主体有效保单 %d 张、CNY 保障保额是否大于 0=%t；仅作规划参考，不代表实际理赔/诊断结论，不自动修改保单",
 				profileID, profileName, subjectID, budgetID, budgetName, medical, care, activePolicies, hasCNYCoverage),
-			NavigateTo: "/asset?tab=wellness",
+			NavigateTo: "/wellness",
 		})
 	}
 	return findings, rows.Err()

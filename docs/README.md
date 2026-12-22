@@ -31,7 +31,8 @@
 | 投资分析 | `zzz/ia` | `/api/v1/zzz-ia` | [modules/ia/](modules/ia/) ✅ |
 | 美食管理（开发中） | `zzz/food` | `/api/v1/zzz-food` | [modules/food/](modules/food/) 🟡（规划见 [plans/zzz-food-asset-v3-plan-2026-11-29.md](plans/zzz-food-asset-v3-plan-2026-11-29.md)） |
 | 资产管理（开发中） | `zzz/asset` | `/api/v1/zzz-asset` | [modules/asset/](modules/asset/) 🟡（规划见 [plans/zzz-food-asset-v3-plan-2026-11-29.md](plans/zzz-food-asset-v3-plan-2026-11-29.md)） |
-| 退休规划 | `zzz/retirement` + `zzz/asset` Provider 适配 | `/api/v1/zzz-asset/retirement` | [modules/retirement/](modules/retirement/) ✅（纯引擎 + 7 页签前端；个人健康管理 `zzz/wellness` 仅规划） |
+| 个人健康管理 | `zzz/wellness` | `/api/v1/zzz-wellness` | [modules/wellness/](modules/wellness/) ✅（独立业务模块 `/modules/zzz/wellness`；档案/预算/情景/退休事件建议；不自动改退休方案） |
+| 退休规划 | `zzz/retirement` + `zzz/asset` Provider 适配 | `/api/v1/zzz-asset/retirement` | [modules/retirement/](modules/retirement/) ✅（纯引擎 + 7 页签前端；健康风险通过可选 Provider 只读接入 `zzz/wellness`） |
 | 第三方登录 | `zzz/login3rd` | `/api/v1/login3rd` | [modules/login3rd/](modules/login3rd/) ✅ |
 | 店铺采集 | `zzz/shopchecker` | `/api/v1/shopchecker` | [modules/shopChecker/](modules/shopChecker/) ✅ |
 | 商品服务 | `zzz/goodser` | `/api/v1/goodser` | [modules/goodser/dev/](modules/goodser/dev/) ✅ |

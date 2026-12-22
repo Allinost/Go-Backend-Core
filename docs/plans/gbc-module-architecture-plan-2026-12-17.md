@@ -38,7 +38,7 @@
 | 分组 | 子页签 | 归属能力 |
 |---|---|---|
 | 资产总览 | 资产总览、财富总览、财务健康 | 资产总账统计、原 `wealth`/`financehealth` 能力嵌入 |
-| 规划与健康 | 理财目标、资产再平衡（配置模型 / 目标权重 / 再平衡工作表）、退休规划（7 页签）、个人健康（健康档案 / 预算假设 / 健康寿命情景 / 退休事件建议） | 原 `goals`/`rebalance`/`retirement`/`wellness`，复合页子页签经 `?sub=` 定位 |
+| 规划与退休 | 理财目标、资产再平衡（配置模型 / 目标权重 / 再平衡工作表）、退休规划（7 页签） | 原 `goals`/`rebalance`/`retirement`，复合页子页签经 `?sub=` 定位；个人健康已独立为业务模块 `/modules/zzz/wellness` |
 | 账户与资产 | 主体、账户、储值、续费、固定资产 | 资产管理账户/资产条目 |
 | 账务与预算 | 流水、凭证、预算与规则（预算组计划 / 支出洞察 / 预算与分类规则）、账单、报表、回收站 | 复式账本、预算组与支出洞察、报表 |
 | 保障与提醒 | 保险、提醒 | 保险与提醒规则 |
@@ -50,7 +50,7 @@
 
 - 纯引擎 `zzz/retirement/engine` + 业务编排 `zzz/retirement`；资产模块 `zzz/asset/retirement_providers.go` 只做 Provider 适配与路由接线；迁移 `046_retirement_plan.sql` 旧表转换后删除旧表。
 - 资产/保险/IA/Goals/账户估值通过消费方接口注入；FinanceHealth 新增 `retirement` 分类检查器；前端为资产管理「退休」Tab（7 页签，viewer 隐藏写按钮）。
-- 未来个人健康管理（`zzz/wellness`）仅通过可选 `HealthRetirementRiskProvider` 提供医疗/长期照护预算与健康寿命情景，不自动诊断、不擅自修改寿命假设、不阻塞退休模块。
+- 个人健康管理（`zzz/wellness`）为独立业务模块：前端入口 `/modules/zzz/wellness`（4 个页签：健康档案 / 预算假设 / 健康寿命情景 / 退休事件建议），通过可选 `HealthRetirementRiskProvider` 只读提供医疗/长期照护预算与健康寿命情景，不自动诊断、不擅自修改寿命假设、不阻塞退休模块；旧 `/asset?tab=wellness` 与 `/wellness` 重定向到新模块。
 
 ### 2.3 运维入口（平台/多机管理）
 
@@ -89,11 +89,11 @@
 | 投资分析（IA 公开 Service） | 退休规划、财务健康 | `InvestmentProvider`：持仓类别配置、集中度、缺行情计数；退休资产关联可引用 IA 账户估值 | 只读持仓与估值，退休不触发交易；缺行情/集中度仅警告或质量降级 |
 | 理财目标（Goals） | 退休规划、资产规划 | `GoalsProvider`：目标列表供方案/事件链接；账户份额约束：Goals + 其他退休方案 + 当前方案 ≤100% | 目标独立性保留；份额冲突由退休写入拒绝（409），Goals 侧替换份额也校验；不重复扣减同一目标 |
 | 退休规划（retirement） | 财务健康、前端资产管理、MCP/OpenClaw | 新动作 `asset.retirement.*`；`CategoryRetirement` 7 项只读检查 | 旧接口/旧表/旧模型已删除；模拟快照按 `input_hash + engine_version + seed` 复现；生产写入仅 UATPROD- 前缀验收并清理 |
-| 个人健康管理（wellness，规划中） | 退休规划（可选） | `HealthRetirementRiskProvider`：医疗月预算、长期照护月预算/起始年龄、健康寿命情景、来源与质量 | 只提供规划建议，不自动诊断、不擅自改预期寿命或方案参数；provider 不可用/为空不阻塞退休；敏感数据最小权限与审计 |
+| 个人健康管理（wellness） | 退休规划（可选） | `HealthRetirementRiskProvider`：医疗月预算、长期照护月预算/起始年龄、健康寿命情景、来源与质量 | 只提供规划建议，不自动诊断、不擅自改预期寿命或方案参数；provider 不可用/为空不阻塞退休；敏感数据最小权限与审计 |
 | 财务健康中心（financehealth） | 运维可观测性、各业务域 | Finder 注册器与统一 Finding/忽略/修复机制；`retirement` 分类只读检查 | 不自动修改财务假设；忽略按 key+data_hash 失效；敏感项按主体隔离 |
 | 通知/Webhook（平台） | 退休/健康规划未来提醒 | 统一内部发送必须指定 `WebhookIDs` 或 `Tags`；规划中退休/健康标签预留 `retirement_*` / `wellness_*`，当前未发送自动通知 | 禁止空目标广播；现有财务健康告警经 `observability` 标签；生产配置标签前不得宣称已送达 |
 
-## 6. 个人健康管理（wellness）业务模块规划（2026-12-18，尚未实现）
+## 6. 个人健康管理（wellness）业务模块（2026-12-18 规划 / 2026-12-21 实现 / 2026-12-22 前端独立）
 
 > 目标：规划个人健康管理业务域，仅作为财务/退休/保险规划的数据来源与情景输入；本轮不新增业务表、不实现代码。必须与系统健康检查 `internal/modules/health` 与财务健康中心 `zzz/financehealth` 区分。
 
@@ -107,7 +107,7 @@
 
 ### 6.2 业务边界与契约
 
-- 域包建议：`zzz/wellness`（业务编排 + Repository + Handler）；共享 DTO/纯计算可拆 `zzz/wellness/engine` 如需健康寿命情景；前端未来作为独立业务入口或资产管理规划子页签（需立项后决定，不占用现有资产/退休 Tab）。
+- 域包：`zzz/wellness`（业务编排 + Repository + Handler）；前端已作为独立业务入口 `/modules/zzz/wellness`（不再占用资产管理 Tab），实施记录见 [wellness-standalone-module-2026-12-22.md](wellness-standalone-module-2026-12-22.md)。
 - 与退休规划：退休模块已预留 `retirement.HealthRetirementRiskProvider` 接口（当前 nil）。未来 `zzz/wellness` 通过资产模块适配器实现：
   - `RetirementHealthRisk(ctx, subjectID, scope) (*retirement.HealthRiskProfile, error)`；
   - 字段：`as_of`、`medical_expense_monthly`、`long_term_care_monthly`、`long_term_care_start_age`、`health_span_years`、`data_quality`、`warnings`、来源说明（如存在）；
@@ -126,6 +126,7 @@
 | M1 基础档案与预算（2026-12-18 已实现） | `zzz/wellness` CRUD、owner/主体隔离、权限/审计、医疗/长期照护预算与情景、迁移 `048_wellness.sql`、前端只读「个人健康」Tab | 单测 + PG 测试（`TestWellnessCRUDIsolationAuditAndHealthRiskPostgres`）；`wellness.*` RBAC；生产用 UATPROD- 前缀并清理；详情见 `docs/modules/wellness/index.md` |
 | M2 退休风险适配（2026-12-18 已实现） | `zzz/asset/wellness_adapter.go` 接入 `SetProviders(..., healthProvider)`，`derive-baseline` 展示可选健康风险；用户显式采用才写退休事件 | `TestWellnessAdapterFeedsRetirementBaselineWithoutAutoModifyPostgres` 覆盖 provider 可用/不可用及不自动修改寿命/方案；不自动修改寿命假设 |
 | M3 跨模块洞察（2026-12-21 本机实现，PG 待网络恢复） | 财务健康新增 wellness 分类建议（只读）、保险保障缺口参考、预算/事件手工采用联动 | 不自动诊断；不突破各模块写入权限；文档/测试矩阵更新；实现见 `docs/modules/wellness/index.md` 4.1 与 `zzz/financehealth/wellness_checks.go`、`GET /zzz-wellness/profiles/:id/retirement-suggestions` |
+| M4 前端独立业务模块（2026-12-22 本地部署） | 前端 `/modules/zzz/wellness` 独立页面、侧边栏「个人健康」、4 页签、概览卡片、档案搜索/切换、建议起始月；资产页移除 Tab 并重定向旧链接；财务健康 navigate_to 改 `/wellness` | `npm run typecheck`/`build` 通过；本地真实页面与 API 预览数据验证；生产待部署；详情见 `docs/plans/wellness-standalone-module-2026-12-22.md` |
 
 ## 7. 相关文档
 
@@ -138,7 +139,7 @@
 
 - **资产宿主 `zzz/asset`**：`zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/financehealth` 与 `zzz/retirement` 一起由资产模块统一初始化、权限播种、集成动作注册与路由挂载；`cmd/server/main.go` 不再注册 5 个独立顶层模块。
   - 路由统一：`/api/v1/zzz-asset/goals/*`、`/api/v1/zzz-asset/wealth/overview`、`/api/v1/zzz-asset/rebalance/*`、`/api/v1/zzz-asset/financehealth/*`、`/api/v1/zzz-asset/retirement/*`；旧顶层路由已移除（无双轨）。
-  - 前端资产页「总览与规划」融合 7 个规划/分析 Tab：资产总览、财富总览、财务健康、理财目标、资产再平衡、退休规划、个人健康；旧 `goals/wealth/financehealth/rebalance` 页面路由仅重定向到资产页 `?tab=`，不重复注册。
+  - 前端资产页「资产总览 / 规划与退休」等 Tab 融合总览/财富/财务健康/目标/再平衡/退休规划；个人健康已独立为 `/modules/zzz/wellness`（2026-12-22）。旧 `goals/wealth/financehealth/rebalance` 页面路由仅重定向到资产页 `?tab=`，不重复注册。
   - Swagger 已补全 goals/wealth/rebalance/financehealth 32 个路由注释并重建。
 - **运维宿主 `internal/modules/ops`**：`zzz/observability` 作为 ops 子域挂载于 `/api/v1/ops/observability/*`（旧 `/api/v1/zzz-observability/*` 已移除），权限播种、2 个集成动作与 `observability_alert_scan` 调度任务由 ops 统一注册；状态聚合通过资产宿主导出的 `GetFinanceHealthService` 动态读取财务健康服务，避免反向模块依赖。
 - **契约一致性**：MCP 动作名称保持不变；注册表实测共 145 个动作（含 `integration.ping`；asset 46 / goodser 20 / ia 18 / food 14 / wellness 14 / rebalance 8 / goals 7 / backup 5 / calendar 5 / financehealth 4 / observability 2 / wealth 1 / integration 1）；RBAC 权限点保持 `goals.*`、`wealth.read`、`rebalance.*`、`finance.health.*`、`observability.*` 不变，已有授权无需迁移；数据库迁移编号不变。

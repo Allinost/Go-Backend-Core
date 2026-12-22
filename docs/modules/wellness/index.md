@@ -3,6 +3,7 @@
 > 模块：`zzz/wellness`（`Name() = "zzz-wellness"`，路由前缀 `/api/v1/zzz-wellness`）
 > 迁移：`migrations/postgres/048_wellness.sql`
 > 权限：`wellness.read / wellness.create / wellness.update / wellness.delete`
+> 前端入口：`/modules/zzz/wellness`（独立业务模块，`src/views/modules/zzz/wellness/index.vue`；侧边栏「个人健康」，`CONFIG_VERSION = 13`）
 > 消费方：`zzz/asset/wellness_adapter.go` 适配 `retirement.HealthRetirementRiskProvider`
 
 ## 1. 定位与边界
@@ -71,14 +72,17 @@
 
 ## 5. 前端
 
-`Go-Frontend-Core/src/views/modules/zzz/asset/components/WellnessTab.vue` 在资产页「个人健康」Tab 提供完整管理视图，并按 4 个子页签组织（`?tab=wellness&sub=profiles|budgets|scenarios|suggestions`，刷新/深链保持定位）：健康档案 / 预算假设 / 健康寿命情景 / 退休事件建议；点击档案「查看明细」自动切换到预算假设并加载该档案明细，未选择档案时预算/情景/建议页签显示返回档案提示。
+`Go-Frontend-Core/src/views/modules/zzz/wellness/index.vue` 为独立业务模块页面（2026-12-22 从资产管理 Tab 迁出，原 `asset/components/WellnessTab.vue` 已删除），路由 `/modules/zzz/wellness`，侧边栏「业务模块 → 个人健康」直接进入；`/wellness` 重定向到新模块，旧 `/modules/zzz/asset?tab=wellness&sub=<tab>` 与 `/asset?tab=wellness&sub=<tab>` 由路由守卫重定向到 `/modules/zzz/wellness?tab=<tab>`。
 
-- 健康档案列表、创建/编辑/删除（软删除提示级联预算/情景），出生年、性别、基础保障备注与备注；不保存病历/影像原文。
+- 页面按 4 个子页签组织（`?tab=profiles|budgets|scenarios|suggestions`，刷新/深链保持，兼容旧 `?sub=`）：健康档案 / 预算假设 / 健康寿命情景 / 退休事件建议；顶部显示模块概览卡片（档案数、当前档案年龄/性别、当前档案医疗/长期照护月预算与质量、健康寿命情景启用数/默认情景）。
+- 健康档案列表、创建/编辑/删除（软删除提示级联预算/情景），支持关键词搜索（`keyword`），出生年、性别、基础保障备注与备注；不保存病历/影像原文。点击档案「查看明细」自动切换到预算假设并加载该档案明细。
+- 非档案页签顶部展示当前档案摘要与切换下拉；未选择档案时预算/情景/建议页签显示返回档案提示。
 - 选中档案的医疗/长期照护预算列表与创建/编辑/删除，金额按字符串提交固定精度，支持基准日、数据质量、来源、通胀率与照护起始年龄。
 - 健康寿命情景列表与创建/编辑/删除，支持启用、设为默认（后端保证同档案默认互斥）。
-- 权限控制：`viewer` 等只读用户隐藏新建/编辑/删除按钮并显示「只读视图」标签；写接口仍强制 RBAC 403；`src/api/wellness.ts` 增加完整 CRUD 类型与函数。
-- 「退休事件建议（只读）」子页签展示医疗/长期照护建议事件、起始月、金额、频率、增长率、警告与免责声明，并提供前往退休方案页手工采用的链接（退休方案事件页提供「采用健康建议」显式勾选向导，加入草稿后仍需保存事件确认；不自动写入）；旧后端无建议接口时自动降级为暂无建议，不影响档案/预算/情景展示；路由 `/wellness`、`/modules/zzz/wellness` 重定向到资产页 `tab=wellness`。
-- 财务健康前端补充 `retirement`/`wellness` 分类标签与 `/asset?tab=wellness` 等跳转映射。不修改 NKUI。
+- 权限控制：`viewer` 等只读用户隐藏新建/编辑/删除按钮并显示「只读视图」标签；写接口仍强制 RBAC 403；`src/api/wellness.ts` 提供完整 CRUD 类型与函数。
+- 「退休事件建议（只读）」子页签展示医疗/长期照护建议事件、起始月、金额、频率、增长率、警告与免责声明，支持选择建议起始月重新读取，并提供前往退休规划「资产与事件」页签手工采用的链接（退休方案事件页提供「采用健康建议」显式勾选向导，加入草稿后仍需保存事件确认；不自动写入）；旧后端无建议接口时自动降级为暂无建议，不影响档案/预算/情景展示。
+- 跨模块入口：财务健康页面分类标签保留 `wellness`，`/asset?tab=wellness`、`/wellness`、`/modules/zzz/wellness` 统一映射到 `/modules/zzz/wellness`；后端 3 个 wellness finding 的 `navigate_to` 为 `/wellness`；退休规划健康建议弹窗空态提供个人健康模块直达链接。不修改 NKUI。
+- 独立模块实施与本地部署记录见 [wellness-standalone-module-2026-12-22.md](../../plans/wellness-standalone-module-2026-12-22.md)。
 
 ## 6. 验证
 
@@ -86,5 +90,6 @@
 - PG：`TestWellnessCRUDIsolationAuditAndHealthRiskPostgres`（72s 级全量迁移临时 schema：CRUD、owner/主体成员/外部用户隔离、默认情景互斥、级联删除、审计记录、健康风险摘要与质量映射）通过。
 - PG：`TestWellnessAdapterFeedsRetirementBaselineWithoutAutoModifyPostgres`（真实 PG 迁移；adapter 无数据返回 nil、有数据注入退休 derive-baseline、不自动修改方案/事件/寿命；provider 报错不阻塞并产生 warning）通过。
 - 回归：`go build ./...`、`go vet ./...`、`go test -short ./...`、前端 `npm run typecheck`、`npm run build`。
+- 2026-12-22 独立模块验证：前端 `npm run typecheck`/`npm run build`（1646 modules，17.43s）通过；后端 `go build ./...`、`go test -short ./zzz/financehealth ./zzz/wellness` 与带本地 PG 的 `TestFinanceHealthWellnessCheckersPostgres` 通过；本地独立页面 `?tab=profiles|budgets|scenarios|suggestions`、统计卡片、档案搜索/切换、预览数据 CRUD、退休建议读取与旧链接重定向均验证通过，控制台错误 0。
 - 2026-12-21 小修：长期照护建议保留 1 月保守估算并补充 warning；显式 0 通胀率保留在建议事件 `growth_rate=0`，退休引擎对 `medical`/`long_term_care` 事件将 0 视为固定不增长（其他事件仍默认随基准通胀）。新增单测断言。
 - 生产/验收写入仅使用 `UATPROD-` 前缀测试数据并经 API 清理。

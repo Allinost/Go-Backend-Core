@@ -70,6 +70,11 @@ func TestFinanceHealthWellnessCheckersPostgres(t *testing.T) {
 	entityB := strconv.FormatInt(budgetB, 10)
 	entityC := strconv.FormatInt(profileC, 10)
 	entityD := strconv.FormatInt(profileD, 10)
+	for _, f := range resp.Findings {
+		if f.Category == CategoryWellness {
+			require.Equal(t, "/wellness", f.NavigateTo)
+		}
+	}
 	require.True(t, hasFinding(resp, "wellness.profile_incomplete", entityA))
 	require.True(t, hasFinding(resp, "wellness.budget_unconfirmed", entityB))
 	require.True(t, hasFinding(resp, "wellness.insurance_coverage_gap", strconv.FormatInt(profileB, 10)))

@@ -1,5 +1,6 @@
 # 投资分析（IA）与资产管理前端子 Tab / 子子 Tab 结构整理（2026-12-22）
 
+> 后续变更：个人健康已从资产管理 Tab 独立为业务模块 `/modules/zzz/wellness`，本文中涉及资产「个人健康」Tab 的描述仅作当轮历史记录，当前结构见 [wellness-standalone-module-2026-12-22.md](wellness-standalone-module-2026-12-22.md)。
 > 范围：仅前端 `Go-Frontend-Core` 信息架构与交互整理；后端 API、权限点、迁移与 MCP 动作不变。
 > 本地验证通过；生产待部署前端后回归。
 

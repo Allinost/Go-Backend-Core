@@ -67,10 +67,10 @@ go test ./internal/testutil -count=1 -v
 - [ ] 部署后端最新 `feature-V3`（截至记录为 `785da99`，含 `2405af5`/`2f52ea7`/`9111feb`/`fb8e099`/`d456ca9` 等提交）与前端最新 `feature-V3`（`01edbe4`）。
 - [ ] 生产/开发服务器应用迁移 `048_wellness.sql`、`049_finance_health_dismissal_scope.sql`、`050_remove_legacy_goodser_jd_config.sql`，核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本。
 - [ ] 确认生产 `APP_CRYPTO_MASTER_KEY_HEX` 已注入（Backup manifest 签名/加密依赖）；启用后历史无签名 manifest 需重新导出或离线补签。
-- [ ] 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 与本轮本地进度/缺陷修复记录（WFO-BE-116..142），补写状态与日志。
+- [ ] 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 与本轮本地进度/缺陷修复记录（WFO-BE-116..143），补写状态与日志。
 
 ### 3.2 生产真实依赖与验收
-- [ ] 生产真实页面回归（390/844/1366/1920/3840，管理员 + viewer 权限/写接口 403/路由重定向），覆盖 Login3rd 第三方账号提示、Webhook 脱敏/日志、ShopChecker 时间筛选/周期、Backup manifest 验签展示、Rebalance warnings、FinanceHealth budget 分类、新增管理员鉴权的 webhook/servicenav/ops/ops 页面，以及 IA/资产新二级导航与复合页 `?tab=&sub=` 深链/刷新保持（WFO-BE-142）。
+- [ ] 生产真实页面回归（390/844/1366/1920/3840，管理员 + viewer 权限/写接口 403/路由重定向），覆盖 Login3rd 第三方账号提示、Webhook 脱敏/日志、ShopChecker 时间筛选/周期、Backup manifest 验签展示、Rebalance warnings、FinanceHealth budget 分类、新增管理员鉴权的 webhook/servicenav/ops/ops 页面、IA/资产新二级导航与复合页 `?tab=&sub=` 深链/刷新保持（WFO-BE-142）、个人健康独立模块入口/4 页签/财务健康与退休规划联动（WFO-BE-143）。
 - [ ] 真实脱敏券商样本终验（`RET-17`/`RET-11` 历史真实样本）、真实汇率/行情 Provider 可用性验证、真实远程登录 WebSocket 经 Nginx/Chrome 代理链路验证（Upgrade/读超时）。
 - [ ] 生产 Webhook 真实投递验收（飞书/钉钉新签名格式、scheduler/observability/IA 告警路由、失败重试/去重释放行为）。
 - [ ] 生产作用域/API Key 验收：普通用户 Key 无法申请 `*:*`/`integration:manage`；Wellness/Goals/Rebalance/FinanceHealth MCP 按用户隔离；Backup 动作需管理员/全局 Key；Goodser 路径 inventory_id 覆盖与事务行为。
@@ -93,6 +93,7 @@ go test ./internal/testutil -count=1 -v
 pm run typecheck、
 pm run build 通过（前端本轮无改动）。
 - 前端 IA/资产二级导航与子页签整理（WFO-BE-142）：`npm run typecheck`、`npm run build` 通过（1646 modules）；本地页面验证 IA/资产新分组、`?tab=&sub=` 同步、旧 `?tab=risk` 映射、资产统计卡片迁移、健康/再平衡/预算子页签交互均无控制台错误；详见 `docs/plans/ia-asset-subtab-ia-2026-12-22.md`。
+- 个人健康独立业务模块（WFO-BE-143）：前端独立页面 `/modules/zzz/wellness` + 侧边栏 v13 + 旧链接重定向，资产页移除 Tab；后端重建重启，`go build ./...`、`go test -short ./zzz/financehealth ./zzz/wellness`、`TestFinanceHealthWellnessCheckersPostgres`、前端 `npm run typecheck`/`build`（1646 modules）通过；本地真实页面用 `UATPROD-WELLNESS-LOCAL-*` 预览数据验证 4 页签/统计/切换/建议与 CRUD 链路，控制台错误 0；详见 `docs/plans/wellness-standalone-module-2026-12-22.md`。
 - 需服务器/CI 的事项仍见第 3 节（生产部署、真实页面、脱敏样本、Semgrep、race、Redis/RustFS 实链路等）。
 ## 5. Redis / RustFS 本地验证接入（2026-12-22 第二轮）
 

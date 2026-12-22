@@ -7,7 +7,7 @@
 > 汇率同步：[05-fx-sync.md](05-fx-sync.md)
 > 券商导入：[07-broker-import.md](07-broker-import.md)
 > 定位：资产总账 + 储值/续费 + 收支账单 + 资产统计；投资交易/持仓真值仍在 `zzz/ia`。
-> 前端入口（2026-12-22 二级导航整理）：`/modules/zzz/asset` 左侧分组为「资产总览 / 规划与健康 / 账户与资产 / 账务与预算 / 保障与提醒」；复合页「资产再平衡 / 退休规划 / 个人健康 / 预算与规则」内部子页签由 `src/views/modules/zzz/asset/navigation.ts` 声明并经 `?tab=&sub=` 双向同步（刷新/深链保持定位）；旧 `goals`/`wealth`/`financehealth`/`rebalance`/`wellness` 路径重定向到对应 `?tab=`。
+> 前端入口（2026-12-22）：`/modules/zzz/asset` 左侧分组为「资产总览 / 规划与退休 / 账户与资产 / 账务与预算 / 保障与提醒」；复合页「资产再平衡 / 退休规划 / 预算与规则」内部子页签由 `src/views/modules/zzz/asset/navigation.ts` 声明并经 `?tab=&sub=` 双向同步（刷新/深链保持定位）；旧 `goals`/`wealth`/`financehealth`/`rebalance` 路径重定向到对应 `?tab=`；个人健康已独立为 `/modules/zzz/wellness` 业务模块（旧 `asset?tab=wellness` 重定向到新模块）。
 > 子域融合（2026-12-21）：`zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/financehealth` 与 `zzz/retirement` 一样作为 `zzz/asset` 子域由同一宿主初始化/权限播种/集成动作注册并挂载路由，不再在 `cmd/server/main.go` 注册独立顶层模块；旧 `/api/v1/zzz-goals`、`/api/v1/zzz-wealth`、`/api/v1/zzz-rebalance`、`/api/v1/financehealth` 已移除，统一迁移为 `/api/v1/zzz-asset/{goals,wealth,rebalance,financehealth,retirement}`。
 
 ---
@@ -277,8 +277,9 @@ Go-Frontend-Core 已接入：
 - 类型：`src/types/asset.ts`
 - 页面：`src/views/modules/zzz/asset/index.vue`
 - 导航：`src/views/modules/zzz/asset/navigation.ts`（5 组二级导航；复合页子页签由 `?tab=&sub=` 驱动）
-- 子页签：资产再平衡（配置模型 / 目标权重 / 再平衡工作表）、退休规划（7 页签）、个人健康（健康档案 / 预算假设 / 健康寿命情景 / 退休事件建议）、预算与规则（预算组计划 / 支出洞察 / 预算与分类规则）
+- 子页签：资产再平衡（配置模型 / 目标权重 / 再平衡工作表）、退休规划（7 页签）、预算与规则（预算组计划 / 支出洞察 / 预算与分类规则）
 - 支持：账户/条目新建编辑、记一笔、月度账单、趋势条形图、总览统计/对账/IA 估值、退休曲线 SVG
+- 独立模块：个人健康管理位于 `/modules/zzz/wellness`（见 [个人健康](../wellness/index.md)），资产页不再保留该 Tab
 
 ## 3.1 OpenClaw / MCP
 
