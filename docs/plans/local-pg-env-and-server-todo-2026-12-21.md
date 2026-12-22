@@ -61,26 +61,27 @@ go test ./internal/testutil -count=1 -v
 
 - `zzz/developmentManager` 恢复项目链路：`DeleteProjectTx` 级联删除关联/资产的 SQL 使用 `?` 占位符但走 `*sql.Tx` 未经过 `dbutil.Rebind`，在 PG 上报 `syntax error at or near "=?"`；已改为 `dbutil.Rebind` 并通过 `TestRestoreProjectRestoresSameBatchChildrenPostgres` 与 `./zzz/developmentManager` PG 用例。
 
-## 3. 需要服务器/生产环境的事项（本地已无法继续推进）
+## 3. 仍需生产环境/服务器的事项（本地无法替代，按优先级）
 
-### 3.1 部署与迁移
-- 部署后端最新 `feature-V3`（含 `2405af5`、`2f52ea7` 及后续提交）与前端最新 `feature-V3`。
-- 生产/开发服务器应用迁移 `048_wellness.sql`、`049_finance_health_dismissal_scope.sql`、`050_remove_legacy_goodser_jd_config.sql`（若后续新增迁移一并应用），核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本。
-- 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 及本轮新增本地进度/缺陷修复记录；需要时补写 `WFO-BE-*` 状态与日志。
+### 3.1 部署与迁移（先做）
+- [ ] 部署后端最新 `feature-V3`（截至记录为 `785da99`，含 `2405af5`/`2f52ea7`/`9111feb`/`fb8e099`/`d456ca9` 等提交）与前端最新 `feature-V3`（`01edbe4`）。
+- [ ] 生产/开发服务器应用迁移 `048_wellness.sql`、`049_finance_health_dismissal_scope.sql`、`050_remove_legacy_goodser_jd_config.sql`，核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本。
+- [ ] 确认生产 `APP_CRYPTO_MASTER_KEY_HEX` 已注入（Backup manifest 签名/加密依赖）；启用后历史无签名 manifest 需重新导出或离线补签。
+- [ ] 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 与本轮本地进度/缺陷修复记录（WFO-BE-116..141），补写状态与日志。
 
-### 3.2 真实外部依赖与验收
-- 生产真实页面回归（390/844/1366/1920/3840，管理员 + viewer 权限/写接口 403/路由重定向），含新增管理员鉴权的 webhook/servicenav/ops 页面。
-- 真实脱敏券商样本终验（`RET-17`/`RET-11` 历史真实样本）、真实汇率/行情 Provider 可用性验证。
-- 生产 Webhook 真实投递验收（飞书/钉钉新签名格式、scheduler/observability/IA 告警路由、失败重试行为）。
-- 生产作用域/API Key 验收：普通用户 Key 无法申请 `*:*`/`integration:manage`；Wellness/Goals/Rebalance/FinanceHealth MCP 按用户隔离；Backup 动作需管理员/全局 Key。
-- 生产备份导出/恢复 dry-run 演练（含加密导出口令路径、manifest/checksum、产物下载）及密钥轮换（当前未实现）。
-- 生产 `UATPROD-` 验收数据清理复查（API 清理后残留为 0）。
+### 3.2 生产真实依赖与验收
+- [ ] 生产真实页面回归（390/844/1366/1920/3840，管理员 + viewer 权限/写接口 403/路由重定向），覆盖 Login3rd 第三方账号提示、Webhook 脱敏/日志、ShopChecker 时间筛选/周期、Backup manifest 验签展示、Rebalance warnings、FinanceHealth budget 分类、新增管理员鉴权的 webhook/servicenav/ops/ops 页面。
+- [ ] 真实脱敏券商样本终验（`RET-17`/`RET-11` 历史真实样本）、真实汇率/行情 Provider 可用性验证、真实远程登录 WebSocket 经 Nginx/Chrome 代理链路验证（Upgrade/读超时）。
+- [ ] 生产 Webhook 真实投递验收（飞书/钉钉新签名格式、scheduler/observability/IA 告警路由、失败重试/去重释放行为）。
+- [ ] 生产作用域/API Key 验收：普通用户 Key 无法申请 `*:*`/`integration:manage`；Wellness/Goals/Rebalance/FinanceHealth MCP 按用户隔离；Backup 动作需管理员/全局 Key；Goodser 路径 inventory_id 覆盖与事务行为。
+- [ ] 生产备份导出/恢复 dry-run 演练（含加密口令路径、manifest/checksum/签名、模块汇总、产物下载）及备份密钥轮换（当前未实现）；生产备份/恢复演练使用 `UATPROD-` 前缀临时对象并清理。
+- [ ] 生产 `UATPROD-` 验收数据清理复查（通过 API 清理后残留为 0）；确认生产无遗留 `goodser.jd.username/password` 配置。
 
 ### 3.3 安全与 CI 环境
-- Semgrep 扫描（本地无 Semgrep CLI；可在服务器/CI 执行 `make security-scan`）。
-- Linux `make test-race` / CGO 竞态检测（Windows 本地无 gcc/CGO）。
-- 在真实 Redis 下验证 Webhook 去重释放、限流与调度任务；在真实 RustFS/S3 下验证备份对象读写。
-- CI 增加路由与 Swagger 差异检查、动作总数基线检查（当前实测 MCP 动作 145，含 `integration.ping`）。
+- [ ] Semgrep 扫描（本地无 Semgrep CLI；在服务器/CI 执行 `make security-scan`）。
+- [ ] Linux `make test-race` / CGO 竞态检测（Windows 本地无 gcc/CGO；本地 Windows 仅能跑非 race 测试）。
+- [ ] CI/服务器真实 Redis 与 RustFS 复核（本地已完成 Redis 8.12.2 + RustFS 真实集成测试，但生产网络/账号/bucket 配置需再验收一次）。
+- [ ] CI 增加路由与 Swagger 差异检查（当前全库 paths 472/operations 665，food/geo/ops 已补齐）、动作总数基线检查（实测 145，含 `integration.ping`）。
 
 ## 4. 2026-12-22 本地完整验证结果
 
@@ -113,3 +114,12 @@ pm run build 通过（前端本轮无改动）。
   - docs/testing/finance-uat/scripts/scheduler_check：PASS（4 个资产任务注册、日志、暂停/恢复）。
   - 冒烟：/integration/actions 145 动作；/ops/observability/status、/zzz-asset/financehealth/findings（含 budget 分类）、/login3rd/platforms、/webhook/configs（非法 URL 400）、/servicenav/types、/zzz-food/merchants、/backup/modules、/developmentmanager/projects 均正常；/settings/config 不含 goodser.jd.*；/health/echo 不回显 Authorization/Cookie/X-API-Key；/ops/observability/alerts?limit=201 返回 400。
 - 注意：主服务进程为本地后台进程；重启/停止可在任务管理器结束 server.exe 或对应 .local/start-server-local.cmd 进程，再重新启动。本地测试数据已用 cleanup -prefix UATPROD-LOCAL 清理。
+## 7. 本地全栈当前访问方式（2026-12-22）
+
+- 后端 API：http://127.0.0.1:29090（Swagger 调试：http://127.0.0.1:29092/swagger/index.html）。
+- 前端 Vite 开发服务：http://127.0.0.1:3000/（代理 /api 到 http://localhost:29090，VITE_API_BASE_URL=http://localhost:29090，启动脚本 Go-Frontend-Core/.local/start-frontend-local.cmd，日志 Go-Frontend-Core/.local-dev.log）。
+- 本地登录账号：
+  - goodser-integration：与生产相同用户名/密码（数据库保存生产 bcrypt 哈希）；
+  - uat_admin / Test123456：本地自动化测试用管理员，可直接用于页面登录查看。
+- 健康检查：curl http://127.0.0.1:29090/api/v1/health/ping；PostgreSQL 5432、Redis 6379 均监听本机。
+- 如需重置本地数据，建议只清理 UATPROD-LOCAL 前缀或重建 GoBackendCoreDev 开发库（不影响生产）。

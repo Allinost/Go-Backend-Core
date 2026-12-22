@@ -261,3 +261,9 @@ osniff；Settings rontend_api_base_url 拒绝 ///反斜杠，URL 拒绝 userinf
 - 本地 PostgreSQL 初始化 001–050 迁移与 public schema；创建与生产同用户名同密码哈希的管理员 goodser-integration（bcrypt 哈希与生产导出一致），另建测试管理员 uat_admin/Test123456。
 - 本地后端已连接本地 PG + Redis + RustFS 启动于 29090，完成真实 API 全链路验证：pi_check pass=114/fail=0/skip=1，scheduler_check 通过；修正 pi_check 对导入复核“错误行行号进入 pending_review errors”的过期断言。
 - 冒烟验证集成动作 145、FinanceHealth budget 分类、Login3rd 平台/账号、Webhook URL 校验、Observability limit 校验、Echo 敏感头过滤、Settings 无 legacy JD 配置、Backup modules、DevelopmentManager 项目均正常；UATPROD-LOCAL 数据清理为 0。
+---
+
+## 14. 2026-12-22 本地全栈运行与生产待办归档
+
+- 本地前端 Vite 开发服务已启动于 http://127.0.0.1:3000/（后端 127.0.0.1:29090，API 代理到本地后端），本地 PG 5432 / Redis 6379 / RustFS 可用；本地账号 uat_admin/Test123456 可直接页面登录，goodser-integration 与生产同哈希密码。
+- 已在 docs/plans/local-pg-env-and-server-todo-2026-12-21.md 第 3 节登记仍需生产环境/服务器的完整清单：部署最新提交与 048/049/050 迁移、主密钥、PM 同步、真实页面/UATPROD 清理、脱敏样本、WebSocket 代理、Webhook 真实投递、API Key 作用域、备份演练/密钥轮换、Semgrep/race/CI 检查等。
