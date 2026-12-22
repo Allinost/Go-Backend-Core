@@ -1052,6 +1052,173 @@ definitions:
         type: string
       type: array
     type: object
+  internal_modules_backup.ArtifactResp:
+    properties:
+      expire_seconds:
+        type: integer
+      key:
+        type: string
+      url:
+        type: string
+    type: object
+  internal_modules_backup.ColumnDiff:
+    properties:
+      extra_in_target:
+        items:
+          type: string
+        type: array
+      missing_in_target:
+        items:
+          type: string
+        type: array
+      table:
+        type: string
+    type: object
+  internal_modules_backup.DryRunResp:
+    properties:
+      job:
+        $ref: '#/definitions/internal_modules_backup.Job'
+      report:
+        $ref: '#/definitions/internal_modules_backup.RestoreDryRunReport'
+    type: object
+  internal_modules_backup.ExportReq:
+    properties:
+      modules:
+        items:
+          type: string
+        type: array
+      password:
+        type: string
+    type: object
+  internal_modules_backup.Job:
+    properties:
+      checksum:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      data_key:
+        type: string
+      encrypted:
+        type: boolean
+      error:
+        type: string
+      finished_at:
+        type: string
+      id:
+        type: integer
+      manifest_key:
+        type: string
+      modules:
+        items:
+          type: string
+        type: array
+      report:
+        items:
+          type: integer
+        type: array
+      source_key:
+        type: string
+      started_at:
+        type: string
+      status:
+        type: string
+      tables:
+        items:
+          type: string
+        type: array
+      total_rows:
+        type: integer
+      total_size:
+        type: integer
+      total_tables:
+        type: integer
+      type:
+        type: string
+    type: object
+  internal_modules_backup.JobListResp:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/internal_modules_backup.Job'
+        type: array
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+    type: object
+  internal_modules_backup.ModuleCatalog:
+    properties:
+      name:
+        type: string
+      tables:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_modules_backup.RestoreDryRunReport:
+    properties:
+      archive_sha256:
+        type: string
+      archive_size:
+        type: integer
+      backup_created_at:
+        type: string
+      backup_migration_version:
+        type: integer
+      checksum_verified:
+        type: boolean
+      column_diffs:
+        items:
+          $ref: '#/definitions/internal_modules_backup.ColumnDiff'
+        type: array
+      data_key:
+        type: string
+      issues:
+        items:
+          type: string
+        type: array
+      manifest_key:
+        type: string
+      migration_compatible:
+        type: boolean
+      missing_tables:
+        items:
+          type: string
+        type: array
+      modules:
+        items:
+          type: string
+        type: array
+      ok:
+        type: boolean
+      target_migration_version:
+        type: integer
+      total_rows:
+        type: integer
+      total_tables:
+        type: integer
+      verified_at:
+        type: string
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_modules_backup.RestoreDryRunReq:
+    properties:
+      manifest_key:
+        type: string
+      password:
+        type: string
+    required:
+    - manifest_key
+    type: object
   internal_modules_geo.AuditRow:
     properties:
       created_at:
@@ -2260,6 +2427,148 @@ definitions:
       updated_at:
         type: string
     type: object
+  zzz_asset.BudgetGroupItem:
+    properties:
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      default_monthly_amount:
+        type: string
+      deleted:
+        type: boolean
+      group_id:
+        type: integer
+      id:
+        type: integer
+      include_in_stats:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+      rollover:
+        type: boolean
+      sort_order:
+        type: integer
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  zzz_asset.BudgetGroupItemReq:
+    properties:
+      category_id:
+        type: integer
+      default_monthly_amount:
+        type: string
+      include_in_stats:
+        type: boolean
+      name:
+        type: string
+      note:
+        type: string
+      rollover:
+        type: boolean
+      sort_order:
+        type: integer
+      status:
+        type: string
+    type: object
+  zzz_asset.BudgetGroupPlanResp:
+    properties:
+      currency:
+        type: string
+      group_id:
+        type: integer
+      group_name:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/zzz_asset.BudgetPlanItem'
+        type: array
+      period_key:
+        type: string
+      total_budget:
+        type: string
+      total_remaining:
+        type: string
+      total_spent:
+        type: string
+    type: object
+  zzz_asset.BudgetGroupView:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      currency:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/zzz_asset.BudgetGroupItem'
+        type: array
+      name:
+        type: string
+      note:
+        type: string
+      rollover_default:
+        type: boolean
+      status:
+        type: string
+      subject_id:
+        type: integer
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+    type: object
+  zzz_asset.BudgetOverrideItemReq:
+    properties:
+      amount:
+        type: string
+      item_id:
+        type: integer
+      note:
+        type: string
+    type: object
+  zzz_asset.BudgetPlanItem:
+    properties:
+      category_id:
+        type: integer
+      category_name:
+        type: string
+      default_monthly_amount:
+        type: string
+      effective_budget:
+        type: string
+      exceeded:
+        type: boolean
+      has_override:
+        type: boolean
+      item_id:
+        type: integer
+      name:
+        type: string
+      override_amount:
+        type: string
+      remaining:
+        type: string
+      rollover:
+        type: boolean
+      rollover_carry_in:
+        type: string
+      spent:
+        type: string
+      usage_percent:
+        type: string
+    type: object
   zzz_asset.BudgetProgress:
     properties:
       budget:
@@ -2328,6 +2637,27 @@ definitions:
       updated_at:
         type: string
     type: object
+  zzz_asset.CopyBudgetMonthReq:
+    properties:
+      from_period_key:
+        type: string
+      to_period_key:
+        type: string
+    required:
+    - from_period_key
+    - to_period_key
+    type: object
+  zzz_asset.CopyBudgetMonthResp:
+    properties:
+      copied:
+        type: integer
+      from_period_key:
+        type: string
+      plan:
+        $ref: '#/definitions/zzz_asset.BudgetGroupPlanResp'
+      to_period_key:
+        type: string
+    type: object
   zzz_asset.CreateAccountShareReq:
     properties:
       expire_at:
@@ -2338,6 +2668,24 @@ definitions:
         type: integer
     required:
     - subject_id
+    type: object
+  zzz_asset.CreateBudgetGroupReq:
+    properties:
+      currency:
+        type: string
+      name:
+        maxLength: 128
+        type: string
+      note:
+        type: string
+      rollover_default:
+        type: boolean
+      status:
+        type: string
+      subject_id:
+        type: integer
+    required:
+    - name
     type: object
   zzz_asset.CreateBudgetReq:
     properties:
@@ -2863,6 +3211,24 @@ definitions:
       skipped:
         type: integer
     type: object
+  zzz_asset.ReplaceBudgetGroupItemsReq:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/zzz_asset.BudgetGroupItemReq'
+        type: array
+    required:
+    - items
+    type: object
+  zzz_asset.ReplaceBudgetMonthOverridesReq:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/zzz_asset.BudgetOverrideItemReq'
+        type: array
+    required:
+    - items
+    type: object
   zzz_asset.ReportCategory:
     properties:
       amount:
@@ -2902,6 +3268,86 @@ definitions:
       subject_id:
         type: integer
       vendor:
+        type: string
+    type: object
+  zzz_asset.SpendingInsightCategory:
+    properties:
+      amount:
+        type: string
+      category_id:
+        type: integer
+      category_name:
+        type: string
+      change_percent:
+        type: number
+      current_month_amount:
+        type: string
+      previous_month_amount:
+        type: string
+      share_percent:
+        type: number
+    type: object
+  zzz_asset.SpendingInsightLargestExpense:
+    properties:
+      amount:
+        type: string
+      category_name:
+        type: string
+      journal_id:
+        type: integer
+      note:
+        type: string
+      occurred_date:
+        type: string
+      vendor:
+        type: string
+    type: object
+  zzz_asset.SpendingInsightMonth:
+    properties:
+      month:
+        type: string
+      top_category:
+        type: string
+      top_category_amount:
+        type: string
+      total:
+        type: string
+    type: object
+  zzz_asset.SpendingInsightsResp:
+    properties:
+      as_of_month:
+        type: string
+      current_month_expense:
+        type: string
+      from_month:
+        type: string
+      highlights:
+        items:
+          type: string
+        type: array
+      largest_expenses:
+        items:
+          $ref: '#/definitions/zzz_asset.SpendingInsightLargestExpense'
+        type: array
+      mom_change_percent:
+        type: number
+      monthly_average:
+        type: string
+      monthly_trend:
+        items:
+          $ref: '#/definitions/zzz_asset.SpendingInsightMonth'
+        type: array
+      months:
+        type: integer
+      previous_month_expense:
+        type: string
+      to_month:
+        type: string
+      top_categories:
+        items:
+          $ref: '#/definitions/zzz_asset.SpendingInsightCategory'
+        type: array
+      total_expense:
         type: string
     type: object
   zzz_asset.Subject:
@@ -2973,6 +3419,21 @@ definitions:
         type: integer
       purge_after:
         type: string
+    type: object
+  zzz_asset.UpdateBudgetGroupReq:
+    properties:
+      currency:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      rollover_default:
+        type: boolean
+      status:
+        type: string
+      subject_id:
+        type: integer
     type: object
   zzz_asset.UpdateBudgetReq:
     properties:
@@ -7170,6 +7631,169 @@ definitions:
           type: string
         type: array
     type: object
+  zzz_ia.ImportOpeningPositionItem:
+    properties:
+      as_of:
+        type: string
+      asset_id:
+        type: string
+      asset_type:
+        type: string
+      avg_cost:
+        type: number
+      code:
+        type: string
+      cost_amount:
+        type: number
+      currency:
+        type: string
+      external_id:
+        type: string
+      market:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      shares:
+        type: number
+    required:
+    - shares
+    type: object
+  zzz_ia.ImportOpeningPositionResultItem:
+    properties:
+      asset_id:
+        type: string
+      code:
+        type: string
+      error:
+        type: string
+      index:
+        type: integer
+      market:
+        type: string
+      opening:
+        $ref: '#/definitions/zzz_ia.OpeningPosition'
+      status:
+        description: created / updated / failed
+        type: string
+    type: object
+  zzz_ia.ImportOpeningPositionsReq:
+    properties:
+      account_id:
+        type: string
+      as_of:
+        type: string
+      auto_create:
+        type: boolean
+      default_type:
+        type: string
+      positions:
+        items:
+          $ref: '#/definitions/zzz_ia.ImportOpeningPositionItem'
+        minItems: 1
+        type: array
+      source:
+        type: string
+    required:
+    - account_id
+    - positions
+    type: object
+  zzz_ia.ImportOpeningPositionsResult:
+    properties:
+      account_id:
+        type: string
+      as_of:
+        type: string
+      created:
+        type: integer
+      errors:
+        items:
+          type: string
+        type: array
+      failed:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/zzz_ia.ImportOpeningPositionResultItem'
+        type: array
+      total:
+        type: integer
+      updated:
+        type: integer
+    type: object
+  zzz_ia.ImportPositionSnapshotItem:
+    properties:
+      asset_id:
+        type: string
+      asset_type:
+        type: string
+      avg_cost:
+        type: number
+      code:
+        type: string
+      cost_amount:
+        type: number
+      currency:
+        type: string
+      external_id:
+        type: string
+      last_price:
+        type: number
+      market:
+        type: string
+      market_value:
+        type: number
+      name:
+        type: string
+      raw:
+        additionalProperties: {}
+        type: object
+      shares:
+        minimum: 0
+        type: number
+    required:
+    - code
+    - shares
+    type: object
+  zzz_ia.ImportPositionSnapshotsReq:
+    properties:
+      account_id:
+        type: string
+      positions:
+        items:
+          $ref: '#/definitions/zzz_ia.ImportPositionSnapshotItem'
+        minItems: 1
+        type: array
+      snap_date:
+        type: string
+      source:
+        type: string
+    required:
+    - account_id
+    - positions
+    type: object
+  zzz_ia.ImportPositionSnapshotsResult:
+    properties:
+      account_id:
+        type: string
+      errors:
+        items:
+          type: string
+        type: array
+      failed:
+        type: integer
+      imported:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/zzz_ia.PositionSnapshot'
+        type: array
+      snap_date:
+        type: string
+      total:
+        type: integer
+    type: object
   zzz_ia.ImportResult:
     properties:
       assets_added:
@@ -7338,6 +7962,94 @@ definitions:
       success:
         type: integer
     type: object
+  zzz_ia.Lot:
+    properties:
+      account_id:
+        type: string
+      account_name:
+        type: string
+      asset_code:
+        type: string
+      asset_id:
+        type: string
+      asset_name:
+        type: string
+      closed_at:
+        type: string
+      created_at:
+        type: string
+      currency:
+        type: string
+      id:
+        type: integer
+      method:
+        type: string
+      open_transaction_id:
+        type: integer
+      opened_at:
+        type: string
+      original_cost:
+        type: number
+      original_shares:
+        type: number
+      realized_pnl:
+        type: number
+      remaining_cost:
+        type: number
+      remaining_shares:
+        type: number
+      status:
+        type: string
+      unit_cost:
+        type: number
+      updated_at:
+        type: string
+    type: object
+  zzz_ia.LotBackfillResult:
+    properties:
+      accounts_processed:
+        type: integer
+      assets_processed:
+        type: integer
+      errors:
+        items:
+          type: string
+        type: array
+      lots:
+        type: integer
+      validated:
+        type: boolean
+    type: object
+  zzz_ia.LotListResp:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/zzz_ia.Lot'
+        type: array
+      page:
+        type: integer
+      page_size:
+        type: integer
+      summary:
+        $ref: '#/definitions/zzz_ia.LotSummary'
+      total:
+        type: integer
+    type: object
+  zzz_ia.LotSummary:
+    properties:
+      closed_lots:
+        type: integer
+      open_cost:
+        type: number
+      open_lots:
+        type: integer
+      open_shares:
+        type: number
+      realized_pnl:
+        type: number
+    type: object
   zzz_ia.MaturingAssetView:
     properties:
       asset_type:
@@ -7366,6 +8078,37 @@ definitions:
         type: boolean
       within_days:
         type: integer
+    type: object
+  zzz_ia.OpeningPosition:
+    properties:
+      account_id:
+        type: string
+      as_of:
+        type: string
+      asset:
+        $ref: '#/definitions/zzz_ia.Asset'
+      asset_id:
+        type: string
+      avg_cost:
+        type: number
+      cost_amount:
+        type: number
+      created_at:
+        type: string
+      currency:
+        type: string
+      external_id:
+        type: string
+      id:
+        type: integer
+      note:
+        type: string
+      shares:
+        type: number
+      source:
+        type: string
+      updated_at:
+        type: string
     type: object
   zzz_ia.OverviewResp:
     properties:
@@ -7487,6 +8230,48 @@ definitions:
         type: array
       total:
         type: integer
+    type: object
+  zzz_ia.PositionSnapshot:
+    properties:
+      account_id:
+        type: string
+      asset_id:
+        type: string
+      asset_type:
+        type: string
+      avg_cost:
+        type: number
+      code:
+        type: string
+      cost_amount:
+        type: number
+      created_at:
+        type: string
+      currency:
+        type: string
+      external_id:
+        type: string
+      id:
+        type: integer
+      last_price:
+        type: number
+      market:
+        type: string
+      market_value:
+        type: number
+      name:
+        type: string
+      raw:
+        additionalProperties: {}
+        type: object
+      shares:
+        type: number
+      snap_date:
+        type: string
+      source:
+        type: string
+      updated_at:
+        type: string
     type: object
   zzz_ia.PositionView:
     properties:
@@ -10910,6 +11695,281 @@ paths:
       summary: 移除用户角色
       tags:
       - auth-管理
+  /backup/exports:
+    post:
+      consumes:
+      - application/json
+      description: 需 ops.backup.execute 权限；modules 为空或 ["all"] 表示全量导出
+      parameters:
+      - description: 导出参数（可选）
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_modules_backup.ExportReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_backup.Job'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 创建异步模块化导出任务
+      tags:
+      - backup
+  /backup/jobs:
+    get:
+      description: 需 ops.backup.read 权限
+      parameters:
+      - description: 任务类型 export/restore_dry_run
+        in: query
+        name: type
+        type: string
+      - description: 任务状态 pending/running/success/failed
+        in: query
+        name: status
+        type: string
+      - description: 页码（默认 1）
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量（1-100，默认 20）
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_backup.JobListResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 分页查询导出与恢复演练任务
+      tags:
+      - backup
+  /backup/jobs/{id}:
+    get:
+      description: 需 ops.backup.read 权限；report 为导出 manifest 或 dry-run 报告
+      parameters:
+      - description: 任务 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_backup.Job'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 查询单个备份任务详情
+      tags:
+      - backup
+  /backup/jobs/{id}/artifact:
+    get:
+      description: 需 ops.backup.read 权限；返回 15 分钟有效的产物签名地址
+      parameters:
+      - description: 任务 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 产物部分 manifest/data
+        in: query
+        name: part
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_backup.ArtifactResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 获取导出产物短期下载地址
+      tags:
+      - backup
+  /backup/modules:
+    get:
+      description: 需 ops.backup.read 权限
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    modules:
+                      items:
+                        $ref: '#/definitions/internal_modules_backup.ModuleCatalog'
+                      type: array
+                  type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 获取可导出的逻辑模块与表清单
+      tags:
+      - backup
+  /backup/restore/dry-run:
+    post:
+      consumes:
+      - application/json
+      description: 需 ops.backup.execute 权限；加密备份需提供 password，只读校验并写入任务历史
+      parameters:
+      - description: 恢复演练参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_backup.RestoreDryRunReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_backup.DryRunResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 执行只读恢复演练（dry-run）
+      tags:
+      - backup
   /calendar/day:
     get:
       description: 返回指定日期的星期、是否工作日/周末/法定节假日、节假日名称与调休标记；未收录年份按工作日兜底并返回 supported=false。
@@ -16906,6 +17966,545 @@ paths:
       summary: 移除账户共享
       tags:
       - zzz-asset
+  /zzz-asset/budget-groups:
+    get:
+      parameters:
+      - description: 财务主体 ID
+        in: query
+        name: subject_id
+        type: integer
+      - description: 状态 active/paused/archived
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    items:
+                      items:
+                        $ref: '#/definitions/zzz_asset.BudgetGroupView'
+                      type: array
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 预算组列表
+      tags:
+      - zzz-asset
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 预算组
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.CreateBudgetGroupReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.BudgetGroupView'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 创建预算组
+      tags:
+      - zzz-asset
+  /zzz-asset/budget-groups/{id}:
+    delete:
+      parameters:
+      - description: 预算组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除预算组
+      tags:
+      - zzz-asset
+    get:
+      parameters:
+      - description: 预算组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.BudgetGroupView'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 预算组详情
+      tags:
+      - zzz-asset
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 预算组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 预算组
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.UpdateBudgetGroupReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.BudgetGroupView'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 更新预算组
+      tags:
+      - zzz-asset
+  /zzz-asset/budget-groups/{id}/copy:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 预算组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 源月与目标月
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.CopyBudgetMonthReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.CopyBudgetMonthResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 复制月份（源月覆盖到目标月）
+      tags:
+      - zzz-asset
+  /zzz-asset/budget-groups/{id}/items:
+    get:
+      parameters:
+      - description: 预算组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    items:
+                      items:
+                        $ref: '#/definitions/zzz_asset.BudgetGroupItem'
+                      type: array
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 预算组分类项列表
+      tags:
+      - zzz-asset
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 预算组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 分类项列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.ReplaceBudgetGroupItemsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.BudgetGroupView'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 全量替换预算组分类项
+      tags:
+      - zzz-asset
+  /zzz-asset/budget-groups/{id}/overrides/{period_key}:
+    delete:
+      parameters:
+      - description: 预算组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 月份 YYYY-MM
+        in: path
+        name: period_key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.BudgetGroupPlanResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 清除单月覆盖
+      tags:
+      - zzz-asset
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 预算组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 月份 YYYY-MM
+        in: path
+        name: period_key
+        required: true
+        type: string
+      - description: 单月覆盖列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_asset.ReplaceBudgetMonthOverridesReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.BudgetGroupPlanResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 全量替换单月覆盖
+      tags:
+      - zzz-asset
+  /zzz-asset/budget-groups/{id}/plan:
+    get:
+      parameters:
+      - description: 预算组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 月份 YYYY-MM（默认当前月）
+        in: query
+        name: period_key
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.BudgetGroupPlanResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 预算组月度计划（覆盖/结转/有效预算/支出/剩余/使用率）
+      tags:
+      - zzz-asset
   /zzz-asset/budgets:
     get:
       produces:
@@ -18823,6 +20422,58 @@ paths:
                   type: array
               type: object
       summary: 规则 dry_run
+      tags:
+      - zzz-asset
+  /zzz-asset/spending-insights:
+    get:
+      parameters:
+      - description: 财务主体 ID
+        in: query
+        name: subject_id
+        type: integer
+      - description: 截止月份 YYYY-MM（默认当前月）
+        in: query
+        name: as_of_month
+        type: string
+      - description: 统计窗口月数（1-24，默认 6）
+        in: query
+        name: months
+        type: integer
+      - description: Top 条数（1-50，默认 10）
+        in: query
+        name: top_n
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_asset.SpendingInsightsResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 支出洞察（汇总/Top 分类/月度趋势/最大单笔/摘要）
       tags:
       - zzz-asset
   /zzz-asset/subjects:
@@ -23311,6 +24962,62 @@ paths:
       summary: 导入 JSON 交易列表（OpenClaw/券商只读适配）
       tags:
       - zzz-ia
+  /zzz-ia/lots:
+    get:
+      parameters:
+      - description: 账户 ID
+        in: query
+        name: account_id
+        type: string
+      - description: 标的 ID
+        in: query
+        name: asset_id
+        type: string
+      - description: 成本法 wa/wac/fifo/lifo/hifo
+        in: query
+        name: method
+        type: string
+      - description: 批次状态 open/closed
+        in: query
+        name: status
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_ia.LotListResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 查询成本批次（开仓/平仓/剩余份额与成本）
+      tags:
+      - zzz-ia
   /zzz-ia/overview:
     get:
       produces:
@@ -23358,6 +25065,216 @@ paths:
                   type: array
               type: object
       summary: 查询实时持仓（含市值/浮盈）
+      tags:
+      - zzz-ia
+  /zzz-ia/positions/opening:
+    get:
+      parameters:
+      - description: 账户 ID（空=全部账户）
+        in: query
+        name: account_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_ia.OpeningPosition'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 查询期初持仓
+      tags:
+      - zzz-ia
+  /zzz-ia/positions/opening/{id}:
+    delete:
+      parameters:
+      - description: 期初持仓 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除期初持仓并重放持仓
+      tags:
+      - zzz-ia
+  /zzz-ia/positions/opening/import:
+    post:
+      consumes:
+      - application/json
+      description: 期初持仓作为重放基线，不生成交易流水；同一账户+标的重复导入时更新
+      parameters:
+      - description: 期初持仓导入请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_ia.ImportOpeningPositionsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_ia.ImportOpeningPositionsResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 批量导入期初持仓并重放持仓
+      tags:
+      - zzz-ia
+  /zzz-ia/positions/snapshot/import:
+    post:
+      consumes:
+      - application/json
+      description: 只写入持仓快照表，不生成交易，也不改动当前持仓
+      parameters:
+      - description: 持仓快照导入请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_ia.ImportPositionSnapshotsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_ia.ImportPositionSnapshotsResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 批量导入持仓时点快照
+      tags:
+      - zzz-ia
+  /zzz-ia/positions/snapshots:
+    get:
+      parameters:
+      - description: 账户 ID
+        in: query
+        name: account_id
+        type: string
+      - description: 快照日期 YYYY-MM-DD
+        in: query
+        name: date
+        type: string
+      - description: 开始日期 YYYY-MM-DD
+        in: query
+        name: start
+        type: string
+      - description: 结束日期 YYYY-MM-DD
+        in: query
+        name: end
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_ia.PositionSnapshot'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 查询持仓快照
       tags:
       - zzz-ia
   /zzz-ia/positions/target:
@@ -23436,6 +25353,36 @@ paths:
                   type: array
               type: object
       summary: 查询标的价格/净值历史
+      tags:
+      - zzz-ia
+  /zzz-ia/quotes/providers:
+    get:
+      description: 返回行情数据源优先级、启用状态、熔断与健康统计；行情未初始化时返回空数组
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    type: object
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 行情 Provider 健康状态
       tags:
       - zzz-ia
   /zzz-ia/quotes/refresh:
@@ -23542,6 +25489,34 @@ paths:
                   $ref: '#/definitions/zzz_ia.AccrueResult'
               type: object
       summary: 立即执行存款/理财自动计息（幂等）
+      tags:
+      - zzz-ia
+  /zzz-ia/tasks/backfill-lots:
+    post:
+      description: 重放 FIFO 账户，回填/校验成本批次（幂等）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_ia.LotBackfillResult'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 回填并校验成本批次
       tags:
       - zzz-ia
   /zzz-ia/tasks/check-alerts:

@@ -228,3 +228,12 @@
   - Geo distance origins ≤100 校验；瓦片代理仅透传 image/* 且响应 ≤2MiB、加 
 osniff；Settings rontend_api_base_url 拒绝 ///反斜杠，URL 拒绝 userinfo；Health /echo 过滤敏感头，/health degraded 返回 503；ShopChecker 写库错误记录日志。
 - **验证（本地）**：go build ./...、go vet ./...、go test -short -count=1 -p 1 -timeout 600s ./... 通过；本地 PG 下 zzz/developmentManager、zzz/asset、zzz/goals、zzz/rebalance、zzz/financehealth、zzz/food、zzz/retirement/...、zzz/wellness 等包全量用例通过；子智能体已运行 IA 新增原子性/美食储值/退休/Wellness PG 定向用例。全量 IA PG/生产验收/真实页面/Semgrep/race 仍待服务器/CI/后续时间。
+---
+
+## 10. 2026-12-22 本地优化与完整验证（第二轮）
+
+- **FinanceHealth 忽略作用域与预算检查**：新增  49_finance_health_dismissal_scope.sql，忽略记录按 global / user:<uid> 隔离（旧数据回填 global，个人记录优先于全局）；新增只读检查 udget.group_exceeded（按预算组计划口径计算超支，只读提示不自动改数据）；x.stale_fx 统一为 36 小时口径；前端 FinanceHealth 增加 udget 分类标签与 /asset?tab=budget 跳转。
+- **Swagger 覆盖**：Backup 6 路由、预算组/支出洞察 12 路由、IA 期初持仓/快照/批次/行情源提供方等补齐注解，重建 pi/swagger（路径 406→427，新增 26 个操作）；修正 IA 文档错误码示例/行号。
+- **Login3rd / ShopChecker / Rebalance**：远程登录 WebSocket 读/写分离，2s 定时推流、结束通知、读写 deadline/心跳与安全退出，新增 WS 单测；ShopChecker 价格历史支持 start/end 过滤并修正平台/响应/数据模型文档；Rebalance 非当日 s_of 增加“估值标签日” warning 与 data_quality=partial 并同步文档。
+- **验证**：本地 PG 全量（此前一晚）+ 本轮变更包 -count=1 -p 1 通过（financehealth/rebalance/login3rd/shopchecker/backup）；全量短测、go build、go vet、gosec/govulncheck 通过；前端 typecheck/build 通过（FinanceHealth 分类映射）。
+- **需服务器/生产**：部署最新提交、应用 049 迁移、真实 WebSocket/Chrome 代理链路验证、前端真实页面回归、生产 PM 同步与 UATPROD 清理、真实脱敏样本/Semgrep/race 等，仍以 docs/plans/local-pg-env-and-server-todo-2026-12-21.md 为准。

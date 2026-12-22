@@ -109,3 +109,36 @@ func TestListProductsReqNormalize(t *testing.T) {
 		t.Errorf("分页归一化异常：%+v", r)
 	}
 }
+
+func TestParsePriceRecordTimeRange(t *testing.T) {
+	req := &ListPriceRecordsReq{
+		Start: "2026-12-01T00:00:00+08:00",
+		End:   "2026-12-02T00:00:00+08:00",
+	}
+	if err := parsePriceRecordTimeRange(req); err != nil {
+		t.Fatalf("合法时间范围解析失败：%v", err)
+	}
+	if req.StartAt == nil || req.EndAt == nil || !req.StartAt.Before(*req.EndAt) {
+		t.Fatalf("时间范围解析结果异常：%+v", req)
+	}
+
+	empty := &ListPriceRecordsReq{}
+	if err := parsePriceRecordTimeRange(empty); err != nil || empty.StartAt != nil || empty.EndAt != nil {
+		t.Fatalf("空时间范围应通过：%v / %+v", err, empty)
+	}
+
+	for _, bad := range []*ListPriceRecordsReq{
+		{Start: "2026-12-01"},
+		{End: "not-a-time"},
+		{Start: "2026-12-02T00:00:00Z", End: "2026-12-01T00:00:00Z"},
+	} {
+		err := parsePriceRecordTimeRange(bad)
+		if err == nil {
+			t.Fatalf("非法时间范围应报错：%+v", bad)
+		}
+		scErr, ok := err.(*ShopCheckerError)
+		if !ok || scErr.Code != ErrInvalidTimeRange {
+			t.Fatalf("错误码异常：%v", err)
+		}
+	}
+}

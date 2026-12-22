@@ -47,9 +47,10 @@
 |------|------|------|
 | GET | `/remote/session/:token` | 返回内嵌 HTML 页面（远程/本地两种模式） |
 | GET | `/remote/session/:token/status` | 本地模式轮询 `{done, success, error}` |
-| GET | `/remote/session/:token/ws` | **WebSocket**：推截图（2s/帧），收 `input`/`click`/`close` 指令驱动 chromedp |
+| GET | `/remote/session/:token/ws` | **WebSocket**：读/写分离，每 2s 推送 `screenshot`；监听 `session.Done` 推送 `login_success`/`login_failed`；接收 `input`/`click`/`close` 指令驱动 chromedp；写操作串行化并设置读写超时/心跳 |
 
 > 远程会话 token 有效期 **5 分钟**（`browser/remote.go:163`）。
+> WebSocket 在主循环中监听请求上下文取消、浏览器上下文结束、客户端 `close` 指令与读取错误，任一发生即安全关闭连接；客户端消息由独立 goroutine 读取，避免阻塞截图推送与登录结果通知。
 
 ---
 

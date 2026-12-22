@@ -42,8 +42,8 @@ go test ./internal/testutil -count=1 -v
 ## 3. 需要服务器/生产环境的事项（本地已无法继续推进）
 
 ### 3.1 部署与迁移
-- 部署后端最新 `feature-V3`（含 `2405af5` 及本轮本地 PG 修复/后续提交）与前端最新 `feature-V3`（`a281cff` 之后未变）。
-- 生产/开发服务器应用迁移 `048_wellness.sql`（若后续新增迁移一并应用），核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本。
+- 部署后端最新 `feature-V3`（含 `2405af5`、`2f52ea7` 及后续提交）与前端最新 `feature-V3`。
+- 生产/开发服务器应用迁移 `048_wellness.sql`、`049_finance_health_dismissal_scope.sql`（若后续新增迁移一并应用），核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本。
 - 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 及本轮新增本地进度/缺陷修复记录；需要时补写 `WFO-BE-*` 状态与日志。
 
 ### 3.2 真实外部依赖与验收
@@ -59,3 +59,14 @@ go test ./internal/testutil -count=1 -v
 - Linux `make test-race` / CGO 竞态检测（Windows 本地无 gcc/CGO）。
 - 在真实 Redis 下验证 Webhook 去重释放、限流与调度任务；在真实 RustFS/S3 下验证备份对象读写。
 - CI 增加路由与 Swagger 差异检查、动作总数基线检查（当前实测 MCP 动作 145，含 `integration.ping`）。
+
+## 4. 2026-12-22 本地完整验证结果
+
+- go build ./...、go vet ./...、go test -short -count=1 -p 1 -timeout 600s ./... 全部通过。
+- 本地 PG18 + pgvector 全量非短测通过（-count=1 -p 1）：
+  - zzz/developmentManager 13.8s、zzz/asset 49.5s、zzz/goals 7.3s、zzz/rebalance 5.7s、zzz/wealth 2.9s、zzz/financehealth 7.9s、zzz/food 7.8s、zzz/retirement 8.6s、zzz/wellness 4.8s、zzz/observability 2.5s、zzz/login3rd 2.3s、zzz/shopchecker 2.3s、internal/modules/backup 2.8s、zzz/ia 45.1s。
+- gosec（high/medium）0 issues；govulncheck ./... 代码可达漏洞 0。
+- 前端 
+pm run typecheck、
+pm run build 通过（前端本轮无改动）。
+- 需服务器/CI 的事项仍见第 3 节（生产部署、真实页面、脱敏样本、Semgrep、race、Redis/RustFS 实链路等）。

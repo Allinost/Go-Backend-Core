@@ -87,6 +87,8 @@
 
 `GET /profiles/:id/worksheet` 实时聚合（可选 `as_of=YYYY-MM-DD`，默认当日）：
 
+- **`as_of` 语义（估值标签日）**：`as_of` 仅作为估值日期标签，写入响应 `as_of`、指标时间与草案记录；**不会按历史日期回放当时的行情/余额**，当前值始终按最新价格与当前余额计算。传入非当日日期时，响应 `warnings` 会追加说明且 `data_quality` 变为 `partial`；默认当日不追加该警告。
+
 - 资产账户：仅计入 `include_in_assets=true` 且非费用/收入/信用卡/负债账户；关联到存在 IA 账户的包装账户不再计入，避免与 IA 持仓重复；资产分类优先取 `asset_class`，留空按账户类型推导（银行卡/现金/储值 -> `cash`，投资 -> `equity`，其他 -> `other`）。余额按 `zzz_asset_fx_rate` 折算 CNY，缺汇率跳过并告警。
 - 独立资产条目：仅计入未挂账户、`include_in_assets=true` 且非 `renewal` 的条目；分类优先 `asset_class`，否则 `stored_value -> cash`、其他 `-> other`；金额按资产汇率折算。
 - 投资分析持仓：按 `zzz_ia_assets.asset_class` 分类（空则按资产类型：stock->equity、etf->etf、fund->fund、deposit->cash、wealth->fixed_income），持仓价值按 `last_price` 回退 `avg_cost` 计算，并按 `zzz_ia_fx_rates` 折算 CNY。
@@ -98,11 +100,11 @@
   - `breach = total_value > 0 且 |deviation_percent| > tolerance_percent`
   - `difference_value_cny = total_value × target_percent / 100 - current_value`
   - `action`：未触发为 `hold`；触发且 `difference>0` 为 `buy`，`difference<0` 为 `sell`；`trade_amount_cny` 在触发时为 `|difference|`，否则为 0。
-- 返回 `metrics`（`total_value`、`breach_count`、`trade_total`）、`data_quality` 与 `warnings`（缺汇率、未设置目标权重等）。
+- 返回 `metrics`（`total_value`、`breach_count`、`trade_total`）、`data_quality` 与 `warnings`（缺汇率、未设置目标权重、非当日 `as_of` 标签等）。
 
 ### 3.2 草案与 CSV
 
-- `POST /profiles/:id/drafts`：按 `as_of` 计算工作表并将完整结果 JSON 存入 `zzz_rebalance_draft.payload`（JSONB 快照，后续行情变化不影响历史草案）；`name` 必填（≤120 字符），`as_of` 可空默认当日。
+- `POST /profiles/:id/drafts`：按 `as_of` 计算工作表并将完整结果 JSON 存入 `zzz_rebalance_draft.payload`（JSONB 快照，后续行情变化不影响历史草案）；`name` 必填（≤120 字符），`as_of` 可空默认当日。`as_of` 同样仅为估值标签日：计算使用当前最新价格/余额，非当日时快照内保留对应 `warnings` 与 `as_of` 标签。
 - `GET /profiles/:id/drafts`、`GET /drafts/:id`、`DELETE /drafts/:id`：草案按配置模型访问范围控制，删除为硬删除。
 - `GET /profiles/:id/worksheet.csv`：UTF-8 CSV，列：
 

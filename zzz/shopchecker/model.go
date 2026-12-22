@@ -129,8 +129,12 @@ func (r *ListProductsReq) Offset() int {
 }
 
 type ListPriceRecordsReq struct {
-	Page     int `form:"page"`
-	PageSize int `form:"page_size"`
+	Page     int        `form:"page"`
+	PageSize int        `form:"page_size"`
+	Start    string     `form:"start"`
+	End      string     `form:"end"`
+	StartAt  *time.Time `form:"-"`
+	EndAt    *time.Time `form:"-"`
 }
 
 func (r *ListPriceRecordsReq) Normalize() {

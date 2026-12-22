@@ -539,8 +539,37 @@ func (s *Service) ManualCheck(ctx context.Context, productID string) (*PriceReco
 	return &records[0], nil
 }
 
+// parsePriceRecordTimeRange 解析价格历史查询的 start/end（RFC3339），并校验先后顺序。
+func parsePriceRecordTimeRange(req *ListPriceRecordsReq) error {
+	if req == nil {
+		return nil
+	}
+	req.StartAt, req.EndAt = nil, nil
+	if raw := strings.TrimSpace(req.Start); raw != "" {
+		t, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			return NewShopCheckerError(ErrInvalidTimeRange)
+		}
+		req.StartAt = &t
+	}
+	if raw := strings.TrimSpace(req.End); raw != "" {
+		t, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			return NewShopCheckerError(ErrInvalidTimeRange)
+		}
+		req.EndAt = &t
+	}
+	if req.StartAt != nil && req.EndAt != nil && req.EndAt.Before(*req.StartAt) {
+		return NewShopCheckerError(ErrInvalidTimeRange)
+	}
+	return nil
+}
+
 // ListPriceRecords 分页查询价格记录
 func (s *Service) ListPriceRecords(ctx context.Context, productID string, req *ListPriceRecordsReq) ([]PriceRecord, bool, int, error) {
+	if err := parsePriceRecordTimeRange(req); err != nil {
+		return nil, false, 0, err
+	}
 	return s.repo.ListPriceRecords(ctx, productID, req)
 }
 

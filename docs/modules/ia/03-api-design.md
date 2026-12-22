@@ -6,7 +6,7 @@
 - 统一响应格式同项目规范（`response.Response`：`code` / `message` / `data`）
 - 分页响应结构：`{ "items": [...], "has_more": bool, "total": int }`
 - 错误码段：`42xxx`（见 [04-module-structure.md](04-module-structure.md)）
-- 错误处理统一在 `handler.go:1431-1449` `handleError`：`IAError` → 业务码；`sql.ErrNoRows` → 404；`pkgNet.ErrCircuitOpen` → 42303；其余 → 500
+- 错误处理统一在 `handler.go:1502-1520` `handleError`：`IAError` → 业务码；`sql.ErrNoRows` → 404；`pkgNet.ErrCircuitOpen` → 42303；其余 → 500
 
 ---
 
@@ -53,7 +53,7 @@
 | POST | `/transactions/:id/confirm` | 确认在途（场外 T+1）交易 |
 | DELETE | `/transactions/:id` | 删除并**重放修正持仓** |
 
-- 预留持仓快照导入与期初持仓导入 API：`POST /api/v1/zzz-ia/positions/opening/import`（期初持仓，作为重放基线，不生成交易）、`GET /api/v1/zzz-ia/positions/opening`、`DELETE /api/v1/zzz-ia/positions/opening/:id`；`POST /api/v1/zzz-ia/positions/snapshot/import`（只存持仓时点快照，不生成交易）、`GET /api/v1/zzz-ia/positions/snapshots`。MCP 动作：`ia.position.opening.import/list`、`ia.position.snapshot.import/list`。
+- 持仓快照导入与期初持仓导入 API：`POST /api/v1/zzz-ia/positions/opening/import`（期初持仓，作为重放基线，不生成交易）、`GET /api/v1/zzz-ia/positions/opening`、`DELETE /api/v1/zzz-ia/positions/opening/:id`（删除并重放持仓）；`POST /api/v1/zzz-ia/positions/snapshot/import`（只存持仓时点快照，不生成交易）、`GET /api/v1/zzz-ia/positions/snapshots`（支持 `account_id/date/start/end` 过滤）。MCP 动作：`ia.position.opening.import/list`、`ia.position.snapshot.import/list`。
 - 资产转账联动现金：资产账户 `POST /api/v1/zzz-asset/journals/transfer` 时，若账户关联 `ia_account_id`，自动在 `zzz_ia_cash_flows` 写入 deposit/withdraw 或 transfer_in/transfer_out（`source=asset_transfer`，按外部 ID 幂等）。
 
 ### 3.3 持仓与总览
@@ -63,9 +63,11 @@
 | GET | `/positions` | 实时持仓（含市值/浮盈，`PositionView` 动态字段） |
 | PUT | `/positions/valuation` | 手工估值（存款/理财） |
 | POST | `/positions/target` | 设置追踪目标价/止损参考价（重放不覆盖） |
+| GET | `/lots` | 成本批次列表（开仓/平仓/剩余份额与成本，支持 `account_id/asset_id/method/status/page/page_size`） |
 | GET | `/overview` | 全局与分账户资产总览 |
 | GET | `/advice` | 买卖建议（规则引擎 + MA20/60） |
 | GET | `/price-history` | 价格/净值历史 |
+| GET | `/quotes/providers` | 行情 Provider 健康状态（优先级/启用/熔断统计） |
 
 ---
 
@@ -123,6 +125,8 @@
 | `/tasks/check-alerts` | 手动告警检查 |
 | `/tasks/check-risk` | 手动风险巡检 |
 | `/tasks/refresh-fx` | 手动刷新汇率 |
+| `/tasks/refresh-insights` | 立即刷新选股/指数/买卖建议快照 |
+| `/tasks/backfill-lots` | 重放 FIFO 账户并回填/校验成本批次 |
 
 ---
 
@@ -140,8 +144,21 @@
 
 | 段 | 码位 | 示例 |
 |----|------|------|
-| 资源不存在 | 42001–42099 | 42001 账户不存在、42002 标的不存在、42003 交易不存在、42009 汇率不存在 |
-| 参数校验 | 42100–42199 | 42101 账户类型无效、42102 成本法无效、42108 比例无效、42113 通用参数错误 |
-| 业务冲突 | 42200–42299 | 42201 标的重复、42202 账户尚有持仓、42203 份额不足、42206 配比总和超限 |
-| 任务/外部依赖 | 42300–42399 | 42301 行情不可用、42302 任务失败、42303 熔断打开、42304 数据不足 |
-| 告警/导入 | 42400–42499 | 42401 告警不存在、42403 导入格式错误、42404 导入未指定账户 |
+| 资源不存在 | 42001–42099 | 42001 账户不存在、42002 标的不存在、42003 交易不存在、42009 汇率不存在、42010 财务主体不存在 |
+| 参数校验 | 42100–42199 | 42100 账户类型无效、42101 成本法无效、42110 比例无效、42112 通用参数错误 |
+| 业务冲突 | 42200–42299 | 42200 标的重复、42201 账户尚有持仓、42202 份额不足、42205 配比总和超限 |
+| 任务/外部依赖 | 42300–42399 | 42300 行情不可用、42301 任务失败、42302 数据不足、42303 熔断打开、42304 上游请求失败 |
+| 告警/导入 | 42400–42499 | 42400 告警不存在、42402 导入格式错误、42403 导入账户不存在、42404 导入批次不存在 |
+
+> 错误码以 `zzz/ia/errors.go` 为准；上表仅列各段示例，新增或调整错误码时同步更新该文件与 Swagger 失败响应。
+
+---
+
+## 10. Swagger 覆盖范围
+
+以下路由已补充 OpenAPI 注解（`@Summary/@Tags/@Accept/@Produce/@Param/@Success/@Failure/@Router`，认证为 `BearerAuth`），并随 `swag init -g cmd/server/docs.go -o api/swagger --parseDependency --parseInternal` 纳入 `api/swagger/swagger.json`：
+
+- 期初持仓：`POST /zzz-ia/positions/opening/import`、`GET /zzz-ia/positions/opening`、`DELETE /zzz-ia/positions/opening/{id}`
+- 持仓快照：`POST /zzz-ia/positions/snapshot/import`、`GET /zzz-ia/positions/snapshots`
+- 成本批次：`GET /zzz-ia/lots`、`POST /zzz-ia/tasks/backfill-lots`
+- 行情源健康：`GET /zzz-ia/quotes/providers`

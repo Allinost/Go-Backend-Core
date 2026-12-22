@@ -18,6 +18,7 @@ const (
 	CategoryWellness    = "wellness"
 	CategoryGoals       = "goals"
 	CategoryRebalance   = "rebalance"
+	CategoryBudget      = "budget"
 	CategoryScheduler   = "scheduler"
 	CategoryAuth        = "auth"
 )
@@ -75,6 +76,7 @@ type Dismissal struct {
 	ID          int64     `json:"id"`
 	FindingKey  string    `json:"finding_key"`
 	DataHash    string    `json:"data_hash"`
+	ScopeKey    string    `json:"scope_key"`
 	Code        string    `json:"code"`
 	EntityType  string    `json:"entity_type"`
 	EntityID    string    `json:"entity_id"`

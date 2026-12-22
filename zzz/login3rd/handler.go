@@ -1,19 +1,31 @@
 package login3rd
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 	"github.com/Allinost/go-backend-core/internal/pkg/response"
+	"github.com/Allinost/go-backend-core/zzz/login3rd/browser"
 	"github.com/chromedp/chromedp"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+)
+
+const (
+	remoteWSScreenshotInterval = 2 * time.Second
+	remoteWSWriteWait          = 10 * time.Second
+	remoteWSPongWait           = 60 * time.Second
+	remoteWSPingPeriod         = 30 * time.Second
+	remoteWSMaxMessageSize     = 4096
 )
 
 var wsUpgrader = websocket.Upgrader{
@@ -411,61 +423,188 @@ func (h *Handler) RemoteSessionWS(c *gin.Context) {
 		logger.Error().Err(err).Msg("升级 WebSocket 失败")
 		return
 	}
-	defer conn.Close()
 
-	// 发送初始截图
-	if screen := session.GetScreenshotBase64(); screen != "" {
-		conn.WriteJSON(gin.H{"type": "screenshot", "data": screen})
+	serveRemoteSessionWS(c.Request.Context(), conn, session, remoteWSConfig{
+		ScreenshotInterval: remoteWSScreenshotInterval,
+		WriteWait:          remoteWSWriteWait,
+		PongWait:           remoteWSPongWait,
+		PingPeriod:         remoteWSPingPeriod,
+	}, runRemoteWSCommand)
+}
+
+type remoteWSConfig struct {
+	ScreenshotInterval time.Duration
+	WriteWait          time.Duration
+	PongWait           time.Duration
+	PingPeriod         time.Duration
+}
+
+type remoteWSCommand struct {
+	Type     string `json:"type"`
+	Selector string `json:"selector,omitempty"`
+	Value    string `json:"value,omitempty"`
+}
+
+type remoteWSExecutor func(session *browser.RemoteSession, cmd remoteWSCommand)
+
+// remoteWSWriter 串行化 WebSocket 写操作，避免截图、结果通知与心跳并发写帧。
+type remoteWSWriter struct {
+	mu        sync.Mutex
+	conn      *websocket.Conn
+	writeWait time.Duration
+}
+
+func (w *remoteWSWriter) writeJSON(payload any) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if err := w.conn.SetWriteDeadline(time.Now().Add(w.writeWait)); err != nil {
+		return err
 	}
+	return w.conn.WriteJSON(payload)
+}
 
-	// 推送截图 + 接收用户指令循环
-	done := false
-	for !done {
-		select {
-		case <-session.Done:
-			done = true
-			result := session.Result
-			if result != nil && result.Success {
-				conn.WriteJSON(gin.H{"type": "login_success", "message": "登录成功！"})
-			} else if result != nil && result.Error != "" {
-				conn.WriteJSON(gin.H{"type": "login_failed", "error": result.Error})
-			}
-			return
-		default:
-			// 推截图
-			if screen := session.GetScreenshotBase64(); screen != "" {
-				conn.WriteJSON(gin.H{"type": "screenshot", "data": screen})
-			}
+func (w *remoteWSWriter) writePing() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(w.writeWait))
+}
 
-			// 读用户指令（非阻塞带超时）
-			conn.SetReadLimit(4096)
+// remoteSessionResultSnapshot 读取会话结果快照（MarkDone 在关闭 Done 前写入 Result）。
+func remoteSessionResultSnapshot(session *browser.RemoteSession) *browser.SessionResult {
+	if session == nil {
+		return nil
+	}
+	session.ResultMu.Lock()
+	defer session.ResultMu.Unlock()
+	if session.Result == nil {
+		return nil
+	}
+	result := *session.Result
+	return &result
+}
+
+// startRemoteWSReader 独立 goroutine 读取客户端指令，避免阻塞截图推送与完成通知。
+func startRemoteWSReader(ctx context.Context, conn *websocket.Conn, pongWait time.Duration) <-chan remoteWSCommand {
+	commands := make(chan remoteWSCommand, 16)
+	conn.SetReadLimit(remoteWSMaxMessageSize)
+	_ = conn.SetReadDeadline(time.Now().Add(pongWait))
+	conn.SetPongHandler(func(string) error {
+		return conn.SetReadDeadline(time.Now().Add(pongWait))
+	})
+	go func() {
+		defer close(commands)
+		for {
 			_, msg, err := conn.ReadMessage()
 			if err != nil {
 				return
 			}
-			var input struct {
-				Type     string `json:"type"`
-				Selector string `json:"selector,omitempty"`
-				Value    string `json:"value,omitempty"`
-			}
-			if json.Unmarshal(msg, &input) != nil {
+			_ = conn.SetReadDeadline(time.Now().Add(pongWait))
+			var cmd remoteWSCommand
+			if json.Unmarshal(msg, &cmd) != nil {
 				continue
 			}
-			switch input.Type {
-			case "input":
-				if input.Selector != "" {
-					chromedp.Run(session.BrowserCtx,
-						chromedp.SendKeys(input.Selector, input.Value, chromedp.ByQuery),
-					)
-				}
-			case "click":
-				if input.Selector != "" {
-					chromedp.Run(session.BrowserCtx,
-						chromedp.Click(input.Selector, chromedp.ByQuery),
-					)
+			select {
+			case commands <- cmd:
+			case <-ctx.Done():
+				return
+			default:
+				// 主循环暂时忙碌时丢弃积压指令，保证读 goroutine 能及时响应关闭。
+			}
+		}
+	}()
+	return commands
+}
+
+func runRemoteWSCommand(session *browser.RemoteSession, cmd remoteWSCommand) {
+	if session == nil || session.BrowserCtx == nil {
+		return
+	}
+	switch cmd.Type {
+	case "input":
+		if cmd.Selector != "" {
+			_ = chromedp.Run(session.BrowserCtx,
+				chromedp.SendKeys(cmd.Selector, cmd.Value, chromedp.ByQuery),
+			)
+		}
+	case "click":
+		if cmd.Selector != "" {
+			_ = chromedp.Run(session.BrowserCtx,
+				chromedp.Click(cmd.Selector, chromedp.ByQuery),
+			)
+		}
+	}
+}
+
+// serveRemoteSessionWS 运行远程登录 WebSocket 主循环：
+// 每 ScreenshotInterval 推送截图，监听 session.Done 推送登录结果，监听客户端指令与请求上下文退出。
+func serveRemoteSessionWS(ctx context.Context, conn *websocket.Conn, session *browser.RemoteSession, cfg remoteWSConfig, exec remoteWSExecutor) {
+	defer conn.Close()
+	if session == nil {
+		return
+	}
+	writer := &remoteWSWriter{conn: conn, writeWait: cfg.WriteWait}
+
+	// 发送初始截图
+	if screen := session.GetScreenshotBase64(); screen != "" {
+		if err := writer.writeJSON(gin.H{"type": "screenshot", "data": screen}); err != nil {
+			return
+		}
+	}
+
+	commands := startRemoteWSReader(ctx, conn, cfg.PongWait)
+	shotTicker := time.NewTicker(cfg.ScreenshotInterval)
+	defer shotTicker.Stop()
+	pingTicker := time.NewTicker(cfg.PingPeriod)
+	defer pingTicker.Stop()
+
+	var browserDone <-chan struct{}
+	if session.BrowserCtx != nil {
+		browserDone = session.BrowserCtx.Done()
+	}
+
+	sendResult := func() {
+		result := remoteSessionResultSnapshot(session)
+		if result != nil && result.Success {
+			_ = writer.writeJSON(gin.H{"type": "login_success", "message": "登录成功！"})
+			return
+		}
+		errMsg := "登录失败"
+		if result != nil && strings.TrimSpace(result.Error) != "" {
+			errMsg = result.Error
+		}
+		_ = writer.writeJSON(gin.H{"type": "login_failed", "error": errMsg})
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-browserDone:
+			return
+		case <-session.Done:
+			sendResult()
+			return
+		case cmd, ok := <-commands:
+			if !ok {
+				return
+			}
+			switch cmd.Type {
+			case "input", "click":
+				if cmd.Selector != "" && exec != nil {
+					exec(session, cmd)
 				}
 			case "close":
-				done = true
+				return
+			}
+		case <-shotTicker.C:
+			if screen := session.GetScreenshotBase64(); screen != "" {
+				if err := writer.writeJSON(gin.H{"type": "screenshot", "data": screen}); err != nil {
+					return
+				}
+			}
+		case <-pingTicker.C:
+			if err := writer.writePing(); err != nil {
+				return
 			}
 		}
 	}

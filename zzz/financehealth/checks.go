@@ -60,6 +60,7 @@ func builtinCheckers() []Checker {
 		checkerFunc{code: "goals.target_overdue", category: CategoryGoals, fn: checkGoalsTargetOverdue},
 		checkerFunc{code: "goals.no_account_shares", category: CategoryGoals, fn: checkGoalsNoAccountShares},
 		checkerFunc{code: "rebalance.target_weight_invalid", category: CategoryRebalance, fn: checkRebalanceTargetWeights},
+		checkerFunc{code: "budget.group_exceeded", category: CategoryBudget, fn: checkBudgetGroupExceeded},
 		checkerFunc{code: "scheduler.last_run_failed", category: CategoryScheduler, adminOnly: true, fn: checkSchedulerFailed},
 		checkerFunc{code: "auth.api_key_expired", category: CategoryAuth, adminOnly: true, fn: checkAPIKeyExpired},
 		checkerFunc{code: "auth.api_key_expiring", category: CategoryAuth, adminOnly: true, fn: checkAPIKeyExpiring},
@@ -218,8 +219,15 @@ func checkDuplicateLedgerExternalID(ctx context.Context, repo *Repository, scope
 	return findings, rows.Err()
 }
 
+const fxRateStaleAfter = 36 * time.Hour
+
+// fxRateStale 与资产模块 FxRateStatuses 保持一致：最新汇率日期距现在超过 36 小时视为过期。
+func fxRateStale(rateDate, now time.Time) bool {
+	return now.Sub(rateDate) > fxRateStaleAfter
+}
+
 func checkFxRates(ctx context.Context, repo *Repository, scope AccessScope) ([]Finding, error) {
-	rows, err := repo.query(ctx, `SELECT c.currency, COALESCE(f.rate_date::text, ''), COALESCE(f.rate_to_cny::text, '')
+	rows, err := repo.query(ctx, `SELECT c.currency, f.rate_date, COALESCE(f.rate_to_cny::text, '')
 		FROM (
 			SELECT DISTINCT UPPER(currency) AS currency FROM (
 				SELECT currency FROM zzz_asset_account WHERE deleted = false AND COALESCE(currency, '') <> ''
@@ -237,14 +245,15 @@ func checkFxRates(ctx context.Context, repo *Repository, scope AccessScope) ([]F
 		return nil, err
 	}
 	defer rows.Close()
-	cutoff := time.Now().AddDate(0, 0, -7).Format("2006-01-02")
+	now := time.Now()
 	findings := make([]Finding, 0)
 	for rows.Next() {
-		var currency, rateDate, rate string
+		var currency, rate string
+		var rateDate sql.NullTime
 		if err := rows.Scan(&currency, &rateDate, &rate); err != nil {
 			return nil, err
 		}
-		if rateDate == "" {
+		if !rateDate.Valid {
 			code := "fx.missing_fx"
 			findings = append(findings, Finding{
 				Code: code, Severity: SeverityError, Category: CategoryFX,
@@ -256,12 +265,13 @@ func checkFxRates(ctx context.Context, repo *Repository, scope AccessScope) ([]F
 			})
 			continue
 		}
-		if rateDate < cutoff {
+		if fxRateStale(rateDate.Time, now) {
 			findings = append(findings, Finding{
 				Code: "fx.stale_fx", Severity: SeverityWarning, Category: CategoryFX,
 				EntityType: "currency", EntityID: currency, EntityName: currency,
-				Message:    currency + " 汇率已过期",
-				Detail:     fmt.Sprintf("最新汇率日期 %s（1 %s = %s CNY），已超过 7 天未更新", rateDate, currency, rate),
+				Message: currency + " 汇率已过期",
+				Detail: fmt.Sprintf("最新汇率日期 %s（1 %s = %s CNY），已超过 36 小时未更新",
+					rateDate.Time.Format("2006-01-02"), currency, rate),
 				FixAction:  &FixAction{ID: "fetch_fx", Label: "同步汇率", Params: map[string]any{"currency": currency}},
 				NavigateTo: "/asset",
 			})

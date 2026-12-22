@@ -641,8 +641,10 @@ npm run dev -- --host 127.0.0.1 --port 3000
 | WFO-BE-127 | 资产/目标权限隔离与 N+1 优化 | 通过（本地单测/PG） | zzz/asset 凭证/转账/流水/批量/导出/回收站/对账按账户主体读写隔离（MCP 透传调用者）；zzz/goals 份额绑定鉴权、事务锁修复并发超配、列表批量读取消除 N+1；新增 PG 用例通过。 |
 | WFO-BE-128 | IA 导入原子化/美食储值同步/退休哈希与导出 | 通过（本地单测/定向 PG） | IA 复核确认/忽略/重导事务锁 + 零份额金额查重；美食储值卡状态枚举、差额 djust 流水与资产条目同步；退休 InputHash 稳定化、导出复用 MC 选项、医疗/长护显式 0 增长率；Wellness 长护起始月提示；相关测试通过。 |
 | WFO-BE-129 | 备份 dry-run/Geo/Settings/Health 边界加固 | 通过（本地单测/构建） | Backup manifest/data key 规范校验、下载上限、模块汇总一致性校验；Geo origins ≤100、瓦片 image/* 与 2MiB 上限；Settings API base/URL 校验；Health echo 敏感头过滤与 degraded 503；ShopChecker 写库错误日志；相关测试通过。 |## 6. 缺陷记录
-
-| # | 问题 | 修复/提交 |
+| WFO-BE-130 | 本地 PG 全量验证与静态安全扫描 | 通过（本地） | 2026-12-22 本地 PG18+pgvector 全量非短测通过（developmentManager/asset/goals/rebalance/wealth/financehealth/food/retirement/wellness/observability/login3rd/shopchecker/backup/ia）；gosec 0 issues、govulncheck 0 可达漏洞；前端 typecheck/build 通过。 |
+| WFO-BE-131 | FinanceHealth 忽略作用域/预算超支检查/36h 汇率口径 | 通过（本地单测/PG） | 迁移 049 增加 dismissal scope_key（global/user:<uid>，旧数据回填 global）；新增 udget.group_exceeded 只读检查；x.stale_fx 统一 36h；前端补 budget 分类标签与 /asset?tab=budget 映射。 |
+| WFO-BE-132 | Backup/预算/IA Swagger 覆盖补齐 | 通过（本地构建/测试） | Backup 6 路由、预算组/支出洞察 12 路由、IA 期初持仓/快照/lots/回填/行情源提供方路由补注；重建 swagger（路径 406→427，+26 操作）；修正 IA 文档错误码示例/行号。 |
+| WFO-BE-133 | Login3rd WS 推流、ShopChecker 时间过滤、Rebalance as_of 语义 | 通过（本地单测/PG） | Login3rd 远程登录 WebSocket 读/写分离+2s 推流+结束通知+心跳/退出单测；ShopChecker 价格历史 start/end 过滤与文档对齐；Rebalance 非当日 as_of warning/partial；文档同步。 || # | 问题 | 修复/提交 |
 |---|---|---|
 | 1 | 凭证列表不返回 postings | `02043ec` |
 | 2 | 账户删除无保护 | `25102fa` |

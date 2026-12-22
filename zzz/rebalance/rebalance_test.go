@@ -143,8 +143,10 @@ func TestComputeWorksheetWithinToleranceNoWarnings(t *testing.T) {
 		{ProfileID: 2, AssetClass: "equity", TargetPercent: 60},
 		{ProfileID: 2, AssetClass: "cash", TargetPercent: 40},
 	}
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
 	ws, err := ComputeWorksheet(worksheetInput{
-		Profile: profile, Targets: targets, AsOf: time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC),
+		Profile: profile, Targets: targets, AsOf: today,
 		Accounts: []worksheetAssetAccount{
 			{ID: 1, Name: "股票账户", AccountType: "other", Currency: "CNY", LiquidityClass: "long_term", AssetClass: "equity", Balance: 6000, IncludeInAssets: true},
 			{ID: 2, Name: "现金账户", AccountType: "cash", Currency: "CNY", LiquidityClass: "liquid", Balance: 4000, IncludeInAssets: true},
@@ -160,6 +162,42 @@ func TestComputeWorksheetWithinToleranceNoWarnings(t *testing.T) {
 		require.Equal(t, "hold", row.Action)
 		require.InDelta(t, 0, row.TradeAmountCNY, 1e-9)
 	}
+}
+
+func TestComputeWorksheetAsOfIsValuationLabelDate(t *testing.T) {
+	profile := &Profile{ID: 3, Name: "标签日配置", Currency: "CNY", DriftThresholdPercent: 5}
+	targets := []Target{
+		{ProfileID: 3, AssetClass: "equity", TargetPercent: 60},
+		{ProfileID: 3, AssetClass: "cash", TargetPercent: 40},
+	}
+	accounts := []worksheetAssetAccount{
+		{ID: 1, Name: "股票账户", AccountType: "other", Currency: "CNY", LiquidityClass: "long_term", AssetClass: "equity", Balance: 6000, IncludeInAssets: true},
+		{ID: 2, Name: "现金账户", AccountType: "cash", Currency: "CNY", LiquidityClass: "liquid", Balance: 4000, IncludeInAssets: true},
+	}
+	past := time.Now().AddDate(0, 0, -7)
+	ws, err := ComputeWorksheet(worksheetInput{
+		Profile: profile, Targets: targets, AsOf: past,
+		Accounts: accounts,
+		AssetFx:  map[string]float64{}, IAExists: map[string]bool{}, IAFx: map[string]float64{},
+	})
+	require.NoError(t, err)
+	require.Equal(t, past.Format("2006-01-02"), ws.AsOf)
+	// 过去日期不会回放历史行情，仍按当前余额计算，并返回估值标签日警告。
+	require.InDelta(t, 10000, ws.TotalValueCNY, 1e-4)
+	require.Len(t, ws.Warnings, 1)
+	require.Contains(t, ws.Warnings[0], "仅为估值标签日")
+	require.Equal(t, dataquality.StatusPartial, ws.DataQuality)
+
+	today := time.Now()
+	wsToday, err := ComputeWorksheet(worksheetInput{
+		Profile: profile, Targets: targets,
+		AsOf:     time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.Local),
+		Accounts: accounts,
+		AssetFx:  map[string]float64{}, IAExists: map[string]bool{}, IAFx: map[string]float64{},
+	})
+	require.NoError(t, err)
+	require.Empty(t, wsToday.Warnings)
+	require.Equal(t, dataquality.StatusGood, wsToday.DataQuality)
 }
 
 func TestSeedPermissionsRebalance(t *testing.T) {

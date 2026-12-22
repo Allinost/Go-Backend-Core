@@ -33,6 +33,8 @@
 | GET | `/jobs/:id/artifact?part=manifest\|data` | `ops.backup.read` | 获取 15 分钟有效的产物签名下载地址（对象存储需支持预签名） |
 | POST | `/restore/dry-run` | `ops.backup.execute` | body `{ "manifest_key": "backup/exports/1/manifest.json", "password": "" }`；加密备份需传 `password`；只读校验并返回报告 |
 
+> Swagger 覆盖：上述 6 条路由（`GET /modules`、`POST /exports`、`GET /jobs`、`GET /jobs/{id}`、`GET /jobs/{id}/artifact`、`POST /restore/dry-run`）均已补充 `@Summary/@Tags/@Accept/@Produce/@Param/@Success/@Failure/@Router` 与 `@Security BearerAuth` 注解，权限要求写入接口说明，并随 `api/swagger/swagger.json` 重建发布。
+
 ### 2.1 导出流程
 
 1. `POST /exports` 校验模块并创建 `pending` 任务，立即返回任务 ID。

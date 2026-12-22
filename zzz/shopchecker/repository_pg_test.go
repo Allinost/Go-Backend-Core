@@ -3,6 +3,7 @@ package shopchecker
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -66,6 +67,33 @@ func TestRepositoryShopcheckerPostgres(t *testing.T) {
 	require.Len(t, records, 1)
 	require.Equal(t, 1, recordTotal)
 
+	// 价格历史 start/end 按 created_at 过滤。
+	oldTime := time.Now().Add(-48 * time.Hour).UTC()
+	_, err = db.ExecContext(ctx, `INSERT INTO zzz_shopchecker_price_records
+		(product_id, price, original_price, title, stock_status, is_notified, error_msg, created_at)
+		VALUES ($1, 77.7, 0, '', 'in_stock', false, '', $2)`, product.ID, oldTime)
+	require.NoError(t, err)
+
+	rangeStart := oldTime.Add(-time.Hour)
+	rangeEnd := oldTime.Add(time.Hour)
+	oldRecords, _, oldTotal, err := repo.ListPriceRecords(ctx, product.ID, &ListPriceRecordsReq{
+		StartAt: &rangeStart, EndAt: &rangeEnd,
+	})
+	require.NoError(t, err)
+	require.Len(t, oldRecords, 1)
+	require.Equal(t, 1, oldTotal)
+	require.InDelta(t, 77.7, oldRecords[0].Price, 1e-4)
+
+	recentStart := time.Now().Add(-time.Hour)
+	recentEnd := time.Now().Add(time.Hour)
+	recentRecords, _, recentTotal, err := repo.ListPriceRecords(ctx, product.ID, &ListPriceRecordsReq{
+		StartAt: &recentStart, EndAt: &recentEnd,
+	})
+	require.NoError(t, err)
+	require.Len(t, recentRecords, 1)
+	require.Equal(t, 1, recentTotal)
+	require.InDelta(t, 88.8, recentRecords[0].Price, 1e-4)
+
 	require.NoError(t, repo.MarkPriceRecordNotified(ctx, record.ID))
 
 	require.NoError(t, repo.SaveNotificationLog(ctx, &NotificationLog{
@@ -95,7 +123,7 @@ func TestRepositoryShopcheckerPostgres(t *testing.T) {
 
 	checks, drops, err := repo.GetProductStats(ctx, product.ID)
 	require.NoError(t, err)
-	require.Equal(t, 1, checks)
+	require.Equal(t, 2, checks)
 	require.Equal(t, 1, drops)
 
 	require.NoError(t, repo.DeleteProduct(ctx, product.ID))

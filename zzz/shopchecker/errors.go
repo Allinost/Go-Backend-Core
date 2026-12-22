@@ -14,6 +14,7 @@ const (
 
 	ErrFetchFailed          = 30200
 	ErrProductFieldsInvalid = 30104
+	ErrInvalidTimeRange     = 30105
 )
 
 var errMsgs = map[int]string{
@@ -26,6 +27,7 @@ var errMsgs = map[int]string{
 	ErrInvalidInterval:      "无效的检查间隔",
 	ErrInvalidCronExpr:      "无效的 Cron 表达式",
 	ErrFetchFailed:          "价格抓取失败",
+	ErrInvalidTimeRange:     "无效的时间范围参数，start/end 需为 RFC3339 且 start 不晚于 end",
 }
 
 type ShopCheckerError struct {

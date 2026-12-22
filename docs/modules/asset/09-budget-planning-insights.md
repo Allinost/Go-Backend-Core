@@ -32,6 +32,8 @@
 | POST | `/api/v1/zzz-asset/budget-groups/:id/copy` | `asset.budget.update` | 复制源月覆盖到目标月（覆盖目标月已有覆盖） |
 | GET | `/api/v1/zzz-asset/spending-insights?subject_id=&as_of_month=YYYY-MM&months=6&top_n=10` | `asset.budget.read` | 支出洞察 |
 
+> Swagger 覆盖：预算组全部 11 条路由（`/budget-groups` CRUD、`/items`、`/plan`、`/overrides/{period_key}`、`/copy`）与 `GET /zzz-asset/spending-insights` 已补充 `@Summary/@Tags/@Accept/@Produce/@Param/@Success/@Failure/@Router` 与 `@Security BearerAuth` 注解，并随 `api/swagger/swagger.json` 重建发布。
+
 ### 2.1 请求示例
 
 创建预算组：

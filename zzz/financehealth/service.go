@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -32,6 +33,24 @@ func NewHealthError(code, message string) *HealthError {
 type AccessScope struct {
 	UserID int64
 	All    bool
+}
+
+const dismissalScopeGlobal = "global"
+
+// dismissalScopeKey 管理员忽略写入全局作用域，普通用户写入个人作用域。
+func dismissalScopeKey(scope AccessScope) string {
+	if scope.All {
+		return dismissalScopeGlobal
+	}
+	return "user:" + strconv.FormatInt(scope.UserID, 10)
+}
+
+// visibleDismissalScopeKeys 管理员只加载全局忽略项；普通用户加载全局 + 自己的个人忽略项。
+func visibleDismissalScopeKeys(scope AccessScope) []string {
+	if scope.All {
+		return []string{dismissalScopeGlobal}
+	}
+	return []string{dismissalScopeGlobal, dismissalScopeKey(scope)}
 }
 
 type fixRefresher interface {
@@ -118,7 +137,7 @@ func (s *Service) Run(ctx context.Context, category string, scope AccessScope) (
 			return nil, NewHealthError(ErrInvalidCategory, "未知检查分类: "+category)
 		}
 	}
-	dismissals, err := s.repo.ListDismissals(ctx)
+	dismissals, err := s.repo.ListDismissals(ctx, visibleDismissalScopeKeys(scope))
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +206,7 @@ func (s *Service) Dismiss(ctx context.Context, req *DismissReq, actor string, sc
 	if found == nil {
 		return nil, NewHealthError(ErrFindingNotFound, "finding 不存在或数据已变化，请重新检查")
 	}
-	return s.repo.Dismiss(ctx, found.Key, found.DataHash, found.Code, found.EntityType, found.EntityID, strings.TrimSpace(req.Note), actor)
+	return s.repo.Dismiss(ctx, found.Key, found.DataHash, dismissalScopeKey(scope), found.Code, found.EntityType, found.EntityID, strings.TrimSpace(req.Note), actor)
 }
 
 // Fix 执行安全的幂等自动修复并记录修复日志。
@@ -247,7 +266,7 @@ func (s *Service) Fix(ctx context.Context, req *FixReq, actor string, scope Acce
 
 // ListDismissals 返回忽略项，按更新时间倒序。非管理员只返回当前可见 finding 对应的忽略项。
 func (s *Service) ListDismissals(ctx context.Context, scope AccessScope) ([]Dismissal, error) {
-	items, err := s.repo.ListDismissals(ctx)
+	items, err := s.repo.ListDismissals(ctx, visibleDismissalScopeKeys(scope))
 	if err != nil {
 		return nil, err
 	}

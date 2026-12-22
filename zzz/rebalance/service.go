@@ -422,6 +422,9 @@ func ComputeWorksheet(in worksheetInput) (*WorksheetResp, error) {
 	}
 	asOfStr := asOf.Format("2006-01-02")
 	warnings := make([]string, 0)
+	if asOfStr != time.Now().Format("2006-01-02") {
+		warnings = addWSWarning(warnings, "as_of="+asOfStr+" 仅为估值标签日，历史日期不会回放当时行情，当前值仍按最新价格与余额计算")
+	}
 	classValues := map[string]float64{}
 
 	for _, a := range in.Accounts {

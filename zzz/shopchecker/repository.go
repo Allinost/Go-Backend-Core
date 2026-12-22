@@ -441,13 +441,25 @@ func (r *Repository) MarkPriceRecordNotified(ctx context.Context, recordID int64
 	return err
 }
 
-// ListPriceRecords 分页查询价格记录
+// ListPriceRecords 分页查询价格记录（可选 created_at 起止时间筛选）
 func (r *Repository) ListPriceRecords(ctx context.Context, productID string, req *ListPriceRecordsReq) ([]PriceRecord, bool, int, error) {
 	req.Normalize()
 
+	conditions := []string{"product_id = ?"}
+	args := []any{productID}
+	if req.StartAt != nil {
+		conditions = append(conditions, "created_at >= ?")
+		args = append(args, *req.StartAt)
+	}
+	if req.EndAt != nil {
+		conditions = append(conditions, "created_at <= ?")
+		args = append(args, *req.EndAt)
+	}
+	where := strings.Join(conditions, " AND ")
+
 	var total int
 	err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM `+tablePriceRecords+` WHERE product_id = ?`, productID,
+		`SELECT COUNT(*) FROM `+tablePriceRecords+` WHERE `+where, args...,
 	).Scan(&total)
 	if err != nil {
 		return nil, false, 0, err
@@ -457,9 +469,10 @@ func (r *Repository) ListPriceRecords(ctx context.Context, productID string, req
 	offset := req.Offset()
 
 	query := "SELECT " + priceRecordColumns + " FROM " + tablePriceRecords +
-		" WHERE product_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?"
+		" WHERE " + where + " ORDER BY created_at DESC LIMIT ? OFFSET ?"
+	queryArgs := append(append([]any{}, args...), limit, offset)
 
-	rows, err := r.db.QueryContext(ctx, query, productID, limit, offset)
+	rows, err := r.db.QueryContext(ctx, query, queryArgs...)
 	if err != nil {
 		return nil, false, 0, err
 	}

@@ -174,6 +174,8 @@ func (h *Handler) ManualCheck(c *gin.Context) {
 // @Produce      json
 // @Description  按时间倒序分页获取商品的历史价格记录。每条记录包含采集时的价格、标题、库存状态和错误信息
 // @Param        id        path  string  true  "商品 ID"
+// @Param        start     query  string  false  "开始时间（RFC3339，按 created_at >= start）"
+// @Param        end       query  string  false  "结束时间（RFC3339，按 created_at <= end）"
 // @Param        page      query  int     false  "页码，默认 1"
 // @Param        page_size query  int     false  "每页数量，默认 20"
 // @Success      200  {object}  response.Response{data=PaginatedResp[PriceRecord]}
