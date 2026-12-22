@@ -7,7 +7,7 @@
 > 汇率同步：[05-fx-sync.md](05-fx-sync.md)
 > 券商导入：[07-broker-import.md](07-broker-import.md)
 > 定位：资产总账 + 储值/续费 + 收支账单 + 资产统计；投资交易/持仓真值仍在 `zzz/ia`。
-> 前端入口（2026-12-22 页面整合）：`/modules/zzz/asset` 左侧分组为「总览与诊断 / 规划与退休 / 主体与资产 / 账务与报表 / 保障与提醒」（11 个导航项）：财富总览合并原资产总览与财富总览（综合财富 / 资产总览子页签）；主体与账户（主体 / 账户）、资产条目（储值 / 续费 / 固定资产）、账务管理（收支流水 / 记账凭证 / 凭证回收站）、预算与报表（预算组计划 / 支出洞察 / 预算与分类规则 / 月度账单 / 年度报表）为子页签页面；复合页由 `src/views/modules/zzz/asset/navigation.ts` 声明并经 `?tab=&sub=` 双向同步（刷新/深链保持定位）；旧 `overview/wealth/subjects/accounts/stored/renewal/fixed/ledger/journals/trash/budget/bills/report` 深链由 `resolveAssetRouteTab` 映射兼容；个人健康已独立为 `/modules/zzz/wellness` 业务模块（旧 `asset?tab=wellness` 重定向到新模块）。整合记录见 [ia-asset-page-integration-2026-12-22.md](../../plans/ia-asset-page-integration-2026-12-22.md)。
+> 前端入口（2026-12-22 页面整合）：`/modules/zzz/asset` 左侧分组为「总览与诊断 / 规划与退休 / 主体与资产 / 账务与报表 / 保障与提醒」（11 个导航项）：财富总览合并原资产总览与财富总览（综合财富 / 资产总览子页签）；账户主体（账户 / 主体，默认账户在左）、资产条目（储值 / 续费 / 固定资产）、账务管理（收支流水 / 记账凭证 / 凭证回收站）、预算与报表（预算组计划 / 支出洞察 / 预算与分类规则 / 月度账单 / 年度报表）为子页签页面；复合页由 `src/views/modules/zzz/asset/navigation.ts` 声明并经 `?tab=&sub=` 双向同步（刷新/深链保持定位）；旧 `overview/wealth/subjects/accounts/stored/renewal/fixed/ledger/journals/trash/budget/bills/report` 深链由 `resolveAssetRouteTab` 映射兼容；个人健康已独立为 `/modules/zzz/wellness` 业务模块（旧 `asset?tab=wellness` 重定向到新模块）。整合记录见 [ia-asset-page-integration-2026-12-22.md](../../plans/ia-asset-page-integration-2026-12-22.md)。
 > 子域融合（2026-12-21）：`zzz/goals`、`zzz/wealth`、`zzz/rebalance`、`zzz/financehealth` 与 `zzz/retirement` 一样作为 `zzz/asset` 子域由同一宿主初始化/权限播种/集成动作注册并挂载路由，不再在 `cmd/server/main.go` 注册独立顶层模块；旧 `/api/v1/zzz-goals`、`/api/v1/zzz-wealth`、`/api/v1/zzz-rebalance`、`/api/v1/financehealth` 已移除，统一迁移为 `/api/v1/zzz-asset/{goals,wealth,rebalance,financehealth,retirement}`。
 
 ---
@@ -277,7 +277,7 @@ Go-Frontend-Core 已接入：
 - 类型：`src/types/asset.ts`
 - 页面：`src/views/modules/zzz/asset/index.vue`
 - 导航：`src/views/modules/zzz/asset/navigation.ts`（5 组 11 项：总览与诊断 / 规划与退休 / 主体与资产 / 账务与报表 / 保障与提醒；复合页子页签由 `?tab=&sub=` 驱动）
-- 子页签：财富总览（综合财富 / 资产总览）、主体与账户（主体 / 账户）、资产条目（储值 / 续费 / 固定资产）、账务管理（收支流水 / 记账凭证 / 凭证回收站）、预算与报表（预算组计划 / 支出洞察 / 预算与分类规则 / 月度账单 / 年度报表）、资产再平衡（配置模型 / 目标权重 / 再平衡工作表）、退休规划（7 页签）
+- 子页签：财富总览（综合财富 / 资产总览）、账户主体（账户 / 主体，默认账户）、资产条目（储值 / 续费 / 固定资产）、账务管理（收支流水 / 记账凭证 / 凭证回收站）、预算与报表（预算组计划 / 支出洞察 / 预算与分类规则 / 月度账单 / 年度报表）、资产再平衡（配置模型 / 目标权重 / 再平衡工作表）、退休规划（7 页签）
 - 支持：账户/条目新建编辑、记一笔、月度账单、趋势条形图、财富总览统计/对账/IA 估值、退休曲线 SVG；概览页与年度报表中的重复 IA 对账已移除，统一在综合财富页展示
 - 独立模块：个人健康管理位于 `/modules/zzz/wellness`（见 [个人健康](../wellness/index.md)），资产页不再保留该 Tab
 
