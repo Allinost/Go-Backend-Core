@@ -3,6 +3,7 @@ package servicenav
 import (
 	"database/sql"
 	"errors"
+	"net/http"
 
 	appErr "github.com/Allinost/go-backend-core/internal/pkg/errors"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
@@ -245,7 +246,9 @@ func (h *Handler) handleError(c *gin.Context, err error) {
 	var navErr *NavError
 	if errors.As(err, &navErr) {
 		logger.Error().Err(err).Int("nav_code", navErr.Code).Msg("servicenav 业务错误")
-		response.Fail(c, appErr.New(navErr.Code, navErr.Message))
+		c.AbortWithStatusJSON(navHTTPStatus(navErr.Code), response.Response{
+			Code: navErr.Code, Message: navErr.Message,
+		})
 		return
 	}
 	if errors.Is(err, sql.ErrNoRows) {
@@ -254,4 +257,18 @@ func (h *Handler) handleError(c *gin.Context, err error) {
 	}
 	logger.Error().Err(err).Msg("servicenav 服务内部错误")
 	response.Fail(c, appErr.New(appErr.CodeSystemErr, "服务内部错误"))
+}
+
+// navHTTPStatus 将 servicenav 业务错误码（41001-41299）映射为 HTTP 状态码。
+func navHTTPStatus(code int) int {
+	switch code {
+	case ErrItemNotFound, ErrTypeNotFound:
+		return http.StatusNotFound
+	case ErrItemNameConflict, ErrTypeNameConflict, ErrTypeInUse:
+		return http.StatusConflict
+	case ErrInvalidTypeRef, ErrParamNameRequired, ErrInvalidPort:
+		return http.StatusBadRequest
+	default:
+		return http.StatusInternalServerError
+	}
 }

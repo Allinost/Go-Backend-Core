@@ -31,8 +31,8 @@ internal/modules/servicenav/
 ├── service.go             # 业务逻辑（名称唯一、类型校验、删除保护、默认协议）
 ├── repository.go          # 数据访问层（PostgreSQL，JSONB 筛选，排序白名单）
 ├── model.go               # 数据模型 + DTO + 分页响应
-├── errors.go              # 模块级错误码（41001-41200）
-└── servicenav_test.go     # 单元测试
+├── errors.go              # 模块级错误码（41001-41201）
+└── servicenav_test.go     # 单元测试（含错误码 HTTP 映射与错误消息格式校验）
 ```
 
 注册：`cmd/server/main.go` → `modules.Register(&servicenav.Module{})`，路由前缀 `/api/v1/servicenav`。

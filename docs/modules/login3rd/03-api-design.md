@@ -51,6 +51,7 @@
 
 > 远程会话 token 有效期 **5 分钟**（`browser/remote.go:163`）。
 > WebSocket 在主循环中监听请求上下文取消、浏览器上下文结束、客户端 `close` 指令与读取错误，任一发生即安全关闭连接；客户端消息由独立 goroutine 读取，避免阻塞截图推送与登录结果通知。
+> 会话完成由 `RemoteManager.MarkDone` 通过 `sync.Once` 幂等标记（重复/并发调用不会重复关闭 `Done`，首次结果生效）；`Result` 的读写统一经 `ResultMu` 保护，状态轮询与 WebSocket 完成通知均读取加锁后的结果快照。
 
 ---
 

@@ -281,6 +281,10 @@ func (s *Service) loadDetail(ctx context.Context, p *Plan) (*PlanDetail, error) 
 }
 
 func (s *Service) ListPlans(ctx context.Context, scope AccessScope, subjectID *int64, status string) ([]Plan, error) {
+	status = strings.ToLower(strings.TrimSpace(status))
+	if status != "" && !validPlanStatuses[status] {
+		return nil, newErr(ErrInvalidParams, "status 非法（draft/active/archived）", status)
+	}
 	return s.repo.ListPlans(ctx, scope, subjectID, status)
 }
 

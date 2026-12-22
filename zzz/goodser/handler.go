@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"path"
 	"strconv"
 	"strings"
@@ -193,6 +194,9 @@ func (h *Handler) CreateProduct(c *gin.Context) {
 		response.ParamErr(c, "参数错误")
 		return
 	}
+	if id := strings.TrimSpace(c.Param("id")); id != "" {
+		req.InventoryID = id
+	}
 	product, err := h.svc.CreateProduct(c.Request.Context(), &req)
 	if err != nil {
 		h.handleError(c, err)
@@ -286,6 +290,9 @@ func (h *Handler) AllocateSeq(c *gin.Context) {
 		response.ParamErr(c, "参数错误")
 		return
 	}
+	if id := strings.TrimSpace(c.Param("id")); id != "" {
+		req.InventoryID = id
+	}
 	seq, err := h.svc.AllocateSeq(c.Request.Context(), &req)
 	if err != nil {
 		h.handleError(c, err)
@@ -309,6 +316,9 @@ func (h *Handler) InboundSingle(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.ParamErr(c, "参数错误")
 		return
+	}
+	if id := strings.TrimSpace(c.Param("id")); id != "" {
+		req.InventoryID = id
 	}
 	product, err := h.svc.InboundSingle(c.Request.Context(), &req)
 	if err != nil {
@@ -335,6 +345,9 @@ func (h *Handler) InboundBatch(c *gin.Context) {
 		response.ParamErr(c, "参数错误")
 		return
 	}
+	if id := strings.TrimSpace(c.Param("id")); id != "" {
+		req.InventoryID = id
+	}
 	resp, err := h.svc.InboundBatch(c.Request.Context(), &req)
 	if err != nil {
 		h.handleError(c, err)
@@ -359,6 +372,9 @@ func (h *Handler) InboundSearchImport(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.ParamErr(c, "参数错误")
 		return
+	}
+	if id := strings.TrimSpace(c.Param("id")); id != "" {
+		req.InventoryID = id
 	}
 	resp, err := h.svc.InboundSearchImport(c.Request.Context(), &req)
 	if err != nil {
@@ -412,6 +428,9 @@ func (h *Handler) CreateOutbound(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.ParamErr(c, "参数错误")
 		return
+	}
+	if id := strings.TrimSpace(c.Param("id")); id != "" {
+		req.InventoryID = id
 	}
 	order, err := h.svc.CreateOutboundOrder(c.Request.Context(), &req)
 	if err != nil {
@@ -1058,6 +1077,18 @@ func parseInt(s string, defaultVal int) int {
 	return v
 }
 
+// bindOptionalJSON 解析可选 JSON 请求体：空请求体视为成功，非空但非法 JSON 返回错误。
+// 使用 ContentLength 0 判断空体，兼容 Transfer-Encoding: chunked（ContentLength=-1）。
+func bindOptionalJSON(c *gin.Context, dst any) error {
+	if c.Request == nil || c.Request.Body == nil || c.Request.ContentLength == 0 {
+		return nil
+	}
+	if err := c.ShouldBindJSON(dst); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
+}
+
 // GetProductREST 获取商品详情
 // @Summary      获取商品详情
 // @Tags         zzz-goodser
@@ -1165,11 +1196,9 @@ func (h *Handler) CreateReserveREST(c *gin.Context) {
 // @Router       /zzz-goodser/inventories/{id}/reserves/{rid}/convert [post]
 func (h *Handler) ConvertReserveREST(c *gin.Context) {
 	var req ReserveToOutboundReq
-	if c.Request.ContentLength > 0 {
-		if err := c.ShouldBindJSON(&req); err != nil {
-			response.ParamErr(c, "参数错误")
-			return
-		}
+	if err := bindOptionalJSON(c, &req); err != nil {
+		response.ParamErr(c, "参数错误")
+		return
 	}
 	req.ID = c.Param("rid")
 	req.InventoryID = c.Param("id")

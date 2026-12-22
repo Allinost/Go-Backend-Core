@@ -31,6 +31,7 @@ type RemoteSession struct {
 	Done       chan struct{}      // 登录完成信号
 	Result     *SessionResult     // 登录结果
 	ResultMu   sync.Mutex         // 结果锁
+	doneOnce   sync.Once          // 保证 Done 只关闭一次
 	IsLocal    bool               // 是否使用本地 Chrome（有窗口）
 }
 
@@ -212,10 +213,15 @@ func (m *RemoteManager) MarkDone(token string, result *SessionResult) {
 	if !ok {
 		return
 	}
-	session.ResultMu.Lock()
-	session.Result = result
-	session.ResultMu.Unlock()
-	close(session.Done)
+	// 重复/并发标记完成必须幂等：先写 Result 再关闭 Done，且 Done 只关闭一次。
+	session.doneOnce.Do(func() {
+		session.ResultMu.Lock()
+		session.Result = result
+		session.ResultMu.Unlock()
+		if session.Done != nil {
+			close(session.Done)
+		}
+	})
 }
 
 func (m *RemoteManager) CleanupExpired() {

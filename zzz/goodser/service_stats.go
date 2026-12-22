@@ -20,7 +20,7 @@ func (s *Service) GetStatsOverviewRange(ctx context.Context, inventoryID string,
 	if end.Before(start) {
 		return nil, NewGoodserError(ErrInvalidDimension, "结束日期不能早于开始日期")
 	}
-	if end.Sub(start) > 366*24*time.Hour {
+	if end.Sub(start) > 365*24*time.Hour {
 		return nil, NewGoodserError(ErrInvalidDimension, "统计区间不能超过 366 天")
 	}
 	return s.getStatsOverview(ctx, inventoryID, start, end)
@@ -36,6 +36,7 @@ func (s *Service) getStatsOverview(ctx context.Context, inventoryID string, star
 	if days < 1 {
 		days = 1
 	}
+	until := end.AddDate(0, 0, 1)
 
 	stock, err := s.repo.StatsStock(ctx, inventoryID)
 	if err != nil {
@@ -43,7 +44,7 @@ func (s *Service) getStatsOverview(ctx context.Context, inventoryID string, star
 	}
 	stock.StockValue = roundMoney(stock.StockValue)
 
-	orders, err := s.repo.StatsOrderCounts(ctx, inventoryID, start)
+	orders, err := s.repo.StatsOrderCounts(ctx, inventoryID, start, until)
 	if err != nil {
 		return nil, err
 	}
@@ -56,17 +57,17 @@ func (s *Service) getStatsOverview(ctx context.Context, inventoryID string, star
 		series[i].StockValue = roundMoney(series[i].StockValue)
 	}
 
-	trend, err := s.repo.StatsTrend(ctx, inventoryID, start)
+	trend, err := s.repo.StatsTrend(ctx, inventoryID, start, until)
 	if err != nil {
 		return nil, err
 	}
 
-	top, err := s.repo.StatsTopProducts(ctx, inventoryID, start, 10)
+	top, err := s.repo.StatsTopProducts(ctx, inventoryID, start, 10, until)
 	if err != nil {
 		return nil, err
 	}
 
-	profitRows, err := s.repo.StatsProfit(ctx, inventoryID, start)
+	profitRows, err := s.repo.StatsProfit(ctx, inventoryID, start, until)
 	if err != nil {
 		return nil, err
 	}

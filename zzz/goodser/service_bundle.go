@@ -541,8 +541,8 @@ func (s *Service) PreviewBundle(ctx context.Context, bundleID string, req *Bundl
 	return resp, err
 }
 
-// prepareBundleOrder 在出库事务中展开捆明细
-func (s *Service) prepareBundleOrder(ctx context.Context, tx *rebindTx, inventoryID string, selection *BundleOrderSelection) ([]OrderItem, *BundleOrderSnapshot, error) {
+// prepareBundleOrder 展开捆选择为出库明细（只读校验，库存加锁由后续事务内 prepareOrderItems 完成）
+func (s *Service) prepareBundleOrder(ctx context.Context, inventoryID string, selection *BundleOrderSelection) ([]OrderItem, *BundleOrderSnapshot, error) {
 	if selection == nil {
 		return nil, nil, NewGoodserError(ErrBundleNotFound)
 	}
@@ -558,7 +558,7 @@ func (s *Service) prepareBundleOrder(ctx context.Context, tx *rebindTx, inventor
 		return nil, nil, NewGoodserError(ErrProductInventory, "捆不属于该库存目录")
 	}
 	_, snapshot, err := s.buildBundleSelection(ctx, bundle, selection, func(productID string) (*Product, error) {
-		return s.repo.GetProductForUpdateTx(ctx, tx, productID)
+		return s.repo.GetProduct(ctx, productID)
 	})
 	if err != nil {
 		return nil, nil, err

@@ -62,9 +62,12 @@ func (h *Handler) Status(c *gin.Context) {
 func (h *Handler) Alerts(c *gin.Context) {
 	limit := 50
 	if raw := strings.TrimSpace(c.Query("limit")); raw != "" {
-		if v, err := strconv.Atoi(raw); err == nil && v > 0 {
-			limit = v
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 || v > 200 {
+			response.ParamErr(c, "limit 取值范围为 1-200")
+			return
 		}
+		limit = v
 	}
 	items, err := h.svc.ListAlertStates(c.Request.Context(), limit)
 	if err != nil {

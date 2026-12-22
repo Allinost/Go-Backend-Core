@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -47,6 +48,18 @@ func parseID(c *gin.Context, param string) (int64, bool) {
 		return 0, false
 	}
 	return id, true
+}
+
+// bindOptionalJSON 解析可选 JSON 请求体：空请求体视为成功，非空但非法 JSON 返回错误。
+// 使用 ContentLength 0 判断空体，兼容 Transfer-Encoding: chunked（ContentLength=-1）。
+func bindOptionalJSON(c *gin.Context, dst any) error {
+	if c.Request == nil || c.Request.Body == nil || c.Request.ContentLength == 0 {
+		return nil
+	}
+	if err := c.ShouldBindJSON(dst); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
 }
 
 func (h *Handler) fail(c *gin.Context, err error) {
@@ -413,11 +426,9 @@ func (h *Handler) SimulatePlan(c *gin.Context) {
 		return
 	}
 	var req SimulateReq
-	if c.Request.ContentLength > 0 {
-		if err := c.ShouldBindJSON(&req); err != nil {
-			response.ParamErr(c, "参数错误: "+err.Error())
-			return
-		}
+	if err := bindOptionalJSON(c, &req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
 	}
 	scope := h.scope(c)
 	if req.SaveRun {
@@ -454,11 +465,9 @@ func (h *Handler) ComparePlans(c *gin.Context) {
 		return
 	}
 	var req CompareReq
-	if c.Request.ContentLength > 0 {
-		if err := c.ShouldBindJSON(&req); err != nil {
-			response.ParamErr(c, "参数错误: "+err.Error())
-			return
-		}
+	if err := bindOptionalJSON(c, &req); err != nil {
+		response.ParamErr(c, "参数错误: "+err.Error())
+		return
 	}
 	res, err := h.svc.Compare(c.Request.Context(), id, &req, h.scope(c))
 	if err != nil {

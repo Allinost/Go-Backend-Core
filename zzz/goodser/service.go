@@ -208,7 +208,7 @@ func (s *Service) CreateProduct(ctx context.Context, req *CreateProductReq) (*Pr
 	if req.Code == "" {
 		req.Code = fmt.Sprintf("%s-%s-%04d-%04d-%s", req.MainZone, req.SubZone, useSeq, 0, req.StatusCode)
 	}
-	if _, err := s.repo.FindProductByCode(ctx, req.InventoryID, req.Code); err == nil {
+	if _, err := s.repo.FindProductByCodeTx(ctx, tx, req.InventoryID, req.Code); err == nil {
 		return nil, NewGoodserError(ErrDuplicateCode)
 	} else if err != sql.ErrNoRows {
 		return nil, err
@@ -294,7 +294,7 @@ func (s *Service) UpdateProduct(ctx context.Context, req *UpdateProductReq) (*Pr
 	}
 
 	if req.Code != nil && *req.Code != "" && *req.Code != before.Code {
-		if _, err := s.repo.FindProductByCode(ctx, before.InventoryID, *req.Code); err == nil {
+		if _, err := s.repo.FindProductByCodeTx(ctx, tx, before.InventoryID, *req.Code); err == nil {
 			return nil, NewGoodserError(ErrDuplicateCode)
 		} else if err != sql.ErrNoRows {
 			return nil, err
@@ -384,14 +384,14 @@ func (s *Service) DeleteProduct(ctx context.Context, id string) error {
 		return NewGoodserError(ErrProductInUse)
 	}
 
-	comboRefs, err := s.repo.CountProductComboRefs(ctx, id)
+	comboRefs, err := s.repo.CountProductComboRefsTx(ctx, tx, id)
 	if err != nil {
 		return err
 	}
 	if comboRefs > 0 {
 		return NewGoodserError(ErrProductInUse, "商品已被组合包引用")
 	}
-	bundleRefs, err := s.repo.CountProductBundleRefs(ctx, id)
+	bundleRefs, err := s.repo.CountProductBundleRefsTx(ctx, tx, id)
 	if err != nil {
 		return err
 	}
@@ -466,7 +466,7 @@ func (s *Service) InboundSingle(ctx context.Context, req *InboundSingleReq) (*Pr
 	if code == "" {
 		code = fmt.Sprintf("%s-%s-%04d-%04d-%s", req.MainZone, req.SubZone, useSeq, 0, req.StatusCode)
 	}
-	product, err := s.repo.FindProductByCode(ctx, req.InventoryID, code)
+	product, err := s.repo.FindProductByCodeTx(ctx, tx, req.InventoryID, code)
 	var result *Product
 
 	if err == sql.ErrNoRows {
@@ -580,7 +580,7 @@ func (s *Service) InboundBatch(ctx context.Context, req *InboundBatchReq) (*Inbo
 		if code == "" {
 			code = fmt.Sprintf("%s-%s-%04d-%04d-%s", item.MainZone, item.SubZone, useSeq, 0, item.StatusCode)
 		}
-		product, err := s.repo.FindProductByCode(ctx, req.InventoryID, code)
+		product, err := s.repo.FindProductByCodeTx(ctx, tx, req.InventoryID, code)
 		var p *Product
 		if err == sql.ErrNoRows {
 			p, err = s.repo.CreateProductTx(ctx, tx, &CreateProductReq{
@@ -764,18 +764,12 @@ func (s *Service) CreateOutboundOrder(ctx context.Context, req *CreateOutboundRe
 		items = append(items, comboItems...)
 	}
 
-	tx, err := s.repo.BeginTx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-
 	var bundleSnapshot *BundleOrderSnapshot
 	var bundleID, bundleMainProductID *string
 	bundleQuantity := 0
 	if req.Bundle != nil {
-		var err error
-		items, bundleSnapshot, err = s.prepareBundleOrder(ctx, tx, req.InventoryID, req.Bundle)
+		// 捆配置与候选商品校验在事务外只读完成，展开后的商品会在事务内统一加锁并校验库存。
+		items, bundleSnapshot, err = s.prepareBundleOrder(ctx, req.InventoryID, req.Bundle)
 		if err != nil {
 			return nil, err
 		}
@@ -783,6 +777,12 @@ func (s *Service) CreateOutboundOrder(ctx context.Context, req *CreateOutboundRe
 		bundleMainProductID = strPtr(bundleSnapshot.MainProductID)
 		bundleQuantity = bundleSnapshot.Quantity
 	}
+
+	tx, err := s.repo.BeginTx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
 
 	items, err = s.prepareOrderItems(ctx, tx, req.InventoryID, items)
 	if err != nil {

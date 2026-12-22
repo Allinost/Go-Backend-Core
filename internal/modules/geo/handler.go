@@ -94,6 +94,16 @@ func (h *Handler) TileStatus(c *gin.Context) {
 }
 
 // Tile 代理自部署瓦片；路径不鉴权，方便前端 <img>/地图组件直接加载。
+// @Summary      获取地图瓦片
+// @Tags         geo
+// @Produce      image/png
+// @Param        z  path  int  true  "缩放级别 0-19"
+// @Param        x  path  int  true  "瓦片 X 坐标"
+// @Param        y  path  int  true  "瓦片 Y 坐标，可带 .png 后缀"
+// @Success      200  {file}  binary
+// @Failure      404  {string}  string  "瓦片不存在或未配置瓦片服务"
+// @Failure      502  {string}  string  "上游瓦片服务异常"
+// @Router       /geo/tiles/{z}/{x}/{y} [get]
 func (h *Handler) Tile(c *gin.Context) {
 	template := strings.TrimSpace(h.svc.Config().TileURL)
 	if template == "" {

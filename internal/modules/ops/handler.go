@@ -43,6 +43,9 @@ func (h *Handler) ListFiles(c *gin.Context) {
 	}
 	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
+	if offset < 0 {
+		offset = 0
+	}
 	if limit < 1 || limit > 1000 {
 		limit = 100
 	}
@@ -386,8 +389,9 @@ func (h *Handler) CleanupOrphans(c *gin.Context) {
 	var req struct {
 		Paths []string `json:"paths"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		req.Paths = nil
+	if err := bindOptionalJSON(c, &req); err != nil {
+		response.ParamErr(c, "请求参数错误: "+err.Error())
+		return
 	}
 
 	result, err := h.svc.CleanupOrphans(c.Request.Context(), req.Paths)
@@ -510,6 +514,12 @@ func (h *Handler) RemoveReference(c *gin.Context) {
 func (h *Handler) ListReferences(c *gin.Context) {
 	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
+	if offset < 0 {
+		offset = 0
+	}
+	if limit < 1 || limit > 1000 {
+		limit = 100
+	}
 
 	filter := fileref.ReferenceFilter{
 		StorageName: c.Query("storage_name"),
@@ -566,7 +576,10 @@ func (h *Handler) SyncReferences(c *gin.Context) {
 	var req struct {
 		Targets string `json:"targets"`
 	}
-	_ = c.ShouldBindJSON(&req)
+	if err := bindOptionalJSON(c, &req); err != nil {
+		response.ParamErr(c, "请求参数错误: "+err.Error())
+		return
+	}
 
 	targets := parseScanTargets(req.Targets)
 	result, err := h.svc.SyncReferences(c.Request.Context(), targets)
@@ -713,4 +726,15 @@ func (h *Handler) ReinitTables(c *gin.Context) {
 // handleS3Unavailable 用于路由检查，返回 503
 func handleS3Unavailable(c *gin.Context) {
 	response.Fail(c, ErrStorageNotAvailable)
+}
+
+// bindOptionalJSON 解析可选 JSON 请求体：空请求体视为成功，非空但非法 JSON 返回错误。
+func bindOptionalJSON(c *gin.Context, dst any) error {
+	if c.Request == nil || c.Request.Body == nil || c.Request.ContentLength == 0 {
+		return nil
+	}
+	if err := c.ShouldBindJSON(dst); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
 }

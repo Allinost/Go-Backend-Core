@@ -386,9 +386,9 @@ func (h *Handler) RemoteSessionStatus(c *gin.Context) {
 	select {
 	case <-session.Done:
 		done = true
-		if session.Result != nil {
-			success = session.Result.Success
-			errMsg = session.Result.Error
+		if result := remoteSessionResultSnapshot(session); result != nil {
+			success = result.Success
+			errMsg = result.Error
 		}
 	default:
 	}

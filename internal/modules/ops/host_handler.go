@@ -20,6 +20,23 @@ func NewHostHandler(svc *HostService) *HostHandler {
 	return &HostHandler{svc: svc}
 }
 
+// List 主机台账列表。
+// @Summary      主机列表
+// @Tags         ops-主机
+// @Accept       json
+// @Produce      json
+// @Param        page         query  int     false  "页码"
+// @Param        page_size    query  int     false  "每页数量"
+// @Param        role         query  string  false  "角色：cloud/host/backup"
+// @Param        environment  query  string  false  "环境：prod/staging/dev"
+// @Param        keyword      query  string  false  "名称/地址关键词"
+// @Success      200  {object}  response.Response{data=object{items=[]Host,has_more=bool,total=int}}
+// @Failure 400 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/hosts [get]
 func (h *HostHandler) List(c *gin.Context) {
 	var req ListHostsReq
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -37,6 +54,20 @@ func (h *HostHandler) List(c *gin.Context) {
 	response.Success(c, gin.H{"items": items, "has_more": hasMore, "total": total})
 }
 
+// Create 新建主机。
+// @Summary      新建主机
+// @Tags         ops-主机
+// @Accept       json
+// @Produce      json
+// @Param        body  body  CreateHostReq  true  "主机信息"
+// @Success      200  {object}  response.Response{data=Host}
+// @Failure 400 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 409 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/hosts [post]
 func (h *HostHandler) Create(c *gin.Context) {
 	var req CreateHostReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -52,6 +83,20 @@ func (h *HostHandler) Create(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// Get 主机详情。
+// @Summary      主机详情
+// @Tags         ops-主机
+// @Accept       json
+// @Produce      json
+// @Param        id  path  int  true  "主机 ID"
+// @Success      200  {object}  response.Response{data=Host}
+// @Failure 400 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/hosts/{id} [get]
 func (h *HostHandler) Get(c *gin.Context) {
 	id, ok := hostID(c)
 	if !ok {
@@ -65,6 +110,22 @@ func (h *HostHandler) Get(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// Update 修改主机。
+// @Summary      修改主机
+// @Tags         ops-主机
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int            true  "主机 ID"
+// @Param        body  body  UpdateHostReq  true  "主机更新字段"
+// @Success      200  {object}  response.Response{data=Host}
+// @Failure 400 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Failure 409 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/hosts/{id} [put]
 func (h *HostHandler) Update(c *gin.Context) {
 	id, ok := hostID(c)
 	if !ok {
@@ -84,6 +145,20 @@ func (h *HostHandler) Update(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// Delete 删除主机。
+// @Summary      删除主机
+// @Tags         ops-主机
+// @Accept       json
+// @Produce      json
+// @Param        id  path  int  true  "主机 ID"
+// @Success      200  {object}  response.Response{data=object{deleted=bool}}
+// @Failure 400 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/hosts/{id} [delete]
 func (h *HostHandler) Delete(c *gin.Context) {
 	id, ok := hostID(c)
 	if !ok {
@@ -97,6 +172,20 @@ func (h *HostHandler) Delete(c *gin.Context) {
 	response.Success(c, gin.H{"deleted": true})
 }
 
+// Test 测试主机 SSH 连通性。
+// @Summary      SSH 连通测试
+// @Tags         ops-主机
+// @Accept       json
+// @Produce      json
+// @Param        id  path  int  true  "主机 ID"
+// @Success      200  {object}  response.Response{data=HostTestResult}
+// @Failure 400 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/hosts/{id}/test [post]
 func (h *HostHandler) Test(c *gin.Context) {
 	id, ok := hostID(c)
 	if !ok {
@@ -111,6 +200,20 @@ func (h *HostHandler) Test(c *gin.Context) {
 	response.Success(c, result)
 }
 
+// Status 采集主机只读状态。
+// @Summary      主机状态采集
+// @Tags         ops-主机
+// @Accept       json
+// @Produce      json
+// @Param        id  path  int  true  "主机 ID"
+// @Success      200  {object}  response.Response{data=HostStatusResult}
+// @Failure 400 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/hosts/{id}/status [get]
 func (h *HostHandler) Status(c *gin.Context) {
 	id, ok := hostID(c)
 	if !ok {

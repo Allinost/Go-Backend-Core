@@ -1197,6 +1197,8 @@ definitions:
         type: array
       ok:
         type: boolean
+      signature_verified:
+        type: boolean
       target_migration_version:
         type: integer
       total_rows:
@@ -1368,6 +1370,48 @@ definitions:
       storage_mode:
         type: string
     type: object
+  internal_modules_ops.CreateHostReq:
+    properties:
+      address:
+        type: string
+      auth_type:
+        type: string
+      environment:
+        type: string
+      name:
+        type: string
+      notes:
+        type: string
+      os:
+        type: string
+      password:
+        type: string
+      private_key:
+        type: string
+      role:
+        type: string
+      ssh_port:
+        type: integer
+      tags:
+        items:
+          type: string
+        type: array
+      username:
+        type: string
+    required:
+    - address
+    - name
+    - role
+    type: object
+  internal_modules_ops.EndMaintenanceReq:
+    properties:
+      note:
+        type: string
+      switched_to_l2:
+        type: boolean
+      sync_back_confirmed:
+        type: boolean
+    type: object
   internal_modules_ops.FileInfoDetail:
     properties:
       content_type:
@@ -1391,6 +1435,133 @@ definitions:
       staged:
         description: Staged 表示对象暂存在 Redis，尚未同步到对象存储。
         type: boolean
+    type: object
+  internal_modules_ops.Host:
+    properties:
+      address:
+        type: string
+      auth_type:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      credential_hint:
+        type: string
+      deleted:
+        type: boolean
+      environment:
+        type: string
+      has_credential:
+        type: boolean
+      id:
+        type: integer
+      last_checked_at:
+        type: string
+      last_error:
+        type: string
+      name:
+        type: string
+      notes:
+        type: string
+      os:
+        type: string
+      role:
+        type: string
+      ssh_port:
+        type: integer
+      status:
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      username:
+        type: string
+    type: object
+  internal_modules_ops.HostStatusResult:
+    properties:
+      collected_at:
+        type: string
+      disk:
+        type: string
+      error:
+        type: string
+      memory:
+        type: string
+      online:
+        type: boolean
+      status:
+        type: string
+      uptime:
+        type: string
+    type: object
+  internal_modules_ops.HostTestResult:
+    properties:
+      duration_ms:
+        type: integer
+      error:
+        type: string
+      online:
+        type: boolean
+      remote_addr:
+        type: string
+      server_info:
+        type: string
+      status:
+        type: string
+    type: object
+  internal_modules_ops.Maintenance:
+    properties:
+      created_at:
+        type: string
+      end_note:
+        type: string
+      ended_at:
+        type: string
+      ended_by:
+        type: string
+      id:
+        type: integer
+      mode:
+        type: string
+      note:
+        type: string
+      source_node:
+        type: string
+      started_at:
+        type: string
+      started_by:
+        type: string
+      status:
+        type: string
+      switched_to_l2:
+        type: boolean
+      sync_back_confirmed:
+        type: boolean
+      sync_confirmed:
+        type: boolean
+      target_node:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  internal_modules_ops.MaintenanceStatusResp:
+    properties:
+      active:
+        $ref: '#/definitions/internal_modules_ops.Maintenance'
+      modes:
+        items:
+          type: string
+        type: array
+      node:
+        type: string
+      warning:
+        type: string
     type: object
   internal_modules_ops.ModuleUsage:
     properties:
@@ -1468,6 +1639,17 @@ definitions:
       total_size:
         type: integer
     type: object
+  internal_modules_ops.StartMaintenanceReq:
+    properties:
+      mode:
+        type: string
+      note:
+        type: string
+      sync_confirmed:
+        type: boolean
+    required:
+    - mode
+    type: object
   internal_modules_ops.SyncResult:
     properties:
       scanned_targets:
@@ -1486,6 +1668,35 @@ definitions:
       scanned_rows:
         type: integer
       table:
+        type: string
+    type: object
+  internal_modules_ops.UpdateHostReq:
+    properties:
+      address:
+        type: string
+      auth_type:
+        type: string
+      environment:
+        type: string
+      name:
+        type: string
+      notes:
+        type: string
+      os:
+        type: string
+      password:
+        type: string
+      private_key:
+        type: string
+      role:
+        type: string
+      ssh_port:
+        type: integer
+      tags:
+        items:
+          type: string
+        type: array
+      username:
         type: string
     type: object
   internal_modules_servicenav.CreateItemReq:
@@ -4615,6 +4826,206 @@ definitions:
       whitelist_id:
         type: integer
     type: object
+  zzz_food.Branch:
+    properties:
+      address:
+        type: string
+      business_hours:
+        additionalProperties: {}
+        type: object
+      city:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      district:
+        type: string
+      id:
+        type: integer
+      lat:
+        type: number
+      lng:
+        type: number
+      merchant_id:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+      phone:
+        type: string
+      province:
+        type: string
+      sort_order:
+        type: integer
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+    type: object
+  zzz_food.CalendarDay:
+    properties:
+      available:
+        type: boolean
+      branch:
+        type: string
+      channel:
+        type: string
+      date:
+        type: string
+      day_type:
+        description: 基础日历信息（用于前端标注节假日/调休工作日）。
+        type: string
+      empty_reason:
+        type: string
+      holiday_name:
+        type: string
+      is_holiday:
+        type: boolean
+      is_workday:
+        type: boolean
+      merchant:
+        type: string
+      merchant_id:
+        type: integer
+      offer_id:
+        type: integer
+      platform:
+        type: string
+      price:
+        type: number
+      title:
+        type: string
+      weekday:
+        type: integer
+    type: object
+  zzz_food.CategoryReq:
+    properties:
+      name:
+        type: string
+      parent_id:
+        type: integer
+      sort_order:
+        type: integer
+    required:
+    - name
+    type: object
+  zzz_food.CreateBranchReq:
+    properties:
+      address:
+        type: string
+      business_hours:
+        additionalProperties: {}
+        type: object
+      city:
+        type: string
+      district:
+        type: string
+      lat:
+        type: number
+      lng:
+        type: number
+      merchant_id:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+      phone:
+        type: string
+      province:
+        type: string
+      sort_order:
+        type: integer
+    required:
+    - merchant_id
+    - name
+    type: object
+  zzz_food.CreateFoodHistoryReq:
+    properties:
+      amount:
+        type: number
+      branch_id:
+        type: integer
+      eaten_at:
+        type: string
+      kind:
+        type: string
+      merchant_id:
+        type: integer
+      offer_id:
+        type: integer
+      rating:
+        type: number
+      recipe_id:
+        type: integer
+      review:
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+    type: object
+  zzz_food.CreateItemPriceReq:
+    properties:
+      note:
+        type: string
+      price:
+        type: number
+      source:
+        type: string
+    type: object
+  zzz_food.CreateItemReq:
+    properties:
+      category_id:
+        type: integer
+      default_price:
+        type: number
+      kind:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      shopchecker_product_id:
+        type: integer
+      unit:
+        type: string
+    required:
+    - name
+    type: object
+  zzz_food.CreateMerchantReq:
+    properties:
+      address_default:
+        type: string
+      category:
+        type: string
+      cons:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      note:
+        type: string
+      pros:
+        items:
+          type: string
+        type: array
+      rating:
+        type: number
+      status:
+        type: string
+    required:
+    - name
+    type: object
   zzz_food.CreateMerchantTagReq:
     properties:
       merchant_id:
@@ -4624,6 +5035,317 @@ definitions:
       tag:
         type: string
       tag_type:
+        type: string
+    type: object
+  zzz_food.CreateOfferReq:
+    properties:
+      branch_id:
+        type: integer
+      channel:
+        type: string
+      merchant_id:
+        type: integer
+      note:
+        type: string
+      original_price:
+        type: number
+      platform:
+        type: string
+      price:
+        type: number
+      purchase_url:
+        type: string
+      rules:
+        items:
+          $ref: '#/definitions/zzz_food.OfferRuleReq'
+        type: array
+      status:
+        type: string
+      stock:
+        type: integer
+      title:
+        type: string
+      valid_from:
+        type: string
+      valid_to:
+        type: string
+    required:
+    - merchant_id
+    - title
+    type: object
+  zzz_food.CreateRecipeReq:
+    properties:
+      base_servings:
+        type: integer
+      category_id:
+        type: integer
+      description:
+        type: string
+      is_template:
+        type: boolean
+      name:
+        type: string
+      source_recipe_id:
+        type: integer
+      status:
+        type: string
+    required:
+    - name
+    type: object
+  zzz_food.CreateStoredValueReq:
+    properties:
+      balance:
+        type: number
+      bonus:
+        type: number
+      branch_id:
+        type: integer
+      card_name:
+        type: string
+      currency:
+        type: string
+      expire_at:
+        type: string
+      merchant_id:
+        type: integer
+      note:
+        type: string
+      principal:
+        type: number
+      status:
+        type: string
+    required:
+    - card_name
+    - merchant_id
+    type: object
+  zzz_food.CreateStoredValueTxnReq:
+    properties:
+      amount:
+        type: number
+      note:
+        type: string
+      occurred_at:
+        type: string
+      txn_type:
+        type: string
+    required:
+    - txn_type
+    type: object
+  zzz_food.CreateUtensilFunctionReq:
+    properties:
+      duration_max_seconds:
+        type: integer
+      duration_min_seconds:
+        type: integer
+      duration_mode:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+    required:
+    - name
+    type: object
+  zzz_food.CreateUtensilReq:
+    properties:
+      capacity:
+        type: number
+      category_id:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+      unit:
+        type: string
+    required:
+    - name
+    type: object
+  zzz_food.FoodHistory:
+    properties:
+      amount:
+        type: number
+      branch_id:
+        type: integer
+      branch_name:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      eaten_at:
+        type: string
+      id:
+        type: integer
+      kind:
+        type: string
+      merchant_id:
+        type: integer
+      merchant_name:
+        type: string
+      offer_id:
+        type: integer
+      offer_title:
+        type: string
+      rating:
+        type: number
+      recipe_id:
+        type: integer
+      recipe_name:
+        type: string
+      review:
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+    type: object
+  zzz_food.FoodHistoryKindStat:
+    properties:
+      avg_rating:
+        type: number
+      count:
+        type: integer
+      kind:
+        type: string
+      total_amount:
+        type: number
+    type: object
+  zzz_food.FoodHistoryStats:
+    properties:
+      avg_rating:
+        type: number
+      by_kind:
+        items:
+          $ref: '#/definitions/zzz_food.FoodHistoryKindStat'
+        type: array
+      total:
+        type: integer
+      total_amount:
+        type: number
+    type: object
+  zzz_food.ImportFoodHistoryReq:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.CreateFoodHistoryReq'
+        type: array
+    required:
+    - items
+    type: object
+  zzz_food.ImportFoodHistoryResp:
+    properties:
+      count:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.FoodHistory'
+        type: array
+    type: object
+  zzz_food.Item:
+    properties:
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      default_price:
+        type: number
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      kind:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      shopchecker_product_id:
+        type: integer
+      unit:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  zzz_food.ItemCategory:
+    properties:
+      created_at:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      kind:
+        type: string
+      name:
+        type: string
+      parent_id:
+        type: integer
+      sort_order:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  zzz_food.ItemPrice:
+    properties:
+      id:
+        type: integer
+      item_id:
+        type: integer
+      note:
+        type: string
+      observed_at:
+        type: string
+      price:
+        type: number
+      source:
+        type: string
+    type: object
+  zzz_food.Merchant:
+    properties:
+      address_default:
+        type: string
+      category:
+        type: string
+      cons:
+        items:
+          type: string
+        type: array
+      created_at:
+        type: string
+      created_by:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+      pros:
+        items:
+          type: string
+        type: array
+      rating:
+        type: number
+      status:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
         type: string
     type: object
   zzz_food.MerchantTag:
@@ -4639,6 +5361,573 @@ definitions:
       tag_type:
         type: string
     type: object
+  zzz_food.Offer:
+    properties:
+      available:
+        type: boolean
+      branch_id:
+        type: integer
+      branch_name:
+        type: string
+      channel:
+        type: string
+      city:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      district:
+        type: string
+      id:
+        type: integer
+      lat:
+        type: number
+      lng:
+        type: number
+      merchant_id:
+        type: integer
+      merchant_name:
+        description: 列表展示字段
+        type: string
+      next_dates:
+        items:
+          type: string
+        type: array
+      note:
+        type: string
+      original_price:
+        type: number
+      platform:
+        type: string
+      price:
+        type: number
+      province:
+        type: string
+      purchase_url:
+        type: string
+      rating:
+        type: number
+      rules:
+        items:
+          $ref: '#/definitions/zzz_food.OfferRule'
+        type: array
+      status:
+        type: string
+      stock:
+        type: integer
+      title:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      valid_from:
+        type: string
+      valid_to:
+        type: string
+    type: object
+  zzz_food.OfferRule:
+    properties:
+      day_part:
+        items:
+          type: string
+        type: array
+      day_scope:
+        type: string
+      end_time:
+        type: string
+      id:
+        type: integer
+      note:
+        type: string
+      offer_id:
+        type: integer
+      start_time:
+        type: string
+      valid_from:
+        type: string
+      valid_to:
+        type: string
+      weekday:
+        items:
+          type: integer
+        type: array
+    type: object
+  zzz_food.OfferRuleReq:
+    properties:
+      day_part:
+        items:
+          type: string
+        type: array
+      day_scope:
+        type: string
+      end_time:
+        type: string
+      note:
+        type: string
+      start_time:
+        type: string
+      valid_from:
+        type: string
+      valid_to:
+        type: string
+      weekday:
+        items:
+          type: integer
+        type: array
+    type: object
+  zzz_food.PaginatedResp-zzz_food_FoodHistory:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.FoodHistory'
+        type: array
+      total:
+        type: integer
+    type: object
+  zzz_food.PaginatedResp-zzz_food_Merchant:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.Merchant'
+        type: array
+      total:
+        type: integer
+    type: object
+  zzz_food.PaginatedResp-zzz_food_Offer:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.Offer'
+        type: array
+      total:
+        type: integer
+    type: object
+  zzz_food.PaginatedResp-zzz_food_Recipe:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.Recipe'
+        type: array
+      total:
+        type: integer
+    type: object
+  zzz_food.PublishRecipeReq:
+    properties:
+      note:
+        type: string
+    type: object
+  zzz_food.Recipe:
+    properties:
+      base_servings:
+        type: integer
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      description:
+        type: string
+      edges:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeEdge'
+        type: array
+      id:
+        type: integer
+      is_template:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeItem'
+        type: array
+      name:
+        type: string
+      nodes:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeNode'
+        type: array
+      owner:
+        type: string
+      source_recipe_id:
+        type: integer
+      status:
+        type: string
+      total_cost:
+        type: number
+      total_duration_seconds:
+        type: integer
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      version_no:
+        type: integer
+    type: object
+  zzz_food.RecipeCategory:
+    properties:
+      created_at:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      parent_id:
+        type: integer
+      sort_order:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  zzz_food.RecipeEdge:
+    properties:
+      edge_type:
+        type: string
+      from_node_id:
+        type: integer
+      from_node_key:
+        type: string
+      id:
+        type: integer
+      label:
+        type: string
+      recipe_id:
+        type: integer
+      sort_order:
+        type: integer
+      to_node_id:
+        type: integer
+      to_node_key:
+        type: string
+    type: object
+  zzz_food.RecipeEdgeReq:
+    properties:
+      edge_type:
+        type: string
+      from_node_key:
+        type: string
+      label:
+        type: string
+      sort_order:
+        type: integer
+      to_node_key:
+        type: string
+    required:
+    - from_node_key
+    - to_node_key
+    type: object
+  zzz_food.RecipeGraphResp:
+    properties:
+      critical_path:
+        items:
+          type: string
+        type: array
+      edges:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeEdge'
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeItem'
+        type: array
+      nodes:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeNode'
+        type: array
+      recipe:
+        $ref: '#/definitions/zzz_food.Recipe'
+      total_duration_seconds:
+        type: integer
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  zzz_food.RecipeItem:
+    properties:
+      id:
+        type: integer
+      item_id:
+        type: integer
+      node_id:
+        type: integer
+      node_key:
+        type: string
+      note:
+        type: string
+      price:
+        type: number
+      quantity:
+        type: number
+      recipe_id:
+        type: integer
+      unit:
+        type: string
+    type: object
+  zzz_food.RecipeItemReq:
+    properties:
+      item_id:
+        type: integer
+      node_key:
+        type: string
+      note:
+        type: string
+      price:
+        type: number
+      quantity:
+        type: number
+      unit:
+        type: string
+    required:
+    - item_id
+    type: object
+  zzz_food.RecipeNode:
+    properties:
+      config:
+        additionalProperties: {}
+        type: object
+      id:
+        type: integer
+      name:
+        type: string
+      node_key:
+        type: string
+      node_type:
+        type: string
+      recipe_id:
+        type: integer
+      ref_id:
+        type: integer
+      sort_order:
+        type: integer
+      x:
+        type: number
+      "y":
+        type: number
+    type: object
+  zzz_food.RecipeNodeReq:
+    properties:
+      config:
+        additionalProperties: {}
+        type: object
+      name:
+        type: string
+      node_key:
+        type: string
+      node_type:
+        type: string
+      ref_id:
+        type: integer
+      sort_order:
+        type: integer
+      x:
+        type: number
+      "y":
+        type: number
+    required:
+    - node_key
+    - node_type
+    type: object
+  zzz_food.RecipeScaleResp:
+    properties:
+      base_servings:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeItem'
+        type: array
+      recipe_id:
+        type: integer
+      target_servings:
+        type: integer
+      total_cost:
+        type: number
+    type: object
+  zzz_food.RecipeVersion:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      id:
+        type: integer
+      note:
+        type: string
+      recipe_id:
+        type: integer
+      snapshot:
+        items:
+          type: integer
+        type: array
+      version_no:
+        type: integer
+    type: object
+  zzz_food.SaveRecipeGraphReq:
+    properties:
+      edges:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeEdgeReq'
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeItemReq'
+        type: array
+      nodes:
+        items:
+          $ref: '#/definitions/zzz_food.RecipeNodeReq'
+        type: array
+    type: object
+  zzz_food.StoredValue:
+    properties:
+      balance:
+        type: number
+      bonus:
+        type: number
+      branch_id:
+        type: integer
+      branch_name:
+        type: string
+      card_name:
+        type: string
+      created_at:
+        type: string
+      currency:
+        type: string
+      deleted:
+        type: boolean
+      expire_at:
+        type: string
+      id:
+        type: integer
+      merchant_id:
+        type: integer
+      merchant_name:
+        type: string
+      note:
+        type: string
+      principal:
+        type: number
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  zzz_food.StoredValueTxn:
+    properties:
+      amount:
+        type: number
+      balance_after:
+        type: number
+      card_id:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: integer
+      note:
+        type: string
+      occurred_at:
+        type: string
+      txn_type:
+        type: string
+    type: object
+  zzz_food.UpdateBranchReq:
+    properties:
+      address:
+        type: string
+      business_hours:
+        additionalProperties: {}
+        type: object
+      city:
+        type: string
+      district:
+        type: string
+      lat:
+        type: number
+      lng:
+        type: number
+      name:
+        type: string
+      note:
+        type: string
+      phone:
+        type: string
+      province:
+        type: string
+      sort_order:
+        type: integer
+    type: object
+  zzz_food.UpdateFoodHistoryReq:
+    properties:
+      amount:
+        type: number
+      branch_id:
+        type: integer
+      eaten_at:
+        type: string
+      kind:
+        type: string
+      merchant_id:
+        type: integer
+      offer_id:
+        type: integer
+      rating:
+        type: number
+      recipe_id:
+        type: integer
+      review:
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+    type: object
+  zzz_food.UpdateMerchantReq:
+    properties:
+      address_default:
+        type: string
+      category:
+        type: string
+      cons:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      note:
+        type: string
+      pros:
+        items:
+          type: string
+        type: array
+      rating:
+        type: number
+      status:
+        type: string
+    type: object
   zzz_food.UpdateMerchantTagReq:
     properties:
       sort_order:
@@ -4647,6 +5936,140 @@ definitions:
         type: string
       tag_type:
         type: string
+    type: object
+  zzz_food.UpdateOfferReq:
+    properties:
+      branch_id:
+        type: integer
+      channel:
+        type: string
+      note:
+        type: string
+      original_price:
+        type: number
+      platform:
+        type: string
+      price:
+        type: number
+      purchase_url:
+        type: string
+      rules:
+        items:
+          $ref: '#/definitions/zzz_food.OfferRuleReq'
+        type: array
+      status:
+        type: string
+      stock:
+        type: integer
+      title:
+        type: string
+      valid_from:
+        type: string
+      valid_to:
+        type: string
+    type: object
+  zzz_food.UpdateRecipeReq:
+    properties:
+      base_servings:
+        type: integer
+      category_id:
+        type: integer
+      description:
+        type: string
+      is_template:
+        type: boolean
+      name:
+        type: string
+      status:
+        type: string
+    type: object
+  zzz_food.UpdateStoredValueReq:
+    properties:
+      balance:
+        type: number
+      bonus:
+        type: number
+      branch_id:
+        type: integer
+      card_name:
+        type: string
+      currency:
+        type: string
+      expire_at:
+        type: string
+      note:
+        type: string
+      principal:
+        type: number
+      status:
+        type: string
+    type: object
+  zzz_food.Utensil:
+    properties:
+      capacity:
+        type: number
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+      unit:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  zzz_food.UtensilCategory:
+    properties:
+      created_at:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      parent_id:
+        type: integer
+      sort_order:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  zzz_food.UtensilFunction:
+    properties:
+      created_at:
+        type: string
+      deleted:
+        type: boolean
+      deleted_at:
+        type: string
+      duration_max_seconds:
+        type: integer
+      duration_min_seconds:
+        type: integer
+      duration_mode:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+      updated_at:
+        type: string
+      utensil_id:
+        type: integer
     type: object
   zzz_goodser.AddStatusCodeReq:
     properties:
@@ -14524,6 +15947,42 @@ paths:
       summary: 瓦片状态
       tags:
       - geo
+  /geo/tiles/{z}/{x}/{y}:
+    get:
+      parameters:
+      - description: 缩放级别 0-19
+        in: path
+        name: z
+        required: true
+        type: integer
+      - description: 瓦片 X 坐标
+        in: path
+        name: x
+        required: true
+        type: integer
+      - description: 瓦片 Y 坐标，可带 .png 后缀
+        in: path
+        name: "y"
+        required: true
+        type: integer
+      produces:
+      - image/png
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "404":
+          description: 瓦片不存在或未配置瓦片服务
+          schema:
+            type: string
+        "502":
+          description: 上游瓦片服务异常
+          schema:
+            type: string
+      summary: 获取地图瓦片
+      tags:
+      - geo
   /health/echo:
     get:
       description: 返回请求的详细信息，包括方法、路径、查询参数、请求头和客户端 IP
@@ -15780,6 +17239,542 @@ paths:
       summary: TCP 端口可达性检查
       tags:
       - net-TCP
+  /ops/hosts:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      - description: 角色：cloud/host/backup
+        in: query
+        name: role
+        type: string
+      - description: 环境：prod/staging/dev
+        in: query
+        name: environment
+        type: string
+      - description: 名称/地址关键词
+        in: query
+        name: keyword
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    has_more:
+                      type: boolean
+                    items:
+                      items:
+                        $ref: '#/definitions/internal_modules_ops.Host'
+                      type: array
+                    total:
+                      type: integer
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 主机列表
+      tags:
+      - ops-主机
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主机信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_ops.CreateHostReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_ops.Host'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建主机
+      tags:
+      - ops-主机
+  /ops/hosts/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主机 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    deleted:
+                      type: boolean
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除主机
+      tags:
+      - ops-主机
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主机 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_ops.Host'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 主机详情
+      tags:
+      - ops-主机
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主机 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 主机更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_ops.UpdateHostReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_ops.Host'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改主机
+      tags:
+      - ops-主机
+  /ops/hosts/{id}/status:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主机 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_ops.HostStatusResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 主机状态采集
+      tags:
+      - ops-主机
+  /ops/hosts/{id}/test:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主机 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_ops.HostTestResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: SSH 连通测试
+      tags:
+      - ops-主机
+  /ops/maintenance:
+    get:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_ops.MaintenanceStatusResp'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 当前维护状态
+      tags:
+      - ops-维护
+  /ops/maintenance/end:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 结束维护请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_ops.EndMaintenanceReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_ops.Maintenance'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 结束维护
+      tags:
+      - ops-维护
+  /ops/maintenance/history:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 返回条数，默认 50
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  properties:
+                    items:
+                      items:
+                        $ref: '#/definitions/internal_modules_ops.Maintenance'
+                      type: array
+                  type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 维护历史
+      tags:
+      - ops-维护
+  /ops/maintenance/start:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 开始维护请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_modules_ops.StartMaintenanceReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_modules_ops.Maintenance'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 开始维护
+      tags:
+      - ops-维护
   /ops/observability/alerts:
     get:
       produces:
@@ -17513,6 +19508,14 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: 开始时间（RFC3339，按 created_at >= start）
+        in: query
+        name: start
+        type: string
+      - description: 结束时间（RFC3339，按 created_at <= end）
+        in: query
+        name: end
         type: string
       - description: 页码，默认 1
         in: query
@@ -20682,8 +22685,1110 @@ paths:
       summary: Overview
       tags:
       - zzz-asset-wealth
+  /zzz-food/branches:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 店铺 ID
+        in: query
+        name: merchant_id
+        required: true
+        type: integer
+      - description: 是否包含已删除
+        in: query
+        name: include_deleted
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.Branch'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 分店列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分店信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateBranchReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Branch'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建分店
+      tags:
+      - food
+  /zzz-food/branches/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分店 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除分店
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分店 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 分店更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.UpdateBranchReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Branch'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改分店
+      tags:
+      - food
+  /zzz-food/history:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      - description: 关键词（标题/评价/店铺/优惠/菜谱）
+        in: query
+        name: keyword
+        type: string
+      - description: 类型：groupbuy/delivery/homemade/dinein
+        in: query
+        name: kind
+        type: string
+      - description: 店铺 ID
+        in: query
+        name: merchant_id
+        type: integer
+      - description: 分店 ID
+        in: query
+        name: branch_id
+        type: integer
+      - description: 优惠 ID
+        in: query
+        name: offer_id
+        type: integer
+      - description: 菜谱 ID
+        in: query
+        name: recipe_id
+        type: integer
+      - description: 最低评分
+        in: query
+        name: min_rating
+        type: number
+      - description: 最高评分
+        in: query
+        name: max_rating
+        type: number
+      - description: 开始日期 YYYY-MM-DD
+        in: query
+        name: from
+        type: string
+      - description: 结束日期 YYYY-MM-DD
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.PaginatedResp-zzz_food_FoodHistory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 美食历史列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 已吃记录
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateFoodHistoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.FoodHistory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建美食历史
+      tags:
+      - food
+  /zzz-food/history/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 记录 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除美食历史
+      tags:
+      - food
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 记录 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.FoodHistory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 美食历史详情
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 记录 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 已吃记录更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.UpdateFoodHistoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.FoodHistory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改美食历史
+      tags:
+      - food
+  /zzz-food/history/import:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 美食历史导入请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.ImportFoodHistoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.ImportFoodHistoryResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 批量导入美食历史
+      tags:
+      - food
+  /zzz-food/history/stats:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 关键词（标题/评价/店铺/优惠/菜谱）
+        in: query
+        name: keyword
+        type: string
+      - description: 类型：groupbuy/delivery/homemade/dinein
+        in: query
+        name: kind
+        type: string
+      - description: 店铺 ID
+        in: query
+        name: merchant_id
+        type: integer
+      - description: 分店 ID
+        in: query
+        name: branch_id
+        type: integer
+      - description: 优惠 ID
+        in: query
+        name: offer_id
+        type: integer
+      - description: 菜谱 ID
+        in: query
+        name: recipe_id
+        type: integer
+      - description: 最低评分
+        in: query
+        name: min_rating
+        type: number
+      - description: 最高评分
+        in: query
+        name: max_rating
+        type: number
+      - description: 开始日期 YYYY-MM-DD
+        in: query
+        name: from
+        type: string
+      - description: 结束日期 YYYY-MM-DD
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.FoodHistoryStats'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 美食历史统计
+      tags:
+      - food
+  /zzz-food/item-categories:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: item/seasoning
+        in: query
+        name: kind
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.ItemCategory'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 食材分类列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: item/seasoning
+        in: query
+        name: kind
+        type: string
+      - description: 分类信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CategoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.ItemCategory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建食材分类
+      tags:
+      - food
+  /zzz-food/item-categories/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分类 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除食材分类
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分类 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: item/seasoning
+        in: query
+        name: kind
+        type: string
+      - description: 分类信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CategoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.ItemCategory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改食材分类
+      tags:
+      - food
+  /zzz-food/items:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: item/seasoning
+        in: query
+        name: kind
+        type: string
+      - description: 分类 ID
+        in: query
+        name: category_id
+        type: integer
+      - description: 名称关键词
+        in: query
+        name: keyword
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.Item'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 食材列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 食材信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateItemReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Item'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建食材
+      tags:
+      - food
+  /zzz-food/items/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 食材 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除食材
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 食材 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 食材信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateItemReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Item'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改食材
+      tags:
+      - food
+  /zzz-food/items/{id}/prices:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 食材 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 返回条数，默认 50
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.ItemPrice'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 食材价格列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 食材 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 价格快照
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateItemPriceReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.ItemPrice'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新增食材价格
+      tags:
+      - food
   /zzz-food/merchant-tags:
     get:
+      consumes:
+      - application/json
       parameters:
       - description: 店铺 ID
         in: query
@@ -20708,6 +23813,28 @@ paths:
                     $ref: '#/definitions/zzz_food.MerchantTag'
                   type: array
               type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
       summary: 店铺标签列表
       tags:
       - food
@@ -20733,11 +23860,35 @@ paths:
                 data:
                   $ref: '#/definitions/zzz_food.MerchantTag'
               type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
       summary: 新建店铺标签
       tags:
       - food
   /zzz-food/merchant-tags/{id}:
     delete:
+      consumes:
+      - application/json
       parameters:
       - description: 标签 ID
         in: path
@@ -20756,10 +23907,34 @@ paths:
                 data:
                   type: object
               type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
       summary: 删除店铺标签
       tags:
       - food
     get:
+      consumes:
+      - application/json
       parameters:
       - description: 标签 ID
         in: path
@@ -20778,6 +23953,28 @@ paths:
                 data:
                   $ref: '#/definitions/zzz_food.MerchantTag'
               type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
       summary: 店铺标签详情
       tags:
       - food
@@ -20808,11 +24005,35 @@ paths:
                 data:
                   $ref: '#/definitions/zzz_food.MerchantTag'
               type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
       summary: 修改店铺标签
       tags:
       - food
   /zzz-food/merchants:
     get:
+      consumes:
+      - application/json
       parameters:
       - description: 页码
         in: query
@@ -20838,10 +24059,2446 @@ paths:
         in: query
         name: district
         type: string
+      - description: 是否包含已删除
+        in: query
+        name: include_deleted
+        type: boolean
       produces:
       - application/json
-      responses: {}
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.PaginatedResp-zzz_food_Merchant'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
       summary: 店铺列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 店铺信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateMerchantReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Merchant'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建店铺
+      tags:
+      - food
+  /zzz-food/merchants/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 店铺 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除店铺
+      tags:
+      - food
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 店铺 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Merchant'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 店铺详情
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 店铺 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 店铺更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.UpdateMerchantReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Merchant'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改店铺
+      tags:
+      - food
+  /zzz-food/offers:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      - description: 标题/平台/备注
+        in: query
+        name: keyword
+        type: string
+      - description: 店铺 ID
+        in: query
+        name: merchant_id
+        type: integer
+      - description: 分店 ID
+        in: query
+        name: branch_id
+        type: integer
+      - description: groupbuy/delivery/dinein
+        in: query
+        name: channel
+        type: string
+      - description: 平台
+        in: query
+        name: platform
+        type: string
+      - description: 最低价格
+        in: query
+        name: min_price
+        type: number
+      - description: 最高价格
+        in: query
+        name: max_price
+        type: number
+      - description: 省
+        in: query
+        name: province
+        type: string
+      - description: 市
+        in: query
+        name: city
+        type: string
+      - description: 区
+        in: query
+        name: district
+        type: string
+      - description: 指定日期 YYYY-MM-DD
+        in: query
+        name: available_on
+        type: string
+      - description: breakfast/lunch/dinner/late_night
+        in: query
+        name: day_part
+        type: string
+      - description: 周几 1-7
+        in: query
+        name: weekday
+        type: integer
+      - description: 是否包含已删除
+        in: query
+        name: include_deleted
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.PaginatedResp-zzz_food_Offer'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 优惠列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 优惠信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateOfferReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Offer'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建优惠
+      tags:
+      - food
+  /zzz-food/offers/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 优惠 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除优惠
+      tags:
+      - food
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 优惠 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Offer'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 优惠详情
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 优惠 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 优惠更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.UpdateOfferReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Offer'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改优惠
+      tags:
+      - food
+  /zzz-food/offers/calendar/low-price:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 开始日期 YYYY-MM-DD
+        in: query
+        name: from
+        type: string
+      - description: 结束日期 YYYY-MM-DD
+        in: query
+        name: to
+        type: string
+      - description: 渠道
+        in: query
+        name: channel
+        type: string
+      - description: 平台
+        in: query
+        name: platform
+        type: string
+      - description: 省
+        in: query
+        name: province
+        type: string
+      - description: 市
+        in: query
+        name: city
+        type: string
+      - description: 区
+        in: query
+        name: district
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.CalendarDay'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 低价日历
+      tags:
+      - food
+  /zzz-food/offers/recommendations/today:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 日期 YYYY-MM-DD，默认今天
+        in: query
+        name: date
+        type: string
+      - description: 餐段
+        in: query
+        name: day_part
+        type: string
+      - description: 省
+        in: query
+        name: province
+        type: string
+      - description: 市
+        in: query
+        name: city
+        type: string
+      - description: 区
+        in: query
+        name: district
+        type: string
+      - description: 返回数量
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.Offer'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 今日推荐
+      tags:
+      - food
+  /zzz-food/recipe-categories:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 是否包含已删除
+        in: query
+        name: include_deleted
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.RecipeCategory'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 菜谱分类列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分类信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CategoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.RecipeCategory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建菜谱分类
+      tags:
+      - food
+  /zzz-food/recipe-categories/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分类 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除菜谱分类
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分类 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 分类信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CategoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.RecipeCategory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改菜谱分类
+      tags:
+      - food
+  /zzz-food/recipes:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      - description: 关键词
+        in: query
+        name: keyword
+        type: string
+      - description: 分类 ID
+        in: query
+        name: category_id
+        type: integer
+      - description: draft/published
+        in: query
+        name: status
+        type: string
+      - description: 是否模板
+        in: query
+        name: is_template
+        type: boolean
+      - description: 是否包含已删除
+        in: query
+        name: include_deleted
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.PaginatedResp-zzz_food_Recipe'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 菜谱列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateRecipeReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Recipe'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建菜谱
+      tags:
+      - food
+  /zzz-food/recipes/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除菜谱
+      tags:
+      - food
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Recipe'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 菜谱详情
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 菜谱更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.UpdateRecipeReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Recipe'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改菜谱
+      tags:
+      - food
+  /zzz-food/recipes/{id}/copy:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 源菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Recipe'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 复制菜谱
+      tags:
+      - food
+  /zzz-food/recipes/{id}/graph:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.RecipeGraphResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 获取菜谱图
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 菜谱节点、边与用量
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.SaveRecipeGraphReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.RecipeGraphResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 保存菜谱图
+      tags:
+      - food
+  /zzz-food/recipes/{id}/publish:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 发布说明
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/zzz_food.PublishRecipeReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.RecipeVersion'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 发布菜谱
+      tags:
+      - food
+  /zzz-food/recipes/{id}/scale:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 目标份数，默认基础份数
+        in: query
+        name: target_servings
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.RecipeScaleResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 菜谱份量换算
+      tags:
+      - food
+  /zzz-food/recipes/{id}/versions:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.RecipeVersion'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 菜谱版本列表
+      tags:
+      - food
+  /zzz-food/recipes/{id}/versions/{version_no}:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 版本号
+        in: path
+        name: version_no
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.RecipeVersion'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 菜谱版本详情
+      tags:
+      - food
+  /zzz-food/recipes/{id}/versions/{version_no}/restore:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜谱 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 版本号
+        in: path
+        name: version_no
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.RecipeGraphResp'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 恢复菜谱版本
+      tags:
+      - food
+  /zzz-food/stored-values:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 店铺 ID
+        in: query
+        name: merchant_id
+        type: integer
+      - description: active/inactive
+        in: query
+        name: status
+        type: string
+      - description: 是否包含已删除
+        in: query
+        name: include_deleted
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.StoredValue'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 储值卡列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 储值卡信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateStoredValueReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.StoredValue'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建储值卡
+      tags:
+      - food
+  /zzz-food/stored-values/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 储值卡 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除储值卡
+      tags:
+      - food
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 储值卡 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.StoredValue'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 储值卡详情
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 储值卡 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 储值卡更新字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.UpdateStoredValueReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.StoredValue'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改储值卡
+      tags:
+      - food
+  /zzz-food/stored-values/{id}/transactions:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 储值卡 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 返回条数，默认 100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.StoredValueTxn'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 储值流水列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 储值卡 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 储值流水
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateStoredValueTxnReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.StoredValueTxn'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新增储值流水
+      tags:
+      - food
+  /zzz-food/utensil-categories:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 是否包含已删除
+        in: query
+        name: include_deleted
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.UtensilCategory'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 厨具分类列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分类信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CategoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.UtensilCategory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建厨具分类
+      tags:
+      - food
+  /zzz-food/utensil-categories/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分类 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除厨具分类
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分类 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 分类信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CategoryReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.UtensilCategory'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改厨具分类
+      tags:
+      - food
+  /zzz-food/utensil-functions/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 厨具功能 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除厨具功能
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 厨具功能 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 厨具功能更新
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateUtensilFunctionReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.UtensilFunction'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改厨具功能
+      tags:
+      - food
+  /zzz-food/utensils:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 分类 ID
+        in: query
+        name: category_id
+        type: integer
+      - description: 名称关键词
+        in: query
+        name: keyword
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.Utensil'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 厨具列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 厨具信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateUtensilReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Utensil'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建厨具
+      tags:
+      - food
+  /zzz-food/utensils/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 厨具 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除厨具
+      tags:
+      - food
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 厨具 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 厨具信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateUtensilReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.Utensil'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 修改厨具
+      tags:
+      - food
+  /zzz-food/utensils/{id}/functions:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 厨具 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/zzz_food.UtensilFunction'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 厨具功能列表
+      tags:
+      - food
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 厨具 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 厨具功能
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/zzz_food.CreateUtensilFunctionReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/zzz_food.UtensilFunction'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Allinost_go-backend-core_internal_pkg_response.Response'
+      security:
+      - BearerAuth: []
+      summary: 新建厨具功能
       tags:
       - food
   /zzz-goodser/bundle-pools:

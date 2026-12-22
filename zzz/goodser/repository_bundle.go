@@ -476,6 +476,21 @@ func (r *Repository) CountProductBundleRefs(ctx context.Context, productID strin
 	return mainCount + subCount + poolCount, nil
 }
 
+// CountProductBundleRefsTx 在事务内统计商品被捆主商品、副区商品或捆物池引用的次数。
+func (r *Repository) CountProductBundleRefsTx(ctx context.Context, tx *rebindTx, productID string) (int, error) {
+	var mainCount, subCount, poolCount int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+tableBundleMainProducts+` WHERE product_id = ?`, productID).Scan(&mainCount); err != nil {
+		return 0, err
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+tableBundleSubProducts+` WHERE product_id = ?`, productID).Scan(&subCount); err != nil {
+		return 0, err
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+tableBundlePoolItems+` WHERE product_id = ?`, productID).Scan(&poolCount); err != nil {
+		return 0, err
+	}
+	return mainCount + subCount + poolCount, nil
+}
+
 // CountBundlesByProduct 供删除商品时给出更准确的提示
 func (r *Repository) CountBundlesByProduct(ctx context.Context, productID string) (int, error) {
 	return r.CountProductBundleRefs(ctx, productID)

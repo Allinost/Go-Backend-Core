@@ -1,8 +1,11 @@
 package servicenav
 
 import (
+	"encoding/json"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -88,5 +91,56 @@ func TestValidateItemPorts(t *testing.T) {
 			assert.Equal(t, ErrInvalidPort, navErr.Code)
 			assert.Contains(t, navErr.Message, tc.field)
 		}
+	}
+}
+
+func TestNavErrorDoesNotLeakFormatArtifacts(t *testing.T) {
+	err := NewNavError(ErrInvalidTypeRef, "web,missing")
+	assert.Equal(t, ErrInvalidTypeRef, err.Code)
+	assert.Equal(t, "包含无效的服务类型: web,missing", err.Message)
+	assert.NotContains(t, err.Message, "%!")
+}
+
+func TestNavHTTPStatus(t *testing.T) {
+	cases := map[int]int{
+		ErrItemNotFound:      404,
+		ErrTypeNotFound:      404,
+		ErrItemNameConflict:  409,
+		ErrTypeNameConflict:  409,
+		ErrTypeInUse:         409,
+		ErrInvalidTypeRef:    400,
+		ErrParamNameRequired: 400,
+		ErrInvalidPort:       400,
+		99999:                500,
+	}
+	for code, want := range cases {
+		assert.Equal(t, want, navHTTPStatus(code), "code=%d", code)
+	}
+}
+
+func TestHandleErrorUsesBusinessCodeAndHTTPStatus(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewHandler(nil)
+	cases := []struct {
+		err        error
+		wantStatus int
+		wantCode   int
+	}{
+		{NewNavError(ErrItemNotFound), 404, ErrItemNotFound},
+		{NewNavError(ErrTypeInUse), 409, ErrTypeInUse},
+		{NewNavError(ErrInvalidPort, "intranet_port"), 400, ErrInvalidPort},
+	}
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		h.handleError(c, tc.err)
+		assert.Equal(t, tc.wantStatus, rec.Code)
+		var body struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		}
+		assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		assert.Equal(t, tc.wantCode, body.Code)
+		assert.NotContains(t, body.Message, "%!")
 	}
 }

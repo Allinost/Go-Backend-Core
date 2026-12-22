@@ -24,7 +24,7 @@ const (
 var errMsgs = map[int]string{
 	ErrItemNotFound:      "服务条目不存在",
 	ErrItemNameConflict:  "服务条目名称已存在",
-	ErrInvalidTypeRef:    "包含无效的服务类型",
+	ErrInvalidTypeRef:    "包含无效的服务类型: %s",
 	ErrTypeNotFound:      "服务类型不存在",
 	ErrTypeNameConflict:  "服务类型名称已存在",
 	ErrTypeInUse:         "该服务类型已被服务条目引用，无法删除",

@@ -290,6 +290,18 @@ func (r *Repository) FindProductByCode(ctx context.Context, inventoryID, code st
 	return scanProduct(row)
 }
 
+// FindProductByCodeTx 在事务内按目录与编码查询商品，避免事务持有连接时再占用新连接/读到未提交数据。
+func (r *Repository) FindProductByCodeTx(ctx context.Context, tx *rebindTx, inventoryID, code string) (*Product, error) {
+	row := tx.QueryRowContext(ctx,
+		`SELECT id, inventory_id, code, main_zone, sub_zone, seq_number,
+		        quantity, reserved_quantity, status_code, name, series_id, set_type_id, product_type_id,
+		        original_price, market_price, expected_price, cost_price,
+		        remark, storage_location, image_url, images, tags,
+		        created_at, updated_at
+		 FROM `+tableProducts+` WHERE inventory_id = ? AND code = ?`, inventoryID, code)
+	return scanProduct(row)
+}
+
 func scanProducts(rows *sql.Rows) ([]Product, error) {
 	var items []Product
 	for rows.Next() {
@@ -692,6 +704,13 @@ func (r *Repository) DeleteProductTx(ctx context.Context, tx *rebindTx, id strin
 func (r *Repository) CountProductComboRefs(ctx context.Context, productID string) (int, error) {
 	var count int
 	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+tableComboItems+` WHERE product_id = ?`, productID).Scan(&count)
+	return count, err
+}
+
+// CountProductComboRefsTx 在事务内统计商品被组合包引用次数。
+func (r *Repository) CountProductComboRefsTx(ctx context.Context, tx *rebindTx, productID string) (int, error) {
+	var count int
+	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+tableComboItems+` WHERE product_id = ?`, productID).Scan(&count)
 	return count, err
 }
 

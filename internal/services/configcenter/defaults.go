@@ -22,7 +22,5 @@ func DefaultSpecs() []Spec {
 		{Key: "auth.allow_registration", Module: "auth", Type: TypeBool, Default: false, Reloadable: true, Group: "auth", Description: "允许自助注册；默认关闭，由管理员创建用户"},
 		{Key: "auth.login_max_failures", Module: "auth", Type: TypeInt, Default: 5, Min: &minOne, Max: &maxHundred, Reloadable: true, Group: "auth", Description: "登录连续失败多少次数后锁定"},
 		{Key: "auth.login_lock_minutes", Module: "auth", Type: TypeInt, Default: 15, Min: &minOne, Max: &maxRetention, Reloadable: true, Group: "auth", Description: "登录锁定分钟数"},
-		{Key: "goodser.jd.username", Module: "goodser", Type: TypeString, Default: "", Reloadable: false, Unused: true, Group: "business", Description: "京东账号（仅保存，当前代码尚未读取）"},
-		{Key: "goodser.jd.password", Module: "goodser", Type: TypeSecret, Default: "", Sensitive: true, Reloadable: false, Unused: true, Group: "business", Description: "京东密码（加密保存，当前代码尚未读取）"},
 	}
 }

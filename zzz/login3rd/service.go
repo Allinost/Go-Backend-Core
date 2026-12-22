@@ -265,6 +265,13 @@ func (s *Service) CreateRemoteSession(ctx context.Context, accountID int64) (str
 	if a == nil {
 		return "", errAccountNotFound()
 	}
+	p, err := s.repo.GetPlatform(ctx, a.PlatformID)
+	if err != nil || p == nil {
+		return "", errPlatformNotFound()
+	}
+	if strings.TrimSpace(p.LoginURL) == "" {
+		return "", errRemoteSessionCreateFailed(fmt.Errorf("平台 %s 未配置登录地址", a.PlatformID))
+	}
 
 	session, err := s.remoteMgr.CreateSession(ctx, accountID, a.PlatformID)
 	if err != nil {
@@ -272,7 +279,6 @@ func (s *Service) CreateRemoteSession(ctx context.Context, accountID int64) (str
 	}
 
 	// 导航到登录页
-	p, _ := s.repo.GetPlatform(ctx, a.PlatformID)
 	hasP := p != nil
 	hasCfg := hasP && p.FormCfg != nil
 	loginURL := ""
@@ -328,7 +334,13 @@ func (s *Service) CreateRemoteSession(ctx context.Context, accountID int64) (str
 				return
 			}
 			// 更新 DB
-			s.repo.UpdateSession(context.Background(), accountID, toModelSession(sessionData), nil, "remote")
+			if err := s.repo.UpdateSession(context.Background(), accountID, toModelSession(sessionData), nil, "remote"); err != nil {
+				s.remoteMgr.MarkDone(session.Token, &browser.SessionResult{
+					Success: false,
+					Error:   "保存登录会话失败: " + err.Error(),
+				})
+				return
+			}
 			s.remoteMgr.MarkDone(session.Token, &browser.SessionResult{
 				Success: true,
 			})

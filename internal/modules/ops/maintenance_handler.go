@@ -20,6 +20,17 @@ func NewMaintenanceHandler(svc *MaintenanceService) *MaintenanceHandler {
 	return &MaintenanceHandler{svc: svc}
 }
 
+// Status 当前维护状态。
+// @Summary      当前维护状态
+// @Tags         ops-维护
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  response.Response{data=MaintenanceStatusResp}
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/maintenance [get]
 func (h *MaintenanceHandler) Status(c *gin.Context) {
 	status, err := h.svc.Status(c.Request.Context())
 	if err != nil {
@@ -29,6 +40,20 @@ func (h *MaintenanceHandler) Status(c *gin.Context) {
 	response.Success(c, status)
 }
 
+// Start 开始维护。
+// @Summary      开始维护
+// @Tags         ops-维护
+// @Accept       json
+// @Produce      json
+// @Param        body  body  StartMaintenanceReq  true  "开始维护请求"
+// @Success      200  {object}  response.Response{data=Maintenance}
+// @Failure 400 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 409 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/maintenance/start [post]
 func (h *MaintenanceHandler) Start(c *gin.Context) {
 	var req StartMaintenanceReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -45,6 +70,21 @@ func (h *MaintenanceHandler) Start(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// End 结束维护。
+// @Summary      结束维护
+// @Tags         ops-维护
+// @Accept       json
+// @Produce      json
+// @Param        body  body  EndMaintenanceReq  true  "结束维护请求"
+// @Success      200  {object}  response.Response{data=Maintenance}
+// @Failure 400 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Failure 409 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/maintenance/end [post]
 func (h *MaintenanceHandler) End(c *gin.Context) {
 	var req EndMaintenanceReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -61,6 +101,18 @@ func (h *MaintenanceHandler) End(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// History 维护历史。
+// @Summary      维护历史
+// @Tags         ops-维护
+// @Accept       json
+// @Produce      json
+// @Param        limit  query  int  false  "返回条数，默认 50"
+// @Success      200  {object}  response.Response{data=object{items=[]Maintenance}}
+// @Failure 401 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Security BearerAuth
+// @Router       /ops/maintenance/history [get]
 func (h *MaintenanceHandler) History(c *gin.Context) {
 	limit := 50
 	if raw := c.Query("limit"); raw != "" {

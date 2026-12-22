@@ -28,7 +28,15 @@ func (r *Repository) StatsStock(ctx context.Context, inventoryID string) (*Stats
 }
 
 // StatsOrderCounts 汇总区间内订单与退货单状态数量。
-func (r *Repository) StatsOrderCounts(ctx context.Context, inventoryID string, since time.Time) (*StatsOrderCounts, error) {
+// until 可选且为开区间上界（调用方通常传 endDate+1 天，以包含结束日当天）。
+func (r *Repository) StatsOrderCounts(ctx context.Context, inventoryID string, since time.Time, until ...time.Time) (*StatsOrderCounts, error) {
+	untilClause := ""
+	var untilArgs []any
+	if len(until) > 0 && !until[0].IsZero() {
+		untilClause = " AND created_at < ?"
+		untilArgs = append(untilArgs, until[0])
+	}
+	args := append([]any{inventoryID, since}, untilArgs...)
 	row := r.db.QueryRowContext(ctx,
 		`SELECT
 		    COALESCE(SUM(CASE WHEN type = 'outbound' AND status = 'pending' THEN 1 ELSE 0 END), 0),
@@ -36,7 +44,7 @@ func (r *Repository) StatsOrderCounts(ctx context.Context, inventoryID string, s
 		    COALESCE(SUM(CASE WHEN type = 'outbound' AND status = 'cancelled' THEN 1 ELSE 0 END), 0),
 		    COALESCE(SUM(CASE WHEN type = 'reserve' AND status = 'pending' THEN 1 ELSE 0 END), 0)
 		 FROM `+tableOutboundOrders+`
-		 WHERE inventory_id = ? AND created_at >= ?`, inventoryID, since)
+		 WHERE inventory_id = ? AND created_at >= ?`+untilClause, args...)
 	var out StatsOrderCounts
 	if err := row.Scan(&out.PendingOutbound, &out.ConfirmedOutbound, &out.CancelledOutbound, &out.PendingReserves); err != nil {
 		return nil, err
@@ -47,7 +55,7 @@ func (r *Repository) StatsOrderCounts(ctx context.Context, inventoryID string, s
 		    COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0),
 		    COALESCE(SUM(CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END), 0)
 		 FROM `+tableReturns+`
-		 WHERE inventory_id = ? AND created_at >= ?`, inventoryID, since)
+		 WHERE inventory_id = ? AND created_at >= ?`+untilClause, args...)
 	if err := row.Scan(&out.PendingReturns, &out.ConfirmedReturns); err != nil {
 		return nil, err
 	}
@@ -55,15 +63,22 @@ func (r *Repository) StatsOrderCounts(ctx context.Context, inventoryID string, s
 }
 
 // StatsTrend 按天汇总出库确认量与退货回库量。
-func (r *Repository) StatsTrend(ctx context.Context, inventoryID string, since time.Time) ([]StatsTrendPoint, error) {
+// until 可选且为开区间上界。
+func (r *Repository) StatsTrend(ctx context.Context, inventoryID string, since time.Time, until ...time.Time) ([]StatsTrendPoint, error) {
+	untilClause := ""
+	args := []any{StockReasonOutboundConfirm, StockReasonReturnRestock, inventoryID, since}
+	if len(until) > 0 && !until[0].IsZero() {
+		untilClause = " AND created_at < ?"
+		args = append(args, until[0])
+	}
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT (created_at AT TIME ZONE 'Asia/Shanghai')::date AS day,
 		        COALESCE(SUM(CASE WHEN reason = ? THEN -reserved_delta ELSE 0 END), 0),
 		        COALESCE(SUM(CASE WHEN reason = ? THEN quantity_delta ELSE 0 END), 0)
 		 FROM `+tableStockMovements+`
-		 WHERE inventory_id = ? AND created_at >= ?
+		 WHERE inventory_id = ? AND created_at >= ?`+untilClause+`
 		 GROUP BY (created_at AT TIME ZONE 'Asia/Shanghai')::date
-		 ORDER BY day`, StockReasonOutboundConfirm, StockReasonReturnRestock, inventoryID, since)
+		 ORDER BY day`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +140,16 @@ func (r *Repository) StatsSeries(ctx context.Context, inventoryID string) ([]Sta
 // StatsProfit 汇总区间内每个商品的净出库量与价格，用于计算收益。
 // 净出库量 = 出库确认量 - 退货回库量；退款不退货的退货不回库，
 // 这里按库存流水口径统计，收益口径需在服务层说明。
-func (r *Repository) StatsProfit(ctx context.Context, inventoryID string, since time.Time) ([]StatsProfitRow, error) {
+// until 可选且为开区间上界。
+func (r *Repository) StatsProfit(ctx context.Context, inventoryID string, since time.Time, until ...time.Time) ([]StatsProfitRow, error) {
+	untilClause := ""
+	args := []any{StockReasonOutboundConfirm, StockReasonReturnRestock, inventoryID, since,
+		StockReasonOutboundConfirm, StockReasonReturnRestock}
+	if len(until) > 0 && !until[0].IsZero() {
+		untilClause = " AND m.created_at < ?"
+		args = append(args, until[0])
+	}
+	args = append(args, StockReasonOutboundConfirm)
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT m.product_id, COALESCE(p.name, ''), COALESCE(p.code, ''),
 		        COALESCE(SUM(CASE WHEN m.reason = ? THEN -m.reserved_delta ELSE 0 END), 0) AS outbound_qty,
@@ -134,12 +158,10 @@ func (r *Repository) StatsProfit(ctx context.Context, inventoryID string, since 
 		        COALESCE(p.cost_price, 0), COALESCE(p.original_price, 0)
 		 FROM `+tableStockMovements+` m
 		 LEFT JOIN `+tableProducts+` p ON p.id = m.product_id
-		 WHERE m.inventory_id = ? AND m.created_at >= ? AND m.reason IN (?, ?)
+		 WHERE m.inventory_id = ? AND m.created_at >= ? AND m.reason IN (?, ?)`+untilClause+`
 		 GROUP BY m.product_id, p.name, p.code, p.expected_price, p.market_price, p.cost_price, p.original_price
 		 HAVING COALESCE(SUM(CASE WHEN m.reason = ? THEN -m.reserved_delta ELSE 0 END), 0) > 0`,
-		StockReasonOutboundConfirm, StockReasonReturnRestock,
-		inventoryID, since, StockReasonOutboundConfirm, StockReasonReturnRestock,
-		StockReasonOutboundConfirm)
+		args...)
 	if err != nil {
 		return nil, err
 	}
@@ -160,20 +182,27 @@ func (r *Repository) StatsProfit(ctx context.Context, inventoryID string, since 
 	return items, rows.Err()
 }
 
-func (r *Repository) StatsTopProducts(ctx context.Context, inventoryID string, since time.Time, limit int) ([]StatsTopProduct, error) {
+func (r *Repository) StatsTopProducts(ctx context.Context, inventoryID string, since time.Time, limit int, until ...time.Time) ([]StatsTopProduct, error) {
 	if limit < 1 || limit > 50 {
 		limit = 10
 	}
+	untilClause := ""
+	args := []any{inventoryID, since, StockReasonOutboundConfirm}
+	if len(until) > 0 && !until[0].IsZero() {
+		untilClause = " AND m.created_at < ?"
+		args = append(args, until[0])
+	}
+	args = append(args, limit)
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT m.product_id, COALESCE(p.name, ''), COALESCE(p.code, ''),
 		        COALESCE(SUM(-m.reserved_delta), 0) AS qty
 		 FROM `+tableStockMovements+` m
 		 LEFT JOIN `+tableProducts+` p ON p.id = m.product_id
-		 WHERE m.inventory_id = ? AND m.created_at >= ? AND m.reason = ?
+		 WHERE m.inventory_id = ? AND m.created_at >= ? AND m.reason = ?`+untilClause+`
 		 GROUP BY m.product_id, p.name, p.code
 		 HAVING SUM(-m.reserved_delta) > 0
 		 ORDER BY SUM(-m.reserved_delta) DESC
-		 LIMIT ?`, inventoryID, since, StockReasonOutboundConfirm, limit)
+		 LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}

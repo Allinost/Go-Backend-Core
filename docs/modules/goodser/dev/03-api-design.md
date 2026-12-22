@@ -82,6 +82,8 @@ X-Request-ID: {uuid}    // 可选的请求追踪 ID
 
 ### 3.1 库存目录 Inventories
 
+> REST 路径中的 `:id`（库存目录）始终优先于请求体里的 `inventory_id`，创建商品/入库/创建出库/分配序号等接口无需在请求体重复传目录 ID；Legacy 端点仍从请求体读取。
+
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/v1/zzz-goodser/inventories` | 列表，按 `sort_order`、`created_at` 升序；前端默认打开第一个 |
@@ -271,11 +273,10 @@ AND 校验。捆通过 `pool_id` 绑定一个库存目录级的捆物池，池�
 
 - `stock.available` = `SUM(quantity)`，`stock.reserved` = `SUM(reserved_quantity)`，
   `stock.total` = 两者之和；`stock_value` 优先使用 `expected_price`，为 0 时回退 `market_price`。
-- `orders` 与 `returns` 按单据创建时间落在区间内计数；「已确认出库」包含
-  后续进入 `partially_returned` / `returned` 的单据。
-- `trend` 按天补齐缺失日期，出库量取确认出库流水，退货量取确认且回库流水。
+- `orders` 与 `returns` 按单据创建时间落在区间内计数（自定义区间同时限制上界，不包含 `end_date` 之后数据）；「已确认出库」包含后续进入 `partially_returned` / `returned` 的单据。
+- `trend` 按天补齐缺失日期，出库量取确认出库流水，退货量取确认且回库流水（同样受区间上下界约束）。
 - `series` 按商品系列聚合，未设置系列归入“未设置”。
-- `top_products` 按确认出库流水倒序，最多 10 条。
+- `top_products` 与收益统计按区间内净出库流水聚合，最多 10 条。
 
 ### 3.10 客户服务 Customer
 

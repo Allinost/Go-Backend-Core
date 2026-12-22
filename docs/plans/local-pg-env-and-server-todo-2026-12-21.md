@@ -65,7 +65,7 @@ go test ./internal/testutil -count=1 -v
 
 ### 3.1 部署与迁移
 - 部署后端最新 `feature-V3`（含 `2405af5`、`2f52ea7` 及后续提交）与前端最新 `feature-V3`。
-- 生产/开发服务器应用迁移 `048_wellness.sql`、`049_finance_health_dismissal_scope.sql`（若后续新增迁移一并应用），核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本。
+- 生产/开发服务器应用迁移 `048_wellness.sql`、`049_finance_health_dismissal_scope.sql`、`050_remove_legacy_goodser_jd_config.sql`（若后续新增迁移一并应用），核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本。
 - 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 及本轮新增本地进度/缺陷修复记录；需要时补写 `WFO-BE-*` 状态与日志。
 
 ### 3.2 真实外部依赖与验收

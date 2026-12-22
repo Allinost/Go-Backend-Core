@@ -32,7 +32,7 @@
 
 ### 1.2 Prometheus 指标
 
-`GET /zzz-observability/metrics` 实时采集并输出（namespace `go_backend_core`，subsystem `observability`）：
+`GET /api/v1/ops/observability/metrics` 实时采集并输出（namespace `go_backend_core`，subsystem `observability`）：
 
 - `go_backend_core_observability_finance_health_findings{severity="critical|error|warning|info"}`
 - `go_backend_core_observability_backup_jobs{status="pending|running|success|failed"}`

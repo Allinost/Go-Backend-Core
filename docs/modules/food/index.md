@@ -8,6 +8,14 @@
 
 ---
 
+## Swagger / OpenAPI 覆盖
+
+- `zzz/food` 注册在 `/api/v1/zzz-food` 下的 74 个操作（店铺/标签/分店/优惠/美食历史/储值/菜谱/厨具/食材调料）均已在 `zzz/food/handler.go` 补齐 Swagger 注释，统一标注 `@Security BearerAuth`，请求/响应模型与实际绑定类型一致。
+- 关联模块 `geo`（12 个操作，含公开的瓦片代理 `/geo/tiles/{z}/{x}/{y}`）、`settings`（8 个操作）、`servicenav`（10 个操作）、`webhook`（13 个操作）、`ops`（38 个操作，含维护模式与主机台账）均已覆盖。
+- 重建命令：`swag init -g cmd/server/docs.go -o api/swagger --parseDependency --parseInternal`，产物位于 `api/swagger/`（`swagger.json`、`swagger.yaml`、`docs.go`）。
+
+---
+
 ## 1. 已实现
 
 ### 1.1 店铺/分店
