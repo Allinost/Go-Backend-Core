@@ -81,7 +81,7 @@ go test ./internal/testutil -count=1 -v
 - [x] Semgrep 扫描（历史已执行，gosec/govulncheck/semgrep 0 findings）。
 - [x] Linux `make test-race` / CGO 竞态检测（历史已通过；2026-12-30 变更另跑 `go test -short` 全通过 + 定向 go vet）。
 - [x] CI/服务器真实 Redis 与 RustFS 复核（本地真实 Redis/RustFS 集成测试通过；生产 health 显示 PG/Redis/RustFS 均 up，RustFS 运维接口与备份产物读写清理通过）。
-- [ ] CI 增加路由与 Swagger 差异检查（当前全库 paths 472/operations 665，food/geo/ops 已补齐）、动作总数基线检查（实测 145，含 `integration.ping`）。
+- [x] CI 增加路由与 Swagger 差异检查（全库 Swagger paths 472/operations 665；代码路由 539 paths/776 operations，67 paths/111 operations 历史缺口已列入基线白名单，food/geo/ops 已补齐）、动作总数基线检查（实测 145，含 `integration.ping`）。实现：`scripts/ci/consistency` + `scripts/ci/baselines/`，接入 `verify.yml`/`ci.yml`/`scripts/verify.sh`/`Makefile`，说明见 `docs/development-plan.md`。
 
 ## 4. 2026-12-22 本地完整验证结果
 
@@ -153,5 +153,5 @@ pm run build 通过（前端本轮无改动）。
 - V3-P0-01 需运维确认 V2 MySQL 物理快照位置/时间/保留策略；V3-P9-02 7 天观察/回滚演练、V3-P9-03 release notes/tag、V3-P9-04 V3.1+ 需求登记待后续。
 - GEO-07 待部署 `tile-server` 并完成 OSM tile 数据导入；`/geo/tile-status` ready=true 后复验。
 - Eastmoney 上游阻断（TLS 正常但 `/api/qt/*` 连接被关闭/EOF），非代码缺陷；股票实时行情由 Tencent fallback，需补非 Eastmoney 的全市场筛选快照源或降级缓存。
-- CI 路由/Swagger 差异检查与动作总数基线检查仍待补。
+- [x] CI 路由/Swagger 差异检查与动作总数基线检查已补齐（`scripts/ci/consistency`，基线 `scripts/ci/baselines/`，接入 `verify.yml`/`ci.yml`/`scripts/verify.sh`/`Makefile`，详见 `docs/development-plan.md`）。
 - 备份密钥多密钥轮换已实现（`crypto.old_keys` 旧密钥仅用于 dry-run 验签，新导出仍用当前 `crypto.master_key_hex` 签名）；当前生产未配置 `old_keys`，本轮未执行真实主密钥轮换。

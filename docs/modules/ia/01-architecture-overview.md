@@ -77,11 +77,21 @@ PostgreSQL main 连接池 (database.DB.Postgres["main"].SQLDB)
 
 | Provider | 上游 | 覆盖 |
 |----------|------|------|
-| `EastmoneyProvider` | push2.eastmoney.com | A股/ETF/港股/美股实时行情与详情 |
-| `EastmoneyScreen` | push2 clist | 全市场 A 股快照分页（筛选用，独立断路器） |
+| `EastmoneyProvider` | push2.eastmoney.com | A股/ETF/港股/美股实时行情与详情（主源） |
+| `TencentProvider` | qt.gtimg.cn / web.ifzq.gtimg.cn | 东财失败时回退的证券实时行情与日 K（独立 HTTP 客户端/断路器，不受东财熔断影响） |
+| `EastmoneyScreen` | push2 clist | 全市场 A 股快照分页（筛选用，独立断路器；失败不再对同一主机做单股兜底） |
 | `FundProvider` | fundgz.1234567.com.cn | 场外基金/QDII 官方净值 + 实时估值（JSONP） |
-| `KLine` | push2his | 日 K 线、基准指数（CSI300/NASDAQ100/SP500 等） |
+| `KLine` | push2his | 日 K 线、基准指数（CSI300/NASDAQ100/SP500 等），失败时按 secid 回退腾讯 K 线 |
 | `Fx` | open.er-api.com | 免费汇率（CNY→主要币种，参考币种含 USD/EUR/HKD/JPY/GBP/AUD/CAD/SGD/CHF），每日 08:25 自动刷新 |
+
+**Eastmoney 全市场快照降级与 last-good 缓存（2026-12-30）**：
+
+- 背景：Eastmoney `push2.eastmoney.com/api/qt/*` 可能被上游整体关闭/EOF（TLS 正常、非代码缺陷）；Tencent 个股实时行情与 K 线正常，但腾讯没有可直接替代的全市场筛选快照接口。
+- 快照缓存（`screen_snapshot_cache.go`）：内存 last-good + 本地文件（默认 `data/ia_screen_snapshot.json`，容器 `./data:/app/data` 持久化，不新增数据库迁移）。成功时原子写入并记录 `provider/fetched_at/pages/rows`；Eastmoney 失败时在 `stale_ttl` 内返回 last-good 并标记 `stale=true/degraded=true` 与 `fallback_reason`；从未成功或超过 `stale_ttl` 时返回清晰的 `degraded_empty` 结果，不阻塞启动。
+- 失败控制：上游失败后进入冷却（默认 `failure_cooldown=1m`），冷却期内不再请求；`refreshMu` 串行刷新避免并发风暴；日志统一结构化输出 `provider/source/stale/age/fallback_reason`（Warn/Info，不刷 Error）。
+- 个股行情仍走 `quote.Registry`：先 Eastmoney，失败自动 fallback 到 Tencent（独立客户端与断路器），不受筛选快照源阻断影响。
+- 可配置项（`config.yaml` 的 `marketdata.ia_screen`，全部有默认值，生产无需新增 env）：`eastmoney_enabled`、`providers`（优先级/未来可插拔 provider）、`cache_file`、`ttl`（默认 10m）、`stale_ttl`（默认 72h）、`failure_cooldown`（默认 1m）、`warm_pages`（默认 2）。
+- 观测：`GET /api/v1/zzz-ia/screen/snapshot/status` 返回来源、stale/age、降级原因、冷却与计数（requests/live_success/live_failures/cache_hits/stale_served/degraded_empty/cooldown_skips）；筛选响应内嵌 `snapshot` 元数据。详见 [ia-eastmoney-screen-fallback-2026-12-30.md](../../plans/ia-eastmoney-screen-fallback-2026-12-30.md)。
 
 ### 2.4 分析报表
 
@@ -93,7 +103,7 @@ PostgreSQL main 连接池 (database.DB.Postgres["main"].SQLDB)
 
 ### 2.5 筛选与建议
 
-- 动态潜力股、绩优股筛选（全市场快照缓存，TTL 10min，启动预热）
+- 动态潜力股、绩优股筛选（全市场快照 last-good 缓存：TTL 10min、stale 最多 72h、启动异步预热；Eastmoney 被阻断时使用缓存/空快照降级并带来源与 stale 标记）
 - 买卖建议引擎：纯函数规则 `evaluateAdvice` + MA20/60 技术标志
 - 价格告警（止损/止盈/目标价）+ 风险巡检，经 webhook 推送
 - 资产配比目标 vs 实际偏差预警（`/allocations/review`）

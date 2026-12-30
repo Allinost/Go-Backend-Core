@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Allinost/go-backend-core/internal/config"
 	"github.com/Allinost/go-backend-core/internal/pkg/logger"
 	pkgNet "github.com/Allinost/go-backend-core/pkg/net"
 	"github.com/Allinost/go-backend-core/zzz/ia/quote"
@@ -27,63 +28,29 @@ const (
 // 通用数学辅助（筛选评分用）
 // ============================================================================
 
-// screenSnapshotCache 全市场快照缓存（TTL 10 分钟），避免频繁拉取东财接口，
-// 同时在断路器熔断时可返回最近一次有效数据。
-type screenSnapshotCache struct {
-	mu      sync.RWMutex
-	data    []quote.ScreenRow
-	pages   int
-	at      time.Time
-	ttl     time.Duration
-	warning string // 熔断时附加的提示信息
+// fetchScreenSnapshot 带 last-good 缓存/降级能力的快照拉取（实现见 screen_snapshot_cache.go）。
+func (s *Service) fetchScreenSnapshot(ctx context.Context, pages int) (screenSnapshotResult, error) {
+	cache := s.getScreenSnapshotCache()
+	if cache == nil {
+		return screenSnapshotResult{Meta: ScreenSnapshotMeta{Source: screenSourceDegradedEmpty, Degraded: true, FallbackReason: "cache_not_configured"}},
+			fmt.Errorf("quote: 快照缓存未初始化")
+	}
+	return cache.resolve(ctx, pages)
 }
 
-var _snapshotCache = &screenSnapshotCache{ttl: 10 * time.Minute}
-
-// get 获取缓存数据。requiredPages>0 时要求缓存页数覆盖请求页数；requiredPages=0 表示任意页数（stale 兜底）。
-// fresh=true 表示新鲜数据（无熔断）；fresh=false 表示使用了 stale 数据。
-func (c *screenSnapshotCache) get(requiredPages int) (data []quote.ScreenRow, fresh bool, warning string) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	if c.data == nil || time.Since(c.at) > c.ttl {
-		return nil, false, ""
+// ScreenSnapshotStatus 返回全市场快照缓存来源/stale/age/降级原因与计数。
+func (s *Service) ScreenSnapshotStatus() ScreenSnapshotStatus {
+	cache := s.getScreenSnapshotCache()
+	if cache == nil {
+		return ScreenSnapshotStatus{
+			Source:           screenSourceDegradedEmpty,
+			Degraded:         true,
+			FallbackReason:   "cache_not_configured",
+			Providers:        []string{},
+			EastmoneyEnabled: config.DefaultIAScreenConfig().EastmoneyEnabledValue(),
+		}
 	}
-	if requiredPages > 0 && c.pages < requiredPages {
-		return nil, false, ""
-	}
-	return c.data, c.warning == "", c.warning
-}
-
-// set 写入缓存（成功时 warning 为空）
-func (c *screenSnapshotCache) set(data []quote.ScreenRow, pages int, warning string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.data = data
-	c.pages = pages
-	c.at = time.Now()
-	c.warning = warning
-}
-
-// fetchScreenSnapshot 带缓存的快照拉取：
-//   - 命中新鲜缓存且页数覆盖时直接复用（选股/质量股/预热避免重复请求外部接口）
-//   - 成功时更新缓存
-//   - 失败但有缓存时返回 stale 数据（不报错，调用方静默降级）
-//   - 失败且无缓存时返回错误
-func fetchScreenSnapshot(ctx context.Context, client *pkgNet.HTTPClient, pages int) ([]quote.ScreenRow, error) {
-	if cached, fresh, _ := _snapshotCache.get(pages); fresh && len(cached) > 0 {
-		return cached, nil
-	}
-	data, err := quote.FetchStockSnapshot(ctx, client, pages)
-	if err == nil {
-		_snapshotCache.set(data, pages, "")
-		return data, nil
-	}
-	// 拉取失败，尝试返回缓存的 stale 数据
-	if stale, _, _ := _snapshotCache.get(0); stale != nil {
-		logger.Warn().Err(err).Int("stale_count", len(stale)).Msg("快照拉取失败，使用缓存数据")
-		return stale, nil
-	}
-	return nil, err
+	return cache.Status()
 }
 
 // clamp 归一化到 [0,1]
@@ -196,17 +163,19 @@ func (s *Service) DynamicPotential(ctx context.Context, req *DynamicPotentialReq
 		defer cancel()
 	}
 
-	universe, err := fetchScreenSnapshot(ctx, s.quotes.ScreenHTTP(), pages)
+	snapshot, err := s.fetchScreenSnapshot(ctx, pages)
 	if err != nil {
 		if errors.Is(err, pkgNet.ErrCircuitOpen) {
 			return nil, NewIAError(ErrCircuitOpen)
 		}
 		return nil, NewIAError(ErrUpstreamFailed)
 	}
+	universe := snapshot.Rows
 	resp := &DynamicPotentialResp{
 		GeneratedAt: time.Now().Format(time.RFC3339),
 		Universe:    len(universe),
 		Items:       []PotentialStock{},
+		Snapshot:    &snapshot.Meta,
 	}
 
 	// 预选：按换手率+市值加权评分，确保流动性
@@ -333,14 +302,15 @@ func (s *Service) QualityStockScreen(ctx context.Context, req *QualityStockReq) 
 		minMV = 50
 	}
 
-	universe, err := fetchScreenSnapshot(ctx, s.quotes.ScreenHTTP(), pages)
+	snapshot, err := s.fetchScreenSnapshot(ctx, pages)
 	if err != nil {
 		if errors.Is(err, pkgNet.ErrCircuitOpen) {
 			return nil, NewIAError(ErrCircuitOpen)
 		}
 		return nil, NewIAError(ErrUpstreamFailed)
 	}
-	resp := &QualityStockResp{GeneratedAt: time.Now().Format(time.RFC3339), Universe: len(universe), Items: []QualityStock{}}
+	universe := snapshot.Rows
+	resp := &QualityStockResp{GeneratedAt: time.Now().Format(time.RFC3339), Universe: len(universe), Items: []QualityStock{}, Snapshot: &snapshot.Meta}
 
 	var passed []QualityStock
 	for _, r := range universe {
@@ -593,15 +563,4 @@ func truncateStr(s string, n int) string {
 		return s
 	}
 	return s[:n] + "..."
-}
-
-// warmScreenCache 预热快照缓存，模块启动时调用，避免首次请求冷启动失败
-func warmScreenCache(ctx context.Context, client *pkgNet.HTTPClient) {
-	snapCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	if _, err := fetchScreenSnapshot(snapCtx, client, 2); err != nil {
-		logger.Warn().Err(err).Msg("zzz-ia: 快照缓存预热失败")
-	} else {
-		logger.Info().Msg("zzz-ia: 快照缓存预热成功")
-	}
 }

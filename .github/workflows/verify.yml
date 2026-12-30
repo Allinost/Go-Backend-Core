@@ -55,6 +55,9 @@ jobs:
       - name: Go vet
         run: go vet ./...
 
+      - name: API route/Swagger & action baseline consistency
+        run: go run ./scripts/ci/consistency all
+
       - name: Unit tests
         run: go test -short -count=1 ./...
 

@@ -1451,6 +1451,16 @@ func (h *Handler) ScreenQualityStocks(c *gin.Context) {
 	response.Success(c, res)
 }
 
+// ScreenSnapshotStatus 全市场筛选快照缓存状态（来源/stale/age/降级原因/计数）
+// @Summary      全市场筛选快照缓存状态
+// @Tags         zzz-ia
+// @Produce      json
+// @Success      200  {object}  response.Response{data=ScreenSnapshotStatus}
+// @Router       /zzz-ia/screen/snapshot/status [get]
+func (h *Handler) ScreenSnapshotStatus(c *gin.Context) {
+	response.Success(c, h.svc.ScreenSnapshotStatus())
+}
+
 // AnalyticsIndexAnalysis 指数分析
 // @Summary      指数均线系统/年内涨幅/窗口分位/年化收益波动回撤分析（多指数并列）
 // @Tags         zzz-ia

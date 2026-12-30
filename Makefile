@@ -10,7 +10,7 @@ BINARY ?= server
 SCRIPTS := scripts
 SWAGGER_OUT := api/swagger
 
-.PHONY: build release run test lint sop-check clean docker-build coverage coverage-html swagger security-scan test-race
+.PHONY: build release run test lint sop-check clean docker-build coverage coverage-html swagger security-scan test-race consistency update-consistency-baseline
 
 swagger: ## 生成 Swagger API 文档
 	swag init -g cmd/server/docs.go -o $(SWAGGER_OUT) --parseDependency --parseInternal
@@ -26,6 +26,13 @@ run: build ## 构建并本地启动
 
 test: ## 运行全部单元测试
 	@bash $(SCRIPTS)/test.sh
+
+consistency: ## 路由↔Swagger 与集成动作基线一致性检查（无需数据库/外部服务）
+	@go run ./scripts/ci/consistency all
+
+update-consistency-baseline: ## 确认变更合法后更新路由/Swagger 与集成动作基线
+	@go run ./scripts/ci/consistency routes --update-baseline
+	@go run ./scripts/ci/consistency actions --update-baseline
 
 test-race: ## 运行竞态检测（需 CGO_ENABLED=1，Linux/macOS）
 	CGO_ENABLED=1 go test -race -count=1 -short ./... 2>&1

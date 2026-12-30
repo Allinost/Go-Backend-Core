@@ -20,16 +20,7 @@ func init() {
 	gin.SetMode(gin.TestMode)
 }
 
-func newTestModule(t *testing.T) (*Module, *gin.Engine) {
-	cfg := &config.Config{
-		Server: config.ServerConfig{
-			Name:    "test",
-			Version: "v0.0.0",
-			Port:    29090,
-			Mode:    "test",
-		},
-	}
-
+func newTestModuleWithConfig(t *testing.T, cfg *config.Config) (*Module, *gin.Engine) {
 	m := &Module{}
 	err := m.Init(cfg)
 	assert.NoError(t, err)
@@ -37,6 +28,29 @@ func newTestModule(t *testing.T) (*Module, *gin.Engine) {
 	r := gin.New()
 	m.RegisterRoutes(r.Group("/api/v1/health"))
 	return m, r
+}
+
+func newTestModule(t *testing.T) (*Module, *gin.Engine) {
+	return newTestModuleWithConfig(t, &config.Config{
+		Server: config.ServerConfig{
+			Name:    "test",
+			Version: "v0.0.0",
+			Port:    29090,
+			Mode:    "test",
+		},
+	})
+}
+
+func newTestModuleDebug(t *testing.T) (*Module, *gin.Engine) {
+	return newTestModuleWithConfig(t, &config.Config{
+		Server: config.ServerConfig{
+			Name:    "test",
+			Version: "v0.0.0",
+			Port:    29090,
+			Mode:    "test",
+		},
+		Health: config.HealthConfig{ExposeDebug: true},
+	})
 }
 
 func TestModule_Ping(t *testing.T) {
@@ -102,7 +116,7 @@ func TestModule_HealthDegradedReturns503(t *testing.T) {
 }
 
 func TestModule_Metrics(t *testing.T) {
-	_, r := newTestModule(t)
+	_, r := newTestModuleDebug(t)
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/api/v1/health/metrics", nil)
@@ -153,7 +167,7 @@ func TestModule_Name(t *testing.T) {
 }
 
 func TestModule_Info(t *testing.T) {
-	_, r := newTestModule(t)
+	_, r := newTestModuleDebug(t)
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/api/v1/health/info", nil)
@@ -194,6 +208,67 @@ func TestModule_Modules(t *testing.T) {
 	data := resp.Data.(map[string]interface{})
 	assert.Contains(t, data, "count")
 	assert.Contains(t, data, "modules")
+}
+
+func TestModule_DebugEndpointsDeniedByDefault(t *testing.T) {
+	_, r := newTestModule(t)
+
+	for _, path := range []string{"/api/v1/health/info", "/api/v1/health/metrics"} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.RemoteAddr = "203.0.113.10:12345"
+		r.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusForbidden, w.Code, path)
+		assert.NotContains(t, w.Body.String(), "go_version")
+		assert.NotContains(t, w.Body.String(), "go_backend_core_health_goroutines")
+	}
+
+	// 公开探活与模块列表保持兼容
+	for _, path := range []string{"/api/v1/health/ping", "/api/v1/health/modules"} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.RemoteAddr = "203.0.113.10:12345"
+		r.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusOK, w.Code, path)
+	}
+}
+
+func TestModule_DebugEndpointsAllowedLocalDirect(t *testing.T) {
+	_, r := newTestModule(t)
+
+	for _, path := range []string{"/api/v1/health/info", "/api/v1/health/metrics"} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.RemoteAddr = "127.0.0.1:12345"
+		r.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusOK, w.Code, path)
+	}
+}
+
+func TestModule_DebugEndpointsDeniedWhenProxied(t *testing.T) {
+	_, r := newTestModule(t)
+
+	for _, header := range []string{"X-Forwarded-For", "X-Real-IP", "X-Forwarded-Proto", "Forwarded"} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/v1/health/info", nil)
+		req.RemoteAddr = "127.0.0.1:12345"
+		req.Header.Set(header, "203.0.113.10")
+		r.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusForbidden, w.Code, header)
+	}
+}
+
+func TestModule_DebugEndpointsExposeDebugAllowsRemote(t *testing.T) {
+	_, r := newTestModuleDebug(t)
+
+	for _, path := range []string{"/api/v1/health/info", "/api/v1/health/metrics"} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.RemoteAddr = "203.0.113.10:12345"
+		req.Header.Set("X-Forwarded-For", "203.0.113.10")
+		r.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusOK, w.Code, path)
+	}
 }
 
 func TestModule_Close(t *testing.T) {

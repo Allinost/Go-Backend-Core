@@ -55,3 +55,25 @@ func TestRegistryProviderPriorityFallbackAndHealth(t *testing.T) {
 	require.Equal(t, "closed", byName["custom-primary"].CircuitState)
 	require.Equal(t, int64(1), byName["custom-backup"].Successes)
 }
+
+func TestRegistryTencentFallbackUnaffectedWhenEastmoneyFails(t *testing.T) {
+	r := NewRegistry(nil)
+	eastmoney := &stubProvider{name: "eastmoney", fail: true}
+	tencent := &stubProvider{name: "tencent", price: 18.8}
+	r.RegisterProvider(eastmoney, 10, true)
+	r.RegisterProvider(tencent, 20, true)
+
+	q, err := r.Fetch(context.Background(), AssetInfo{Code: "000001", Market: "CN-SZ", AssetType: "stock"})
+	require.NoError(t, err)
+	require.Equal(t, 18.8, q.Price)
+	require.Equal(t, 1, eastmoney.called)
+	require.Equal(t, 1, tencent.called)
+
+	byName := map[string]marketdata.ProviderHealth{}
+	for _, item := range r.ProviderHealth() {
+		byName[item.Name] = item
+	}
+	require.Equal(t, int64(1), byName["eastmoney"].Failures)
+	require.Equal(t, int64(1), byName["tencent"].Successes)
+	require.Equal(t, int64(0), byName["tencent"].Failures)
+}

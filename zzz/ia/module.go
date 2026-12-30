@@ -79,6 +79,13 @@ func (m *Module) Init(cfg *config.Config) error {
 	m.quotes = iaquote.NewRegistryWithConfig(httpClient, cfg)
 	m.svc.AttachQuoteRegistry(m.quotes)
 
+	// 全市场快照 last-good 缓存：优先使用本地文件/内存缓存，Eastmoney 失败时 stale/降级。
+	screenCfg := config.DefaultIAScreenConfig()
+	if cfg != nil {
+		screenCfg = cfg.MarketData.IAScreen.WithDefaults()
+	}
+	m.svc.AttachScreenSnapshotCache(newScreenSnapshotCache(screenCfg, iaquote.NewEastmoneyScreenProvider(m.quotes.ScreenHTTP())))
+
 	// webhook 通知（可选：模块未注册时到期提醒仅记录日志）
 	if whMod := modules.Get("webhook"); whMod != nil {
 		m.whSvc = whMod.(*webhook.Module).GetService()
@@ -93,8 +100,8 @@ func (m *Module) Init(cfg *config.Config) error {
 
 	m.h = NewHandler(m.svc)
 
-	// 预热快照缓存（后台异步，不阻塞启动）
-	go warmScreenCache(context.Background(), m.quotes.ScreenHTTP())
+	// 预热快照缓存（后台异步，不阻塞启动；失败时降级为 last-good/空快照，不刷 error）
+	go warmScreenCache(context.Background(), m.svc.getScreenSnapshotCache())
 
 	return nil
 }
@@ -282,6 +289,7 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	// 个股筛选与指数分析
 	r.GET("/screen/dynamic-potential", m.h.ScreenDynamicPotential)
 	r.GET("/screen/quality-stocks", m.h.ScreenQualityStocks)
+	r.GET("/screen/snapshot/status", m.h.ScreenSnapshotStatus)
 	r.GET("/analytics/index-analysis", m.h.AnalyticsIndexAnalysis)
 
 	// 汇率自动刷新

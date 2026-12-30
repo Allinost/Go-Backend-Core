@@ -176,9 +176,21 @@ func main() {
 
 	// ========== 主引擎 :29090 — 业务 API ==========
 	gin.SetMode(cfg.Server.Mode)
+	trustedProxies := middleware.NormalizeTrustedProxies(cfg.Server.TrustedProxies)
+	corsOptions := middleware.CORSOptions{
+		AllowedOrigins: cfg.Server.CORS.AllowedOrigins,
+		AllowedHeaders: cfg.Server.CORS.AllowedHeaders,
+		MaxAgeSeconds:  cfg.Server.CORS.MaxAgeSeconds,
+	}
+
 	mainR := gin.New()
+	if err := middleware.ApplyTrustedProxies(mainR, trustedProxies); err != nil {
+		logger.Error().Err(err).Msg("主服务 TrustedProxies 配置非法，已回退为不信任任何代理")
+		os.Exit(1)
+	}
+	mainR.Use(middleware.SecurityHeaders())
 	mainR.Use(middleware.Logger())
-	mainR.Use(middleware.CORS())
+	mainR.Use(middleware.CORSWithOptions(corsOptions))
 	mainR.Use(gin.Recovery())
 	mainR.Use(middleware.UploadLimit())
 	mainR.Use(middleware.RateLimiter(middleware.NewRateLimit(100, time.Minute)))
@@ -186,9 +198,20 @@ func main() {
 
 	// ========== 调试引擎 :29092 — Swagger UI + health 探活/监控 ==========
 	debugR := gin.New()
+	if err := middleware.ApplyTrustedProxies(debugR, trustedProxies); err != nil {
+		logger.Error().Err(err).Msg("调试服务 TrustedProxies 配置非法，已回退为不信任任何代理")
+		os.Exit(1)
+	}
+	debugR.Use(middleware.SecurityHeaders())
 	debugR.Use(middleware.Logger())
-	debugR.Use(middleware.CORS())
+	debugR.Use(middleware.CORSWithOptions(corsOptions))
 	debugR.Use(gin.Recovery())
+
+	if len(trustedProxies) == 0 {
+		logger.Info().Int("trusted_proxies_count", 0).Msg("Gin TrustedProxies 为空：忽略 X-Forwarded-For/X-Real-IP，ClientIP 使用 RemoteAddr")
+	} else {
+		logger.Info().Int("trusted_proxies_count", len(trustedProxies)).Strs("trusted_proxies", trustedProxies).Msg("Gin TrustedProxies 已配置")
+	}
 
 	// Swagger UI — 环境预设 + 手动输入 + ?backend=IP:PORT（cookie 持久化）
 	defaultBackend := "localhost:29090"

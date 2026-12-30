@@ -2,6 +2,7 @@ package health
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"runtime"
 	"strings"
@@ -109,9 +110,47 @@ func (m *Module) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/ping", m.Ping)
 	r.GET("/health", m.Health)
 	r.GET("/echo", m.Echo)
-	r.GET("/metrics", m.Metrics)
-	r.GET("/info", m.Info)
+	r.GET("/metrics", m.requireDebugAccess, m.Metrics)
+	r.GET("/info", m.requireDebugAccess, m.Info)
 	r.GET("/modules", m.Modules)
+}
+
+// requireDebugAccess 限制 /info 与 /metrics 匿名暴露。
+// 默认 health.expose_debug=false 时仅允许无转发头的本机回环直连；
+// 生产通过反代访问会携带转发头或来源为网关地址，因此不会被误放行。
+func (m *Module) requireDebugAccess(c *gin.Context) {
+	if m.debugAccessAllowed(c.Request) {
+		c.Next()
+		return
+	}
+	response.FailCode(c, appErrors.CodeForbidden)
+	c.Abort()
+}
+
+func (m *Module) debugAccessAllowed(r *http.Request) bool {
+	if m.cfg != nil && m.cfg.Health.ExposeDebug {
+		return true
+	}
+	if r == nil {
+		return false
+	}
+	for _, key := range []string{
+		"X-Forwarded-For",
+		"X-Real-IP",
+		"Forwarded",
+		"X-Forwarded-Proto",
+		"X-Forwarded-Host",
+	} {
+		if strings.TrimSpace(r.Header.Get(key)) != "" {
+			return false
+		}
+	}
+	host := r.RemoteAddr
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
 }
 
 // Ping 存活检查

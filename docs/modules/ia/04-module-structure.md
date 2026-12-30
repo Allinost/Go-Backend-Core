@@ -19,7 +19,8 @@
 | `analytics.go` | 725 | 分析报表编排 | ✅（math 层） |
 | `analytics_math.go` | 370 | 纯函数金融数学：XIRR、Dietz、回撤、波动率、HHI、DCA | ✅ |
 | `advice.go` | 280 | 买卖建议引擎：`evaluateAdvice` 规则 + `TradeAdvice` 编排 | ✅ |
-| `screening.go` | 588 | 筛选与多币种层：潜力股/绩优股/指数分析/汇率/快照缓存 | ✅ |
+| `screening.go` | 588 | 筛选与多币种层：潜力股/绩优股/指数分析/汇率 | ✅ |
+| `screen_snapshot_cache.go` | 530 | 全市场快照 last-good 缓存：内存+本地文件、TTL/stale、冷却、结构化日志与状态计数 | ✅ |
 | `alerts_import.go` | 560 | 价格告警 CRUD/检查/通知 + 券商对账单 CSV 导入 | ✅ |
 
 ### 1.2 子包 `zzz/ia/quote/`
@@ -28,7 +29,7 @@
 |------|------|------|
 | `quote.go` | `Provider` 接口 + `Registry`（**主/筛选双 HTTP 客户端、独立断路器**） | ✅ |
 | `eastmoney.go` | 东方财富 push2 实时行情（A股/ETF/港/美）与单股详情 | ✅ |
-| `eastmoney_screen.go` | clist 全市场 A 股快照分页拉取（含单股 fallback） | ✅ |
+| `eastmoney_screen.go` | `ScreenProvider` 接口 + Eastmoney clist 全市场 A 股快照分页（移除同主机单股 fallback，避免阻断时放大请求） | ✅ |
 | `fund.go` | 天天基金 fundgz：场外基金官方净值 + 实时估值（JSONP） | ✅（在 quote_test） |
 | `kline.go` | 东方财富日 K 线、基准指数 secid 映射、序列归一化 | ✅ |
 | `fx.go` | 免费汇率 open.er-api.com：CNY 基准拉取主要币种（USD/EUR/HKD/JPY/GBP/AUD/CAD/SGD/CHF） | ✅ |
@@ -116,9 +117,26 @@ type Provider interface {
 - **Registry 双客户端**（`quote.go:54-94`）：
   - 主客户端：行情/K线/净值/汇率
   - 筛选客户端：clist 全市场快照，**独立断路器**（失败阈值 10、恢复阈值 2、60s 超时，可经 `Net.HTTP.ScreenBreaker` 配置）
-- `Fetch` 按注册顺序匹配 Provider，**失败不跨源兜底**
-- K 线可经 `KlineWithClient` 走筛选客户端，绕过主断路器
+  - 备用客户端：腾讯行情/K 线专用，**独立断路器**，东财熔断时仍可请求
+- `Fetch` 按共享 `marketdata.Registry` 的启用状态/优先级遍历 Provider，经各自独立断路器保护，失败自动 fallback（Eastmoney → Tencent，基金走 FundProvider）
+- 全市场快照：`quote.ScreenProvider` 接口（当前仅 `EastmoneyScreenProvider`），由 `zzz/ia/screen_snapshot_cache.go` 管理内存/文件 last-good、TTL/stale、冷却与状态；不再使用同一 Eastmoney 主机的 `stock/get` 逐只兜底
+- K 线可经 `KlineWithClient` 走筛选客户端，绕过主断路器；东财失败时按 secid 回退腾讯 K 线
 - 基准指数 secid 映射（`kline.go:20`）：CSI300/CSI500/CSI1000/SSE/SZSE/GEM/STAR50/NASDAQ100/NASDAQ/SP500
+
+**全市场快照缓存/降级配置**（`marketdata.ia_screen`，均有默认值）：
+
+| 配置 | 默认 | 说明 |
+|---|---|---|
+| `eastmoney_enabled` | `true` | 是否启用 Eastmoney 快照源 |
+| `providers` | `["eastmoney"]` | 快照源优先级；预留 `quote.ScreenProvider` 可插拔接口 |
+| `cache_file` | `data/ia_screen_snapshot.json` | 本地 last-good 快照文件（挂载 `data` 卷持久化，无需数据库迁移） |
+| `ttl` | `10m` | 新鲜缓存 TTL |
+| `stale_ttl` | `72h` | 允许 stale 降级使用的最大缓存年龄 |
+| `failure_cooldown` | `1m` | 上游失败后的重试冷却，避免失败风暴 |
+| `warm_pages` | `2` | 启动异步预热页数 |
+
+- 快照失败路径：有 last-good（内存或文件）且未超 `stale_ttl` → 返回 `stale=true/degraded=true` 数据；从未成功或已过期 → `degraded_empty`（后台预热不阻塞、不输出 Error 风暴；定时筛选刷新失败保留既有成功快照）。
+- 观测接口：`GET /zzz-ia/screen/snapshot/status`；筛选响应 `snapshot` 字段包含 `provider/source/stale/age_seconds/fetched_at/fallback_reason`。
 
 **外部上游**：
 

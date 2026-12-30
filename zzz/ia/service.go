@@ -25,11 +25,13 @@ type RoomNotifier interface {
 
 // Service 投资分析业务逻辑
 type Service struct {
-	repo      *Repository
-	quotes    *quote.Registry  // 行情注册表（P3 注入）
-	webhook   *webhook.Service // webhook 通知（可选注入）
-	notifier  RoomNotifier     // WS 房间广播（可选注入）
-	insightMu sync.Mutex       // 定时快照刷新串行化
+	repo          *Repository
+	quotes        *quote.Registry  // 行情注册表（P3 注入）
+	webhook       *webhook.Service // webhook 通知（可选注入）
+	notifier      RoomNotifier     // WS 房间广播（可选注入）
+	insightMu     sync.Mutex       // 定时快照刷新串行化
+	screenCacheMu sync.RWMutex
+	screenCache   *screenSnapshotCache // 全市场筛选快照 last-good 缓存
 }
 
 // NewService 创建 Service

@@ -1,0 +1,525 @@
+{
+  "schema_version": 1,
+  "description": "API 路由与 api/swagger/swagger.yaml paths/methods 一致性基线；allowed_missing_from_swagger 仅记录已确认的历史未注解路由，新增缺口必须补齐 Swagger 或显式更新基线。",
+  "expected": {
+    "swagger_paths": 472,
+    "swagger_operations": 665,
+    "route_paths": 539,
+    "route_operations": 776
+  },
+  "allowed_missing_from_swagger": [
+    {
+      "path": "/auth/api-keys/openclaw",
+      "methods": [
+        "POST"
+      ],
+      "reason": "OpenClaw 专用 API Key 端点已实现但尚未补充 Swagger 注解（历史缺口）"
+    },
+    {
+      "path": "/developmentmanager/baselines/{id}",
+      "methods": [
+        "DELETE",
+        "GET"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/checklist/{id}",
+      "methods": [
+        "DELETE",
+        "PUT"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/comments/{id}",
+      "methods": [
+        "DELETE"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/iterations/{id}",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/labels/{id}",
+      "methods": [
+        "DELETE"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/milestones/{id}",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/milestones/{id}/progress",
+      "methods": [
+        "GET"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/baselines",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/board",
+      "methods": [
+        "GET"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/dashboard",
+      "methods": [
+        "GET"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/iterations",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/labels",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/milestones",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/releases",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/report/weekly",
+      "methods": [
+        "GET"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/risks",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/roadmap",
+      "methods": [
+        "GET"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/tasks",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/projects/{id}/tasks/import",
+      "methods": [
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/releases/{id}",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/risks/{id}",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/assets",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/assets/{asset_id}",
+      "methods": [
+        "DELETE"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/checklist",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/comments",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/dependencies",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/dependencies/{dep_id}",
+      "methods": [
+        "DELETE"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/labels",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/labels/{label_id}",
+      "methods": [
+        "DELETE"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/logs",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/developmentmanager/tasks/{id}/status",
+      "methods": [
+        "POST"
+      ],
+      "reason": "DevelopmentManager V3 PM/任务/风险/发布/基线等路由已实现但尚未补充 Swagger 注解（历史缺口，纳入基线防止继续漂移）"
+    },
+    {
+      "path": "/goodser-catalog/catalog-images/{id}",
+      "methods": [
+        "DELETE"
+      ],
+      "reason": "Goodser 商品目录模块路由已实现但尚未补充 Swagger 注解（历史缺口）"
+    },
+    {
+      "path": "/goodser-catalog/catalog-images/{id}/segment",
+      "methods": [
+        "POST"
+      ],
+      "reason": "Goodser 商品目录模块路由已实现但尚未补充 Swagger 注解（历史缺口）"
+    },
+    {
+      "path": "/goodser-catalog/catalog-items/{id}",
+      "methods": [
+        "DELETE",
+        "PUT"
+      ],
+      "reason": "Goodser 商品目录模块路由已实现但尚未补充 Swagger 注解（历史缺口）"
+    },
+    {
+      "path": "/goodser-catalog/catalogs",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "Goodser 商品目录模块路由已实现但尚未补充 Swagger 注解（历史缺口）"
+    },
+    {
+      "path": "/goodser-catalog/catalogs/{id}",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "reason": "Goodser 商品目录模块路由已实现但尚未补充 Swagger 注解（历史缺口）"
+    },
+    {
+      "path": "/goodser-catalog/catalogs/{id}/images",
+      "methods": [
+        "POST"
+      ],
+      "reason": "Goodser 商品目录模块路由已实现但尚未补充 Swagger 注解（历史缺口）"
+    },
+    {
+      "path": "/goodser-catalog/catalogs/{id}/items",
+      "methods": [
+        "POST"
+      ],
+      "reason": "Goodser 商品目录模块路由已实现但尚未补充 Swagger 注解（历史缺口）"
+    },
+    {
+      "path": "/zzz-asset/accounts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/accounts/{id}",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/accounts/{id}/ia-valuation",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/bills/monthly",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/bills/yearly",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/categories",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/categories/{id}",
+      "methods": [
+        "DELETE",
+        "PUT"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/chart-preferences",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/chart-preferences/{key}",
+      "methods": [
+        "DELETE"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/charts/composition",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/charts/trend",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/fx-rates",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/fx-rates/providers",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/fx-rates/providers/{name}",
+      "methods": [
+        "PUT"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/fx-rates/resolve",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/items",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/items/{id}",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/items/{id}/stored-value-txn",
+      "methods": [
+        "POST"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/ledger",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/ledger/batch",
+      "methods": [
+        "POST"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/ledger/export",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/ledger/{id}",
+      "methods": [
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/overview",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/reconciliation",
+      "methods": [
+        "GET"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/snapshots",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-asset/valuations",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "reason": "资产模块基础 CRUD/报表/汇率/图表偏好等路由已实现但尚未补充 Swagger 注解（子域 goals/wealth/rebalance/financehealth/retirement 已文档化）"
+    },
+    {
+      "path": "/zzz-ia/screen/snapshot/status",
+      "methods": [
+        "GET"
+      ],
+      "reason": "代码已注册但 api/swagger/swagger.yaml 暂未收录（补充/更新注解后重新生成 Swagger 并移除该允许项）"
+    }
+  ]
+}

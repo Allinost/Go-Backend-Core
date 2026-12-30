@@ -33,6 +33,13 @@ APP_OPS_STORAGE_STAGE_TTL=24h
 APP_OPS_STORAGE_FLUSH_INTERVAL=30s
 APP_OPS_STORAGE_STAGE_MAX_MB=64
 APP_OPS_STORAGE_PRIMARY_TIMEOUT=10s
+# 公网安全：可信反代 IP/CIDR（逗号分隔；默认空=忽略 XFF/X-Real-IP）
+# 生产需按实际 OpenResty/网关来源配置，例如 172.18.0.1/32；不要填 0.0.0.0/0
+APP_SERVER_TRUSTED_PROXIES=
+# CORS 允许来源（逗号分隔；默认 * 兼容旧行为，生产建议明确前端来源）
+APP_SERVER_CORS_ALLOWED_ORIGINS=*
+# 健康调试接口 /health/info 与 /health/metrics 是否公开（默认 false：仅本机直连）
+APP_HEALTH_EXPOSE_DEBUG=false
 ```
 
 - `search_path` 必须包含专用 schema；应用账号无需 `public` 建表权限。
@@ -99,6 +106,8 @@ GET /api/v1/health/modules
 - 主 API：`:29090`
 - 调试/Swagger/health：`:29092`
 - 反向代理只需暴露 `:29090` 的业务 API 与必要静态资源。
+- `/api/v1/health/ping`、`/health/health`、`/health/modules` 公开可用；`/health/info` 与 `/health/metrics` 默认仅允许无转发头的本机回环直连，公网/反代匿名访问返回 403。内网监控需开启 `APP_HEALTH_EXPOSE_DEBUG=true` 并限制 `29092` 仅内网可达，或在 OpenResty 侧额外拒绝公网访问。
+- 安全头与 CORS、TrustedProxies 配置及生产建议见 [`docs/deployment.md`](../../../deployment.md)。
 
 ## 8. 备份
 

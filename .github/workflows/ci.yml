@@ -49,6 +49,10 @@ jobs:
         if: inputs.run_checks
         run: go vet ./...
 
+      - name: API route/Swagger & action baseline consistency
+        if: inputs.run_checks
+        run: go run ./scripts/ci/consistency all
+
       - name: Go test (short)
         if: inputs.run_checks
         run: go test -short -count=1 ./...

@@ -65,6 +65,62 @@ volumes:
 - Horizontal Pod Autoscaler
 - Ingress Controller + Cert Manager
 
+## 公网安全加固（后端侧）
+
+以下配置由应用自身生效；反向代理（1Panel/OpenResty）侧的安全头、限流、上传大小与证书仍需同步配置。
+
+### 可信反向代理（TrustedProxies）
+
+- 配置项：`server.trusted_proxies`（IP/CIDR 列表）；环境变量 `APP_SERVER_TRUSTED_PROXIES` 使用逗号分隔，例如 `172.18.0.1/32,127.0.0.1/32`。环境变量存在但为空表示显式禁用（不信任任何转发头）。
+- **默认值安全但不保留真实客户端 IP**：默认空列表，启动时调用 `SetTrustedProxies(nil)`，忽略 `X-Forwarded-For`/`X-Real-IP`，`ClientIP()` 直接取 TCP 源地址。若生产不配置而请求经反代进入，所有客户端会共享反代/网关 IP，影响按 IP 限流与审计。
+- **生产建议**：
+  - 只填写实际反代/网关地址（单 IP `/32` 或精确 CIDR），不要使用 `0.0.0.0/0`、`::/0` 或整个 `1panel-network` 私网段。
+  - 当前生产形态（只读核查）：后端容器 `go-backend-core` 在 `1panel-network`（如 `172.18.0.16`），端口仅绑定 `127.0.0.1:29090/29092`；OpenResty 容器为 host 网络。OpenResty 经本机发布端口/桥接网关访问后端时，后端看到的源地址通常为 `1panel-network` 网关（如 `172.18.0.1`）或回环 `127.0.0.1`。上线前先用 `/api/v1/health/echo` 或抓包/日志确认实际来源，再配置例如：
+    ```env
+    APP_SERVER_TRUSTED_PROXIES=172.18.0.1/32
+    ```
+    （若实际来源为回环则填 `127.0.0.1/32`；两者都出现时同时填写。）
+  - OpenResty 必须覆盖/追加由代理生成的真实 IP，不能透传客户端伪造值。推荐直接覆盖：
+    ```nginx
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    ```
+    若保留 `$proxy_add_x_forwarded_for`，必须确保后端 `trusted_proxies` 不包含客户端公网 IP，Gin 会从右向左取第一个非可信地址作为客户端 IP。
+  - 启动日志会输出 `Gin TrustedProxies 已配置` 或 `TrustedProxies 为空...` 以及代理数量/列表（不含密钥）。
+
+### 健康检查暴露面
+
+- 公开保留：`/api/v1/health/ping`、`/api/v1/health/health`、`/api/v1/health/modules`（兼容容器健康检查、UAT 与 23 模块检查）。
+- 收敛：`/api/v1/health/info`、`/api/v1/health/metrics` 由 `health.expose_debug` 控制，默认 `false`；默认仅允许**无转发头的本机回环直连**访问，公网/经反代请求返回 403。
+- 生产如需 Prometheus/内网采集，可设置 `APP_HEALTH_EXPOSE_DEBUG=true`（仅在调试端口 `29092` 内网可达时开启），并在 OpenResty 侧拒绝公网访问 `/api/v1/health/info`、`/api/v1/health/metrics`、`/api/v1/health/echo`。详见 [`docs/modules/health/index.md`](modules/health/index.md)。
+
+### 安全响应头
+
+后端主引擎与调试引擎默认输出：
+
+| 响应头 | 取值 | 说明 |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | 禁止 MIME 嗅探 |
+| `X-Frame-Options` | `DENY` | 禁止被嵌入 iframe |
+| `Referrer-Policy` | `no-referrer` | 不泄露来源地址 |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'` | 仅 API 响应；`/swagger` 与 login3rd 远程会话 HTML 跳过，避免破坏 Swagger UI/内联脚本 |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | 仅 TLS 直连或 `X-Forwarded-Proto: https` 时发送 |
+
+OpenResty/Nginx 侧可统一加安全头；若与后端重复，请使用相同取值，或用 `proxy_hide_header` 隐藏后端同名头后再 `add_header`，避免同头出现不一致的多值。前端静态站点（未经过后端）的安全头与 CSP 由 OpenResty 侧负责。
+
+### CORS
+
+- 来源确认：当前 `Access-Control-Allow-Origin: *`、`Allow-Headers: *` 来自后端中间件 `internal/middleware/cors.go`，不是 OpenResty 配置。
+- 配置项：`server.cors.allowed_origins`（环境变量 `APP_SERVER_CORS_ALLOWED_ORIGINS`，逗号分隔）、`allowed_headers`（默认 `*`）、`max_age_seconds`（默认 `86400`）。
+- 默认值保持兼容：`allowed_origins: ["*"]`，允许任意来源。配置明确来源时仅回显匹配的 `Origin` 并增加 `Vary: Origin`；未匹配时不输出 `Access-Control-Allow-Origin`。
+- **生产建议**：若浏览器前端与 API 同源（推荐，经同一域名反代），可配置实际前端来源，例如：
+  ```env
+  APP_SERVER_CORS_ALLOWED_ORIGINS=https://gc.hailong.site:8408
+  ```
+  多来源用逗号分隔。若还有第三方跨域调用且需要携带凭据/自定义头，请显式列出调用方来源并同步调整 `allowed_headers`；当前实现不输出 `Access-Control-Allow-Credentials`。确认无跨域需求后也可保留空值/同源策略并移除不必要来源。
+
 ## GitHub 镜像构建与服务器拉取（GHCR）
 
 ### 触发条件（按 Actions 配额控制）

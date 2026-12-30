@@ -1448,13 +1448,14 @@ type PotentialStock struct {
 
 // DynamicPotentialResp 动态潜力筛选响应
 type DynamicPotentialResp struct {
-	GeneratedAt string           `json:"generated_at"`
-	Universe    int              `json:"universe"` // 快照池总数
-	Analyzed    int              `json:"analyzed"` // 完成动量分析的候选数
-	Items       []PotentialStock `json:"items"`
-	Status      string           `json:"status,omitempty"`
-	Schedule    string           `json:"schedule,omitempty"`
-	Error       string           `json:"error,omitempty"`
+	GeneratedAt string              `json:"generated_at"`
+	Universe    int                 `json:"universe"` // 快照池总数
+	Analyzed    int                 `json:"analyzed"` // 完成动量分析的候选数
+	Items       []PotentialStock    `json:"items"`
+	Snapshot    *ScreenSnapshotMeta `json:"snapshot,omitempty"`
+	Status      string              `json:"status,omitempty"`
+	Schedule    string              `json:"schedule,omitempty"`
+	Error       string              `json:"error,omitempty"`
 }
 
 // QualityStockReq 绩优个股筛选请求
@@ -1485,13 +1486,14 @@ type QualityStock struct {
 
 // QualityStockResp 绩优个股筛选响应
 type QualityStockResp struct {
-	GeneratedAt string         `json:"generated_at"`
-	Universe    int            `json:"universe"`
-	Filtered    int            `json:"filtered"` // 通过硬性过滤的数量
-	Items       []QualityStock `json:"items"`
-	Status      string         `json:"status,omitempty"`
-	Schedule    string         `json:"schedule,omitempty"`
-	Error       string         `json:"error,omitempty"`
+	GeneratedAt string              `json:"generated_at"`
+	Universe    int                 `json:"universe"`
+	Filtered    int                 `json:"filtered"` // 通过硬性过滤的数量
+	Items       []QualityStock      `json:"items"`
+	Snapshot    *ScreenSnapshotMeta `json:"snapshot,omitempty"`
+	Status      string              `json:"status,omitempty"`
+	Schedule    string              `json:"schedule,omitempty"`
+	Error       string              `json:"error,omitempty"`
 }
 
 // IndexAnalysisReq 指数分析请求

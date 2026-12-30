@@ -330,6 +330,47 @@ go-backend-core/
 - 需要独立扩缩容（如 AI 服务需要 GPU 节点）
 - 团队分工明确
 
+## CI 一致性检查（路由/Swagger 与集成动作基线）
+
+无需数据库、Redis、RustFS 或任何外部服务，`scripts/ci/consistency` 通过 Go AST 静态枚举：
+
+1. **路由 ↔ Swagger 差异检查**（`routes`）
+   - 从 `cmd/server/main.go` 的 `modules.Register(...)` 解析已接入模块，静态遍历各模块 `RegisterRoutes`（含 `r.Group` 与 `goals/wealth/rebalance/financehealth/observability` 子路由），不执行 `Init`。
+   - 读取 `api/swagger/swagger.yaml` 的 `paths` + HTTP methods 与代码路由（规范化 `:id`/`*wildcard` → `{id}`/`{wildcard}`，`/auth/{provider}/*` 动态 loop 归一化为 `{provider}`，去掉 basePath `/api/v1`）对比。
+   - 当前基线（`scripts/ci/baselines/route-swagger-baseline.json`）：Swagger `472 paths / 665 operations`；代码路由 `539 paths / 776 operations`；允许的历史未注解路由 `67 paths / 111 operations`；Swagger 声明但代码缺失 `0`，方法不匹配 `0`。
+   - 允许项仅包含既有缺口并逐条列出原因：DevelopmentManager V3 PM/任务/风险/发布/基线等路由（57 ops）、`zzz-asset` 基础 CRUD/报表/汇率/图表偏好等路由（41 ops）、`goodser-catalog` 模块路由（11 ops）、`/auth/api-keys/openclaw`（1 op），以及 IA 快照状态路由 `/zzz-ia/screen/snapshot/status`（已加 `@Router` 注释，等待 `swag init` 重新生成后移除基线项）。
+   - `/swagger/*any` 位于调试引擎 `:29092`、不在 `/api/v1` 下，因此不纳入 API 对比；`health` 的 `ping/metrics/info` 等已收录于 Swagger，无需白名单。
+   - 任何未允许的“代码有、Swagger 无”路由、Swagger 有但代码缺失、方法不匹配、基线允许项失效或基线计数漂移都会返回非 0。
+
+2. **集成动作总数基线检查**（`actions`）
+   - 静态统计 `internal/`、`zzz/`、`cmd/` 下非测试代码中所有 `action.Definition{Name: "..."}` 声明（包含内置 `integration.ping` 与各模块 `RegisterActions` 注册动作；Goodser 随 `modules_goodser_enabled: true` 计入）。
+   - 当前基线（`scripts/ci/baselines/integration-actions-baseline.json`）：**145** 个动作，含 `integration.ping`。
+   - 默认严格校验数量与完整动作名称集合；新增、删除或改名（即使总数不变）都会失败并列出差异。
+
+### 本地运行与更新基线
+
+```bash
+# 运行全部一致性检查（CI/verify.sh/Makefile 均调用）
+make consistency
+# 或分开运行
+go run ./scripts/ci/consistency routes
+go run ./scripts/ci/consistency actions
+go run ./scripts/ci/consistency all
+# 机器可读输出
+go run ./scripts/ci/consistency routes --json
+go run ./scripts/ci/consistency actions --json
+
+# 仅在确认变更合法后更新基线（不要自动在 CI 中执行）
+make update-consistency-baseline
+# 或分别更新
+go run ./scripts/ci/consistency routes --update-baseline
+go run ./scripts/ci/consistency actions --update-baseline
+```
+
+- 新增 API 路由应优先补齐 handler 的 Swagger `@Router` 注解并运行 `swag init` / `make swagger` 重新生成 `api/swagger/swagger.yaml`，然后更新路由基线计数；不要只把新缺口加入白名单。
+- 新增/删除集成动作时同步检查 `action.Definition` 名称并更新动作基线，说明变更原因。
+- 检查已接入 `.github/workflows/verify.yml`、`.github/workflows/ci.yml`（`run_checks`）、`scripts/verify.sh` 与 `Makefile`（`make consistency`）。
+
 ## 技术债务管理
 
 - 每次提交前运行 `make lint`

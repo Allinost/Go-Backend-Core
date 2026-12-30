@@ -48,6 +48,12 @@ geo:
   amap_key: ""
   amap_base_url: "https://restapi.amap.com"
 
+# 健康检查调试端点访问控制
+health:
+  # false：/api/v1/health/info 与 /metrics 仅允许无转发头的本机直连；
+  # true：允许内网/公网访问（需配合反代限制，监控按需开启）。
+  expose_debug: false
+
 server:
   name: go-backend-core        # 服务名称，用于日志/监控标识
   version: v0.1.0              # 当前版本号
@@ -57,6 +63,17 @@ server:
   # 对外访问地址（第三方登录回调、远程登录链接）
   # 真实地址放 .env: APP_SERVER_PUBLIC_BASE_URL，仓库内保持为空
   public_base_url: ""
+
+  # 可信反向代理 IP/CIDR（逗号分隔环境变量 APP_SERVER_TRUSTED_PROXIES 覆盖）
+  # 默认空：不信任 X-Forwarded-For / X-Real-IP，ClientIP 直接取 RemoteAddr。
+  # 生产 OpenResty 示例：仅填实际代理/网关地址，如 ["172.18.0.1/32"]。
+  trusted_proxies: []
+
+  cors:
+    # 兼容旧行为：任意来源；生产建议改为明确前端来源（见 docs/deployment.md）
+    allowed_origins: ["*"]
+    allowed_headers: "*"
+    max_age_seconds: 86400
 
   swagger:                     # Swagger UI 配置
     backend_addr: "localhost:29090"   # Swagger Try it out 调用的后端地址，可自行修改
@@ -150,6 +167,17 @@ cache:
   jitter: 10s                           # TTL 随机抖动范围（防雪崩）
   l1_max_size: 10000                    # L1 内存缓存最大条目数
   redis_key: main                       # 使用的 Redis 实例名称
+
+# 行情数据源降级/缓存配置（可省略，以下为内置默认值）
+marketdata:
+  ia_screen:
+    eastmoney_enabled: true                    # Eastmoney 全市场快照源开关
+    providers: ["eastmoney"]                   # 快照数据源优先级；保留未来可插拔 provider
+    cache_file: "data/ia_screen_snapshot.json" # 本地 last-good 快照文件（容器 data 卷持久化）
+    ttl: "10m"                                 # 新鲜缓存 TTL
+    stale_ttl: "72h"                           # 允许 stale 降级使用的最大缓存年龄
+    failure_cooldown: "1m"                     # 上游失败后的重试冷却（防失败风暴）
+    warm_pages: 2                              # 启动预热页数
 
 crypto:
   enabled: true

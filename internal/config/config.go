@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,9 +37,11 @@ type Config struct {
 	Scheduler   SchedulerConfig   `mapstructure:"scheduler"`
 	Crypto      CryptoConfig      `mapstructure:"crypto"`
 	Net         NetConfig         `mapstructure:"net"`
+	MarketData  MarketDataConfig  `mapstructure:"marketdata"`
 	Integration IntegrationConfig `mapstructure:"integration"`
 	Ops         OpsConfig         `mapstructure:"ops"`
 	Geo         GeoConfig         `mapstructure:"geo"`
+	Health      HealthConfig      `mapstructure:"health"`
 	// GoodserEnabled 控制 V3 PG 版 Goodser 业务模块是否注册。
 	// 对应环境变量 APP_MODULES_GOODSER_ENABLED。
 	GoodserEnabled bool `mapstructure:"modules_goodser_enabled"`
@@ -169,6 +172,67 @@ func DefaultScreenBreakerConfig() BreakerConfig {
 	}
 }
 
+// MarketDataConfig 行情数据源相关配置。
+type MarketDataConfig struct {
+	IAScreen IAScreenConfig `mapstructure:"ia_screen"`
+}
+
+// IAScreenConfig IA 全市场筛选快照缓存与降级配置。
+// 全部字段均有内置默认值；生产未配置 marketdata.ia_screen 时保持兼容默认行为。
+type IAScreenConfig struct {
+	EastmoneyEnabled *bool         `mapstructure:"eastmoney_enabled"` // 是否启用 Eastmoney 全市场快照源，默认 true
+	Providers        []string      `mapstructure:"providers"`         // 快照数据源优先级，默认 ["eastmoney"]
+	CacheFile        string        `mapstructure:"cache_file"`        // 本地 last-good 快照文件，默认 data/ia_screen_snapshot.json
+	TTL              time.Duration `mapstructure:"ttl"`               // 新鲜缓存 TTL，默认 10m
+	StaleTTL         time.Duration `mapstructure:"stale_ttl"`         // 允许降级使用的最大缓存年龄，默认 72h
+	FailureCooldown  time.Duration `mapstructure:"failure_cooldown"`  // 上游失败后的重试冷却，默认 1m
+	WarmPages        int           `mapstructure:"warm_pages"`        // 启动预热拉取页数，默认 2
+}
+
+// DefaultIAScreenConfig 返回 IA 快照缓存默认配置。
+func DefaultIAScreenConfig() IAScreenConfig {
+	return IAScreenConfig{
+		Providers:       []string{"eastmoney"},
+		CacheFile:       "data/ia_screen_snapshot.json",
+		TTL:             10 * time.Minute,
+		StaleTTL:        72 * time.Hour,
+		FailureCooldown: time.Minute,
+		WarmPages:       2,
+	}
+}
+
+// WithDefaults 用内置默认值补齐零值字段。
+func (c IAScreenConfig) WithDefaults() IAScreenConfig {
+	def := DefaultIAScreenConfig()
+	if len(c.Providers) == 0 {
+		c.Providers = def.Providers
+	}
+	if c.CacheFile == "" {
+		c.CacheFile = def.CacheFile
+	}
+	if c.TTL <= 0 {
+		c.TTL = def.TTL
+	}
+	if c.StaleTTL <= 0 {
+		c.StaleTTL = def.StaleTTL
+	}
+	if c.FailureCooldown <= 0 {
+		c.FailureCooldown = def.FailureCooldown
+	}
+	if c.WarmPages <= 0 {
+		c.WarmPages = def.WarmPages
+	}
+	return c
+}
+
+// EastmoneyEnabledValue 返回是否启用 Eastmoney 快照源（未配置默认 true）。
+func (c IAScreenConfig) EastmoneyEnabledValue() bool {
+	if c.EastmoneyEnabled == nil {
+		return true
+	}
+	return *c.EastmoneyEnabled
+}
+
 type NetTCPConfig struct {
 	ConnectTimeout time.Duration `mapstructure:"connect_timeout"`
 	ReadTimeout    time.Duration `mapstructure:"read_timeout"`
@@ -182,7 +246,25 @@ type ServerConfig struct {
 	Mode          string `mapstructure:"mode"`            // Gin 运行模式
 	PublicBaseURL string `mapstructure:"public_base_url"` // 对外访问地址，用于第三方登录回调等
 
-	Swagger SwaggerConfig `mapstructure:"swagger"` // Swagger UI 配置
+	// TrustedProxies 可信反向代理 IP/CIDR 列表；为空时不信任任何转发头。
+	// 环境变量 APP_SERVER_TRUSTED_PROXIES 使用逗号分隔（如 "172.18.0.1/32,127.0.0.1/32"）。
+	TrustedProxies []string      `mapstructure:"trusted_proxies"`
+	CORS           CORSConfig    `mapstructure:"cors"`
+	Swagger        SwaggerConfig `mapstructure:"swagger"` // Swagger UI 配置
+}
+
+// CORSConfig CORS 响应配置。AllowedOrigins 为空或包含 "*" 时兼容旧行为（任意来源）。
+type CORSConfig struct {
+	AllowedOrigins []string `mapstructure:"allowed_origins"` // 允许的来源；环境变量 APP_SERVER_CORS_ALLOWED_ORIGINS 逗号分隔
+	AllowedHeaders string   `mapstructure:"allowed_headers"` // Access-Control-Allow-Headers，默认 "*"
+	MaxAgeSeconds  int      `mapstructure:"max_age_seconds"` // 预检缓存秒数，默认 86400
+}
+
+// HealthConfig 健康检查模块配置。
+type HealthConfig struct {
+	// ExposeDebug 是否允许非本机请求访问 /api/v1/health/info 与 /api/v1/health/metrics。
+	// 默认 false：仅允许无转发头的本机直连；生产如需监控请使用内网或显式开启。
+	ExposeDebug bool `mapstructure:"expose_debug"`
 }
 
 type SwaggerConfig struct {
@@ -457,6 +539,38 @@ func applyEnvFallbacks(cfg *Config) {
 	if cfg.Net.ChromeRemoteURL == "" {
 		cfg.Net.ChromeRemoteURL = strings.TrimSpace(os.Getenv("CHROME_REMOTE_URL"))
 	}
+	applyEnvListOverride(&cfg.Server.TrustedProxies, "APP_SERVER_TRUSTED_PROXIES")
+	applyEnvListOverride(&cfg.Server.CORS.AllowedOrigins, "APP_SERVER_CORS_ALLOWED_ORIGINS")
+	if raw, ok := os.LookupEnv("APP_HEALTH_EXPOSE_DEBUG"); ok {
+		if v, err := strconv.ParseBool(strings.TrimSpace(raw)); err == nil {
+			cfg.Health.ExposeDebug = v
+		}
+	}
+}
+
+// applyEnvListOverride 用逗号分隔的环境变量覆盖字符串列表配置。
+// 环境变量存在但为空时显式清空列表；未设置时保留配置文件值。
+func applyEnvListOverride(dst *[]string, key string) {
+	raw, ok := os.LookupEnv(key)
+	if !ok {
+		return
+	}
+	*dst = SplitCommaList(raw)
+}
+
+// SplitCommaList 解析逗号分隔列表，去除空白项并保持顺序。
+func SplitCommaList(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if item := strings.TrimSpace(part); item != "" {
+			out = append(out, item)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func reloadConfig() error {

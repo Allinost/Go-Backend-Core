@@ -17,6 +17,9 @@ go build ./...
 echo "==> go vet"
 go vet ./...
 
+echo "==> API route/Swagger & integration action baseline consistency"
+go run ./scripts/ci/consistency all
+
 echo "==> go test -short"
 go test -short -count=1 ./...
 

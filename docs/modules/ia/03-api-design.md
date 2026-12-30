@@ -135,8 +135,9 @@
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | `/import/transactions` | 券商对账单 CSV 导入（含 `TxTupleExists` 查重） |
-| GET | `/screen/dynamic-potential` | 动态潜力股筛选（全市场快照，TTL 10min） |
-| GET | `/screen/quality-stocks` | 绩优股筛选 |
+| GET | `/screen/dynamic-potential` | 动态潜力股筛选（全市场快照，TTL 10min；响应含 `snapshot` 来源/stale 标记） |
+| GET | `/screen/quality-stocks` | 绩优股筛选（响应含 `snapshot` 来源/stale 标记） |
+| GET | `/screen/snapshot/status` | 全市场快照缓存状态：来源、stale/age、降级原因、冷却与计数（不触发外部请求） |
 
 ---
 

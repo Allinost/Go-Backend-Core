@@ -48,7 +48,17 @@
 - 默认注册 `eastmoney`（priority 10）、`tencent`（20）、`fund`（30）；
 - `Fetch` 按启用状态/优先级遍历并在每个 Provider 独立断路器保护下调用，失败自动 fallback；
 - 支持 `RegisterProvider(p, priority, enabled)`、`SetProviderEnabled`、`SetProviderPriority`、`ProviderHealth`；
-- 新增只读接口：`GET /api/v1/zzz-ia/quotes/providers` 返回行情 Provider 健康快照。
+- 新增只读接口：`GET /api/v1/zzz-ia/quotes/providers` 返回行情 Provider 健康快照；
+- 个股行情（持仓/自选/关注代码刷新、K 线）东财失败自动回退腾讯（沪深/ETF/港/美实时，腾讯独立客户端与断路器，不受东财熔断影响）。
+
+### 1.3 全市场筛选快照降级（IA）
+
+- 腾讯提供按代码批量实时行情/K 线，但无可直接替代的全市场筛选列表接口；不新增密钥或抓取未授权数据。全市场筛选保留可插拔 `quote.ScreenProvider` 接口（当前 `eastmoney`），由 `zzz/ia/screen_snapshot_cache.go` 提供独立降级路径：
+  - 内存 last-good + 本地文件 `data/ia_screen_snapshot.json`（`data` 卷持久化，无需 PG 迁移），成功刷新原子写入；
+  - Eastmoney 失败时在 `stale_ttl` 内返回 last-good 并标记 `stale/degraded/fallback_reason`；从未成功或过期返回 `degraded_empty`，启动预热不阻塞、不刷 Error；
+  - 失败冷却（默认 1m）+ 串行刷新防并发风暴；移除同一 Eastmoney 主机的单股 fallback 放大请求；
+  - 配置 `marketdata.ia_screen`（`eastmoney_enabled/providers/cache_file/ttl/stale_ttl/failure_cooldown/warm_pages`，均有默认值，生产无需新 env）；
+  - 结构化日志字段 `provider/source/stale/age/fallback_reason`；状态接口 `GET /api/v1/zzz-ia/screen/snapshot/status`（含计数），筛选响应内嵌 `snapshot` 元数据。
 
 ---
 
