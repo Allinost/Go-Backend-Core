@@ -84,9 +84,16 @@
 - 导出时若服务端配置了 `crypto.master_key_hex`（32 字节、64 个十六进制字符，与字段加密主密钥同源），自动为 manifest 写入 `signature_alg`（当前固定 `hmac-sha256`）与 `signature`（64 位十六进制）。
 - 签名密钥派生：`HMAC-SHA256(masterKey, "backup-export/manifest-signing/v1")` 做域分离，避免与 AES-GCM 字段加密直接复用密钥；密钥仅驻留服务内存，不写入 manifest、日志或任务报告。
 - 规范化负载：将 manifest 副本的 `signature`、`signature_alg` 清空后按结构体字段稳定顺序 `json.Marshal`，覆盖 `schema_version/format/created_at/created_by/db_type/migration_version/modules/module_summaries/tables/total_tables/total_rows/archive_size/archive_sha256/data_key/encrypted/encryption_salt` 等全部字段；HMAC 结果以十六进制写入 `signature`。
+- 旧密钥轮换验签：复用既有 `crypto.old_keys`（`map[int]string`，键为旧密钥版本号，值为 32 字节、64 个十六进制字符的旧主密钥，与字段加密共用旧密钥配置），每个旧密钥按同一 label `backup-export/manifest-signing/v1` 派生出旧签名密钥。新导出始终只用当前 `crypto.master_key_hex` 签名（manifest 不新增密钥版本字段）；dry-run 验签先尝试当前密钥，不匹配时按版本号升序依次尝试 `old_keys` 派生的旧密钥，全部使用常量时间比较（`hmac.Equal`），任一匹配即通过且 `signature_verified=true`，全部不匹配返回 `ErrManifestInvalid`（签名校验失败）。
+- `old_keys` 校验：任一旧密钥为空、非法 hex 或长度不是 32 字节时，模块初始化返回明确错误并包含版本号（如 `crypto.old_keys[3]`），错误信息不输出密钥明文；`crypto.master_key_hex` 为空但 `old_keys` 非空时同样初始化报错（要求同时配置当前主密钥，避免无当前密钥却用旧密钥验签的歧义配置），不会将旧密钥用于验签。
 - 未配置 `crypto.master_key_hex` 时不签名（`signature`/`signature_alg` 省略），模块初始化记录告警；dry-run 跳过签名校验并记录日志，报告 `signature_verified=false`，旧无签名 manifest 可继续演练。
 - 配置密钥后的 dry-run 强制验签：签名缺失、算法不支持（`signature_alg` 为空视为默认 `hmac-sha256`）、签名格式非法或 HMAC 不匹配（任一关键字段被篡改）均返回 `ErrManifestInvalid` 并记录 failed 任务；已签名 manifest 在未配置密钥的服务端同样拒绝（无法验签）。
 - 兼容性策略：升级后若立即配置 `crypto.master_key_hex`，历史无签名 manifest 将无法通过 dry-run；需重新导出生成签名 manifest，或由持有密钥的离线流程补签后再演练。未配置密钥期间新旧 manifest 均可校验（旧备份不签名）。
+- 主密钥轮换步骤：
+  1. 将旧主密钥写入 `config.yaml` 的 `crypto.old_keys`（例如 `old_keys: { 1: "<旧主密钥hex>" }`），新主密钥写入 `crypto.master_key_hex`（部署环境通常由 `APP_CRYPTO_MASTER_KEY_HEX` 注入）。
+  2. 重新加载/重启服务后，历史旧密钥签名 manifest 可正常 dry-run 且 `signature_verified=true`；此后新导出均使用新主密钥签名。
+  3. 确认不再需要演练旧签名 manifest 后，从 `crypto.old_keys` 移除旧密钥并重新加载/重启，即完成轮换。
+  - 配置说明：当前配置加载未内置 `APP_CRYPTO_OLD_KEYS_*` 到 `map[int]string` 的环境变量自动解析；如部署环境使用 `APP_CRYPTO_OLD_KEYS_<版本>` 等约定，需由部署/配置模板渲染为 `config.yaml` 中的 `crypto.old_keys` 映射后再加载。
 
 ### 2.3 恢复 dry-run 校验项
 
@@ -104,7 +111,7 @@
 ### 2.4 当前限制
 
 - 加密备份采用口令派生密钥，密码丢失后无法恢复；最低 8 字符，推荐使用长随机口令并纳入密钥管理；尚未实现服务端托管密钥轮换。
-- manifest 签名密钥复用 `crypto.master_key_hex` 派生；未实现签名密钥独立配置或多密钥验签（`old_keys` 轮换期间旧密钥签名暂不支持），主密钥轮换后历史已签名 manifest 需重新导出。
+- manifest 签名密钥复用 `crypto.master_key_hex` 派生，暂未提供独立于字段加密的备份签名密钥配置；主密钥轮换期间可将旧密钥放入 `crypto.old_keys` 继续验签历史 manifest（新导出始终用当前密钥签名），轮换完成且无旧 manifest 后可移除 `old_keys`。
 - 任务重启恢复（pending 任务在进程重启后继续执行）时内存密码不会保留，届时需重新创建加密导出任务；当前导出为全量 JSON 快照，增量备份/定时恢复演练仍待后续迭代。
 - dry-run 不与维护模式强制联动；生产恢复演练前仍需按运维手册进入维护/备份窗口，并使用 `scripts/pg-restore-drill.sh` 做目标临时库演练。
 
@@ -165,4 +172,10 @@
 - 新增 `ExportManifest.signature_alg`/`signature`（`hmac-sha256`，HMAC-SHA256），导出时由服务端 `crypto.master_key_hex` 派生密钥自动签名；dry-run 在解析 manifest 后优先验签，再执行既有 `data_key`/模块汇总/归档校验和/表数据校验。
 - dry-run 报告新增 `signature_verified` 字段；旧无签名 manifest 在未配置密钥时兼容通过（模块初始化与 dry-run 记录告警日志），配置密钥后缺失/错误/篡改签名均返回 `ErrManifestInvalid`。
 - 新增单测（`manifest_signature_test.go`）：合法签名导出与 dry-run 通过；篡改 `total_rows`/`data_key`/表 `sha256`/表 `columns`/模块汇总 `sha256`/`created_by`/签名本身/算法均验签失败；缺失签名与旧无签名 manifest 兼容策略；主密钥格式校验。
-- 需服务器事项：生产 `.env` 确认已注入 `APP_CRYPTO_MASTER_KEY_HEX`（32 字节十六进制）；启用后历史无签名备份无法直接 dry-run，需重新导出；后续可选支持独立备份签名密钥与多密钥轮换验签。
+- 需服务器事项：生产 `.env` 确认已注入 `APP_CRYPTO_MASTER_KEY_HEX`（32 字节十六进制）；启用后历史无签名备份无法直接 dry-run，需重新导出；主密钥轮换时按上文步骤把旧密钥临时放入 `crypto.old_keys` 以支持历史已签名 manifest 验签。
+
+## 2026-12-30 manifest 签名多密钥轮换验签
+
+- dry-run 验签在尝试当前 `crypto.master_key_hex` 派生密钥后，依次尝试 `crypto.old_keys` 各旧主密钥按同一域分离 label 派生的旧签名密钥，任一匹配即通过（`signature_verified=true`），全部不匹配仍返回 `ErrManifestInvalid`；比较使用 `hmac.Equal`。
+- 新导出仍只用当前主密钥签名且 manifest 不写入密钥版本；`old_keys` 非法 hex/长度/空值初始化报错（含版本号、不含密钥明文），当前主密钥为空但 `old_keys` 非空时初始化报错。
+- 新增单测（`manifest_signature_rotation_test.go`）：旧密钥签名→新 current + old_keys 验签通过；未配置 old_keys 拒绝；篡改后新旧密钥均拒绝；新导出仅当前密钥签名；old_keys 非法格式/空值报错且不泄漏明文；`current 为空 + old_keys` 初始化拒绝及不使用旧密钥验签；原有备份包测试保持通过。

@@ -51,14 +51,19 @@ func (m *Module) Init(cfg *config.Config) error {
 	adapter := svcMigrate.NewPostgresAdapter(pg.Pool)
 	m.svc = NewService(adapter, store, NewPostgresJobStore(pg.SQLDB))
 	masterKeyHex := ""
+	var oldMasterKeys map[int]string
 	if cfg != nil {
 		masterKeyHex = cfg.Crypto.MasterKeyHex
+		oldMasterKeys = cfg.Crypto.OldKeys
 	}
-	if err := m.svc.SetManifestSigningKeyHex(masterKeyHex); err != nil {
+	if err := m.svc.SetManifestSigningKeys(masterKeyHex, oldMasterKeys); err != nil {
 		return fmt.Errorf("backup: 初始化 manifest 签名密钥失败: %w", err)
 	}
 	if strings.TrimSpace(masterKeyHex) == "" {
 		logger.Warn().Msg("backup: 未配置 crypto.master_key_hex，manifest 将不签名且无法校验已签名备份")
+	} else if len(oldMasterKeys) > 0 {
+		logger.Info().Int("old_key_count", len(oldMasterKeys)).
+			Msg("backup: 已启用 manifest HMAC-SHA256 完整性签名（当前密钥签名，支持旧密钥验签）")
 	} else {
 		logger.Info().Msg("backup: 已启用 manifest HMAC-SHA256 完整性签名")
 	}

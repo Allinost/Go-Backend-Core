@@ -24,12 +24,18 @@ func deriveManifestSigningKey(masterKeyHex string) ([]byte, error) {
 	if raw == "" {
 		return nil, nil
 	}
-	masterKey, err := hex.DecodeString(raw)
+	return deriveManifestSigningKeyValue("crypto.master_key_hex", raw)
+}
+
+// deriveManifestSigningKeyValue 按同一域分离 label 从指定主密钥派生 manifest 签名密钥。
+// 错误信息只包含配置字段名（旧密钥含版本号），不输出密钥内容。
+func deriveManifestSigningKeyValue(field, rawHex string) ([]byte, error) {
+	masterKey, err := hex.DecodeString(rawHex)
 	if err != nil {
-		return nil, fmt.Errorf("crypto.master_key_hex 不是合法十六进制: %w", err)
+		return nil, fmt.Errorf("%s 不是合法十六进制", field)
 	}
 	if len(masterKey) != 32 {
-		return nil, fmt.Errorf("crypto.master_key_hex 必须为 32 字节（64 个十六进制字符），实际 %d 字节", len(masterKey))
+		return nil, fmt.Errorf("%s 必须为 32 字节（64 个十六进制字符），实际 %d 字节", field, len(masterKey))
 	}
 	mac := hmac.New(sha256.New, masterKey)
 	mac.Write([]byte(manifestSigningKeyLabel))
@@ -73,11 +79,17 @@ func signManifest(signingKey []byte, manifest *ExportManifest) error {
 	return nil
 }
 
-// verifyManifest 校验 manifest 完整性签名。
+// verifyManifest 校验 manifest 完整性签名（仅使用当前签名密钥）。
 // 兼容策略：
 //   - 服务端未配置签名密钥：接受旧的无签名 manifest；已签名 manifest 因无法验签而拒绝。
 //   - 服务端已配置签名密钥：manifest 必须带合法签名，缺失、算法不支持或签名不匹配均拒绝。
 func verifyManifest(signingKey []byte, manifest *ExportManifest) (verified bool, err error) {
+	return verifyManifestWithKeys(signingKey, nil, manifest)
+}
+
+// verifyManifestWithKeys 依次尝试当前签名密钥与旧密钥（crypto.old_keys 派生）校验 manifest。
+// 任一密钥匹配即通过；全部不匹配返回签名校验失败错误。旧密钥仅用于验签，不用于新导出签名。
+func verifyManifestWithKeys(signingKey []byte, oldSigningKeys [][]byte, manifest *ExportManifest) (verified bool, err error) {
 	if manifest == nil {
 		return false, fmt.Errorf("manifest 为空")
 	}
@@ -96,20 +108,29 @@ func verifyManifest(signingKey []byte, manifest *ExportManifest) (verified bool,
 	if alg != "" && !strings.EqualFold(alg, ManifestSignatureAlgHMACSHA256) {
 		return false, fmt.Errorf("不支持的 manifest 签名算法 %s", alg)
 	}
-	expectedHex, err := computeManifestSignature(signingKey, manifest)
-	if err != nil {
-		return false, fmt.Errorf("计算 manifest 签名失败: %w", err)
-	}
-	expected, err := hex.DecodeString(expectedHex)
-	if err != nil {
-		return false, fmt.Errorf("计算 manifest 签名失败: %w", err)
-	}
 	actual, err := hex.DecodeString(signature)
 	if err != nil || len(actual) != sha256.Size {
 		return false, fmt.Errorf("manifest 签名格式非法")
 	}
-	if !hmac.Equal(actual, expected) {
-		return false, fmt.Errorf("manifest 签名校验失败（内容可能被篡改）")
+	candidates := make([][]byte, 0, 1+len(oldSigningKeys))
+	candidates = append(candidates, signingKey)
+	for _, oldKey := range oldSigningKeys {
+		if len(oldKey) > 0 {
+			candidates = append(candidates, oldKey)
+		}
 	}
-	return true, nil
+	for _, candidate := range candidates {
+		expectedHex, err := computeManifestSignature(candidate, manifest)
+		if err != nil {
+			return false, fmt.Errorf("计算 manifest 签名失败: %w", err)
+		}
+		expected, err := hex.DecodeString(expectedHex)
+		if err != nil {
+			return false, fmt.Errorf("计算 manifest 签名失败: %w", err)
+		}
+		if hmac.Equal(actual, expected) {
+			return true, nil
+		}
+	}
+	return false, fmt.Errorf("manifest 签名校验失败（内容可能被篡改）")
 }

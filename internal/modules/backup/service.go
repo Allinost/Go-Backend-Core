@@ -39,25 +39,56 @@ const (
 )
 
 type Service struct {
-	adapter    svcMigrate.DBAdapter
-	store      storage.Storage
-	jobs       JobStore
-	signingKey []byte   // manifest HMAC-SHA256 签名密钥（由服务端主密钥派生，仅内存）
-	passwords  sync.Map // jobID(int64) -> 本次异步导出的加密密码（仅内存，不落库）
+	adapter        svcMigrate.DBAdapter
+	store          storage.Storage
+	jobs           JobStore
+	signingKey     []byte   // manifest HMAC-SHA256 当前签名密钥（由服务端主密钥派生，仅内存）
+	oldSigningKeys [][]byte // manifest 旧验签密钥（由 crypto.old_keys 派生，仅用于验签，仅内存）
+	passwords      sync.Map // jobID(int64) -> 本次异步导出的加密密码（仅内存，不落库）
 }
 
 func NewService(adapter svcMigrate.DBAdapter, store storage.Storage, jobs JobStore) *Service {
 	return &Service{adapter: adapter, store: store, jobs: jobs}
 }
 
-// SetManifestSigningKeyHex 配置 manifest 完整性签名密钥（源自 crypto.master_key_hex）。
-// 空字符串表示不签名（兼容旧备份）；仅保存派生后的密钥，不记录密钥内容。
+// SetManifestSigningKeyHex 配置 manifest 完整性当前签名密钥（源自 crypto.master_key_hex），
+// 并清空旧验签密钥。空字符串表示不签名（兼容旧备份）；仅保存派生后的密钥，不记录密钥内容。
 func (s *Service) SetManifestSigningKeyHex(masterKeyHex string) error {
-	key, err := deriveManifestSigningKey(masterKeyHex)
+	return s.SetManifestSigningKeys(masterKeyHex, nil)
+}
+
+// SetManifestSigningKeys 配置 manifest 当前签名密钥与旧验签密钥（源自 crypto.master_key_hex / crypto.old_keys）。
+// 新导出仅使用当前密钥签名；dry-run 验签依次尝试当前密钥与各旧密钥。
+// 当前主密钥为空时不允许配置 old_keys，避免无当前密钥却使用旧密钥验签的歧义配置。
+// 仅保存派生后的密钥，不记录密钥内容；全部校验通过后才原子替换内存中的密钥。
+func (s *Service) SetManifestSigningKeys(masterKeyHex string, oldMasterKeys map[int]string) error {
+	if strings.TrimSpace(masterKeyHex) == "" && len(oldMasterKeys) > 0 {
+		return fmt.Errorf("crypto.old_keys 已配置 %d 个旧密钥，但 crypto.master_key_hex 为空；请配置当前主密钥或清空 old_keys", len(oldMasterKeys))
+	}
+	currentKey, err := deriveManifestSigningKey(masterKeyHex)
 	if err != nil {
 		return err
 	}
-	s.signingKey = key
+	versions := make([]int, 0, len(oldMasterKeys))
+	for version := range oldMasterKeys {
+		versions = append(versions, version)
+	}
+	sort.Ints(versions)
+	oldKeys := make([][]byte, 0, len(versions))
+	for _, version := range versions {
+		rawKey := strings.TrimSpace(oldMasterKeys[version])
+		field := fmt.Sprintf("crypto.old_keys[%d]", version)
+		if rawKey == "" {
+			return fmt.Errorf("%s 不能为空", field)
+		}
+		key, err := deriveManifestSigningKeyValue(field, rawKey)
+		if err != nil {
+			return err
+		}
+		oldKeys = append(oldKeys, key)
+	}
+	s.signingKey = currentKey
+	s.oldSigningKeys = oldKeys
 	return nil
 }
 
@@ -728,7 +759,7 @@ func (s *Service) dryRun(ctx context.Context, manifestKey, password string) (*Re
 	if manifest.SchemaVersion != ManifestSchemaVersion {
 		return nil, nil, fmt.Errorf("%w: 不支持的 manifest 版本 %s", ErrManifestInvalid, manifest.SchemaVersion)
 	}
-	signatureVerified, err := verifyManifest(s.signingKey, &manifest)
+	signatureVerified, err := verifyManifestWithKeys(s.signingKey, s.oldSigningKeys, &manifest)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %v", ErrManifestInvalid, err)
 	}

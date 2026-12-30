@@ -86,22 +86,33 @@ type WebhookConfigMasked struct {
 	AuthValue   string `json:"auth_value"`
 }
 
-// Mask 对敏感字段进行脱敏处理，返回 Masked 视图
+// maskSecret 对密钥/令牌做保留首尾的脱敏展示。
+func maskSecret(v string) string {
+	if len(v) > 6 {
+		return v[:3] + "***" + v[len(v)-3:]
+	}
+	if v != "" {
+		return "***"
+	}
+	return ""
+}
+
+// Mask 对敏感字段进行脱敏处理，返回 Masked 视图。
+// 同时写入内嵌配置与显式遮蔽字段，避免 JSON 序列化因同名字段选择而返回空值。
 func (c *WebhookConfig) Mask() *WebhookConfigMasked {
 	m := &WebhookConfigMasked{WebhookConfig: *c}
-	if len(m.SigningKey) > 6 {
-		m.SigningKey = m.SigningKey[:3] + "***" + m.SigningKey[len(m.SigningKey)-3:]
-	} else if m.SigningKey != "" {
-		m.SigningKey = "***"
+	signingKey := maskSecret(c.SigningKey)
+	accessToken := maskSecret(c.AccessToken)
+	authValue := ""
+	if c.AuthValue != "" {
+		authValue = "***"
 	}
-	if len(m.AccessToken) > 6 {
-		m.AccessToken = m.AccessToken[:3] + "***" + m.AccessToken[len(m.AccessToken)-3:]
-	} else if m.AccessToken != "" {
-		m.AccessToken = "***"
-	}
-	if m.AuthValue != "" {
-		m.AuthValue = "***"
-	}
+	m.WebhookConfig.SigningKey = signingKey
+	m.WebhookConfig.AccessToken = accessToken
+	m.WebhookConfig.AuthValue = authValue
+	m.SigningKey = signingKey
+	m.AccessToken = accessToken
+	m.AuthValue = authValue
 	return m
 }
 

@@ -48,8 +48,17 @@ pg_restore \
   "$file"
 
 echo "[pg-restore-drill] verify"
+schema="${PGSCHEMA:-}"
+if [[ -z "$schema" ]]; then
+  schema="$(psql --host="$PGHOST" --port="$PGPORT" --username="$PGUSER" --dbname="$drill_db" \
+    -Atqc "SELECT table_schema FROM information_schema.tables WHERE table_name = 'users' ORDER BY CASE WHEN table_schema = 'public' THEN 0 ELSE 1 END, table_schema LIMIT 1")"
+  if [[ -z "$schema" ]]; then
+    schema="public"
+  fi
+fi
+echo "[pg-restore-drill] verify schema=$schema"
 psql --host="$PGHOST" --port="$PGPORT" --username="$PGUSER" --dbname="$drill_db" \
-  -v ON_ERROR_STOP=1 -v schema="${PGSCHEMA:-gobackendcore}" <<'SQL'
+  -v ON_ERROR_STOP=1 -v schema="$schema" <<'SQL'
 SET search_path TO :"schema", public;
 SELECT current_database() AS database,
        current_schema() AS schema,
