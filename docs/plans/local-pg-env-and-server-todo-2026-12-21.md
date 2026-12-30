@@ -134,24 +134,27 @@ pm run build 通过（前端本轮无改动）。
 ## 8. 2026-12-30 生产部署与收口记录
 
 ### 8.1 部署与备份
-- 生产后端：`df1f418`（2026-12-30 01:21 UTC 部署）→ `83aa9f0`（2026-12-30 02:04 UTC 部署：备份 manifest 签名多密钥轮换 + Webhook 脱敏修复 + `pg-restore-drill.sh` schema 自动探测）；`83aa9f0` 二进制 SHA256 `6d22204cb2af697d2b7a421639f5708c64b6033282b8d8492b20d6258e955d66`，旧二进制备份 `server.bak-83aa9f0-20261230020420`；容器 `go-backend-core` healthy，health ok，23 模块，迁移 50/50。
-- 生产部署前冷备份：`/backup/pre-83aa9f0-20261230020406.dump`，大小 1,469,624 bytes，SHA256 `500a3bb35fdd3f2fe0ee529c6065cb2e89a3ddbcf0744a66f33fd2d4b30d65d5`；本地副本 `backups/prod/pre-83aa9f0-20261230020406.dump` 及 `.sha256`。
-- 之前 12-22 部署冷备份：`pre-dec22-deploy-20261230012044.dump`，SHA256 `b6a7d176fbd70740bfe8be7997218da75e6e3cda3055dfcf1879f338fb415262`；已用于 2026-12-30 真实恢复演练（临时库恢复 778ms/179 表/迁移 50，drop 后无残留）。
+- 生产后端：`df1f418`（2026-12-30 01:21 UTC 部署）→ `83aa9f0`（2026-12-30 02:04 UTC：备份 manifest 签名多密钥轮换 + Webhook 脱敏修复 + `pg-restore-drill.sh` schema 自动探测）→ `f03a42c`（2026-12-30 02:55 UTC：TrustedProxies/CORS/health 收敛/安全头 + IA Eastmoney 快照降级 + CI 一致性检查）；`f03a42c` 二进制 SHA256 `98da26abad6a41ccc57ec672da9fd1995791715d00c8cb038f9fd6f326395b1d`，旧二进制备份 `server.bak-f03a42c-20261230025500`、配置备份 `config.yaml.bak-f03a42c-20261230025500`；容器 `go-backend-core` healthy，health ok，23 模块，迁移 50/50。
+- `f03a42c` 生产配置：`server.trusted_proxies: ["172.18.0.1/32"]`、CORS 允许来源 `https://go.hailong.site:8408`/`https://gc.hailong.site:8408`（含无端口形式）、`health.expose_debug: true`（配合 OpenResty 对 `/health/info|metrics` 公网 deny、内网白名单）。
+- 生产部署前冷备份：`/backup/pre-f03a42c-20261230023121.dump`，大小 1,485,322 bytes，SHA256 `f4e24a687de13df49fe987053b1f1ebadc7c2f2b17ccf086a440cbbf8e8b99fd`；本地副本 `backups/prod/pre-f03a42c-20261230023121.dump` 及 `.sha256`。
+- 此前部署前冷备份：`/backup/pre-83aa9f0-20261230020406.dump`，SHA256 `500a3bb35fdd3f2fe0ee529c6065cb2e89a3ddbcf0744a66f33fd2d4b30d65d5`；`pre-dec22-deploy-20261230012044.dump`，SHA256 `b6a7d176fbd70740bfe8be7997218da75e6e3cda3055dfcf1879f338fb415262`（已用于真实恢复演练：临时库恢复 778ms/179 表/迁移 50，drop 后无残留）。
 
 ### 8.2 验收摘要
 - 生产 UI 回归 9 例（admin/viewer × 390/1366/3840）通过，控制台错误 0、HTTP 4xx/5xx 0、横向溢出 0。
 - 作用域 API Key / MCP / Backup 权限 / Goodser 路径覆盖与事务 42 项通过；临时用户/Key/业务数据清理为 0。
 - Login3rd 远程登录 WebSocket 经 Nginx→后端→chrome-browser 通过（wss open，13 秒内 6 条 screenshot；临时 UATPROD 账号清理 0）。
 - Backup signed export/dry-run（job 7/8）通过：`ok/checksum_verified/signature_verified/migration_compatible=true`，无 warnings/issues，产物已清理删除。
-- GEO 生产只读验收：provider=osm，行政区划/地理编码/逆地理/POI/距离/路线/导航链接通过；PM GEO-01..06 done，GEO-07 因 `tile-server` 缺失保持 blocked，RQM-0014 planned→developing。
+- GEO 生产验收：provider=osm，行政区划/地理编码/逆地理/POI/距离/路线/导航链接通过；`tile-server` 容器已部署（`overv/openstreetmap-tile-server:2.3.0`，1panel-network，`tile-server` DNS）并复用河北 extract `region.osm.pbf` 与 `map_tile-db` 卷；`/geo/tile-status` ready=true、瓦片返回 200/image/png（河北/北京真实瓦片可渲染）；PM GEO-01..07 全部 done（7/7）、RQM-0014 done。
+- 公网安全加固：OpenResty 站点/代理/主配置已备份（`.bak-20261230-102300` / `.bak-20261230025542`），补齐 HSTS/XCTO/XFO/Referrer-Policy/Permissions-Policy/CSP（后端与反代同名头已用 `proxy_hide_header` 去重），启用 `/api` 300r/m burst120 + 并发 20，XFF 固定 `$remote_addr`，公网 `/health/info|metrics` deny/内网白名单，删除错误 Alt-Svc，body 64m/128m；后端 `f03a42c` 配置 TrustedProxies 与 CORS 白名单并验证 XFF 伪造无效（client_ip 为真实来源）。`nginx -t`/reload 通过。
+- Eastmoney 快照降级：新增 last-good 缓存/文件 `data/ia_screen_snapshot.json`、stale/cooldown/degraded_empty、`/zzz-ia/screen/snapshot/status` 与可插拔 `ScreenProvider`，Eastmoney 失败不再风暴式重试，Tencent 个股 fallback 保持；生产启动日志单次 warn（degraded_empty），接口返回 200。
+- CI 一致性检查：`scripts/ci/consistency` + 基线（Swagger 472/665，路由 539/776，允许历史缺口 111，未允许 0；集成动作 145 含 `integration.ping`），接入 `verify.yml`/`ci.yml`/`scripts/verify.sh`/`Makefile`，`docs/development-plan.md` 已说明。
 - Webhook 生产验收：飞书/钉钉签名、自定义头/Bearer、失败后去重释放重试、去重窗口命中与投递日志、配置脱敏通过；临时配置/日志清理为 0。
-- 生产 PM：里程碑 6（V3.0）`done 55 / doing 2 / todo 4`（90.16%）；P8-01/P8-02/P9-01 done，P9-02 doing（7 天观察至 2027-01-06），P0-01 doing（V2 MySQL 物理快照待确认），P8-06/P9-04/P9-05/P9-03 保留 todo 并记录证据/整改缺口。
+- 生产 PM：里程碑 6（V3.0）`done 56 / doing 3 / todo 2`（91.80%）；P8-01/P8-02/P8-06/P9-01 done，P0-01/P9-02/P9-05 doing（P9-02 7 天观察至 2027-01-06；P9-05 仅余宿主机端口暴露），P9-03/P9-04 todo；里程碑 4（GEO）7/7 done。
 
 ### 8.3 剩余事项
-- V3-P8-06 / V3-P9-05 公网加固：补齐 HTTPS 安全头（HSTS/X-Frame-Options/X-Content-Type-Options/Referrer-Policy/CSP），启用反代 `limit_req/limit_conn`，收敛 Gin TrustedProxies，确认/收敛宿主机 0.0.0.0 暴露端口（pgvector 58432、chrome-browser 58300 及历史管理服务），限制 `/health/info`、`/health/metrics` 匿名暴露，修正 Alt-Svc 端口与 64MB/50m 上限不一致，评估 CORS `*`。
+- V3-P9-05 剩余：宿主机 `pgvector` 58432、`chrome-browser` 58300 及历史管理服务（PGAdmin/DBeaver/CodeServer/OpenClaw/Bitwarden 等）0.0.0.0 暴露面需防火墙或改绑 `127.0.0.1` 收敛后复评审。
 - 生产每日定时冷备份 cron、失败告警与 14 天清理验证待 ops 配置；历史手动 dump 缺少 `.dump.sha256` sidecar。
 - V3-P0-01 需运维确认 V2 MySQL 物理快照位置/时间/保留策略；V3-P9-02 7 天观察/回滚演练、V3-P9-03 release notes/tag、V3-P9-04 V3.1+ 需求登记待后续。
-- GEO-07 待部署 `tile-server` 并完成 OSM tile 数据导入；`/geo/tile-status` ready=true 后复验。
-- Eastmoney 上游阻断（TLS 正常但 `/api/qt/*` 连接被关闭/EOF），非代码缺陷；股票实时行情由 Tencent fallback，需补非 Eastmoney 的全市场筛选快照源或降级缓存。
-- [x] CI 路由/Swagger 差异检查与动作总数基线检查已补齐（`scripts/ci/consistency`，基线 `scripts/ci/baselines/`，接入 `verify.yml`/`ci.yml`/`scripts/verify.sh`/`Makefile`，详见 `docs/development-plan.md`）。
+- GEO-07 后续增强（非阻塞）：当前 tile 底图为河北 extract（覆盖河北/北京，范围外/z0 为纯背景色），carto ocean/南极/低缩放国家边界为占位；全国/全球覆盖需替换 PBF 重新导入并下载标准 external 数据。
+- Eastmoney 上游仍阻断（TLS 正常但 `/api/qt/*` 连接关闭/EOF）；当前已有 last-good 缓存/降级与 Tencent 个股 fallback，后续如需完整全市场筛选需接入非 Eastmoney 的合规快照源。
 - 备份密钥多密钥轮换已实现（`crypto.old_keys` 旧密钥仅用于 dry-run 验签，新导出仍用当前 `crypto.master_key_hex` 签名）；当前生产未配置 `old_keys`，本轮未执行真实主密钥轮换。

@@ -59,6 +59,8 @@ APP_GEO_OSM_TIMEOUT_SECONDS=15
 ```
 
 > 自部署 OSM 仅内网访问；Nominatim/Overpass 必须带可识别 User-Agent。OSRM 数据集只覆盖导入的 extract 区域，区域外坐标会吸附到最近道路。
+>
+> 生产 2026-12-30：`tile-server`（`overv/openstreetmap-tile-server:2.3.0`，容器名/DNS `tile-server`，`1panel-network`）已启动并验证 `/geo/tile-status` ready=true、瓦片返回 `image/png`。当前挂载 `region.osm.pbf`（河北 extract）与 `map_tile-db` 卷，覆盖河北/北京区域；范围外及 z0 为背景色，carto ocean/南极/低缩放边界为占位。容器限制 2 CPU / 4GiB 内存 / 512MiB shm，`restart=unless-stopped`；未创建 `planet-import-complete`，不参与增量更新。后续如需全国/全球底图需替换 PBF 重新导入。
 
 ---
 
