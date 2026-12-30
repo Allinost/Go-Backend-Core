@@ -32,7 +32,7 @@ $BACKUP_DIR/GoBackendCoreDatabase-YYYYmmdd-HHMMSS.dump
 $BACKUP_DIR/...dump.sha256
 ```
 
-建议 cron：
+建议 cron（生产仍需 ops 确认部署并验证每日执行/失败告警/14 天清理）：
 
 ```cron
 15 3 * * * cd /opt/go-backend-core && . ./.env && ./scripts/pg-backup.sh >> logs/pg-backup.log 2>&1
@@ -47,8 +47,9 @@ CONFIRM_RESTORE_DRILL=YES ./scripts/pg-restore-drill.sh /data/backups/postgres/x
 ```
 
 - 自动创建 `${PGDATABASE}_drill_<ts>` 临时库
-- 校验 sha256（存在时）
+- 校验 sha256（存在 `.dump.sha256` sidecar 时；`pg-backup.sh` 会自动生成）
 - 执行 `pg_restore`
+- 校验 schema：默认自动探测含 `users` 表的 schema（生产为 `public`），也可用 `PGSCHEMA` 显式指定
 - 检查表数量、`_migrations` 版本、`users` 行数
 - 默认自动 `dropdb`；设置 `PGDRILL_KEEP=YES` 可保留临时库排查
 

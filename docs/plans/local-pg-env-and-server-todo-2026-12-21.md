@@ -64,23 +64,23 @@ go test ./internal/testutil -count=1 -v
 ## 3. 仍需生产环境/服务器的事项（本地无法替代，按优先级）
 
 ### 3.1 部署与迁移（先做）
-- [ ] 部署后端最新 `feature-V3`（截至记录为 `785da99`，含 `2405af5`/`2f52ea7`/`9111feb`/`fb8e099`/`d456ca9` 等提交）与前端最新 `feature-V3`（`01edbe4`）。
-- [ ] 生产/开发服务器应用迁移 `048_wellness.sql`、`049_finance_health_dismissal_scope.sql`、`050_remove_legacy_goodser_jd_config.sql`，核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本。
-- [ ] 确认生产 `APP_CRYPTO_MASTER_KEY_HEX` 已注入（Backup manifest 签名/加密依赖）；启用后历史无签名 manifest 需重新导出或离线补签。
-- [ ] 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 与本轮本地进度/缺陷修复记录（WFO-BE-116..148），补写状态与日志。
+- [x] 部署后端最新 `feature-V3`（2026-12-30：`df1f418`，后续签名密钥轮换/Webhook 脱敏修复 `83aa9f0`）与前端最新 `feature-V3`（`7016346`）。
+- [x] 生产/开发服务器应用迁移 `048_wellness.sql`、`049_finance_health_dismissal_scope.sql`、`050_remove_legacy_goodser_jd_config.sql`，核对 `/api/v1/migrate/schema/migrations` 与 `_migrations` 版本（生产 50/50、pending=0）。
+- [x] 确认生产 `APP_CRYPTO_MASTER_KEY_HEX` 已注入（Backup manifest 签名/加密依赖）；启用后历史无签名 manifest 需重新导出或离线补签。
+- [x] 同步生产 PM：`RQM-0015..0019`、`RET-14..18` 与本轮本地进度/缺陷修复记录（WFO-BE-116..148），补写状态与日志（2026-12-30 PM 总任务 153：WFO-BE-116..148 共 33 条全部 done）。
 
 ### 3.2 生产真实依赖与验收
-- [ ] 生产真实页面回归（390/844/1366/1920/3840，管理员 + viewer 权限/写接口 403/路由重定向），覆盖 Login3rd 第三方账号提示、Webhook 脱敏/日志、ShopChecker 时间筛选/周期、Backup manifest 验签展示、Rebalance warnings、FinanceHealth budget 分类、新增管理员鉴权的 webhook/servicenav/ops/ops 页面、IA/资产新二级导航与复合页 `?tab=&sub=` 深链/刷新保持（WFO-BE-142）、个人健康独立模块入口/4 页签/财务健康与退休规划联动（WFO-BE-143）、IA/资产分类再优化导航（WFO-BE-144）、IA/资产页面功能整合与旧深链兼容（WFO-BE-145）。
-- [ ] 真实脱敏券商样本终验（`RET-17`/`RET-11` 历史真实样本）、真实汇率/行情 Provider 可用性验证、真实远程登录 WebSocket 经 Nginx/Chrome 代理链路验证（Upgrade/读超时）。
-- [ ] 生产 Webhook 真实投递验收（飞书/钉钉新签名格式、scheduler/observability/IA 告警路由、失败重试/去重释放行为）。
-- [ ] 生产作用域/API Key 验收：普通用户 Key 无法申请 `*:*`/`integration:manage`；Wellness/Goals/Rebalance/FinanceHealth MCP 按用户隔离；Backup 动作需管理员/全局 Key；Goodser 路径 inventory_id 覆盖与事务行为。
-- [ ] 生产备份导出/恢复 dry-run 演练（含加密口令路径、manifest/checksum/签名、模块汇总、产物下载）及备份密钥轮换（当前未实现）；生产备份/恢复演练使用 `UATPROD-` 前缀临时对象并清理。
-- [ ] 生产 `UATPROD-` 验收数据清理复查（通过 API 清理后残留为 0）；确认生产无遗留 `goodser.jd.username/password` 配置。
+- [x] 生产真实页面回归（关联 2026-12-30 9 例：admin/viewer × 390/1366/3840；覆盖 wellness 独立页/旧深链重定向、资产 `?tab=entities&sub=subjects`、IA `?tab=transactions&sub=lots`、旧 `/modules/zzz/financehealth` 重定向、viewer 只读无写按钮；控制台错误 0、HTTP 4xx/5xx 0、横向溢出 0）。
+- [x] 真实脱敏券商样本终验历史已通过；生产真实汇率（USD/CNY=6.682169，open.er-api.com，stale=false）与腾讯行情 Provider 可用（Eastmoney 上游阻断，Tencent fallback 正常，全市场快照源待补）；真实远程登录 WebSocket 经 Nginx→后端→chrome-browser 链路验证通过（13 秒内 6 条 screenshot 消息，临时 UATPROD 账号清理为 0）。
+- [x] 生产 Webhook 真实投递验收（2026-12-30）：飞书新签名（body timestamp+sign=HMAC-SHA256(timestamp+"\n"+secret, "")）与钉钉加签 URL（timestamp/sign=HMAC-SHA256(secret, timestamp+"\n"+secret)）均校验通过；失败（传输断开）后去重占位释放、同内容重试成功、第三次同内容命中 dedupe；投递日志记录 failed/success/deduped；配置列表脱敏（`UAT***`）与自定义头/Bearer 鉴权验证通过；UATPROD 临时配置与日志全部清理为 0。注：全部失败/全部 deduped 的 `/webhook/send` 当前返回 500/40201，属既有接口语义，详情见各 webhook 投递日志。
+- [x] 生产作用域/API Key 验收：普通用户 Key 无法申请 `*:*`/`*`/`integration:manage`/`access=global`；Wellness/Goals/Rebalance/FinanceHealth MCP 按用户隔离；Backup 动作需管理员/全局 Key；Goodser 路径 inventory_id 覆盖与事务回滚验证通过（42 项）；临时用户/Key/业务数据清理为 0。
+- [x] 生产备份导出/恢复 dry-run 演练（含 manifest/checksum/签名/模块汇总/产物清理）通过；2026-12-30 真实恢复演练通过（179 表/迁移 50/drop 无残留）；manifest 签名多密钥轮换（`crypto.old_keys` 旧密钥验签）已实现并随 `83aa9f0` 部署；生产备份/恢复演练未创建非允许数据，临时产物已清理。
+- [x] 生产 `UATPROD-` 验收数据清理复查（通过 API 清理后残留为 0）；确认生产无遗留 `goodser.jd.username/password` 配置（迁移 050 已生效）。
 
 ### 3.3 安全与 CI 环境
-- [ ] Semgrep 扫描（本地无 Semgrep CLI；在服务器/CI 执行 `make security-scan`）。
-- [ ] Linux `make test-race` / CGO 竞态检测（Windows 本地无 gcc/CGO；本地 Windows 仅能跑非 race 测试）。
-- [ ] CI/服务器真实 Redis 与 RustFS 复核（本地已完成 Redis 8.12.2 + RustFS 真实集成测试，但生产网络/账号/bucket 配置需再验收一次）。
+- [x] Semgrep 扫描（历史已执行，gosec/govulncheck/semgrep 0 findings）。
+- [x] Linux `make test-race` / CGO 竞态检测（历史已通过；2026-12-30 变更另跑 `go test -short` 全通过 + 定向 go vet）。
+- [x] CI/服务器真实 Redis 与 RustFS 复核（本地真实 Redis/RustFS 集成测试通过；生产 health 显示 PG/Redis/RustFS 均 up，RustFS 运维接口与备份产物读写清理通过）。
 - [ ] CI 增加路由与 Swagger 差异检查（当前全库 paths 472/operations 665，food/geo/ops 已补齐）、动作总数基线检查（实测 145，含 `integration.ping`）。
 
 ## 4. 2026-12-22 本地完整验证结果
@@ -130,3 +130,28 @@ pm run build 通过（前端本轮无改动）。
   - uat_admin / Test123456：本地自动化测试用管理员，可直接用于页面登录查看。
 - 健康检查：curl http://127.0.0.1:29090/api/v1/health/ping；PostgreSQL 5432、Redis 6379 均监听本机。
 - 如需重置本地数据，建议只清理 UATPROD-LOCAL 前缀或重建 GoBackendCoreDev 开发库（不影响生产）。
+
+## 8. 2026-12-30 生产部署与收口记录
+
+### 8.1 部署与备份
+- 生产后端：`df1f418`（2026-12-30 01:21 UTC 部署）→ `83aa9f0`（2026-12-30 02:04 UTC 部署：备份 manifest 签名多密钥轮换 + Webhook 脱敏修复 + `pg-restore-drill.sh` schema 自动探测）；`83aa9f0` 二进制 SHA256 `6d22204cb2af697d2b7a421639f5708c64b6033282b8d8492b20d6258e955d66`，旧二进制备份 `server.bak-83aa9f0-20261230020420`；容器 `go-backend-core` healthy，health ok，23 模块，迁移 50/50。
+- 生产部署前冷备份：`/backup/pre-83aa9f0-20261230020406.dump`，大小 1,469,624 bytes，SHA256 `500a3bb35fdd3f2fe0ee529c6065cb2e89a3ddbcf0744a66f33fd2d4b30d65d5`；本地副本 `backups/prod/pre-83aa9f0-20261230020406.dump` 及 `.sha256`。
+- 之前 12-22 部署冷备份：`pre-dec22-deploy-20261230012044.dump`，SHA256 `b6a7d176fbd70740bfe8be7997218da75e6e3cda3055dfcf1879f338fb415262`；已用于 2026-12-30 真实恢复演练（临时库恢复 778ms/179 表/迁移 50，drop 后无残留）。
+
+### 8.2 验收摘要
+- 生产 UI 回归 9 例（admin/viewer × 390/1366/3840）通过，控制台错误 0、HTTP 4xx/5xx 0、横向溢出 0。
+- 作用域 API Key / MCP / Backup 权限 / Goodser 路径覆盖与事务 42 项通过；临时用户/Key/业务数据清理为 0。
+- Login3rd 远程登录 WebSocket 经 Nginx→后端→chrome-browser 通过（wss open，13 秒内 6 条 screenshot；临时 UATPROD 账号清理 0）。
+- Backup signed export/dry-run（job 7/8）通过：`ok/checksum_verified/signature_verified/migration_compatible=true`，无 warnings/issues，产物已清理删除。
+- GEO 生产只读验收：provider=osm，行政区划/地理编码/逆地理/POI/距离/路线/导航链接通过；PM GEO-01..06 done，GEO-07 因 `tile-server` 缺失保持 blocked，RQM-0014 planned→developing。
+- Webhook 生产验收：飞书/钉钉签名、自定义头/Bearer、失败后去重释放重试、去重窗口命中与投递日志、配置脱敏通过；临时配置/日志清理为 0。
+- 生产 PM：里程碑 6（V3.0）`done 55 / doing 2 / todo 4`（90.16%）；P8-01/P8-02/P9-01 done，P9-02 doing（7 天观察至 2027-01-06），P0-01 doing（V2 MySQL 物理快照待确认），P8-06/P9-04/P9-05/P9-03 保留 todo 并记录证据/整改缺口。
+
+### 8.3 剩余事项
+- V3-P8-06 / V3-P9-05 公网加固：补齐 HTTPS 安全头（HSTS/X-Frame-Options/X-Content-Type-Options/Referrer-Policy/CSP），启用反代 `limit_req/limit_conn`，收敛 Gin TrustedProxies，确认/收敛宿主机 0.0.0.0 暴露端口（pgvector 58432、chrome-browser 58300 及历史管理服务），限制 `/health/info`、`/health/metrics` 匿名暴露，修正 Alt-Svc 端口与 64MB/50m 上限不一致，评估 CORS `*`。
+- 生产每日定时冷备份 cron、失败告警与 14 天清理验证待 ops 配置；历史手动 dump 缺少 `.dump.sha256` sidecar。
+- V3-P0-01 需运维确认 V2 MySQL 物理快照位置/时间/保留策略；V3-P9-02 7 天观察/回滚演练、V3-P9-03 release notes/tag、V3-P9-04 V3.1+ 需求登记待后续。
+- GEO-07 待部署 `tile-server` 并完成 OSM tile 数据导入；`/geo/tile-status` ready=true 后复验。
+- Eastmoney 上游阻断（TLS 正常但 `/api/qt/*` 连接被关闭/EOF），非代码缺陷；股票实时行情由 Tencent fallback，需补非 Eastmoney 的全市场筛选快照源或降级缓存。
+- CI 路由/Swagger 差异检查与动作总数基线检查仍待补。
+- 备份密钥多密钥轮换已实现（`crypto.old_keys` 旧密钥仅用于 dry-run 验签，新导出仍用当前 `crypto.master_key_hex` 签名）；当前生产未配置 `old_keys`，本轮未执行真实主密钥轮换。
