@@ -1,13 +1,22 @@
 # Go-Backend-Core Release
 
-- Commit: a9b6b1b + working tree（资产流水/期初持仓/现金联动/价格三位小数等本地改动保留）
+- Commit: f03a42c
 - Branch: feature-V3
-- Built: 2026-12-17
-- Binary: `./server`（linux/amd64，CGO disabled，已 strip）
+- Built: 2026-12-30
+- Binary: `./server`（linux/amd64，CGO disabled，已 strip，SHA256 `98da26abad6a41ccc57ec672da9fd1995791715d00c8cb038f9fd6f326395b1d`）
 
-> 本次包含财务域迁移 020–044；部署后需执行一次 schema migrate。
-> 远端新增：成本批次（FIFO/LIFO/HIFO）、证券账户间转移、目标规划、再平衡工作台、财富规划、可观测性、预算规划洞察、FX Provider 配置持久化与 K 线代码复用、财务健康/备份/归因/数据质量页面。
-> 本地保留：旧流水余额回写与幂等、批量导入（/ledger/batch）、分类/账户/流水 update/delete MCP 工具；IA 期初持仓、持仓快照导入与资产转账现金联动（037_ia_position_import_and_cash_link）；IA 账户 ETF 佣金费率与额外费率（036_ia_account_fee_rates）；IA/资产汇率双向同步与全局 OpenClaw Key；股票/ETF 价格三位小数展示。
+> 2026-12-30 增量（`83aa9f0` → `f03a42c`）：后端安全加固（`server.trusted_proxies` / `APP_SERVER_TRUSTED_PROXIES`、`health.expose_debug` 收敛 `/health/info` 与 `/health/metrics`、安全响应头中间件、CORS 可配置白名单）；IA 行情 Eastmoney 全市场快照降级（last-good 文件缓存/stale/cooldown/degraded_empty + `/zzz-ia/screen/snapshot/status`，Tencent 个股 fallback 保持）；CI 新增路由↔Swagger 与集成动作总数（145）一致性检查及基线（`scripts/ci/consistency`，接入 `verify.yml`/`ci.yml`/`scripts/verify.sh`/`Makefile`）。
+> 生产部署前冷备份：`/backup/pre-f03a42c-20261230023121.dump`，SHA256 `f4e24a687de13df49fe987053b1f1ebadc7c2f2b17ccf086a440cbbf8e8b99fd`；生产配置已增加 `trusted_proxies: ["172.18.0.1/32"]`、CORS 白名单与 `health.expose_debug: true`（配合 OpenResty `/health/info|metrics` 公网 deny、内网白名单）。
+> 前置 `df1f418`/`83aa9f0` 版本包含财务域迁移 020–050；部署后需执行一次 schema migrate。Backup manifest HMAC 签名支持 `crypto.old_keys` 旧密钥轮换验签；Webhook 脱敏响应修复；`scripts/pg-restore-drill.sh` 自动探测 schema（生产 `public`）。
+> 新增迁移 049_finance_health_dismissal_scope（财务健康忽略项按 global/user scope 隔离）与 050_remove_legacy_goodser_jd_config（清理遗留 JD 通用配置）；生产/开发库均已应用至 50/50。
+> 新增日历服务 `internal/services/calendar`、备份 manifest HMAC 签名与验签、Webhook/Redis 限流与幂等加固、本地 PG18/pgvector + Redis + RustFS 真实集成验证、IA 导入复核批量操作/重复摘要/CSV 导出、Wellness 独立模块与财务健康检查器扩展。
+> 前端 `Go-Frontend-Core 7016346`：个人健康独立模块页面、IA 与资产导航/子页签深度整合及旧深链兼容、退休健康建议采用向导、导入复核批量操作与导出、预算报表更名与页面加载/路由规范化。
+> 新增个人健康管理 M1（迁移 048_wellness.sql、`zzz/wellness` 档案/预算/健康寿命情景 CRUD 与退休健康风险适配）；补充脱敏券商对账单样例测试、SQL/XSS/依赖安全扫描与迁移状态 Status 合并修复。
+> 修复完整 `-race -short ./...` 基线的数据竞争并补充安全扫描修复（`6a9fcaa`）：缓存原子计数、调度器内存存储并发锁、SQL/XSS 扫描通过。
+> 修复旧退休方案迁移的阶段日期边界重叠（047_retirement_stage_boundary_fix），预留退休健康通知标签并配置生产 IA 路由；补充退休 API/UI 验收脚本与回归测试。
+> 新增退休规划引擎重构与独立 retirement 模块（迁移 046_retirement_plan）、曲线采样分页、错误处理与 Swagger，财务健康接入退休规划检查器；前端重构退休规划 7 页签，价格格式统一为 5 位小数。
+> 已包含 IA 定时洞察快照与缓存、Webhook 路由标签修复、财务模块导航合并、成本批次、目标规划、再平衡、财富规划、可观测性、预算洞察、FX Provider 配置与行情复用。
+> 已保留流水余额回写、批量导入、分类/账户/流水 MCP 写工具、期初持仓与持仓快照导入、资产转账现金联动、账户 ETF/额外费率等能力。
 > 新增管理员全局 OpenClaw Key（`/auth/api-keys/openclaw` 支持 `access=global` / `*:*`，仅管理员）；汇率自动同步调整为北京时间 08:20（UTC 00:20）。
 > 新增调度任务最终失败 Webhook 告警、当前用户权限集合返回，前端 viewer 角色按权限隐藏资产写操作按钮。
 > 新增美食历史记录与回顾（031_food_history）、永久 API Key、ShopChecker 美团团购/酒店价格监控，并修复优惠有效期时区误判。
